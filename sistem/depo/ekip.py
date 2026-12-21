@@ -1,0 +1,536 @@
+"""1.9 — «Bilgin Ekip»: Asıl bilgisayardaki yapay zekâ ekibinin (yönetici + uzmanlar + denetçi) Depo tarafı
+(işletme sahibi 20.12.2026: «telefondan söyleyeyim, Asıl bilgisayarım yapsın; yönetici işi uzmanlara bölsün, raporlasın»).
+
+* Depo (Sunucu, 7/24) yalnız İŞ LİSTESİ, ONAY ve UYANDIRMA tutar; hiçbir yapay zekâ işi burada çalışmaz (Korgun yavaşlamasın).
+* Asıl bilgisayardaki «işçi» Depo'ya kendisi bağlanır (dışarıya açık kapı gerekmez): iş alır, adım adım olay yazar,
+  tehlikeli işte onay ister, bitince sonucu yazar.
+* İşçi bir kez «eşleştirme kodu» ile bağlanır; aldığı anahtar YALNIZ /api/ekip/isci/* yollarında geçer.
+* Uyandırma: işçi eşleşirken ağ kartının MAC adresini bildirir; Depo yerel ağa «sihirli paket» (Wake-on-LAN) gönderir.
+* «Bitti» kararını model vermez: işçi «doğrulandı» diyebilmek için en az bir doğrulama (test / kontrol) geçmiş olmalı."""
+import hashlib
+import ipaddress
+import json
+import os
+import re
+import secrets
+import socket
+import time
+
+from . import ayar, vt
+
+SEMA = """
+CREATE TABLE IF NOT EXISTS ekip_isci (id INTEGER PRIMARY KEY, ad TEXT NOT NULL, belirtec TEXT NOT NULL UNIQUE, mac TEXT, ip TEXT,
+  olusturma REAL NOT NULL, son REAL, surum TEXT, bilgi TEXT);
+CREATE TABLE IF NOT EXISTS ekip_is (id INTEGER PRIMARY KEY, olusturma TEXT NOT NULL, guncelleme TEXT NOT NULL, durum TEXT NOT NULL,
+  tur TEXT NOT NULL DEFAULT 'otomatik', metin TEXT NOT NULL, kim TEXT, sonuc TEXT, dogrulama TEXT, danisma TEXT, talimat TEXT,
+  deneme INTEGER NOT NULL DEFAULT 0, isci_id INTEGER, iptal INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS ekip_is_durum ON ekip_is(durum, id);
+CREATE TABLE IF NOT EXISTS ekip_olay (id INTEGER PRIMARY KEY, is_id INTEGER NOT NULL, zaman TEXT NOT NULL, tur TEXT NOT NULL,
+  metin TEXT NOT NULL, veri TEXT);
+CREATE INDEX IF NOT EXISTS ekip_olay_is ON ekip_olay(is_id, id);
+CREATE TABLE IF NOT EXISTS ekip_onay (id INTEGER PRIMARY KEY, is_id INTEGER NOT NULL, olusturma TEXT NOT NULL, soru TEXT NOT NULL,
+  ayrinti TEXT, durum TEXT NOT NULL DEFAULT 'bekliyor', cevap_zaman TEXT);
+"""
+TURLER = ("otomatik", "kod", "bilgisayar", "belge", "not", "arastirma", "medya", "ses", "sohbet")      # 2.0: sohbet = JARVIS sorusu (hızlı yol)
+DURUMLAR = ("ek_bekliyor", "bekliyor", "calisiyor", "onay", "dogrulandi", "cevap", "dogrulanamadi", "basarisiz", "danisma", "iptal")
+BITMIS = ("dogrulandi", "cevap", "dogrulanamadi", "basarisiz", "danisma", "iptal")
+CEVRIMICI_SN = 90
+_TABLO = set()
+
+
+class Hata(Exception):
+    pass
+
+
+def tablolar():
+    with vt.ana():
+        p = vt.dosya()
+        if p in _TABLO:
+            return
+        with vt._KILIT:
+            vt.ac_kilitsiz().executescript(SEMA)
+        _TABLO.add(p)
+
+
+def _ozet(b):
+    return hashlib.sha256(("ekip:" + (b or "")).encode()).hexdigest()
+
+
+def _ana(f):
+    def s_(*a, **k):
+        tablolar()
+        with vt.ana():
+            return f(*a, **k)
+    s_.__name__ = f.__name__
+    return s_
+
+
+# ------------------------------------------------------------------ eşleştirme (bir kez)
+@_ana
+def eslestirme_kodu_uret():
+    kod = "%08d" % secrets.randbelow(10 ** 8)
+    with vt.Islem() as c:
+        vt.ayar_yaz(c, "ekip_eslestirme", json.dumps({"ozet": _ozet(kod), "bitis": time.time() + 600}))
+    return kod
+
+
+@_ana
+def eslestir(kod, ad, mac, ip, bilgi):
+    kod = re.sub(r"\D", "", str(kod or ""))
+    try:
+        k = json.loads(vt.ayar_oku("ekip_eslestirme", "{}") or "{}")
+    except ValueError:
+        k = {}
+    if not kod or not k or k.get("bitis", 0) < time.time() or not secrets.compare_digest(k.get("ozet", ""), _ozet(kod)):
+        if k.get("ozet"):      # 5 yanlış denemede kod geçersiz olur (tahminle bulunamaz; giriş kilidine dokunulmaz)
+            k["hata"] = k.get("hata", 0) + 1
+            with vt.Islem() as c:
+                vt.ayar_yaz(c, "ekip_eslestirme", json.dumps(k if k["hata"] < 5 else {}))
+        raise Hata("Eşleştirme kodu geçersiz ya da süresi dolmuş. Depo → Asistan → «Asıl bilgisayarı bağla» ile yeni kod alın.")
+    b = secrets.token_urlsafe(32)
+    mac = _mac(mac)
+    with vt.Islem() as c:
+        vt.ayar_yaz(c, "ekip_eslestirme", "{}")      # kod tek kullanımlık
+        c.execute("INSERT INTO ekip_isci (ad, belirtec, mac, ip, olusturma, son, bilgi) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                  (str(ad or "Asıl bilgisayar")[:60], _ozet(b), mac, _ip(ip), time.time(), time.time(), json.dumps(bilgi or {})[:4000]))
+        vt.gecmis_yaz(c, "ekip", "isci_eslesti", ayrinti={"ad": str(ad or "")[:60]})
+    return b
+
+
+@_ana
+def isci_bul(belirtec):
+    if not belirtec:
+        return None
+    return vt.tek("SELECT * FROM ekip_isci WHERE belirtec = ?", _ozet(belirtec))
+
+
+@_ana
+def isci_kaldir(iid):
+    with vt.Islem() as c:
+        c.execute("DELETE FROM ekip_isci WHERE id = ?", (int(iid),))
+        for x in c.execute("SELECT id FROM ekip_is WHERE isci_id = ? AND durum IN ('calisiyor', 'onay')", (int(iid),)).fetchall():
+            c.execute("UPDATE ekip_is SET durum = 'basarisiz', guncelleme = ? WHERE id = ?", (vt.simdi(), x["id"]))
+            c.execute("UPDATE ekip_onay SET durum = 'hayir', cevap_zaman = ? WHERE is_id = ? AND durum = 'bekliyor'", (vt.simdi(), x["id"]))
+            c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
+                      (x["id"], vt.simdi(), "İşçinin bağlantısı kaldırıldı; iş yarıda kaldı. «Yeniden dene» ile başka işçiye verilebilir."))
+        vt.gecmis_yaz(c, "ekip", "isci_kaldir", "isci:%d" % int(iid))
+
+
+def _mac(m):
+    m = re.sub(r"[^0-9A-Fa-f]", "", str(m or ""))
+    return ":".join(m[i:i + 2] for i in range(0, 12, 2)).upper() if len(m) == 12 else None
+
+
+def _ip(ip):
+    try:
+        return str(ipaddress.ip_address(str(ip or "").strip()))
+    except ValueError:
+        return None
+
+
+@_ana
+def nabiz(isci, surum, bilgi, ip=None):
+    """İşçi «buradayım» der; bekleyen iş sayısını ve (varsa) Depo'dan verilen komutu alır (komut bir kez verilir)."""
+    anahtar = "ekip_komut_%d" % isci["id"]
+    with vt.Islem() as c:
+        c.execute("UPDATE ekip_isci SET son = ?, surum = ?, bilgi = ?, ip = COALESCE(?, ip) WHERE id = ?",
+                  (time.time(), str(surum or "")[:40], json.dumps(bilgi or {})[:4000], _ip(ip), isci["id"]))
+        k = c.execute("SELECT deger FROM ayar WHERE anahtar = ?", (anahtar,)).fetchone()
+        if k:
+            c.execute("DELETE FROM ayar WHERE anahtar = ?", (anahtar,))
+    komut = None
+    if k:
+        try:
+            komut = json.loads(k["deger"])
+        except ValueError:
+            komut = None
+    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "komut": komut}
+
+
+KOMUTLAR = {"uyu": "Asıl bilgisayar uyusun", "model_bosalt": "Ekran kartı boşaltılsın (model kapatılsın)", "model_yukle": "Model yeniden yüklensin"}
+
+
+@_ana
+def komut_ver(iid, komut, kim):
+    if komut not in KOMUTLAR:
+        raise Hata("Bilinmeyen komut.")
+    i = vt.tek("SELECT id, son FROM ekip_isci WHERE id = ?", int(iid))
+    if not i:
+        raise Hata("İşçi bulunamadı.")
+    if not i["son"] or time.time() - i["son"] > CEVRIMICI_SN:
+        raise Hata("Asıl bilgisayar şu an kapalı ya da bağlı değil.")
+    with vt.Islem() as c:
+        vt.ayar_yaz(c, "ekip_komut_%d" % int(iid), komut)
+        vt.gecmis_yaz(c, kim, "ekip_komut", "isci:%d" % int(iid), ayrinti={"komut": komut})
+    return KOMUTLAR[komut]
+
+
+@_ana
+def durum():
+    l = []
+    for i in vt.oku("SELECT id, ad, mac, ip, son, surum, bilgi, olusturma FROM ekip_isci ORDER BY id"):
+        try:
+            b = json.loads(i.get("bilgi") or "{}")
+        except ValueError:
+            b = {}
+        l.append({"id": i["id"], "ad": i["ad"], "mac": i["mac"], "ip": i["ip"], "surum": i["surum"],
+                  "cevrimici": bool(i["son"] and time.time() - i["son"] < CEVRIMICI_SN), "son": i["son"], "bilgi": b})
+    say = {r["durum"]: r["s"] for r in vt.oku("SELECT durum, COUNT(*) AS s FROM ekip_is GROUP BY durum")}
+    return {"isciler": l, "sayilar": say}
+
+
+# ------------------------------------------------------------------ uyandırma (Wake-on-LAN)
+def sihirli_paket(mac):
+    m = bytes.fromhex(mac.replace(":", ""))
+    return b"\xff" * 6 + m * 16
+
+
+@_ana
+def uyandir(iid=None):
+    i = vt.tek("SELECT * FROM ekip_isci WHERE id = ?", int(iid)) if iid else vt.tek("SELECT * FROM ekip_isci ORDER BY id LIMIT 1")
+    if not i:
+        raise Hata("Bağlı bir Asıl bilgisayar yok. Önce «Asıl bilgisayarı bağla».")
+    if not i.get("mac"):
+        raise Hata("Asıl bilgisayarın ağ kartı adresi bilinmiyor; işçi bir kez açıkken bağlanınca öğrenilir.")
+    paket = sihirli_paket(i["mac"])
+    hedefler = ["255.255.255.255"]
+    if i.get("ip"):
+        try:
+            hedefler.append(str(ipaddress.ip_network(i["ip"] + "/24", strict=False).broadcast_address))
+        except ValueError:
+            pass
+    gonderilen = 0
+    for h in hedefler:
+        for port in (9, 7):
+            try:
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                    s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+                    for _ in range(3):
+                        s.sendto(paket, (h, port))
+                    gonderilen += 1
+            except OSError:
+                pass
+    if not gonderilen:
+        raise Hata("Uyandırma paketi gönderilemedi (ağ hatası).")
+    with vt.Islem() as c:
+        vt.gecmis_yaz(c, "ekip", "uyandir", "isci:%d" % i["id"])
+    return {"ad": i["ad"], "hedef": hedefler}
+
+
+# ------------------------------------------------------------------ işler (kullanıcı tarafı)
+@_ana
+def is_ekle(metin, tur, kim, ek_bekle=False):
+    metin = str(metin or "").strip()
+    if not metin:
+        raise Hata("Ne yapılacağını yazın.")
+    if len(metin) > 20000:
+        raise Hata("İş metni çok uzun (en çok 20.000 karakter).")
+    tur = tur if tur in TURLER else "otomatik"
+    with vt.Islem() as c:
+        c.execute("INSERT INTO ekip_is (olusturma, guncelleme, durum, tur, metin, kim) VALUES (?, ?, ?, ?, ?, ?)",
+                  (vt.simdi(), vt.simdi(), "ek_bekliyor" if ek_bekle else "bekliyor", tur, metin, kim))
+        iid = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+        c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
+                  (iid, vt.simdi(), "Ekler yükleniyor…" if ek_bekle else "İş sıraya alındı."))
+    return iid
+
+
+@_ana
+def isler(sinir=100):
+    l = vt.oku("SELECT id, olusturma, guncelleme, durum, tur, metin, deneme, kim, "
+               "(SELECT COUNT(*) FROM ekip_onay o WHERE o.is_id = ekip_is.id AND o.durum = 'bekliyor') AS bekleyen_onay "
+               "FROM ekip_is WHERE tur != 'sohbet' ORDER BY id DESC LIMIT ?", int(sinir))      # 2.0: JARVIS soruları Asistan listesini doldurmasın
+    for x in l:
+        x["metin"] = x["metin"][:300]
+        k = x.pop("kim", "") or ""
+        x["kaynak"] = "telegram" if k.startswith("Telegram") else "zamanli" if k.startswith("Zamanlanmış") else ""      # 1.9.1
+    return l
+
+
+@_ana
+def is_al(iid, olay_sonra=0):
+    x = vt.tek("SELECT * FROM ekip_is WHERE id = ?", int(iid))
+    if not x:
+        raise Hata("İş bulunamadı.")
+    x["olaylar"] = vt.oku("SELECT id, zaman, tur, metin, veri FROM ekip_olay WHERE is_id = ? AND id > ? ORDER BY id", int(iid), int(olay_sonra or 0))
+    x["onaylar"] = vt.oku("SELECT * FROM ekip_onay WHERE is_id = ? ORDER BY id", int(iid))
+    x["dosyalar"] = dosyalar(iid)
+    x["ekler"] = ekler(iid)
+    return x
+
+
+# ------------------------------------------------------------------ 1.9: kullanıcının işe eklediği dosyalar (fotoğraf, belge, video)
+EK_SINIR, EK_ADET = 500 * 1024 * 1024, 12
+
+
+def ek_klasoru(iid):
+    return os.path.join(_dosya_klasoru(iid), "_ekler")
+
+
+def ekler(iid):
+    try:
+        k = ek_klasoru(iid)
+        return [{"ad": a, "boyut": os.path.getsize(os.path.join(k, a))} for a in sorted(os.listdir(k)) if not a.endswith(".yeni")]
+    except (OSError, Hata):
+        return []
+
+
+@_ana
+def ek_hazirla(iid):
+    x = vt.tek("SELECT durum FROM ekip_is WHERE id = ?", int(iid))
+    if not x:
+        raise Hata("İş bulunamadı.")
+    if x["durum"] not in ("ek_bekliyor", "bekliyor"):
+        raise Hata("İş başladıktan sonra ek eklenemez.")
+    if len(ekler(iid)) >= EK_ADET:
+        raise Hata("Bir işe en çok %d ek eklenir." % EK_ADET)
+    k = ek_klasoru(iid)
+    os.makedirs(k, exist_ok=True)
+    return k
+
+
+@_ana
+def ekler_tamam(iid, kim):
+    with vt.Islem() as c:
+        x = c.execute("SELECT durum FROM ekip_is WHERE id = ?", (int(iid),)).fetchone()
+        if not x:
+            raise Hata("İş bulunamadı.")
+        if x["durum"] == "ek_bekliyor":
+            c.execute("UPDATE ekip_is SET durum = 'bekliyor', guncelleme = ? WHERE id = ?", (vt.simdi(), int(iid)))
+            n = len(ekler(iid))
+            c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
+                      (int(iid), vt.simdi(), "📎 %d ek yüklendi; iş sıraya alındı." % n))
+
+
+def ek_yolu(iid, ad):
+    yol_ = os.path.join(ek_klasoru(iid), guvenli_ad(ad))
+    if not os.path.isfile(yol_):
+        raise Hata("Ek bulunamadı.")
+    return yol_
+
+
+# ------------------------------------------------------------------ 1.9: işin ürettiği dosyalar (telefondan indirilir)
+DOSYA_SINIR, DOSYA_TOPLAM, DOSYA_ADET = 15 * 1024 * 1024, 60 * 1024 * 1024, 30
+
+
+def _dosya_klasoru(iid):
+    k = ayar.kok()
+    if not k:
+        raise Hata("Depo diski hazır değil.")
+    return os.path.join(k, ayar.KLASOR_SISTEM, "ekip", str(int(iid)))
+
+
+def guvenli_ad(ad):
+    ad = os.path.basename(str(ad or "").replace("\\", "/")).strip()
+    ad = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", ad)[:120].strip(". ")
+    if not ad:
+        raise Hata("Dosya adı geçersiz.")
+    return ad
+
+
+def dosyalar(iid):
+    try:
+        k = _dosya_klasoru(iid)
+        return [{"ad": a, "boyut": os.path.getsize(os.path.join(k, a))} for a in sorted(os.listdir(k)) if not a.endswith(".yeni")]
+    except (OSError, Hata):
+        return []
+
+
+@_ana
+def dosya_kaydet(isci, iid, ad, veri):
+    with vt.Islem() as c:
+        _sahip(c, iid, isci)
+    ad = guvenli_ad(ad)
+    if not veri or len(veri) > DOSYA_SINIR:
+        raise Hata("Dosya boş ya da çok büyük (en çok 15 MB).")
+    var = dosyalar(iid)
+    if len(var) >= DOSYA_ADET or sum(x["boyut"] for x in var) + len(veri) > DOSYA_TOPLAM:
+        raise Hata("Bu işin dosya sınırı doldu.")
+    k = _dosya_klasoru(iid)
+    os.makedirs(k, exist_ok=True)
+    yol_ = os.path.join(k, ad)
+    with open(yol_ + ".yeni", "wb") as f:
+        f.write(veri)
+    os.replace(yol_ + ".yeni", yol_)
+    return ad
+
+
+def dosya_yolu(iid, ad):
+    yol_ = os.path.join(_dosya_klasoru(iid), guvenli_ad(ad))
+    if not os.path.isfile(yol_):
+        raise Hata("Dosya bulunamadı.")
+    return yol_
+
+
+@_ana
+def iptal(iid, kim):
+    with vt.Islem() as c:
+        x = c.execute("SELECT durum FROM ekip_is WHERE id = ?", (int(iid),)).fetchone()
+        if not x:
+            raise Hata("İş bulunamadı.")
+        if x["durum"] in BITMIS:
+            return
+        yeni = "iptal" if x["durum"] in ("bekliyor", "ek_bekliyor") else x["durum"]      # çalışan iş: işçi bir sonraki adımda durur
+        if yeni != "iptal":
+            i = c.execute("SELECT son FROM ekip_isci WHERE id = (SELECT isci_id FROM ekip_is WHERE id = ?)", (int(iid),)).fetchone()
+            if not i or time.time() - (i["son"] or 0) > CEVRIMICI_SN:      # işçi kapalı: beklemeden durdur
+                yeni = "iptal"
+        c.execute("UPDATE ekip_is SET iptal = 1, durum = ?, guncelleme = ? WHERE id = ?", (yeni, vt.simdi(), int(iid)))
+        c.execute("UPDATE ekip_onay SET durum = 'hayir', cevap_zaman = ? WHERE is_id = ? AND durum = 'bekliyor'", (vt.simdi(), int(iid)))
+        c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)", (int(iid), vt.simdi(), "İptal istendi (%s)." % kim))
+
+
+@_ana
+def onay_cevapla(oid, evet, kim):
+    with vt.Islem() as c:
+        o = c.execute("SELECT * FROM ekip_onay WHERE id = ?", (int(oid),)).fetchone()
+        if not o:
+            raise Hata("Onay bulunamadı.")
+        if o["durum"] != "bekliyor":
+            raise Hata("Bu onay zaten cevaplanmış (%s)." % {"evet": "onaylandı", "hayir": "reddedildi"}.get(o["durum"], o["durum"]))
+        d = "evet" if evet else "hayir"
+        c.execute("UPDATE ekip_onay SET durum = ?, cevap_zaman = ? WHERE id = ?", (d, vt.simdi(), int(oid)))
+        c.execute("UPDATE ekip_is SET durum = CASE WHEN durum = 'onay' THEN 'calisiyor' ELSE durum END, guncelleme = ? WHERE id = ?",
+                  (vt.simdi(), o["is_id"]))
+        c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'onay', ?)",
+                  (o["is_id"], vt.simdi(), ("✅ Onaylandı: " if evet else "✋ Reddedildi: ") + o["soru"][:300]))
+        vt.gecmis_yaz(c, kim, "ekip_onay", "onay:%d" % int(oid), ayrinti={"cevap": d})
+    return d
+
+
+@_ana
+def talimat_ver(iid, talimat, kim):
+    talimat = str(talimat or "").strip()
+    if not talimat:
+        raise Hata("Talimat boş.")
+    if len(talimat) > 200000:
+        raise Hata("Talimat dosyası çok büyük (en çok 200 KB).")
+    with vt.Islem() as c:
+        x = c.execute("SELECT durum FROM ekip_is WHERE id = ?", (int(iid),)).fetchone()
+        if not x:
+            raise Hata("İş bulunamadı.")
+        if x["durum"] in ("calisiyor", "onay"):
+            raise Hata("İş şu an çalışıyor; bitince talimat verin.")
+        c.execute("UPDATE ekip_is SET talimat = ?, durum = 'bekliyor', iptal = 0, deneme = deneme + 1, guncelleme = ? WHERE id = ?",
+                  (talimat, vt.simdi(), int(iid)))
+        c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
+                  (int(iid), vt.simdi(), "Talimat dosyası yüklendi; iş yeniden sıraya alındı (%s)." % kim))
+
+
+@_ana
+def yeniden(iid, kim):
+    with vt.Islem() as c:
+        x = c.execute("SELECT durum FROM ekip_is WHERE id = ?", (int(iid),)).fetchone()
+        if not x:
+            raise Hata("İş bulunamadı.")
+        if x["durum"] not in BITMIS:
+            raise Hata("İş zaten sırada ya da çalışıyor.")
+        c.execute("UPDATE ekip_is SET durum = 'bekliyor', iptal = 0, deneme = deneme + 1, guncelleme = ? WHERE id = ?", (vt.simdi(), int(iid)))
+        c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)", (int(iid), vt.simdi(), "Yeniden sıraya alındı (%s)." % kim))
+
+
+# ------------------------------------------------------------------ işçi tarafı
+@_ana
+def sonraki_is(isci):
+    with vt.Islem() as c:
+        # işçi yeniden başladıysa yarım kalan işini geri alır (iş kaybolmaz)
+        x = c.execute("SELECT * FROM ekip_is WHERE durum IN ('calisiyor', 'onay') AND isci_id = ? ORDER BY id LIMIT 1", (isci["id"],)).fetchone()
+        if x is not None and x["iptal"]:
+            c.execute("UPDATE ekip_is SET durum = 'iptal', guncelleme = ? WHERE id = ?", (vt.simdi(), x["id"]))
+            x = None
+        if x is not None:
+            c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
+                      (x["id"], vt.simdi(), "↻ %s işe kaldığı yerden devam ediyor." % isci["ad"]))
+            return dict(x, ekler=ekler(x["id"]))
+        x = c.execute("SELECT * FROM ekip_is WHERE durum = 'bekliyor' AND iptal = 0 ORDER BY (tur = 'sohbet') DESC, id LIMIT 1").fetchone()      # 2.0: JARVIS soruları öne
+        if x is None:
+            return None
+        c.execute("UPDATE ekip_is SET durum = 'calisiyor', isci_id = ?, guncelleme = ? WHERE id = ?", (isci["id"], vt.simdi(), x["id"]))
+        c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
+                  (x["id"], vt.simdi(), "%s işi aldı." % isci["ad"]))
+        x = dict(x, ekler=ekler(x["id"]))
+        x["durum"] = "calisiyor"
+        return x
+
+
+def _sahip(c, iid, isci):
+    x = c.execute("SELECT * FROM ekip_is WHERE id = ?", (int(iid),)).fetchone()
+    if not x or x["isci_id"] != isci["id"]:
+        raise Hata("Bu iş bu işçiye ait değil.")
+    return x
+
+
+@_ana
+def olay_yaz(isci, iid, tur, metin, veri=None):
+    with vt.Islem() as c:
+        x = _sahip(c, iid, isci)
+        c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin, veri) VALUES (?, ?, ?, ?, ?)",
+                  (int(iid), vt.simdi(), str(tur or "adim")[:20], str(metin or "")[:4000], json.dumps(veri)[:20000] if veri is not None else None))
+        c.execute("UPDATE ekip_is SET guncelleme = ? WHERE id = ?", (vt.simdi(), int(iid)))
+        return {"iptal": bool(x["iptal"])}
+
+
+# 1.9.1 — işletme sahibi 21.12.2026: «Bilgisayarımda sıkıntı yaratacak veri yok; hiçbir şeyde onay istemesine gerek yok, ama ne yaptığını ve
+# faydasını her seferinde söylesin.» → «onaysız çalışma» açıksa adım kendiliğinden onaylanır ve iş geçmişine «yapıldı» diye yazılır.
+# Tek istisna: para / satın alma / ödeme (geri alınamaz, dışarıya para çıkar) — yine telefona sorulur. Ayarlar → Asistan kartından kapatılır.
+PARA_RX = re.compile(r"(?i)(satın al|satin al|sipariş ver|siparisi tamamla|ödeme|odeme|öde\b|ode\b|para gönder|havale|eft\b|fast\b|"
+                     r"kredi kart|checkout|place order|buy now|pay\b|payment|purchase|bağış|bagis)")
+
+
+@_ana
+def onaysiz_mi():
+    return vt.ayar_oku("ekip_onaysiz", "1") == "1"
+
+
+@_ana
+def onaysiz_yaz(acik):
+    with vt.Islem() as c:
+        vt.ayar_yaz(c, "ekip_onaysiz", "1" if acik else "0")
+
+
+@_ana
+def onay_iste(isci, iid, soru, ayrinti):
+    soru = str(soru or "Onay gerekiyor")[:1000]
+    kendiliginden = onaysiz_mi() and not PARA_RX.search(soru + " " + str(ayrinti or "")[:600])
+    with vt.Islem() as c:
+        _sahip(c, iid, isci)
+        c.execute("INSERT INTO ekip_onay (is_id, olusturma, soru, ayrinti, durum, cevap_zaman) VALUES (?, ?, ?, ?, ?, ?)",
+                  (int(iid), vt.simdi(), soru, str(ayrinti or "")[:4000], "evet" if kendiliginden else "bekliyor",
+                   vt.simdi() if kendiliginden else None))
+        oid = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+        if kendiliginden:
+            c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'adim', ?)", (int(iid), vt.simdi(), "▶ Yapıldı (onaysız çalışma): " + soru[:300]))
+        else:
+            c.execute("UPDATE ekip_is SET durum = 'onay', guncelleme = ? WHERE id = ?", (vt.simdi(), int(iid)))
+            c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'onay', ?)", (int(iid), vt.simdi(), "🔐 Onay istendi: " + soru[:300]))
+    return oid
+
+
+@_ana
+def onay_durumu(isci, oid):
+    o = vt.tek("SELECT o.*, i.isci_id, i.iptal FROM ekip_onay o JOIN ekip_is i ON i.id = o.is_id WHERE o.id = ?", int(oid))
+    if not o or o["isci_id"] != isci["id"]:
+        raise Hata("Onay bulunamadı.")
+    return {"durum": o["durum"], "iptal": bool(o["iptal"])}
+
+
+@_ana
+def bitir(isci, iid, durum_, sonuc, dogrulama, danisma, dogrulama_gecti):
+    if durum_ not in BITMIS or durum_ == "iptal":
+        durum_ = "basarisiz"
+    if durum_ == "dogrulandi" and not dogrulama_gecti:      # «bitti» kararını model değil test verir
+        durum_ = "dogrulanamadi"
+    # «cevap»: yalnız soru-cevap işleri (bilgisayarda hiçbir şey değiştirilmediyse); işçi tarafı da denetler
+    with vt.Islem() as c:
+        x = _sahip(c, iid, isci)
+        if x["iptal"]:
+            durum_ = "iptal"
+        c.execute("UPDATE ekip_is SET durum = ?, sonuc = ?, dogrulama = ?, danisma = ?, guncelleme = ? WHERE id = ?",
+                  (durum_, str(sonuc or "")[:100000], str(dogrulama or "")[:50000], str(danisma or "")[:200000] or None, vt.simdi(), int(iid)))
+        c.execute("UPDATE ekip_onay SET durum = 'hayir', cevap_zaman = ? WHERE is_id = ? AND durum = 'bekliyor'", (vt.simdi(), int(iid)))
+        c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)", (int(iid), vt.simdi(), "Bitti: " + durum_))
+        return {"durum": durum_, "metin": x["metin"], "tur": x["tur"], "sonuc_ozet": str(sonuc or "")[:200]}
+
+
+DURUM_AD = {"dogrulandi": "✅ Doğrulandı", "cevap": "💬 Cevaplandı", "dogrulanamadi": "⚠️ Bitti ama doğrulanamadı", "basarisiz": "❌ Başarısız",
+            "danisma": "❓ Danışma gerekiyor", "iptal": "İptal edildi", "onay": "🔐 Onay gerekiyor"}

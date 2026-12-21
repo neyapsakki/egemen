@@ -15,6 +15,7 @@ on:
     paths-ignore:
       - 'android/app/egemen-anahtar.enc'
       - '**.md'
+      - 'sistem/**'
 
 permissions:
   contents: write
@@ -109,7 +110,12 @@ jobs:
             keytool -genkeypair -storetype PKCS12 -keystore pocketpal-release-key.keystore -alias pocketpal_key_alias \
               -keyalg RSA -keysize 4096 -validity 36500 -storepass "$PAROLA" -keypass "$PAROLA" -dname "CN=Egemen, O=Bilgin, C=TR"
             openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in pocketpal-release-key.keystore -out egemen-anahtar.enc -pass env:PAROLA
-            echo "yeni=1" >> "$GITHUB_OUTPUT"
+            git config user.name "Egemen derleme"
+            git config user.email "actions@github.com"
+            git add egemen-anahtar.enc
+            git commit --no-verify -m "İmza anahtarı (şifreli) [skip ci]"
+            ok=0; for i in 1 2 3 4 5; do git pull --rebase --no-verify origin main && git push && ok=1 && break; sleep 8; done
+            if [ "$ok" != 1 ]; then echo "::error::Şifreli imza anahtarı depoya yazılamadı; sürüm yayımlanmayacak."; exit 1; fi
           fi
           echo "APP_RELEASE_STORE_PASSWORD=$PAROLA" >> "$GITHUB_ENV"
           echo "APP_RELEASE_KEY_PASSWORD=$PAROLA" >> "$GITHUB_ENV"
@@ -134,15 +140,6 @@ jobs:
         with:
           name: Egemen-${{ env.EGEMEN_SURUM }}
           path: Egemen-*.apk
-
-      - name: Yeni imza anahtarını (şifreli) depoya yaz
-        if: steps.imza.outputs.yeni == '1'
-        run: |
-          git config user.name "Egemen derleme"
-          git config user.email "actions@github.com"
-          git add android/app/egemen-anahtar.enc
-          git commit -m "İmza anahtarı (şifreli) [skip ci]"
-          git push
 
       - name: Sürümü yayımla
         if: steps.imza.outputs.yayin == '1'

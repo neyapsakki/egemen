@@ -1,0 +1,93 @@
+"""Güvenlik: hangi işlem onay ister, hangi klasöre yazılabilir, danışma dosyasından gizli bilgilerin çıkarılması.
+
+İlke (işletme sahibi 09.12.2026 «A» kararı ve 20.12.2026): iş yapan parça tam yetkili; ama geri dönüşü olmayan / zarar verebilecek
+işlemler telefonda iki dokunuşla onaylanır. Silme gerçek silme değildir: dosya «cop» klasörüne taşınır."""
+import os
+import re
+from pathlib import Path
+
+from . import ayar
+
+# Onay isteyen komut kalıpları (PowerShell ve cmd). Büyük-küçük harf duyarsız.
+RISKLI = [
+    (r"\b(remove-item|rm|rmdir|rd|del|erase)\b", "dosya / klasör silme"),
+    (r"\b(format|diskpart|clear-disk|initialize-disk|remove-partition|set-partition|new-partition|format-volume)\b", "disk biçimlendirme / bölümleme"),
+    (r"\b(bcdedit|bcdboot|reagentc|bootrec)\b", "Windows başlatma ayarı"),
+    (r"\breg(\.exe)?\s+(delete|add|import|load|unload|restore)\b|\b(remove-itemproperty|set-itemproperty|new-itemproperty)\b", "kayıt defteri değişikliği"),
+    (r"\b(shutdown|restart-computer|stop-computer|logoff)\b", "bilgisayarı kapatma / yeniden başlatma"),
+    (r"\b(stop-process|taskkill|kill)\b", "çalışan programı kapatma"),
+    (r"\b(net\s+user|net\s+localgroup|new-localuser|remove-localuser|set-localuser|add-localgroupmember)\b", "kullanıcı hesabı değişikliği"),
+    (r"\b(icacls|takeown|cacls|set-acl)\b", "dosya izinleri değişikliği"),
+    (r"\b(set-executionpolicy|set-mppreference|add-mppreference|netsh|new-netfirewallrule|set-netfirewall\w*|disable-netadapter)\b", "güvenlik / ağ ayarı"),
+    (r"\b(sc(\.exe)?\s+(delete|config|stop)|stop-service|set-service|remove-service)\b", "Windows hizmeti değişikliği"),
+    (r"\b(cipher\s+/w|vssadmin|wbadmin|wevtutil\s+cl|clear-eventlog)\b", "yedek / günlük silme"),
+    (r"\b(winget|choco|msiexec|add-appxpackage|remove-appxpackage|install-package|uninstall-package)\b", "program kurma / kaldırma"),
+    (r"\bpip(3)?(\.exe)?\s+(install|uninstall)\b|\bnpm\s+(i|install|uninstall)\s+-g\b", "paket kurma / kaldırma"),
+    (r"\b(schtasks|register-scheduledtask|unregister-scheduledtask)\b", "zamanlanmış görev değişikliği"),
+    (r"\b(invoke-webrequest|iwr|curl|wget|invoke-restmethod|irm|start-bitstransfer)\b.*\|\s*(iex|invoke-expression)\b|\b(iex|invoke-expression)\b", "internetten indirilen kodu çalıştırma"),
+    (r"\bgit\s+(push|reset\s+--hard|clean\s+-[a-z]*f)\b", "geri alınamaz git işlemi"),
+    (r"(^|[\s;&|])>\s*[a-z]:\\(windows|program files)", "sistem klasörüne yazma"),
+    (r"\bmove-item\b|\bmove\b|\bren(ame)?\b|\brename-item\b", "dosya taşıma / ad değiştirme"),
+]
+_RISKLI = [(re.compile(d, re.I), a) for d, a in RISKLI]
+
+
+def komut_riski(komut):
+    """Onay gerektiriyorsa nedenini döndürür, gerekmiyorsa None."""
+    secim = ayar.oku().get("komut_onayi", "riskli")
+    if secim == "hicbiri":
+        return None
+    if secim == "hepsi":
+        return "her komut onaylıdır (ayar)"
+    for d, a in _RISKLI:
+        if d.search(komut or ""):
+            return a
+    return None
+
+
+def _norm(p):
+    try:
+        return os.path.normcase(str(Path(p).expanduser().resolve()))
+    except (OSError, ValueError):
+        return os.path.normcase(os.path.abspath(str(p)))
+
+
+def izinli_mi(yol, ek=()):
+    """Bu yola onaysız YAZILABİLİR mi? (Okuma her yerde serbest; yazma izinli klasörlerde ve işin kendi klasöründe.)"""
+    y = _norm(yol)
+    for k in list(ayar.oku().get("izinli_klasorler") or []) + list(ek):
+        k = _norm(k)
+        if y == k or y.startswith(k.rstrip("\\/") + os.sep):
+            return True
+    return False
+
+
+ASLA = [_norm(p) for p in ([os.environ.get("SystemRoot", r"C:\Windows")] if ayar.WINDOWS else ["/etc", "/bin", "/usr"])]
+
+
+def asla_mi(yol):
+    """Onayla bile asistanın dokunmayacağı yerler: Windows klasörü ve asistanın kendi gizli dosyaları."""
+    y = _norm(yol)
+    if y.startswith(_norm(ayar.GIZLI)):
+        return True
+    return any(y == a or y.startswith(a + os.sep) for a in ASLA)
+
+
+# ------------------------------------------------------------------ gizli bilgi temizliği (danışma dosyası dışarıya gider)
+_GIZLI = [
+    (re.compile(r"(?i)\b(pass(word)?|parola|şifre|sifre|token|secret|api[_-]?key|anahtar|authorization|bearer|cookie|x-ekip-anahtar|x-depo-anahtar)\b(\s*[:=]\s*|\s+)(\"[^\"]{4,}\"|'[^']{4,}'|[^\s,;]{6,})"), r"\1\3«gizlendi»"),
+    (re.compile(r"\b(sk|pk|rk|ghp|gho|github_pat|xox[abp]|AKIA|AIza)[-_A-Za-z0-9]{16,}\b"), "«anahtar gizlendi»"),
+    (re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"), "«jeton gizlendi»"),
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S), "«özel anahtar gizlendi»"),
+    (re.compile(r"\bTR\d{2}[ ]?(\d{4}[ ]?){5}\d{2}\b"), "«IBAN gizlendi»"),
+    (re.compile(r"\b[1-9]\d{10}\b"), "«11 haneli numara gizlendi»"),          # T.C. kimlik no gibi
+    (re.compile(r"\b(?:\d[ -]?){15,16}\b"), "«kart no gizlendi»"),
+    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "«e-posta gizlendi»"),
+]
+
+
+def gizli_temizle(metin):
+    m = str(metin or "")
+    for d, y in _GIZLI:
+        m = d.sub(y, m)
+    return m

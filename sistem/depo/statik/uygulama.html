@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0d1320">
+<title>Bilgin Depo</title>
+<link rel="manifest" href="/statik/manifest.webmanifest">
+<link rel="icon" href="/statik/ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/statik/ikon-192.png">
+<link rel="stylesheet" href="/statik/uygulama.css?v=24">
+<script>try { var t = localStorage.getItem('depo_tema'); if (t) document.documentElement.dataset.tema = t; } catch (e) {}</script>
+</head>
+<body>
+<div class="iskelet">
+  <aside class="yan">
+    <div class="marka"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1f5eff"/><path d="M9 9h8.5a4.5 4.5 0 0 1 0 9H9zM9 18h9.5a4.5 4.5 0 0 1 0 9H9z" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>
+      <span>Bilgin Depo<small id="markaAlt">kişisel depo</small></span></div>
+    <div id="yanGez"></div>
+    <div class="alt" id="yanAlt"></div>
+  </aside>
+  <main class="ana">
+    <header class="ust" id="ust">
+      <button class="ikon-d" id="geriD" hidden aria-label="Geri"></button>
+      <h1 id="baslik">Notlar</h1>
+      <label class="ara" data-g="ara"><span id="araIkon"></span><input id="araGirdi" type="search" placeholder="Notlarda ve dosyalarda ara" autocomplete="off"></label>
+      <span class="bosluk"></span>
+      <span class="rozet" id="yolRozet" title="Bağlantı yolu"></span>
+      <button class="ikon-d" id="temaD" aria-label="Tema" data-g="tema"></button>
+    </header>
+    <div class="icerik" id="icerik"></div>
+  </main>
+</div>
+<div class="yazma" id="yazma" hidden></div>
+<nav class="alt-gez" id="altGez"></nav>
+<div class="yuklemeler" id="yuklemeler" hidden><div class="kart"><b>Yüklemeler</b><div id="yukListe"></div></div></div>
+<script src="/statik/uygulama.js?v=32"></script>
+</body>
+</html>

@@ -1,0 +1,736 @@
+"""2.0 — Egemen (JARVIS tarzı): konuşarak / yazarak kullanılan kişisel asistan ekranının Depo tarafı
+(işletme sahibi 21.12.2026: «konuşunca ekranda yazılar gelsin, cevap versin, yazılı da versin; görüntüsü güzel olsun»).
+
+Akış:
+  1) Söylenen ya da yazılan cümle önce KURALLA çözülür (yapay zekâya sorulmadan, hatasız): hatırlat / not al / bilgisayarı uyandır /
+     uyut / son hatırlatmayı sil / son notu sil / Asıl bilgisayara iş ver.
+  2) Silen ya da değiştiren komut hemen yapılmaz: telefona iki dokunuşlu onay kartı gider (işletme sahibi 21.12.2026 11:30).
+  3) Komut değilse soru: «beyin» seçilir —
+       * kişisel bilgi (IBAN, TC, telefon, e-posta, parola, kart) ya da notlardan / dosyalardan parça → yalnız Asıl bilgisayar (yerel model);
+       * genel soru → ücretsiz bulut (FreeLLMAPI, Sunucu'da), hata / kota olursa Asıl bilgisayar;
+       * Asıl bilgisayar kapalıysa soru sırada bekler, «Uyandır» önerilir.
+  4) Her etkileşim «olay_defteri»ne yazılır (ne söylendi, ne anlaşıldı, hangi beyin, ne kadar sürdü, hata) — sorun bulmak için.
+Depo'da yapay zekâ çalışmaz (Korgun yavaşlamasın): bulut yalnız bir istek aktarır, ağır iş Asıl bilgisayarda."""
+import json
+import os
+import re
+import secrets
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta
+
+from . import ayar, vt
+
+SEMA = """
+CREATE TABLE IF NOT EXISTS jarvis_mesaj (id INTEGER PRIMARY KEY, oturum TEXT NOT NULL, zaman TEXT NOT NULL, rol TEXT NOT NULL,
+  metin TEXT NOT NULL, beyin TEXT, is_id INTEGER, sesli INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS jarvis_mesaj_oturum ON jarvis_mesaj(oturum, id);
+CREATE TABLE IF NOT EXISTS jarvis_onay (id INTEGER PRIMARY KEY, belirtec TEXT NOT NULL, olusturma REAL NOT NULL, niyet TEXT NOT NULL,
+  durum TEXT NOT NULL DEFAULT 'bekliyor', oturum TEXT);
+CREATE TABLE IF NOT EXISTS olay_defteri (id INTEGER PRIMARY KEY, zaman TEXT NOT NULL, kaynak TEXT NOT NULL, tur TEXT NOT NULL,
+  ozet TEXT NOT NULL, veri TEXT, sure_ms INTEGER, hata TEXT);
+CREATE INDEX IF NOT EXISTS olay_defteri_zaman ON olay_defteri(zaman);
+"""
+NOT_BASLIGI = "Egemen notları"
+ONAY_SURE = 120
+_TABLO = set()
+
+
+class Hata(Exception):
+    pass
+
+
+def tablolar():
+    with vt.ana():
+        p = vt.dosya()
+        if p not in _TABLO:
+            vt.ac_kilitsiz().executescript(SEMA)
+            _TABLO.add(p)
+
+
+def _ana(f):
+    def s_(*a, **k):
+        tablolar()
+        with vt.ana():
+            return f(*a, **k)
+    s_.__name__ = f.__name__
+    return s_
+
+
+# ------------------------------------------------------------------ olay defteri
+@_ana
+def defter(kaynak, tur, ozet, veri=None, sure_ms=None, hata=None):
+    try:
+        with vt.Islem() as c:
+            c.execute("INSERT INTO olay_defteri (zaman, kaynak, tur, ozet, veri, sure_ms, hata) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      (vt.simdi(), str(kaynak)[:40], str(tur)[:40], str(ozet)[:500],
+                       json.dumps(veri, ensure_ascii=False)[:8000] if veri is not None else None, sure_ms, (str(hata)[:1000] if hata else None)))
+            # en çok 50.000 kayıt; eskiler silinir (defter şişmesin)
+            c.execute("DELETE FROM olay_defteri WHERE id <= (SELECT MAX(id) FROM olay_defteri) - 50000")
+    except Exception:      # noqa: BLE001  defter yazılamazsa asıl iş durmaz
+        pass
+
+
+@_ana
+def defter_oku(sinir=200, tur=None):
+    if tur:
+        return vt.oku("SELECT * FROM olay_defteri WHERE tur = ? ORDER BY id DESC LIMIT ?", tur, int(sinir))
+    return vt.oku("SELECT * FROM olay_defteri ORDER BY id DESC LIMIT ?", int(sinir))
+
+
+# ------------------------------------------------------------------ gizlilik (esnek: yalnız açık kişisel bilgi yerelde kalır)
+_KISISEL = [
+    (re.compile(r"\bTR\d{2}[\s]?(\d{4}[\s]?){5}\d{2}\b", re.I), "IBAN"),
+    (re.compile(r"(?<!\d)[1-9]\d{10}(?!\d)"), "kimlik numarası"),
+    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "e-posta adresi"),
+    (re.compile(r"(?<!\d)(\+?90[\s-]?)?0?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\d)"), "telefon numarası"),
+    (re.compile(r"(?i)(parola|şifre|sifre|password|token|api[_ -]?key|anahtar[ıi]m)"), "parola / anahtar"),
+    (re.compile(r"(?i)\b(kart no|kredi kart|cvv)|\b(?:\d[ -]?){15,16}\b"), "kart numarası"),
+    (re.compile(r"(?i)\b(notlar[ıi]m|notum|notumda|notlar[ıi]mda|dosyam|dosyalar[ıi]m|belgem|belgelerim|depomda|depodaki)\b"), "notlarınız / dosyalarınız"),
+]
+
+
+def kisisel_mi(metin):
+    m = str(metin or "")
+    for d, ad in _KISISEL:
+        if d.search(m):
+            return ad
+    return None
+
+
+# ------------------------------------------------------------------ Türkçe zaman çözme («yarın 7'de», «10 dakika sonra», «akşam 8:30'da»)
+SAYI = {"bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8, "dokuz": 9, "on": 10, "on bir": 11, "on iki": 12,
+        "yirmi": 20, "otuz": 30, "kırk": 40, "kırk beş": 45, "elli": 50}
+SAYI_EK = {"birde": 1, "ikide": 2, "üçte": 3, "dörtte": 4, "beşte": 5, "altıda": 6, "yedide": 7, "sekizde": 8, "dokuzda": 9, "onda": 10,
+           "on birde": 11, "on ikide": 12}
+GUNLER = {"pazartesi": 0, "salı": 1, "çarşamba": 2, "perşembe": 3, "cuma": 4, "cumartesi": 5, "pazar": 6}
+
+
+def kucuk(t):
+    return str(t or "").replace("I", "ı").replace("İ", "i").lower()
+
+
+def _sayi_degistir(t):
+    for k in sorted(SAYI_EK, key=len, reverse=True):
+        t = re.sub(r"\b%s\b" % k, "%d'de" % SAYI_EK[k], t)
+    for k in sorted(SAYI, key=len, reverse=True):
+        t = re.sub(r"\b%s\b(?= (dakika|dk|saat|gün|buçuk|yarım))" % k, str(SAYI[k]), t)
+    return t
+
+
+def zaman_coz(metin, simdi=None):
+    """Döner: (datetime ya da None, metnin zaman ifadesi çıkarılmış hâli)."""
+    simdi = simdi or datetime.now()
+    t = _sayi_degistir(kucuk(metin))
+    kalan = t
+    m = re.search(r"(\d+)\s*(dakika|dk|saat|gün)\s*(sonra|içinde)", t)
+    if m:
+        n = int(m.group(1))
+        d = {"dakika": timedelta(minutes=n), "dk": timedelta(minutes=n), "saat": timedelta(hours=n), "gün": timedelta(days=n)}[m.group(2)]
+        return (simdi + d).replace(second=0, microsecond=0), t.replace(m.group(0), " ")
+    m = re.search(r"yarım saat (sonra|içinde)", t)
+    if m:
+        return (simdi + timedelta(minutes=30)).replace(second=0, microsecond=0), t.replace(m.group(0), " ")
+    gun = simdi.date()
+    gun_ifade = None
+    if re.search(r"\b(yarından sonra|öbür gün|öbürgün)\b", t):
+        gun = gun + timedelta(days=2)
+        gun_ifade = re.search(r"\b(yarından sonra|öbür gün|öbürgün)\b", t).group(0)
+    elif re.search(r"\byarın\b", t):
+        gun = gun + timedelta(days=1)
+        gun_ifade = "yarın"
+    elif re.search(r"\bbugün\b", t):
+        gun_ifade = "bugün"
+    else:
+        for ad, no in GUNLER.items():
+            mm = re.search(r"\b%s(ya|ye|a|e|ı|i|günü)?\b" % ad, t)
+            if mm and not (ad == "pazar" and re.search(r"\bpazartesi\b", t)):
+                fark = (no - simdi.weekday()) % 7 or 7
+                gun = gun + timedelta(days=fark)
+                gun_ifade = mm.group(0)
+                break
+    if gun_ifade:
+        kalan = kalan.replace(gun_ifade, " ", 1)
+    dilim = None
+    md = re.search(r"\b(sabah|öğlen|öğleden sonra|akşam|gece)\b", t)
+    if md:
+        dilim = md.group(1)
+        kalan = kalan.replace(md.group(0), " ", 1)
+    saat = dakika = None
+    m = re.search(r"(?:saat\s*)?\b(\d{1,2})[:.](\d{2})\b(?:'?(?:de|da|te|ta))?", t)
+    if m:
+        saat, dakika = int(m.group(1)), int(m.group(2))
+    else:
+        m = re.search(r"(?:saat\s*)?\b(\d{1,2})\s*(buçuk)?\s*'?(?:de|da|te|ta|ye|ya)\b", t) or re.search(r"\bsaat\s*(\d{1,2})\s*(buçuk)?\b", t)
+        if m:
+            saat, dakika = int(m.group(1)), (30 if m.group(2) else 0)
+    if m:
+        kalan = kalan.replace(m.group(0), " ", 1)
+    if saat is None:
+        if gun_ifade or dilim:
+            saat, dakika = {"sabah": 9, "öğlen": 12, "öğleden sonra": 15, "akşam": 19, "gece": 22}.get(dilim, 9), 0
+        else:
+            return None, t
+    if saat > 23 or (dakika or 0) > 59:
+        return None, t
+    if dilim in ("akşam", "öğleden sonra") and saat < 12:
+        saat += 12
+    if dilim == "gece" and 6 <= saat < 12:
+        saat += 12
+    if dilim == "öğlen" and saat < 6:
+        saat += 12
+    z = datetime(gun.year, gun.month, gun.day, saat, dakika or 0)
+    if z <= simdi and not gun_ifade:
+        if dilim is None and saat < 12 and z + timedelta(hours=12) > simdi:      # «7'de» denince sabah 7 geçtiyse akşam 7
+            z = z + timedelta(hours=12)
+        else:
+            z = z + timedelta(days=1)
+    return z, kalan
+
+
+# ------------------------------------------------------------------ niyet (kural; yapay zekâ yok)
+_HATIRLAT = re.compile(r"(hatırlat|hatırla|alarm|beni uyandır|haber ver)")
+_NOT = re.compile(r"^(?:lütfen\s+)?(?:bunu\s+)?(not al|not et|nota ekle|notlarıma ekle|notuma ekle|not düş|kaydet|yaz)\b[:,]?\s*(.*)$", re.S)
+_NOT2 = re.compile(r"^(.*?)\s*(?:diye\s+)?(not al|not et|notlarıma ekle|notuma ekle|nota ekle|kaydet)\.?$", re.S)
+_UYANDIR = re.compile(r"(bilgisayar\w*|pc\w*|asıl bilgisayar\w*)\s+(uyandır|aç)\b|^(uyandır|aç)\s+(bilgisayar\w*|pc\w*)")
+_UYUT = re.compile(r"(bilgisayar\w*|pc\w*|asıl bilgisayar\w*)\s+(uyut|kapat|uykuya al)\b")
+_HSIL = re.compile(r"(son\s+)?hatırlatma\w*\s+(sil|iptal|kaldır)")
+_NSIL = re.compile(r"(son\s+)?(eklediğin|yazdığın|aldığın)?\s*not\w*\s+(sil|kaldır|geri al)")
+_IS = re.compile(r"^(?:asıl\s+)?bilgisayar(?:a|ım)?\s+(?:iş ver|şunu yapsın|yapsın)[:,]?\s*(.+)$|^(?:iş ver|görev ver)[:,]?\s*(.+)$", re.S)
+
+
+def _temiz_metin(t):
+    t = re.sub(r"\b(bana|beni|lütfen|için|diye|bir|kur|kurar mısın|hatırlat\w*|alarm\w*|haber ver\w*|saat)\b", " ", t)
+    t = re.sub(r"[\s,.;:!?]+", " ", t).strip(" -'")
+    return t
+
+
+def niyet(metin, simdi=None):
+    """Döner: {"tur": hatirlat|not|uyandir|uyut|hatirlatma_sil|not_sil|is|soru, ..., "degistirir": bool}"""
+    ham = " ".join(str(metin or "").split())
+    t = kucuk(ham).strip(" .!?")
+    if not t:
+        return {"tur": "bos"}
+    if _HSIL.search(t):
+        return {"tur": "hatirlatma_sil", "degistirir": True}
+    if _NSIL.search(t) and not _HATIRLAT.search(t):
+        return {"tur": "not_sil", "degistirir": True}
+    if _UYUT.search(t):
+        return {"tur": "uyut", "degistirir": True}
+    if _UYANDIR.search(t):
+        return {"tur": "uyandir", "degistirir": False}
+    m = _IS.search(t)
+    if m:
+        is_metin = ham[-len(m.group(1) or m.group(2)):].strip()
+        return {"tur": "is", "metin": is_metin, "degistirir": True}
+    if _HATIRLAT.search(t):
+        z, kalan = zaman_coz(t, simdi)
+        icerik = _temiz_metin(kalan)
+        if not icerik or icerik in ("uyandır", "uyan"):
+            icerik = "Uyanma vakti" if re.search(r"uyandır", t) else "Hatırlatma"
+        icerik = {"i": "İ", "ı": "I"}.get(icerik[:1], icerik[:1].upper()) + icerik[1:]
+        return {"tur": "hatirlat", "zaman": z.strftime("%Y-%m-%d %H:%M") if z else None, "metin": icerik, "degistirir": False}
+    m = _NOT.search(t)
+    if m and m.group(2).strip():
+        bas = len(ham) - len(m.group(2))
+        return {"tur": "not", "metin": ham[bas:].strip(" :,"), "degistirir": False}
+    m = _NOT2.search(t)
+    if m and m.group(1).strip() and len(m.group(1)) > 2:
+        return {"tur": "not", "metin": ham[:len(m.group(1))].strip(" :,"), "degistirir": False}
+    return {"tur": "soru", "metin": ham, "degistirir": False}
+
+
+# ------------------------------------------------------------------ bulut ayarı (Sunucu'daki FreeLLMAPI; anahtar yalnız dosyada, ekranda gösterilmez)
+def _bulut_yol():
+    return ayar.yol(ayar.KLASOR_SISTEM, "jarvis-bulut.json")
+
+
+def bulut_ayar():
+    v = {"etkin": True, "adres": "http://127.0.0.1:3001/v1", "model": "auto", "anahtar": ""}
+    try:
+        with open(_bulut_yol(), encoding="utf-8") as f:
+            v.update(json.load(f))
+    except (OSError, ValueError):
+        pass
+    return v
+
+
+def bulut_ayar_yaz(etkin=None, adres=None, model=None, anahtar=None):
+    v = bulut_ayar()
+    if etkin is not None:
+        v["etkin"] = bool(etkin)
+    if adres:
+        a = str(adres).strip().rstrip("/")
+        if not re.match(r"^https?://[\w.\-:\[\]]+(/[\w.\-/]*)?$", a):
+            raise Hata("Adres geçersiz (örnek: http://127.0.0.1:3001/v1).")
+        v["adres"] = a
+    if model:
+        v["model"] = str(model).strip()[:100]
+    if anahtar is not None and str(anahtar).strip():
+        v["anahtar"] = str(anahtar).strip()[:400]
+    p = _bulut_yol()
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    gec = p + ".yeni"
+    with open(gec, "w", encoding="utf-8") as f:
+        json.dump(v, f, ensure_ascii=False)
+    os.replace(gec, p)
+    return bulut_gorunur()
+
+
+def bulut_gorunur():
+    v = bulut_ayar()
+    return {"etkin": v["etkin"], "adres": v["adres"], "model": v["model"], "anahtar_var": bool(v.get("anahtar"))}
+
+
+_BULUT_DURUM = {"zaman": 0.0, "acik": False, "hata": ""}
+
+
+def bulut_acik_mi(tazele=False):
+    v = bulut_ayar()
+    if not v["etkin"]:
+        return False
+    if not tazele and time.time() - _BULUT_DURUM["zaman"] < 60:
+        return _BULUT_DURUM["acik"]
+    try:
+        r = urllib.request.Request(v["adres"].rstrip("/") + "/models", headers=_bas(v))
+        with urllib.request.urlopen(r, timeout=3) as c:
+            c.read(200)
+        _BULUT_DURUM.update(zaman=time.time(), acik=True, hata="")
+    except Exception as h:      # noqa: BLE001
+        _BULUT_DURUM.update(zaman=time.time(), acik=False, hata=str(h)[:200])
+    return _BULUT_DURUM["acik"]
+
+
+def _bas(v):
+    b = {"Content-Type": "application/json"}
+    if v.get("anahtar"):
+        b["Authorization"] = "Bearer " + v["anahtar"]
+    return b
+
+
+SISTEM = ("Sen Egemen'sin: Furkan Bilgin'in kişisel asistanı. Her zaman Türkçe, kısa ve net cevap ver (en çok 5–6 cümle; cevap sesli de okunuyor). "
+          "Bilmediğin şeyi uydurma; emin değilsen «emin değilim» de. Liste gerekiyorsa en çok 5 madde. Hitapta «abi» kullanma. "
+          "Bugünün tarihi: %s.")
+
+
+def bulut_sor(gecmis, en_cok=700, sure=40):
+    v = bulut_ayar()
+    m = [{"role": "system", "content": SISTEM % time.strftime("%d.%m.%Y")}] + gecmis
+    govde = json.dumps({"model": v["model"], "messages": m, "max_tokens": en_cok, "temperature": 0.4}).encode("utf-8")
+    r = urllib.request.Request(v["adres"].rstrip("/") + "/chat/completions", data=govde, headers=_bas(v))
+    with urllib.request.urlopen(r, timeout=sure) as c:
+        j = json.loads(c.read().decode("utf-8"))
+    icerik = ((j.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    icerik = re.sub(r"<think>.*?</think>", "", icerik, flags=re.S).strip()
+    if not icerik:
+        raise Hata("Bulut boş cevap verdi.")
+    return icerik, str(j.get("model") or v["model"])
+
+
+# ------------------------------------------------------------------ sohbet kayıtları
+@_ana
+def mesaj_yaz(oturum, rol, metin, beyin=None, is_id=None, sesli=False):
+    with vt.Islem() as c:
+        c.execute("INSERT INTO jarvis_mesaj (oturum, zaman, rol, metin, beyin, is_id, sesli) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                  (oturum, vt.simdi(), rol, str(metin)[:20000], beyin, is_id, 1 if sesli else 0))
+        return c.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+
+@_ana
+def mesaj_guncelle(mid, metin, beyin):
+    with vt.Islem() as c:
+        c.execute("UPDATE jarvis_mesaj SET metin = ?, beyin = ? WHERE id = ?", (str(metin)[:20000], beyin, int(mid)))
+
+
+@_ana
+def mesajlar(oturum, sinir=60):
+    l = vt.oku("SELECT id, zaman, rol, metin, beyin, is_id FROM jarvis_mesaj WHERE oturum = ? ORDER BY id DESC LIMIT ?", oturum, int(sinir))
+    return list(reversed(l))
+
+
+@_ana
+def gecmis_mesajlar(oturum, sinir=8):
+    l = vt.oku("SELECT rol, metin FROM jarvis_mesaj WHERE oturum = ? AND rol IN ('kullanici', 'jarvis') AND COALESCE(beyin, '') NOT IN ('bekliyor', 'onay', 'yok') "
+               "ORDER BY id DESC LIMIT ?", oturum, int(sinir))
+    return [{"role": "user" if x["rol"] == "kullanici" else "assistant", "content": x["metin"]} for x in reversed(l)]
+
+
+@_ana
+def bekleyen_cevap(oturum):
+    """Asıl bilgisayara gönderilip cevabı henüz yazılmamış mesajlar."""
+    return vt.oku("SELECT id, is_id FROM jarvis_mesaj WHERE oturum = ? AND rol = 'jarvis' AND beyin = 'bekliyor' AND is_id IS NOT NULL", oturum)
+
+
+# ------------------------------------------------------------------ onay (silen / değiştiren sesli komutlar)
+@_ana
+def onay_olustur(n, oturum):
+    b = secrets.token_hex(8)
+    with vt.Islem() as c:
+        c.execute("DELETE FROM jarvis_onay WHERE olusturma < ?", (time.time() - 3600,))
+        c.execute("INSERT INTO jarvis_onay (belirtec, olusturma, niyet, oturum) VALUES (?, ?, ?, ?)",
+                  (b, time.time(), json.dumps(n, ensure_ascii=False), oturum))
+        oid = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+    return oid, b
+
+
+@_ana
+def onay_al(oid, belirtec):
+    o = vt.tek("SELECT * FROM jarvis_onay WHERE id = ?", int(oid))
+    if not o or not secrets.compare_digest(o["belirtec"], str(belirtec or "")):
+        raise Hata("Onay bulunamadı.")
+    if o["durum"] != "bekliyor":
+        raise Hata("Bu onay zaten kullanıldı.")
+    if time.time() - o["olusturma"] > ONAY_SURE:
+        raise Hata("Onayın süresi doldu (2 dakika). Komutu yeniden söyleyin.")
+    with vt.Islem() as c:
+        n = c.execute("UPDATE jarvis_onay SET durum = 'kullanildi' WHERE id = ? AND durum = 'bekliyor'", (int(oid),)).rowcount
+    if not n:
+        raise Hata("Bu onay zaten kullanıldı.")
+    return json.loads(o["niyet"]), o["oturum"]
+
+
+def onay_sorusu(n):
+    return {"hatirlatma_sil": "Son kurulan hatırlatma silinsin mi?",
+            "not_sil": "«%s» notuna son eklenen satır silinsin mi?" % NOT_BASLIGI,
+            "uyut": "Asıl bilgisayar uyku moduna alınsın mı?",
+            "is": "Asıl bilgisayara şu iş verilsin mi: «%s»" % (n.get("metin") or "")[:200]}.get(n["tur"], "Onaylıyor musunuz?")
+
+
+# ------------------------------------------------------------------ işleyiş (web.py çağırır)
+def _cevap(oturum, metin, beyin, sesli=False, **ek):
+    mid = mesaj_yaz(oturum, "jarvis", metin, beyin, sesli=sesli)
+    d = {"cevap": metin, "beyin": beyin, "mesaj_id": mid}
+    d.update(ek)
+    return d
+
+
+def _not_bul_ya_da_ac(kim):
+    from . import notlar as N
+    n = vt.tek("SELECT id FROM not_ WHERE baslik = ? AND silindi IS NULL ORDER BY id LIMIT 1", NOT_BASLIGI)
+    return n["id"] if n else N.not_olustur(NOT_BASLIGI, kim)
+
+
+def _pc_durum():
+    from . import ekip as EP
+    try:
+        d = EP.durum()
+    except Exception:      # noqa: BLE001
+        return {"var": False, "cevrimici": False}
+    l = d.get("isciler") or []
+    if not l:
+        return {"var": False, "cevrimici": False}
+    i = l[0]
+    b = i.get("bilgi") or {}
+    return {"var": True, "cevrimici": bool(i.get("cevrimici")), "ad": i.get("ad"), "model": b.get("model_durum"),
+            "mesgul": bool(b.get("calisan_is"))}
+
+
+def durum():
+    return {"pc": _pc_durum(), "bulut": dict(bulut_gorunur(), acik=bulut_acik_mi()), "onay_sure": ONAY_SURE}
+
+
+def yap(n, oturum, kim, sesli=False):
+    """Onaylanmış ya da onay gerektirmeyen bir komutu yapar."""
+    from . import bildirim as BL
+    from . import ekip as EP
+    from . import notlar as N
+    t = n["tur"]
+    if t == "hatirlat":
+        if not n.get("zaman"):
+            return _cevap(oturum, "Ne zaman hatırlatayım? Örnek: «yarın 7'de su faturasını hatırlat» ya da «20 dakika sonra hatırlat».", "komut", sesli)
+        hid = BL.kur(n["metin"], n["zaman"], kim)
+        with vt.Islem() as c:
+            vt.ayar_yaz(c, "jarvis_son_hatirlatma", hid)
+        z = datetime.strptime(n["zaman"], "%Y-%m-%d %H:%M")
+        gun = "bugün" if z.date() == datetime.now().date() else "yarın" if z.date() == datetime.now().date() + timedelta(days=1) else z.strftime("%d.%m.%Y")
+        return _cevap(oturum, "Tamam. %s saat %s'de hatırlatacağım: «%s»." % (gun.capitalize(), z.strftime("%H:%M"), n["metin"]), "komut", sesli,
+                      yapilan={"tur": "hatirlatma", "id": hid})
+    if t == "not":
+        nid = _not_bul_ya_da_ac(kim)
+        sid = N.satir_ekle(nid, kim, "yazi", n["metin"])
+        with vt.Islem() as c:
+            vt.ayar_yaz(c, "jarvis_son_satir", sid)
+        return _cevap(oturum, "Not aldım: «%s» (%s)." % (n["metin"][:200], NOT_BASLIGI), "komut", sesli, yapilan={"tur": "not", "not_id": nid, "satir_id": sid})
+    if t == "uyandir":
+        try:
+            u = EP.uyandir()
+            return _cevap(oturum, "Uyandırma sinyali gönderildi: %s. Açılması bir iki dakika sürebilir." % u["ad"], "komut", sesli)
+        except EP.Hata as h:
+            return _cevap(oturum, str(h), "komut", sesli)
+    if t == "uyut":
+        p = _pc_durum()
+        if not p["cevrimici"]:
+            return _cevap(oturum, "Asıl bilgisayar zaten kapalı ya da uykuda.", "komut", sesli)
+        i = (EP.durum().get("isciler") or [{}])[0]
+        EP.komut_ver(i["id"], "uyu", kim)
+        return _cevap(oturum, "Asıl bilgisayar uyku moduna alınıyor (çalışan bir iş varsa bitince).", "komut", sesli)
+    if t == "hatirlatma_sil":
+        hid = vt.ayar_oku("jarvis_son_hatirlatma")
+        if not hid:
+            return _cevap(oturum, "Benim kurduğum bir hatırlatma yok.", "komut", sesli)
+        BL.durum_yaz(int(hid), "iptal", kim)
+        with vt.Islem() as c:
+            vt.ayar_yaz(c, "jarvis_son_hatirlatma", None)
+        return _cevap(oturum, "Son hatırlatma silindi.", "komut", sesli)
+    if t == "not_sil":
+        sid = vt.ayar_oku("jarvis_son_satir")
+        if not sid:
+            return _cevap(oturum, "Benim eklediğim bir not satırı yok.", "komut", sesli)
+        N.satir_sil(int(sid), kim)
+        with vt.Islem() as c:
+            vt.ayar_yaz(c, "jarvis_son_satir", None)
+        return _cevap(oturum, "Son eklenen not satırı çöp kutusuna taşındı (30 gün içinde geri alınabilir).", "komut", sesli)
+    if t == "is":
+        iid = EP.is_ekle(n["metin"], "otomatik", "Egemen · " + kim)
+        p = _pc_durum()
+        ek = "" if p["cevrimici"] else " Asıl bilgisayar kapalı; açılınca başlayacak. «Bilgisayarı uyandır» diyebilirsiniz."
+        return _cevap(oturum, "İş Asıl bilgisayara verildi (iş %d).%s Sonucu Asistan sayfasında görürsünüz." % (iid, ek), "komut", sesli, is_id=iid)
+    raise Hata("Bilinmeyen komut.")
+
+
+def isle(metin, oturum, kim, sesli=False, beyin_iste=None):
+    """Kullanıcının cümlesi → cevap (komut, onay kartı ya da soru cevabı)."""
+    t0 = time.time()
+    metin = " ".join(str(metin or "").split())[:4000]
+    oturum = re.sub(r"[^\w-]", "", str(oturum or "varsayilan"))[:40] or "varsayilan"
+    if not metin:
+        raise Hata("Bir şey söyleyin ya da yazın.")
+    mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
+    n = niyet(metin)
+    sonuc = None
+    hata = None
+    try:
+        if n["tur"] != "soru":
+            if n.get("degistirir"):
+                oid, b = onay_olustur(n, oturum)
+                soru = onay_sorusu(n)
+                mid = mesaj_yaz(oturum, "jarvis", soru, "onay")
+                sonuc = {"onay": {"id": oid, "belirtec": b, "soru": soru, "sure": ONAY_SURE}, "beyin": "onay", "mesaj_id": mid, "cevap": soru}
+            else:
+                sonuc = yap(n, oturum, kim, sesli)
+        else:
+            sonuc = soru_sor(metin, oturum, kim, sesli, beyin_iste)
+        return sonuc
+    except Exception as h:      # noqa: BLE001
+        hata = "%s: %s" % (type(h).__name__, h)
+        raise
+    finally:
+        defter("jarvis", "sesli" if sesli else "yazili", metin[:300],
+               {"niyet": n, "beyin": (sonuc or {}).get("beyin"), "oturum": oturum}, int((time.time() - t0) * 1000), hata)
+
+
+def soru_sor(metin, oturum, kim, sesli=False, beyin_iste=None):
+    neden = kisisel_mi(metin)
+    pc = _pc_durum()
+    bulut_olur = not neden and beyin_iste != "pc" and bulut_acik_mi()
+    if bulut_olur:
+        try:
+            c, model = bulut_sor(gecmis_mesajlar(oturum))
+            return _cevap(oturum, c, "bulut", sesli, model=model)
+        except Exception as h:      # noqa: BLE001  kota / ağ hatası: Asıl bilgisayara geç
+            defter("jarvis", "bulut_hata", str(h)[:300])
+            _BULUT_DURUM.update(zaman=time.time(), acik=False, hata=str(h)[:200])
+    return _pc_ye_gonder(metin, oturum, kim, sesli, neden, pc)
+
+
+def _pc_ye_gonder(metin, oturum, kim, sesli, neden, pc):
+    from . import ekip as EP
+    if not pc["var"]:
+        return _cevap(oturum, "Şu an cevap verecek beyin yok: ücretsiz bulut kurulu değil ve Asıl bilgisayar bağlı değil. "
+                      "Ayarlar → Egemen bölümünden bulutu ayarlayabilirsiniz.", "yok", sesli)
+    if neden == "notlarınız / dosyalarınız":      # notlara / dosyalara bakmak araç ister: tam ekip işi (not uzmanı)
+        iid = EP.is_ekle(metin, "not", "Egemen · " + kim)
+    else:
+        yuk = json.dumps({"soru": metin, "gecmis": gecmis_mesajlar(oturum)[-8:], "sistem": SISTEM % time.strftime("%d.%m.%Y")}, ensure_ascii=False)
+        iid = EP.is_ekle(yuk, "sohbet", "Egemen · " + kim)
+    if pc["cevrimici"]:
+        bekle = "Asıl bilgisayar düşünüyor…" + (" (Kişisel bilgi içerdiği için yalnız Asıl bilgisayarda işleniyor.)" if neden else "")
+    else:
+        bekle = "Asıl bilgisayar kapalı; soru sırada bekliyor. «Bilgisayarı uyandır» diyebilirsiniz." + \
+                (" (Kişisel bilgi içerdiği için buluta gönderilmedi.)" if neden else "")
+    mid = mesaj_yaz(oturum, "jarvis", bekle, "bekliyor", is_id=iid, sesli=sesli)
+    return {"cevap": bekle, "beyin": "bekliyor", "mesaj_id": mid, "is_id": iid, "pc_cevrimici": pc["cevrimici"]}
+
+
+def cevaplari_topla(oturum):
+    """Asıl bilgisayardan gelen cevapları sohbet kaydına işler. Döner: güncellenen mesajlar."""
+    from . import ekip as EP
+    l = []
+    for m in bekleyen_cevap(oturum):
+        try:
+            x = EP.is_al(m["is_id"])
+        except EP.Hata:
+            continue
+        if x["durum"] in EP.BITMIS:
+            c = (x.get("sonuc") or "").strip() or "Asıl bilgisayar cevap üretemedi."
+            if x["durum"] in ("basarisiz", "iptal"):
+                c = "Asıl bilgisayar bu soruyu cevaplayamadı: " + c[:500]
+            mesaj_guncelle(m["id"], c, "pc")
+            l.append({"mesaj_id": m["id"], "cevap": c, "beyin": "pc"})
+            defter("jarvis", "pc_cevap", c[:200], {"is_id": m["is_id"], "durum": x["durum"]})
+    return l
+
+
+# ------------------------------------------------------------------ 2.0 telefon uygulaması (Egemen APK) için OpenAI uyumlu kapı: /v1
+# Telefon Depo'ya çerezle değil «cihaz anahtarı»yla girer (Ayarlar → Egemen → Telefon bağla; QR). Anahtar yalnız bir kez gösterilir,
+# Depo'da yalnız özeti (SHA-256) saklanır; kaybolan telefonun anahtarı tek dokunuşla kaldırılır.
+CIHAZ_SEMA = """
+CREATE TABLE IF NOT EXISTS egemen_cihaz (id INTEGER PRIMARY KEY, ad TEXT NOT NULL, ozet TEXT NOT NULL UNIQUE, olusturma TEXT NOT NULL,
+  son TEXT, iptal INTEGER NOT NULL DEFAULT 0);
+"""
+_CIHAZ_TABLO = set()
+EVET_RX = re.compile(r"^\s*(evet|onaylıyorum|onayla|tamam|yap|olur|evet yap|kabul)\b", re.I)
+HAYIR_RX = re.compile(r"^\s*(hayır|vazgeç|iptal|yapma|istemiyorum)\b", re.I)
+
+
+def _cihaz_tablo():
+    with vt.ana():
+        p = vt.dosya()
+        if p not in _CIHAZ_TABLO:
+            vt.ac_kilitsiz().executescript(CIHAZ_SEMA)
+            _CIHAZ_TABLO.add(p)
+
+
+def _ozet(a):
+    import hashlib
+    return hashlib.sha256(str(a).encode("utf-8")).hexdigest()
+
+
+def cihaz_ekle(ad):
+    _cihaz_tablo()
+    ad = " ".join(str(ad or "").split())[:60] or "Telefon"
+    anahtar = "egm_" + secrets.token_urlsafe(32).replace("-", "A").replace("_", "B")
+    with vt.ana(), vt.Islem() as c:
+        c.execute("INSERT INTO egemen_cihaz (ad, ozet, olusturma) VALUES (?, ?, ?)", (ad, _ozet(anahtar), vt.simdi()))
+        cid = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+        vt.gecmis_yaz(c, "egemen", "cihaz_ekle", "egemen_cihaz:%d" % cid, ayrinti={"ad": ad})
+    return cid, anahtar
+
+
+def cihazlar():
+    _cihaz_tablo()
+    with vt.ana():
+        return vt.oku("SELECT id, ad, olusturma, son FROM egemen_cihaz WHERE iptal = 0 ORDER BY id")
+
+
+def cihaz_kaldir(cid, kim):
+    _cihaz_tablo()
+    with vt.ana(), vt.Islem() as c:
+        n = c.execute("UPDATE egemen_cihaz SET iptal = 1 WHERE id = ? AND iptal = 0", (int(cid),)).rowcount
+        if not n:
+            raise Hata("Cihaz bulunamadı.")
+        vt.gecmis_yaz(c, kim, "cihaz_kaldir", "egemen_cihaz:%d" % int(cid))
+
+
+def cihaz_bul(baslik):
+    """«Authorization: Bearer egm_…» → cihaz kaydı ya da None."""
+    m = re.match(r"(?i)^bearer\s+(egm_[A-Za-z0-9]{20,80})$", str(baslik or "").strip())
+    if not m:
+        return None
+    _cihaz_tablo()
+    with vt.ana():
+        d = vt.tek("SELECT id, ad, son FROM egemen_cihaz WHERE ozet = ? AND iptal = 0", _ozet(m.group(1)))
+        if d and (not d["son"] or d["son"][:15] != vt.simdi()[:15]):      # son kullanım (10 dakikada bir yazılır)
+            with vt.Islem() as c:
+                c.execute("UPDATE egemen_cihaz SET son = ? WHERE id = ?", (vt.simdi(), d["id"]))
+    return d
+
+
+def _metin_al(icerik):
+    if isinstance(icerik, str):
+        return icerik
+    if isinstance(icerik, list):      # [{"type":"text","text":...}, {"type":"image_url",...}]
+        return " ".join(str(p.get("text") or "") for p in icerik if isinstance(p, dict) and p.get("type") == "text")
+    return ""
+
+
+@_ana
+def _son_onay(oturum):
+    o = vt.tek("SELECT * FROM jarvis_onay WHERE oturum = ? AND durum = 'bekliyor' ORDER BY id DESC LIMIT 1", oturum)
+    if o and time.time() - o["olusturma"] <= ONAY_SURE:
+        return o
+    return None
+
+
+@_ana
+def _onay_kapat(oid, durum):
+    with vt.Islem() as c:
+        c.execute("UPDATE jarvis_onay SET durum = ? WHERE id = ?", (durum, int(oid)))
+
+
+def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
+    """Telefondan gelen sohbet → (cevap metni, beyin). Uzun sürerse (Asıl bilgisayar) bekler; durdur() True olursa vazgeçer."""
+    t0 = time.time()
+    oturum = "cihaz-%d" % cihaz["id"]
+    kim = "Egemen telefon (%s)" % cihaz["ad"]
+    gecmis = [{"role": m.get("role"), "content": _metin_al(m.get("content"))} for m in (mesajlar or [])
+              if m.get("role") in ("user", "assistant")]
+    gecmis = [m for m in gecmis if m["content"].strip()][-10:]
+    if not gecmis or gecmis[-1]["role"] != "user":
+        raise Hata("Soru boş.")
+    metin = " ".join(gecmis[-1]["content"].split())[:4000]
+    n = {"tur": "?"}
+    beyin = None
+    hata = None
+    try:
+        o = _son_onay(oturum)
+        if o and EVET_RX.search(metin):
+            _onay_kapat(o["id"], "kullanildi")
+            d = yap(json.loads(o["niyet"]), oturum, kim, True)
+            beyin = "komut"
+            return d["cevap"], beyin
+        if o and HAYIR_RX.search(metin):
+            _onay_kapat(o["id"], "vazgecildi")
+            beyin = "komut"
+            return "Vazgeçildi; hiçbir şey yapılmadı.", beyin
+        n = niyet(metin)
+        if n["tur"] not in ("soru", "bos"):
+            if n.get("degistirir"):
+                onay_olustur(n, oturum)
+                beyin = "onay"
+                return onay_sorusu(n) + " Onaylıyorsanız «evet», vazgeçmek için «hayır» deyin (2 dakika içinde).", beyin
+            d = yap(n, oturum, kim, True)
+            beyin = "komut"
+            return d["cevap"], beyin
+        neden = kisisel_mi(metin)
+        if not neden and bulut_acik_mi():
+            try:
+                c, model = bulut_sor(gecmis)
+                beyin = "bulut"
+                return c, beyin
+            except Exception as h:      # noqa: BLE001
+                defter("telefon", "bulut_hata", str(h)[:300])
+                _BULUT_DURUM.update(zaman=time.time(), acik=False, hata=str(h)[:200])
+        from . import ekip as EP
+        pc = _pc_durum()
+        if not pc["var"]:
+            beyin = "yok"
+            return "İnternetteki beyin şu an kullanılamıyor (bulut kapalı, Asıl bilgisayar bağlı değil). Telefondaki modeli seçerek devam edebilirsiniz.", beyin
+        if not pc["cevrimici"]:
+            beyin = "yok"
+            return ("Asıl bilgisayar kapalı" + (" ve soru kişisel bilgi içerdiği için buluta gönderilmedi" if neden else "") +
+                    ". «Bilgisayarı uyandır» diyebilir ya da telefondaki modelle devam edebilirsiniz."), beyin
+        if neden == "notlarınız / dosyalarınız":
+            iid = EP.is_ekle(metin, "not", kim)
+        else:
+            yuk = json.dumps({"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM % time.strftime("%d.%m.%Y")}, ensure_ascii=False)
+            iid = EP.is_ekle(yuk, "sohbet", kim)
+        while time.time() - t0 < bekle_sn:
+            if durdur and durdur():
+                EP.iptal(iid, kim)
+                beyin = "iptal"
+                return "", beyin
+            x = EP.is_al(iid)
+            if x["durum"] in EP.BITMIS:
+                beyin = "pc"
+                c = (x.get("sonuc") or "").strip() or "Asıl bilgisayar cevap üretemedi."
+                return (c if x["durum"] not in ("basarisiz", "iptal") else "Asıl bilgisayar bu soruyu cevaplayamadı: " + c[:400]), beyin
+            time.sleep(1.0)
+        beyin = "pc-gec"
+        return "Asıl bilgisayar hâlâ çalışıyor (iş %d). Cevap gelince Depo'daki Asistan sayfasında görünecek." % iid, beyin
+    except Exception as h:      # noqa: BLE001
+        hata = "%s: %s" % (type(h).__name__, h)
+        raise
+    finally:
+        defter("telefon", "sohbet", metin[:300], {"niyet": n, "beyin": beyin, "cihaz": cihaz["id"]}, int((time.time() - t0) * 1000), hata)

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1320">
+<title>Giriş · Bilgin Depo</title>
+<link rel="manifest" href="/statik/manifest.webmanifest">
+<link rel="icon" href="/statik/ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/statik/uygulama.css?v=1">
+<script>try { var t = localStorage.getItem('depo_tema'); if (t) document.documentElement.dataset.tema = t; } catch (e) {}</script>
+</head>
+<body class="tek">
+<form class="kart orta" id="f" autocomplete="on">
+  <div class="marka" style="padding:0 0 18px"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1f5eff"/><path d="M9 9h8.5a4.5 4.5 0 0 1 0 9H9zM9 18h9.5a4.5 4.5 0 0 1 0 9H9z" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg><span>Bilgin Depo<small>kişisel depo · giriş</small></span></div>
+  <div class="alan"><label for="ad">Kullanıcı adı</label><input class="girdi" id="ad" name="username" autocomplete="username" autocapitalize="none" required></div>
+  <div class="alan"><label for="parola">Parola</label><input class="girdi" id="parola" name="password" type="password" autocomplete="current-password" required></div>
+  <p class="soluk kucuk" style="margin:-4px 0 14px">Bu cihaz hatırlanır; bir daha parola sorulmaz.</p>
+  <div id="hata" class="rozet kirmizi" hidden style="margin-bottom:12px;white-space:normal"></div>
+  <button class="dugme ana-d" style="width:100%" id="gir">Giriş yap</button>
+  <p class="soluk kucuk" style="margin:16px 0 0;text-align:center"><a href="/">Blog</a></p>
+</form>
+<script>
+document.getElementById('f').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var b = document.getElementById('gir'), hata = document.getElementById('hata');
+  b.disabled = true; hata.hidden = true;
+  fetch('/api/giris', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ad: document.getElementById('ad').value, parola: document.getElementById('parola').value }) })
+    .then(function (r) { return r.json(); }).then(function (j) {
+      if (j.ok) { var sn = new URLSearchParams(location.search).get('sonra'); location.href = (sn && /^\/[a-z0-9-]+$/.test(sn)) ? sn : '/'; } else { hata.textContent = j.hata || 'Giriş yapılamadı.'; hata.hidden = false; b.disabled = false; }
+    }).catch(function () { hata.textContent = 'Bağlantı yok. Biraz sonra yeniden deneyin.'; hata.hidden = false; b.disabled = false; });
+});
+</script>
+</body>
+</html>

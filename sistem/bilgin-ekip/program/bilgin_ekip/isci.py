@@ -1,0 +1,354 @@
+"""İşçi döngüsü: Depo'ya «buradayım» der (nabız), iş varsa alır, ekibe yaptırır, sonucu kanıtıyla geri yazar.
+
+* Bilgisayar açılınca (kimse oturum açmadan) zamanlanmış görevle başlar; model hemen yüklenir (iş gelince bekletmez).
+* İş sürerken bilgisayar uykuya geçmez; iş bitince Windows'un kendi uyku ayarı geçerlidir.
+* Depo'dan komut gelebilir: uyu, model_bosalt (ekran kartını oyun için boşalt), model_yukle.
+* Sonuç gönderilemezse (internet kesik) diske yazılır ve bağlantı gelince gönderilir; iş kaybolmaz."""
+import json
+import logging
+import logging.handlers
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+import uuid
+
+from . import SURUM, ayar, model as M
+from .ajan import Ekip
+from .araclar import Baglam
+from .danisman import Danisman
+from .depo import Depo, DepoHata
+from .llm import Model
+
+log = logging.getLogger("ekip.isci")
+
+
+def gunluk_kur(konsol=True):
+    ayar.GUNLUK.mkdir(parents=True, exist_ok=True)
+    k = logging.getLogger()
+    if any(isinstance(h, logging.handlers.RotatingFileHandler) for h in k.handlers):
+        return
+    k.setLevel(logging.INFO)
+    f = logging.handlers.RotatingFileHandler(ayar.GUNLUK / "isci.log", maxBytes=5_000_000, backupCount=5, encoding="utf-8")
+    f.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    k.addHandler(f)
+    if konsol:
+        s = logging.StreamHandler(sys.stdout)
+        s.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%H:%M:%S"))
+        k.addHandler(s)
+
+
+_OZ = {"t": 0.0, "v": {}}
+
+
+def oturumda_mi():
+    """İşçi kullanıcının masaüstü oturumunda mı (ekranı görebilir mi)? Oturum 0 = arka plan hizmeti."""
+    if not ayar.WINDOWS:
+        return False
+    try:
+        import ctypes
+        s = ctypes.c_ulong()
+        ctypes.windll.kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(s))
+        return s.value != 0
+    except Exception:      # noqa: BLE001
+        return False
+
+
+def _hafiza_sayi():
+    try:
+        from . import hafiza
+        return hafiza.sayi()
+    except Exception:      # noqa: BLE001
+        return 0
+
+
+def ozellikler():
+    """Telefondaki «Özellikler / Tanıtım» ekranı için: hangi yetenek bu bilgisayarda hazır? (10 dk'da bir hesaplanır)"""
+    if time.time() - _OZ["t"] < 600 and _OZ["v"]:
+        return _OZ["v"]
+    import importlib.util as iu
+    from . import beceri, dis_akil, kodcu
+    a = ayar.oku()
+    v = {"goz": bool(a["model"].get("mmproj")), "ocr": bool(iu.find_spec("rapidocr")), "ses": bool(iu.find_spec("faster_whisper")),
+         "seslendirme": bool(iu.find_spec("piper")), "kod_ajani": bool(kodcu.yol()), "beceri": len(beceri.katalog()),
+         "claude": bool(dis_akil._yol("claude")), "gemini": bool(dis_akil._yol("gemini")),
+         "youtube": bool((a.get("gemini") or {}).get("etkin")),
+         "mcp": sorted(k for k, t in (a.get("mcp", {}).get("sunucular") or {}).items() if t.get("etkin")),
+         "oturumda": oturumda_mi(), "bulut": bool((a.get("bulut") or {}).get("etkin")),
+         "telegram": bool((a.get("telegram") or {}).get("etkin") and (a.get("telegram") or {}).get("izinli")),
+         "zamanli": [g.get("ad") for g in a.get("zamanli") or [] if isinstance(g, dict) and g.get("etkin")], "hafiza": _hafiza_sayi()}
+    _OZ.update(t=time.time(), v=v)
+    return v
+
+
+def ag_bilgisi():
+    ip, mac = None, None
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))      # paket gönderilmez; yalnız yerel adres öğrenilir
+        ip = s.getsockname()[0]
+        s.close()
+    except OSError:
+        pass
+    if ayar.WINDOWS:
+        try:
+            c = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                "$c = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null -and $_.NetAdapter.Status -eq 'Up' } | "
+                                "Select-Object -First 1; if ($c) { $c.NetAdapter.MacAddress }"], capture_output=True, text=True, timeout=30,
+                               creationflags=0x08000000)
+            mac = c.stdout.strip() or None
+        except Exception:      # noqa: BLE001
+            pass
+    if not mac:
+        n = uuid.getnode()
+        mac = ":".join("%02X" % ((n >> s) & 0xFF) for s in range(40, -1, -8))
+    return {"ip": ip, "mac": mac}
+
+
+def uyku_engelle(ac):
+    if ayar.WINDOWS:
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001 if ac else 0x80000000)
+
+
+def uyut():
+    log.info("Depo'dan «uyu» komutu geldi")
+    if ayar.WINDOWS:
+        subprocess.Popen(["powershell", "-NoProfile", "-Command",
+                          "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)"],
+                         creationflags=0x08000000)
+
+
+class Kilit:
+    """Aynı anda tek işçi (başlangıç görevi + elle başlatma çakışmasın)."""
+
+    def __init__(self):
+        self.f = None
+
+    def al(self):
+        ayar.KOK.mkdir(parents=True, exist_ok=True)
+        self.f = open(ayar.KOK / "isci.kilit", "a+b")
+        try:
+            if ayar.WINDOWS:
+                import msvcrt
+                self.f.seek(0)
+                msvcrt.locking(self.f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            return False
+
+
+class Isci:
+    def __init__(self, depo=None, sunucu=None, model_=None, model_yonet=True):
+        self.depo = depo or Depo()
+        self.sunucu = sunucu or M.Sunucu()
+        self.model = model_ or Model(kurtar=lambda: self.sunucu.baslat(self.sunucu.hangisi or "ana") if self.model_yonet else None)
+        self.model_yonet = model_yonet
+        self.ekip = Ekip(self.model, Danisman(self.model, self.sunucu))
+        self.ag = ag_bilgisi()
+        self.model_durum = "kapalı"
+        self.calisan = None
+        self._dur = threading.Event()
+
+    def bilgi(self):
+        g = M.nvidia() or {}
+        a = ayar.oku()["model"]
+        return dict(self.ag, model=a.get("ad"), model_durum=self.model_durum, ekran_karti=g.get("ad"), vram_bos_mb=g.get("bos_mb"),
+                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, ozellik=ozellikler())
+
+    def model_ac(self):
+        if not self.model_yonet:
+            self.model_durum = "hazır" if self.model.hazir_mi() else "kapalı"
+            return self.model_durum == "hazır"
+        self.model_durum = "yükleniyor"
+        ok = self.sunucu.hazirla("ana")
+        self.model_durum = "hazır" if ok else "hata: " + (self.sunucu.son_hata.strip().splitlines() or ["?"])[-1][:150]
+        return ok
+
+    def komut_isle(self, k):
+        if k == "uyu":
+            if not self.calisan:
+                uyut()
+        elif k == "model_bosalt":
+            self.sunucu.durdur()
+            self.model_durum = "boşaltıldı (ekran kartı serbest)"
+        elif k == "model_yukle":
+            threading.Thread(target=self.model_ac, daemon=True).start()
+
+    def nabiz(self):
+        try:
+            j = self.depo.nabiz(self.bilgi())
+            if j.get("komut"):
+                self.komut_isle(j["komut"])
+            return j
+        except DepoHata as h:
+            if h.durum == 401:
+                log.error("Depo bu işçiyi tanımıyor (anahtar kaldırılmış). Yeniden eşleştirin: BAGLA.cmd")
+            return None
+
+    def _nabiz_dongusu(self):
+        while not self._dur.is_set():
+            self.nabiz()
+            self.sunucu.bosta_denetle() if not self.calisan else None
+            self._dur.wait(20)
+
+    def bekleyen_sonuclari_gonder(self):
+        for p in sorted(ayar.ISLER.glob("*/bekleyen-sonuc.json")):
+            try:
+                s = json.loads(p.read_text(encoding="utf-8"))
+                self.depo.bitir(s["id"], s["durum"], s["sonuc"], s["dogrulama"], s["dogrulama_gecti"], s.get("danisma"))
+                p.unlink()
+                log.info("bekleyen sonuç gönderildi: iş %s", s["id"])
+            except DepoHata as h:
+                if not h.ag:
+                    log.error("bekleyen sonuç reddedildi (%s): %s", p, h)
+                    p.rename(p.with_suffix(".reddedildi.json"))
+            except (OSError, ValueError):
+                pass
+
+    def sohbet_yap(self, is_):
+        """2.0 — JARVIS sorusu: yönetici / uzman / denetçi zinciri YOK; tek model çağrısı (hızlı). Cevap «cevap» durumuyla döner."""
+        iid = is_["id"]
+        t0 = time.time()
+        try:
+            y = json.loads(is_["metin"])
+        except ValueError:
+            y = {"soru": is_["metin"], "gecmis": [{"role": "user", "content": is_["metin"]}]}
+        gecmis = [m for m in (y.get("gecmis") or []) if m.get("role") in ("user", "assistant") and m.get("content")][-8:]
+        if not gecmis or gecmis[-1]["role"] != "user":
+            gecmis.append({"role": "user", "content": y.get("soru") or ""})
+        sistem = y.get("sistem") or "Türkçe, kısa ve net cevap ver."
+        try:
+            from . import hafiza
+            h = hafiza.bul(y.get("soru") or "", n=3)
+            if h:
+                sistem += "\n\nGeçmiş işlerden notlar (yalnız bağlam):\n" + "\n".join("- [%s] %s" % (t, m.replace("\n", " | ")[:300]) for t, m in h)
+        except Exception:      # noqa: BLE001
+            pass
+        if not self.model_ac():
+            durum, cevap = "basarisiz", "Yerel model açılamadı: %s" % self.model_durum
+        else:
+            try:
+                c = self.model.sohbet([{"role": "system", "content": sistem}] + gecmis, dusunme="off", en_cok=1500, sure=300)
+                cevap = re.sub(r"<think>.*?</think>", "", c.icerik or "", flags=re.S).strip() or "Cevap üretilemedi."
+                durum = "cevap"
+            except Exception as h:      # noqa: BLE001
+                durum, cevap = "basarisiz", "Model hatası: %s" % str(h)[:300]
+        try:
+            self.depo.bitir(iid, durum, cevap, "Sohbet cevabı (%.1f sn, yerel model)" % (time.time() - t0), False, None)
+        except DepoHata as h:
+            log.error("sohbet cevabı gönderilemedi: %s", h)
+        log.info("sohbet %s: %s (%.1f sn)", iid, durum, time.time() - t0)
+
+    def is_yap(self, is_):
+        iid = is_["id"]
+        if is_.get("tur") == "sohbet":
+            self.calisan = iid
+            try:
+                return self.sohbet_yap(is_)
+            finally:
+                self.calisan = None
+        self.calisan = iid
+        uyku_engelle(True)
+        log.info("iş %s alındı: %s", iid, is_["metin"][:100])
+        try:
+            if not self.model_ac():
+                sonuc = {"durum": "basarisiz", "sonuc": "Yerel model başlatılamadı: %s\n\nAyrıntı: Asıl bilgisayarda BilginEkip\\gunluk\\model-sunucu.log"
+                         % self.model_durum, "dogrulama": "", "dogrulama_gecti": False, "danisma": None}
+            else:
+                b = Baglam(iid, ayar.ISLER / str(iid), olay=lambda m, t="adim": self.depo.olay(iid, m, t), depo=self.depo)
+                yollar = []
+                for e in is_.get("ekler") or []:      # kullanıcının telefondan eklediği dosyalar → işin «ekler» klasörü
+                    hedef = os.path.join(str(b.calisma), "ekler", e["ad"])
+                    try:
+                        if not (os.path.isfile(hedef) and os.path.getsize(hedef) == e.get("boyut")):
+                            self.depo.ek_indir(iid, e["ad"], hedef)
+                        yollar.append(hedef)
+                    except DepoHata as h:
+                        b.olay("⚠ %s" % h)
+                if yollar:
+                    b.olay("📎 %d ek bu bilgisayara alındı." % len(yollar))
+                is_ = dict(is_, ek_yollari=yollar)
+                sonuc = self.ekip.calistir(is_, b)
+            gonderilen = set()
+            for yol_ in reversed(sonuc.get("dosyalar") or []):      # aynı adlı iki dosyadan sonuncusu gider
+                ad = os.path.basename(yol_)
+                if ad in gonderilen:
+                    continue
+                try:
+                    self.depo.dosya_gonder(iid, yol_)
+                    gonderilen.add(ad)
+                except (DepoHata, OSError) as h:
+                    log.warning("dosya gönderilemedi (%s): %s", yol_, h)
+            try:
+                self.depo.bitir(iid, sonuc["durum"], sonuc["sonuc"], sonuc["dogrulama"], sonuc["dogrulama_gecti"], sonuc.get("danisma"))
+            except DepoHata as h:
+                log.error("sonuç gönderilemedi, diske yazıldı: %s", h)
+                p = ayar.ISLER / str(iid) / "bekleyen-sonuc.json"
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(json.dumps(dict(sonuc, id=iid), ensure_ascii=False), encoding="utf-8")
+            log.info("iş %s bitti: %s", iid, sonuc["durum"])
+            from . import telegram
+            telegram.is_bitti(iid, sonuc["durum"], sonuc["sonuc"], ayar.oku()["depo"].get("internet", ""))
+        finally:
+            self.calisan = None
+            uyku_engelle(False)
+
+    def calis(self):
+        ayar.klasorleri_hazirla()
+        k = Kilit()
+        if not k.al():
+            log.error("Başka bir Bilgin Ekip zaten çalışıyor; bu kopya kapanıyor.")
+            return 2
+        log.info("Bilgin Ekip %s başladı (%s). Kök: %s", SURUM, ayar.windows_surum(), ayar.KOK)
+        if not ayar.gizli_oku("isci.anahtar"):
+            log.error("Bu bilgisayar Depo'ya bağlı değil. BAGLA.cmd ile eşleştirin.")
+            return 3
+        threading.Thread(target=self.model_ac, daemon=True).start()
+        threading.Thread(target=self._nabiz_dongusu, daemon=True).start()
+        from . import telegram, zamanli
+        kanal = telegram.Kanal(self.depo, lambda: "Asıl bilgisayar çalışıyor. Model: %s. Çalışan iş: %s" % (self.model_durum, self.calisan or "yok"))
+        kanal_acik = False
+        son_zaman = 0.0
+        bekle = 3.0
+        while not self._dur.is_set():
+            try:
+                self.bekleyen_sonuclari_gonder()
+                if time.time() - son_zaman > 30:
+                    son_zaman = time.time()
+                    if not kanal_acik and kanal.baslat():      # TELEGRAM-AC sonradan yapılsa da yeniden başlatmak gerekmez
+                        kanal_acik = True
+                        log.info("Telegram kanalı açık")
+                    try:
+                        zamanli.denetle(self.depo)
+                    except Exception:      # noqa: BLE001
+                        log.warning("zamanlanmış görev denetimi", exc_info=True)
+                is_ = self.depo.al()
+                if is_:
+                    self.is_yap(is_)
+                    bekle = 1.0
+                    continue
+                bekle = min(3.0, bekle + 0.5)      # 2.0: JARVIS soruları en geç ~3 sn'de alınır
+            except DepoHata as h:
+                if h.durum == 401:
+                    log.error("Depo anahtarı geçersiz; 5 dk sonra yeniden denenecek. (BAGLA.cmd ile yeniden eşleştirin)")
+                    bekle = 300
+                else:
+                    log.warning("Depo: %s", h)
+                    bekle = min(60.0, bekle * 2)
+            except Exception:      # noqa: BLE001
+                log.exception("döngü hatası")
+                bekle = 15
+            self._dur.wait(bekle)
+        return 0
+
+    def dur(self):
+        self._dur.set()
+        if self.model_yonet:
+            self.sunucu.durdur()

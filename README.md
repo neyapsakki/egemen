@@ -15,3 +15,6 @@ Yeni sürümler eskisinin üzerine kurulur, verileriniz kalır.
 ## Temel ve lisans
 Egemen, **PocketPal AI** (Asghar Ghorbani ve katkıcılar, MIT lisansı, v1.25.1) üzerine kurulmuştur. Özgün lisans `LICENSE` dosyasındadır.
 Egemen'de değiştirilenler `EGEMEN.md` dosyasında listelenir.
+
+## Bütün sistem bu depoda
+Telefon uygulaması deponun kökünde. Sunucu (Bilgin Depo), Asıl bilgisayar (Bilgin Ekip), Firefox eklentisi, kurulum betikleri, testler ve mimari belgeler `sistem/` klasöründe. Genel harita için: **`sistem/SISTEM.md`**.

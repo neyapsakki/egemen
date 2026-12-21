@@ -1,0 +1,219 @@
+{
+ "ok": true,
+ "surum": 2,
+ "videolar": [
+  {
+   "ad": "1-genel",
+   "baslik": "Bilgin Asistan nedir?"
+  },
+  {
+   "ad": "2-goz-kulak",
+   "baslik": "Resim, video ve ses"
+  },
+  {
+   "ad": "3-belgeler",
+   "baslik": "Word, Excel, PowerPoint, PDF"
+  },
+  {
+   "ad": "4-claude-gemini",
+   "baslik": "Claude'a ve Gemini'ye sor"
+  },
+  {
+   "ad": "5-eli-kolu",
+   "baslik": "Ekranı görür, programları kullanır"
+  },
+  {
+   "ad": "6-kod",
+   "baslik": "Program yazar ve dener"
+  },
+  {
+   "ad": "7-telefon-otomatik",
+   "baslik": "Telegram, sabah bülteni, hafıza"
+  }
+ ],
+ "ozellikler": [
+  {
+   "id": "is",
+   "ikon": "🧭",
+   "baslik": "İş ver, bilgisayar yapsın",
+   "durum": "her_zaman",
+   "video": "1-genel",
+   "aciklama": "Yazın ya da mikrofonla söyleyin. Yönetici planlar, uzman yapar, denetçi kanıtla kontrol eder. Sonuç telefonunuza gelir.",
+   "ornek": "İndirilenler'deki PDF'leri aylara göre klasörle"
+  },
+  {
+   "id": "telegram",
+   "ikon": "✈",
+   "baslik": "Telegram'dan iş verme",
+   "durum": "telegram",
+   "video": "7-telefon-otomatik",
+   "aciklama": "Kendi Telegram botunuza yazdığınız mesaj iş olur, sonuç Telegram'a döner. Yalnız sizin bağladığınız hesap kabul edilir; bilgisayarda kapı açılmaz. Onaylar yine Depo'dan. Açmak: TELEGRAM-AC.cmd."
+  },
+  {
+   "id": "bulten",
+   "ikon": "☀",
+   "baslik": "Sabah bülteni",
+   "durum": "zamanli",
+   "video": "7-telefon-otomatik",
+   "aciklama": "Her sabah 07:45'te haber sitelerini okuyup en önemli 10 haberi ve fırını ilgilendirenleri (un, buğday, enerji, döviz) özetler; Depo'ya ve Telegram'a gelir. Saat ve kaynaklar ayardan değişir."
+  },
+  {
+   "id": "ek",
+   "ikon": "📎",
+   "baslik": "Dosya / fotoğraf ekle",
+   "durum": "her_zaman",
+   "video": "2-goz-kulak",
+   "aciklama": "İşe resim, video, ses, PDF, Word, Excel ekleyin (en çok 12 dosya). Ekip dosyayı kendi bilgisayarına alıp inceler."
+  },
+  {
+   "id": "goz",
+   "ikon": "👁",
+   "baslik": "Resmi görür",
+   "durum": "goz",
+   "video": "2-goz-kulak",
+   "aciklama": "Fotoğrafta ne olduğunu anlatır: kişi, nesne, tablo, ekran görüntüsü.",
+   "ornek": "Bu fotoğraftaki raf düzeninde eksik ne var?"
+  },
+  {
+   "id": "ocr",
+   "ikon": "🔤",
+   "baslik": "Yazıları harfi harfine okur",
+   "durum": "ocr",
+   "video": "2-goz-kulak",
+   "aciklama": "Fatura fotoğrafı, taranmış PDF, fiyat tahtası, video karelerindeki yazılar. Türkçe harfleri tanır.",
+   "ornek": "Bu faturanın numarasını ve genel toplamını yaz"
+  },
+  {
+   "id": "video",
+   "ikon": "🎬",
+   "baslik": "Video ve ses kaydını inceler",
+   "durum": "ses",
+   "video": "2-goz-kulak",
+   "aciklama": "Konuşmayı zaman damgalı yazıya çevirir, sahne değişimlerini bulur, ekrandaki yazıları okur. Özet, döküm ve görüntü notları gelir. Uzun videoda hiçbir bölüm atlanmaz.",
+   "ornek": "Bu toplantı kaydında hangi kararlar alındı?"
+  },
+  {
+   "id": "youtube",
+   "ikon": "▶",
+   "baslik": "YouTube videosunu özetler",
+   "durum": "youtube",
+   "aciklama": "Bağlantıyı yazın; Google Gemini izler (indirme yok). Asıl bilgisayarda GEMINI-AC.cmd ile bir kez açılır.",
+   "ornek": "Bu YouTube videosunu özetle: (bağlantıyı buraya yapıştırın)"
+  },
+  {
+   "id": "ses",
+   "ikon": "🔊",
+   "baslik": "Türkçe seslendirir",
+   "durum": "seslendirme",
+   "aciklama": "Yazıyı Türkçe sese çevirir (.mp3). Duyuru, anons, sesli not için.",
+   "ornek": "Yarın fırınımız kapalıdır duyurusunu seslendir"
+  },
+  {
+   "id": "belge",
+   "ikon": "📄",
+   "baslik": "Word, Excel, PowerPoint, PDF hazırlar",
+   "durum": "beceri",
+   "video": "3-belgeler",
+   "aciklama": "Rapor, formüllü tablo, sunum; PDF birleştirme ve okuma. Hazır uzman talimatlarıyla (beceriler) çalışır, hesabı Python ile yapar.",
+   "ornek": "Siparişlerden müşteri toplamlarıyla formüllü bir Excel yap"
+  },
+  {
+   "id": "dis",
+   "ikon": "💬",
+   "baslik": "Claude'a / Gemini'ye sorar",
+   "durum": "claude|gemini",
+   "video": "4-claude-gemini",
+   "aciklama": "İşe «Claude'a sor» ya da «Gemini'ye sor» yazın: dosyayı verir, cevabı ve çıktıları alır, işe devam eder. API yok: Claude aboneliğiniz ve Google hesabınız (Gemini için Google'ın Antigravity programı). Takılınca kendisi de danışır. Günlük sınırlı; kota dolarsa iş yerel modelle sürer.",
+   "ornek": "Bu sözleşmeyi Claude'a sor, riskli maddeleri listele"
+  },
+  {
+   "id": "masaustu",
+   "ikon": "🖱",
+   "baslik": "Ekranı görür, programları kullanır",
+   "durum": "mcp:masaustu",
+   "video": "5-eli-kolu",
+   "aciklama": "Oturumunuzda çalışır: program açar, tıklar, yazar. Yazma, program açma, komut gibi adımlarda telefona iki dokunuşlu onay gelir (ayardan «her tıklamada» da yapılabilir). Parolaya asla yazmaz.",
+   "ornek": "Hesap makinesini aç ve 1250 × 1,12 hesapla"
+  },
+  {
+   "id": "bulut",
+   "ikon": "☁",
+   "baslik": "Ücretsiz bulut havuzu",
+   "durum": "bulut",
+   "video": "7-telefon-otomatik",
+   "aciklama": "Haber, genel araştırma, çeviri gibi GİZLİ OLMAYAN metin işlerini ücretsiz yapay zekâ servislerine dağıtır (FreeLLMAPI). Kişisel bilgi (e-posta, telefon, IBAN, kimlik no, parola) görünce o metni buluta göndermez, yerelde işler. Bağlamak: BULUT-AC.cmd.",
+   "ornek": "Bu haber sayfasını 5 maddede özetle"
+  },
+  {
+   "id": "tarayici",
+   "ikon": "🌐",
+   "baslik": "İnternette araştırır",
+   "durum": "her_zaman",
+   "aciklama": "Birden çok kaynağı gerçekten okur, karşılaştırır, kaynak adresleriyle yazar. Kendi ayrı tarayıcısıyla sitelere girer, form doldurur (göndermeden önce sorar).",
+   "ornek": "Un fiyatlarındaki son değişiklikleri araştır, kaynaklarıyla yaz"
+  },
+  {
+   "id": "kod",
+   "ikon": "⌨",
+   "baslik": "Program yazar ve dener",
+   "durum": "her_zaman",
+   "video": "6-kod",
+   "aciklama": "Python, C#, C++… Yazar, çalıştırır, test eder; hata varsa düzeltir. Büyük işlerde kod ajanını (OpenCode) kullanır; git geçmişine bakar.",
+   "ornek": "Bu klasördeki programın hatasını bul ve düzelt"
+  },
+  {
+   "id": "context7",
+   "ikon": "📘",
+   "baslik": "Güncel kod belgeleri",
+   "durum": "mcp:context7",
+   "aciklama": "Program yazarken kütüphanelerin en güncel kullanım kılavuzuna bakar (Context7); eski bilgiyle hata yapmaz. Giden yalnız kütüphane adı ve soru; kodunuz gitmez."
+  },
+  {
+   "id": "oneri",
+   "ikon": "🧩",
+   "baslik": "Sistem önerici",
+   "durum": "beceri",
+   "aciklama": "Anthropic'in «otomasyon önerici» becerisiyle bir projeyi ya da kurulumu tarar, işe yarayacak araç / beceri önerir; hiçbir dosyayı değiştirmez.",
+   "ornek": "/claude-automation-recommender Masaüstündeki proje klasörünü incele, ne eklemeliyim?"
+  },
+  {
+   "id": "hafiza",
+   "ikon": "🗂",
+   "baslik": "Hafıza",
+   "durum": "her_zaman",
+   "video": "7-telefon-otomatik",
+   "aciklama": "Her işten kısa bir not alır; yeni işte ilgili eski notları hatırlar. «Geçen ay un raporunda ne demiştik?» diye sorabilirsiniz; «… unut» derseniz siler. Tamamen bu bilgisayarda; parola gibi bilgiler not edilmez.",
+   "ornek": "Geçen hafta hazırladığımız un siparişi raporunda toplam neydi?"
+  },
+  {
+   "id": "notlar",
+   "ikon": "🗒",
+   "baslik": "Notlarınızda arar, yazar",
+   "durum": "her_zaman",
+   "aciklama": "Depo notlarınızda arar, okur, özetler. Nota eklemeden önce onay ister.",
+   "ornek": "Notlarımda «un siparişi» geçenleri özetle"
+  },
+  {
+   "id": "beceri",
+   "ikon": "📚",
+   "baslik": "Öğrenir (beceriler)",
+   "durum": "her_zaman",
+   "aciklama": "Talimatla başardığı işi «beceri» olarak saklar, benzer işte kendiliğinden kullanır. «/xlsx …» gibi yazarak bir beceriyi baştan seçebilirsiniz. Yeni beceriler güvenlik taramasından geçer.",
+   "ornek": "/docx haftalık üretim raporunu Word olarak hazırla"
+  },
+  {
+   "id": "guvenlik",
+   "ikon": "🛡",
+   "baslik": "Güvenlik ve onay",
+   "durum": "her_zaman",
+   "aciklama": "Silme, gönderme, satın alma, kurma, ayar değiştirme → telefona onay. «Sil» aslında çöpe taşır. Parola, IBAN, anahtar dışarı gönderilmez."
+  },
+  {
+   "id": "sinav",
+   "ikon": "🎯",
+   "baslik": "Kendini sınar",
+   "durum": "her_zaman",
+   "aciklama": "24 gerçek görevlik sınav: sonuca model değil program karar verir. Asıl bilgisayarda SINAV.cmd; aynı görevler GOREVLER.md'de (Claude ile karşılaştırmak için)."
+  }
+ ]
+}

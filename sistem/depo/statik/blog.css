@@ -1,0 +1,20 @@
+:root { --z: #fbfaf7; --y: #1b2230; --s: #667085; --c: #e7e3da; --v: #1f5eff; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --z: #11151d; --y: #e8ebf1; --s: #9aa3b2; --c: #252c39; --v: #7aa2ff; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--z); color: var(--y); font: 18px/1.7 Georgia, "Iowan Old Style", "Times New Roman", serif; overflow-wrap: anywhere; }
+a { color: var(--v); text-decoration: none; }
+.b-ust { max-width: 720px; margin: 0 auto; padding: 28px max(16px, env(safe-area-inset-left)) 8px; font: 700 15px/1 "Segoe UI", system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.b-ust a { color: var(--y); }
+.b-ana { max-width: 720px; margin: 0 auto; padding: 8px max(16px, env(safe-area-inset-left)) 40px; }
+.b-kart { padding: 22px 0; border-bottom: 1px solid var(--c); }
+.b-kart h2 { margin: 0 0 4px; font-size: 26px; line-height: 1.25; color: var(--y); }
+.b-kart p { margin: 8px 0 0; color: var(--s); }
+time { color: var(--s); font: 14px "Segoe UI", system-ui, sans-serif; }
+.b-yazi h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.15; margin: 18px 0 6px; text-wrap: balance; }
+.b-yazi p { margin: 1em 0; }
+figure { margin: 1.4em 0; }
+figure img, figure video { width: 100%; border-radius: 10px; display: block; }
+figcaption { color: var(--s); font-size: 15px; margin-top: 6px; text-align: center; }
+.b-dosya { font: 16px "Segoe UI", system-ui, sans-serif; }
+.b-bos { color: var(--s); padding: 40px 0; }
+.b-alt { max-width: 720px; margin: 0 auto; padding: 24px 16px 40px; color: var(--s); font: 13px "Segoe UI", system-ui, sans-serif; border-top: 1px solid var(--c); }

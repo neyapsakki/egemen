@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+import sys, json, os
+a = sys.argv[1:]
+assert "--output-format" in a and "json" in a, a
+istek = open("_istek.md", encoding="utf-8").read()
+if "KOTA" in istek: print(json.dumps({"status": "ERROR", "error": {"message": "quota exhausted for this week"}})); sys.exit(1)
+print(json.dumps({"status": "SUCCESS", "response": "1. dosya_yaz ile cevap.txt yaz\n2. içine 42 yaz", "usage": {}}))
