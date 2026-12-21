@@ -87,6 +87,7 @@ log_truncate_on_rotation = on
 "@
   Set-Content -Path (Join-Path $D 'pg_hba.conf') -Encoding ASCII -Value "host all all 127.0.0.1/32 scram-sha-256`r`nhost all all ::1/128 scram-sha-256"
   & icacls $D /grant '*S-1-5-20:(OI)(CI)F' /T /Q | Out-Null
+  & icacls $PG /grant '*S-1-5-20:(OI)(CI)RX' /T /Q | Out-Null
 } else { Yaz '3/6 Veri klasoru zaten var.' }
 if (-not (Get-Service BilginDepoVT -ErrorAction SilentlyContinue)) {
   Yaz '   Hizmet kaydediliyor (BilginDepoVT, bilgisayar acilinca kendiliginden baslar)...'
