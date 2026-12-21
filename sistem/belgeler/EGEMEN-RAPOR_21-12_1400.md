@@ -233,8 +233,8 @@ Bir şey ters giderse pencerenin ekran görüntüsünü gönderin. Kurulum yarı
 - Bilgin Kaydet API: hatasız.
 
 **Telefon APK derlemesi (GitHub):**
-- 2. derleme başarılı: 47 dakika, APK 82 MB. Ama imza anahtarı kaydedilemediği için o APK dağıtılmadı.
-- 3. derleme imzalı sürümü yayımlar.
+- 2. derleme başarılı: 47 dakika, APK derlendi. Ama imza anahtarı kaydedilemediği için o APK dağıtılmadı.
+- 3. derleme başarılı: imzalı Egemen-1.0.3.apk (198 MB) yayımlandı.
 
 ---
 

@@ -66,7 +66,7 @@ Her satır yapılmış bir işlemdir. «Kum havuzu» Claude'un çalışma ortam�
    - İmza anahtarı kaydedilemedi: projenin kendi «commit mesajı biçimi» denetimi reddetti.
    - O APK dağıtılmayacak.
    - Düzeltme: anahtar artık derlemeden ÖNCE ve denetim atlanarak kaydediliyor.
-16. **Derleme 3:** şifreli imza anahtarı projeye yazıldı; derleme sürüyor / sonucu raporda.
+16. **Derleme 3:** şifreli imza anahtarı projeye yazıldı; derleme 13:46'da başarıyla bitti ve Egemen-1.0.3.apk (198 MB) Releases bölümüne kondu.
 
 ## GitHub'a konan sistem
 17. `sistem/` klasörüne şunlar kondu: depo, bilgin-ekip, bilgin-kaydet, kurulum, testler, tanitim, belgeler (Mimari Anayasa + 2 değerlendirme), SISTEM.md.
