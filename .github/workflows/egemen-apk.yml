@@ -1,0 +1,152 @@
+# Egemen — telefon uygulamasını (APK) derler ve «Releases» sayfasına koyar.
+# Temel: PocketPal AI (MIT, a-ghorbani/pocketpal-ai v1.25.1). Ayrıntı: EGEMEN.md
+#
+# İmza anahtarı: telefona sonraki sürümlerin «güncelleme» olarak kurulabilmesi için hep AYNI anahtarla imzalanır.
+#   * GitHub gizli kasasında EGEMEN_PAROLA varsa: ilk derlemede anahtar burada üretilir, bu parolayla ŞİFRELENİP
+#     android/app/egemen-anahtar.enc olarak depoya yazılır; sonraki derlemeler onu açar. Anahtarı kimse görmez.
+#   * EGEMEN_PAROLA yoksa: yalnız «deneme» APK'sı üretilir (Actions sayfasında), sürüm yayımlanmaz.
+name: Egemen APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'android/app/egemen-anahtar.enc'
+      - '**.md'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: egemen-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      ORG_GRADLE_PROJECT_rnllamaBuildFromSource: 'true'
+      # Telefon (Dimensity 6300, Cortex-A76/A55): ARMv8.2 + dotprod; i8mm ve Hexagon (Qualcomm NPU) yok → yalnız bunlar derlenir.
+      ORG_GRADLE_PROJECT_rnllamaVariants: 'rnllama,rnllama_v8,rnllama_v8_2,rnllama_v8_2_dotprod'
+      EGEMEN_SURUM: '1.0.${{ github.run_number }}'
+      EGEMEN_SURUM_KODU: '${{ github.run_number }}'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Yer aç
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache /usr/local/lib/android/sdk/ndk/2* 2>/dev/null; df -h /
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.0'
+          cache: 'yarn'
+
+      - name: node_modules önbelleği
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('yarn.lock', 'patches/**') }}
+
+      - name: Bağımlılıklar
+        run: |
+          npm install -g yarn
+          yarn install --frozen-lockfile || yarn install
+          INIT_CWD="$GITHUB_WORKSPACE" node node_modules/react-native-enriched-markdown/postinstall.mjs
+
+      - name: llama.rn derleme önbelleği
+        uses: actions/cache@v4
+        with:
+          path: node_modules/llama.rn/android/.cxx
+          key: ${{ runner.os }}-cxx-egemen-${{ hashFiles('yarn.lock', 'patches/**') }}
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: ccache
+        uses: ./.github/actions/setup-ccache
+
+      - name: Boş Firebase / .env (Egemen bulut hesabı kullanmaz)
+        run: |
+          cat > android/app/google-services.json << 'EOL'
+          {"project_info":{"project_number":"000000000000","project_id":"egemen-yerel","storage_bucket":"egemen-yerel.appspot.com"},
+           "client":[{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000000","android_client_info":{"package_name":"com.bilgin.egemen"}},
+           "api_key":[{"current_key":"egemen-yok"}]}]}
+          EOL
+          cat > .env << 'EOL'
+          FIREBASE_FUNCTIONS_URL=https://yok.invalid
+          SUPABASE_URL=https://yok.invalid
+          SUPABASE_ANON_KEY=yok
+          PALSHUB_API_BASE_URL=https://yok.invalid
+          APP_URL=egemen://app
+          ENABLE_PALSHUB_INTEGRATION=false
+          ENABLE_AUTHENTICATION=false
+          ENABLE_OFFLINE_MODE=true
+          GOOGLE_IOS_CLIENT_ID=yok.apps.googleusercontent.com
+          GOOGLE_WEB_CLIENT_ID=yok.apps.googleusercontent.com
+          EOL
+
+      - name: İmza anahtarı
+        id: imza
+        working-directory: android/app
+        env:
+          PAROLA: ${{ secrets.EGEMEN_PAROLA }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PAROLA}" ]; then
+            echo "::warning::EGEMEN_PAROLA gizli kasada yok: yalnız deneme APK'sı üretilecek (yayımlanmayacak)."
+            echo "yayin=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -f egemen-anahtar.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in egemen-anahtar.enc -out pocketpal-release-key.keystore -pass env:PAROLA
+          else
+            keytool -genkeypair -storetype PKCS12 -keystore pocketpal-release-key.keystore -alias pocketpal_key_alias \
+              -keyalg RSA -keysize 4096 -validity 36500 -storepass "$PAROLA" -keypass "$PAROLA" -dname "CN=Egemen, O=Bilgin, C=TR"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in pocketpal-release-key.keystore -out egemen-anahtar.enc -pass env:PAROLA
+            echo "yeni=1" >> "$GITHUB_OUTPUT"
+          fi
+          echo "APP_RELEASE_STORE_PASSWORD=$PAROLA" >> "$GITHUB_ENV"
+          echo "APP_RELEASE_KEY_PASSWORD=$PAROLA" >> "$GITHUB_ENV"
+          echo "yayin=1" >> "$GITHUB_OUTPUT"
+
+      - name: APK derle
+        working-directory: android
+        run: ./gradlew assembleProdRelease --no-daemon 2>&1 | tee android-build.log | grep -E "BUILD|FAILURE|error:|rnllama variants" || true; test -f app/build/outputs/apk/prod/release/app-prod-release.apk
+
+      - name: APK'yı adlandır
+        run: cp android/app/build/outputs/apk/prod/release/app-prod-release.apk "Egemen-${EGEMEN_SURUM}.apk" && ls -l Egemen-*.apk
+
+      - name: Derleme günlüğü (hata olursa)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: derleme-gunlugu
+          path: android/android-build.log
+
+      - name: Deneme APK'sı
+        uses: actions/upload-artifact@v4
+        with:
+          name: Egemen-${{ env.EGEMEN_SURUM }}
+          path: Egemen-*.apk
+
+      - name: Yeni imza anahtarını (şifreli) depoya yaz
+        if: steps.imza.outputs.yeni == '1'
+        run: |
+          git config user.name "Egemen derleme"
+          git config user.email "actions@github.com"
+          git add android/app/egemen-anahtar.enc
+          git commit -m "İmza anahtarı (şifreli) [skip ci]"
+          git push
+
+      - name: Sürümü yayımla
+        if: steps.imza.outputs.yayin == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${EGEMEN_SURUM}" "Egemen-${EGEMEN_SURUM}.apk" --title "Egemen ${EGEMEN_SURUM}" \
+            --notes "Telefona kurmak için aşağıdaki Egemen-${EGEMEN_SURUM}.apk dosyasına dokunun. Önceki sürümün üzerine kurulur; verileriniz kalır."
