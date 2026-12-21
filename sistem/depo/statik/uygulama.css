@@ -635,3 +635,7 @@ body.v-acik .bildirim { z-index: 280; }
 .eg .dugme.tehlike.dolu { background: #c8323c; color: #fff; border-color: #c8323c; }
 @media (max-width: 860px) { .alt-gez button { min-width: 0; font-size: 10.5px; } .alt-gez button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 @media (max-width: 420px) { .eg-ad { letter-spacing: .2em; font-size: 12px; } .eg-rozet { font-size: 11px; padding: 3px 7px; } }
+/* 2.0.2: kabul listesi maddeleri */
+.ekip-madde { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid var(--cizgi); font-size: 14px; }
+.ekip-madde-i { flex: 0 0 22px; text-align: center; }
+.ekip-madde-m { flex: 1; min-width: 0; overflow-wrap: anywhere; }

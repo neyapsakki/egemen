@@ -70,6 +70,23 @@ def fiziksel_cekirdek():
     return max(1, n // 2)
 
 
+def _temizle(bay):
+    """2.1'de kaldırılan bayraklar (eski ayar.json'da kalmış olabilir): --cache-reuse hibrit modelde etkisiz; MTP derinliği 1'e sabit."""
+    l, i = [], 0
+    while i < len(bay):
+        x = str(bay[i])
+        if x == "--cache-reuse":
+            i += 2
+            continue
+        if x == "--spec-draft-n-max" and i + 1 < len(bay):
+            l += [x, "1"]
+            i += 2
+            continue
+        l.append(x)
+        i += 1
+    return l
+
+
 class Sunucu:
     """Tek llama-server süreci. ana / ikinci model arasında geçiş = yeniden başlatma (tek ekran kartı)."""
 
@@ -91,30 +108,33 @@ class Sunucu:
         except Exception:      # noqa: BLE001
             return False
 
-    def komut(self, hangisi="ana", ek=None):
+    def komut(self, hangisi="ana", ek=None, bayraklar=None):
+        """2.1: her modelin KENDİ bayrak listesi var (2.0'da ikinci model için ana listeden süzülüyordu; «-fa on»daki «on» da
+        siliniyor, komut bozuluyordu)."""
         a = ayar.oku()["model"]
-        dosya = a["dosya"] if hangisi == "ana" else a.get("ikinci_dosya")
+        ana = hangisi == "ana"
+        dosya = a["dosya"] if ana else a.get("ikinci_dosya")
         if not dosya:
             raise RuntimeError("Model dosyası ayarlanmamış (ayar.json → model.dosya).")
         port = int(re.search(r":(\d+)", a["adres"]).group(1))
-        k = [a["sunucu"], "-m", dosya, "--host", "127.0.0.1", "--port", str(port), "-c", str(a["baglam"]),
-             "-t", str(fiziksel_cekirdek()), "--alias", a.get("ad") if hangisi == "ana" else (a.get("ikinci_ad") or "ikinci")]
-        k += list(a.get("bayraklar") or [])
-        if hangisi == "ana" and a.get("mmproj"):      # «göz»: resim / video karesi okuyabilsin
+        baglam = a["baglam"] if ana else (a.get("ikinci_baglam") or a["baglam"])
+        k = [a["sunucu"], "-m", dosya, "--host", "127.0.0.1", "--port", str(port), "-c", str(baglam),
+             "-t", str(fiziksel_cekirdek()), "--alias", a.get("ad") if ana else (a.get("ikinci_ad") or "ikinci")]
+        bay = list(bayraklar if bayraklar is not None else ((a.get("bayraklar") if ana else a.get("ikinci_bayraklar")) or []))
+        k += _temizle(bay)
+        if ana and a.get("mmproj") and "draft-mtp" not in bay:      # #30307: göz dosyası + MTP resimli istekte sunucuyu düşürür
             k += ["--mmproj", a["mmproj"]]
-        if hangisi != "ana":      # ikinci modelde Qwen4'e özgü bayraklar olmayabilir
-            k = [x for x in k if x not in ("--load-mode", "mmap", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU",
-                                           "--spec-type", "draft-mtp", "--spec-draft-n-max", "2")]
-            k += ["-fa", "on", "--jinja"] if "--jinja" not in k else []
-        k += list(ek if ek is not None else (a.get("ek_bayraklar") or []))
+        k += _temizle(list(ek if ek is not None else (a.get("ek_bayraklar") or [])))
         return k
 
-    def baslat(self, hangisi="ana", ek=None, bekle=None):
+    def baslat(self, hangisi="ana", ek=None, bekle=None, bayraklar=None):
+        """bayraklar: yalnız ölçüm için geçici bayrak listesi (ayar.json'a dokunmaz)."""
+        hangisi = (hangisi or "ana").rstrip("*")
         with self._kilit:
-            if self.surec and self.surec.poll() is None and self.hangisi == hangisi and ek is None and self.calisiyor_mu():
+            if self.surec and self.surec.poll() is None and self.hangisi == hangisi and ek is None and bayraklar is None and self.calisiyor_mu():
                 return True
             self.durdur()
-            k = self.komut(hangisi, ek)
+            k = self.komut(hangisi, ek, bayraklar)
             log.info("model başlatılıyor: %s", " ".join(k))
             ayar.GUNLUK.mkdir(parents=True, exist_ok=True)
             f = open(self.cikti_dosya, "ab")
@@ -124,7 +144,7 @@ class Sunucu:
             if ayar.WINDOWS:
                 bayrak = 0x08000000 | 0x00008000      # pencere yok + normalin üstü öncelik (oyun / masaüstü kasmasın)
             self.surec = subprocess.Popen(k, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=bayrak)
-            self.hangisi = hangisi
+            self.hangisi = hangisi if bayraklar is None and ek is None else hangisi + "*"      # geçici ayarla açıldı: sonraki hazirla yeniden açar
             son = time.time() + (bekle or ayar.oku()["model"].get("baslatma_sn", 600))
             while time.time() < son:
                 if self.surec.poll() is not None:
@@ -134,11 +154,32 @@ class Sunucu:
                     return False
                 if self.calisiyor_mu():
                     self.son_kullanim = time.time()
+                    h = self.cuda_denetle()
+                    if h:
+                        self.son_hata = h
+                        log.error(h)
+                        self.durdur()
+                        return False
                     return True
                 time.sleep(1.0)
             self.son_hata = "Model %d sn içinde hazır olmadı." % (bekle or 600)
             self.durdur()
             return False
+
+    def cuda_denetle(self):
+        """2.1: CUDA 13 çalışma dosyaları eksikse llama-server SESSİZCE işlemciye düşer (aynı kartta ölçüldü). Ekran kartı varken
+        günlükte kart görünmüyorsa model açılmış sayılmaz; açık hata verilir. Döner: hata yazısı ya da ''."""
+        if not ayar.duzenek("cuda_denetimi") or not nvidia():
+            return ""
+        try:
+            g = self.cikti_dosya.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return ""
+        g = g[g.rfind("==== "):]
+        if re.search(r"CUDA0|ggml_cuda_init: found [1-9]|using device CUDA|offloaded \d+/\d+ layers to GPU", g):
+            return ""
+        return ("Model ekran kartını KULLANMIYOR (günlükte CUDA yok; işlemciye düşmüş, çok yavaş olur). Neden genelde: CUDA 13 çalışma "
+                "dosyaları (cudart, cublas) llama-server.exe ile aynı klasörde değil. KUR.cmd'yi yeniden çalıştırın.")
 
     def _son_satirlar(self, n=40):
         try:
@@ -180,12 +221,11 @@ OKUMA_TEKRAR = 900      # uzun belge okuma ölçüsü (~10 bin kelime-parçası)
 
 
 def _olc(adres, n=384, okuma=True):
-    govde = {"messages": [{"role": "user", "content": OLCUM_ISTEMI}], "max_tokens": n, "temperature": 0.0,
-             "reasoning_effort": "off", "chat_template_kwargs": {"reasoning_effort": "off", "enable_thinking": False}}
+    from .govde import hazirla
+    govde = hazirla({"messages": [{"role": "user", "content": OLCUM_ISTEMI}], "temperature": 0.0}, "off", en_cok=n, ornekleme=False)
     uzun = "Aşağıdaki metni özetle.\n\n" + ("Bilgin Depo notları ve fırın kayıtları birlikte tutulur. " * OKUMA_TEKRAR)
     sonuc = {}
-    for ad, g in (("uretim", govde), ("okuma", {"messages": [{"role": "user", "content": uzun}], "max_tokens": 8,
-                                                "reasoning_effort": "off", "chat_template_kwargs": {"enable_thinking": False}})):
+    for ad, g in (("uretim", govde), ("okuma", hazirla({"messages": [{"role": "user", "content": uzun}]}, "off", en_cok=8))):
         if ad == "okuma" and not okuma:
             break
         t0 = time.time()
@@ -249,3 +289,90 @@ def ayar_bul(yaz_=True, bildir=print):
         ayar.yaz({"model": {"ek_bayraklar": en["ek"]}, "olcum": {"tarih": time.strftime("%Y-%m-%d %H:%M"), "secilen": en["ad"],
                                                                    "sonuclar": sonuclar}})
     return {"ok": True, "secilen": en, "sonuclar": sonuclar}
+
+
+# ------------------------------------------------------------------ 2.1 ek denetçi (işlemcide, farklı aile)
+class DenetciSunucu:
+    """Ana modelden farklı aileden küçük model (Gemma 4). Ekran kartı ona KAPALIDIR (CUDA_VISIBLE_DEVICES=-1, -ngl 0): ana modelin
+    belleğine dokunmaz. Yalnız gerektiğinde açılır, boşta kalınca kapanır. Yalnız 127.0.0.1'i dinler (ağa kapalı)."""
+
+    def __init__(self):
+        self.surec = None
+        self.son_kullanim = 0.0
+        self.son_hata = ""
+        self._kilit = threading.RLock()
+        self.cikti_dosya = ayar.GUNLUK / "denetci-sunucu.log"
+
+    def ayar(self):
+        return ayar.oku().get("denetci") or {}
+
+    def var_mi(self):
+        a = self.ayar()
+        return bool(a.get("etkin") and a.get("dosya") and os.path.isfile(a["dosya"]))
+
+    def adres(self):
+        return (self.ayar().get("adres") or "http://127.0.0.1:8091").rstrip("/")
+
+    def calisiyor_mu(self):
+        try:
+            with urllib.request.urlopen(self.adres() + "/health", timeout=3) as r:
+                return r.status == 200
+        except Exception:      # noqa: BLE001
+            return False
+
+    def komut(self):
+        a = self.ayar()
+        port = int(re.search(r":(\d+)", self.adres()).group(1))
+        sunucu = a.get("sunucu") or ayar.oku()["model"]["sunucu"]
+        return [sunucu, "-m", a["dosya"], "--host", "127.0.0.1", "--port", str(port), "-c", str(a.get("baglam") or 16384),
+                "-t", str(fiziksel_cekirdek()), "--alias", a.get("ad") or "denetci"] + _temizle(list(a.get("bayraklar") or []))
+
+    def hazirla(self):
+        with self._kilit:
+            self.son_kullanim = time.time()
+            if self.surec and self.surec.poll() is None and self.calisiyor_mu():
+                return True
+            if not self.var_mi():
+                self.son_hata = "Ek denetçi modeli kurulu değil."
+                return False
+            self.durdur()
+            k = self.komut()
+            ayar.GUNLUK.mkdir(parents=True, exist_ok=True)
+            f = open(self.cikti_dosya, "ab")
+            f.write(("\n\n==== %s başlat: %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), " ".join(k))).encode("utf-8"))
+            f.flush()
+            e = dict(os.environ, CUDA_VISIBLE_DEVICES="-1")
+            bayrak = 0x08000000 | 0x00004000 if ayar.WINDOWS else 0      # pencere yok + normalin altı öncelik (ana iş kasmasın)
+            self.surec = subprocess.Popen(k, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=e, creationflags=bayrak)
+            son = time.time() + int(self.ayar().get("baslatma_sn") or 300)
+            while time.time() < son:
+                if self.surec.poll() is not None:
+                    self.son_hata = "Ek denetçi açılamadı (günlük: gunluk/denetci-sunucu.log)."
+                    self.surec = None
+                    return False
+                if self.calisiyor_mu():
+                    self.son_kullanim = time.time()
+                    return True
+                time.sleep(1.0)
+            self.son_hata = "Ek denetçi zamanında hazır olmadı."
+            self.durdur()
+            return False
+
+    def durdur(self):
+        with self._kilit:
+            if self.surec and self.surec.poll() is None:
+                self.surec.terminate()
+                try:
+                    self.surec.wait(20)
+                except subprocess.TimeoutExpired:
+                    self.surec.kill()
+            self.surec = None
+
+    def bosta_denetle(self):
+        dk = self.ayar().get("bosta_kapat_dk") or 15
+        if self.surec and time.time() - self.son_kullanim > dk * 60:
+            log.info("ek denetçi %d dk boşta; kapatılıyor", dk)
+            self.durdur()
+
+
+DENETCI = DenetciSunucu()

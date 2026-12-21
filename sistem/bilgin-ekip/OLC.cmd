@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Bilgin Ekip - tek gecelik olcum (yeni motor / eski zincir)
+title Bilgin Ekip - tek gecelik olcum (2.1: low / high / eski)
 
 fltmc >nul 2>&1
 if %errorlevel% neq 0 (
@@ -8,7 +8,7 @@ if %errorlevel% neq 0 (
   exit /b
 )
 
-echo YENI motor ile ESKI zincir, 8 zor gorevde 3'er kez yarisir (gizli testle puanlanir).
+echo YENI motor (hafif ve derin dusunme) ile ESKI zincir, 8 zor gorevde 3'er kez yarisir (gizli testle puanlanir).
 echo Bir gece surebilir; bilgisayar acik kalsin. Yarida kalirsa yeniden calistirin, kaldigi yerden devam eder.
 echo Claude / Gemini kullanilmaz (kotaniz harcanmaz). Rapor: BilginEkip klasorundeki olcum klasoru.
 schtasks /End /TN "\Bilgin\BilginEkip" >nul 2>&1

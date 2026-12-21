@@ -196,6 +196,8 @@ class Isci:
         while not self._dur.is_set():
             self.nabiz()
             self.sunucu.bosta_denetle() if not self.calisan else None
+            if not self.calisan:
+                M.DENETCI.bosta_denetle()
             self._dur.wait(20)
 
     def bekleyen_sonuclari_gonder(self):
@@ -235,7 +237,7 @@ class Isci:
             durum, cevap = "basarisiz", "Yerel model açılamadı: %s" % self.model_durum
         else:
             try:
-                c = self.model.sohbet([{"role": "system", "content": sistem}] + gecmis, dusunme="off", en_cok=1500, sure=300)
+                c = self.model.sohbet([{"role": "system", "content": sistem}] + gecmis, dusunme="low", butce=1024, en_cok=4096, sure=300)      # 2.1: 1.500 Türkçede ~670 kelimede kesiyordu
                 cevap = re.sub(r"<think>.*?</think>", "", c.icerik or "", flags=re.S).strip() or "Cevap üretilemedi."
                 durum = "cevap"
             except Exception as h:      # noqa: BLE001
@@ -314,6 +316,8 @@ class Isci:
             log.error("Başka bir Bilgin Ekip zaten çalışıyor; bu kopya kapanıyor.")
             return 2
         log.info("Bilgin Ekip %s başladı (%s). Kök: %s", SURUM, ayar.windows_surum(), ayar.KOK)
+        for n in ayar.goc():      # 2.1: kurulumun eski sürümde yazdığı model bayrakları yenilenir (gunluk/goc-2.1.txt)
+            log.info("2.1 geçişi: %s", n)
         if not ayar.gizli_oku("isci.anahtar"):
             log.error("Bu bilgisayar Depo'ya bağlı değil. BAGLA.cmd ile eşleştirin.")
             return 3
@@ -359,3 +363,4 @@ class Isci:
         self._dur.set()
         if self.model_yonet:
             self.sunucu.durdur()
+        M.DENETCI.durdur()

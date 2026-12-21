@@ -73,7 +73,8 @@ Bilgisayar Depo'ya kendisi bağlanır (Sunucu'ya doğru), dışarıdan bu bilgis
 - **BAGLA.cmd** — Depo bağlantısı koptuysa yeniden bağla
 - **AYAR-BUL.cmd** — en hızlı ayarı yeniden ölç (sürücü / llama.cpp güncellemesinden sonra)
 - **SINAV.cmd** — 8 gerçek görevle başarıyı ölç; rapor `sinav\` klasörüne. Aynı görevler `GOREVLER.md`'de: Claude'a da verip karşılaştırın.
-- **OLC.cmd** — (2.0) tek gecelik ölçüm: YENİ motor ile ESKİ zinciri 8 zor görevde 3'er kez yarıştırır, gizli testle puanlar.
+- **ILK-GUN.cmd** — (2.1) ilk gün ölçümü, 60–90 dk: ekran kartı, kararlılık, kod ajanı + araçlar, Türkçe yabancı harf, ek denetçi. Hiçbir ayarı değiştirmez; rapor `ILK-GUN-RAPORU_*.md`.
+- **OLC.cmd** — tek gecelik ölçüm: 2.1 motoru (hafif ve derin düşünme) ile ESKİ zinciri 8 zor görevde 3'er kez yarıştırır, gizli testle puanlar.
   Rapor `olcum\` klasörüne; sonunda tek satır karar yazar («hangisi kullanılsın»). Claude / Gemini kotası harcanmaz.
 - **DURUM.cmd** — model, ekran kartı, bağlantı durumu
 - **KALDIR.cmd** — açılış görevini kaldırır (dosyalar silinmez)
@@ -91,25 +92,42 @@ Telefondan da yapılabilenler (Depo → Asistan → ···): **Uyandır**, **As�
 
 ---
 
-## İşler nasıl yürür (2.0 — yeni motor)
+## İşler nasıl yürür (2.1)
 
-Araştırma (21.12.2026) şunu gösterdi: sıralı işlerde «yönetici → uzman → denetçi» zinciri sonucu kötüleştiriyor; tek ve iyi
-bir ajan + sert test daha iyi. Ajanların «bitti» deyip yanıldığı işler çok; o yüzden «bitti» sözüne değil teste güvenilir.
+Ajanların «bitti» deyip yanıldığı işler çok; ölçümlerde ajanlar testleri değiştirip kendini bile geçiriyor. O yüzden «bitti»
+kararını model değil **programın yaptığı kesin kontroller** verir.
 
-1. **Tek ajan** (hazır ve bakımı yapılan OpenCode) işi yapar; dosya / komut / internet / notlar / PDF-Word-Excel-resim-video
-   araçlarının hepsi elinde.
-2. «Bitti» deyince **zorunlu kontrol turu**: isteğin her maddesini araçla kanıtlar, eksiği düzeltir.
-3. **Test kapısı** (ajan bunu göremez): istenen dosyalar var mı, kod / JSON bozuk mu, talimattaki «## Doğrulama» komutları,
-   projedeki testler. Test yoksa **temiz bağlamlı inceleme**: yalnız istek + üretilen dosyalar + gerçekten çalışan komutların
-   çıktısı (ajanın sözleri değil).
-4. Geçmezse kademe kademe: aynı oturumda en çok 3 **düzeltme** → **derin düşünme** kipi, temiz sayfa, en çok 2 deneme →
-   **Kritik** işaretli ve testi olan işte **bağımsız ikinci çözüm**, testi geçen / en çok geçen / en küçük değişiklik seçilir →
-   son çare **Claude / Gemini'ye danışma** (aboneliğiniz, günlük sınırlı) → olmazsa danışma dosyası.
-5. **Frenler**: aynı adım 4 kez ya da aynı hata 3 kez tekrarlanırsa o deneme durur; iş başına süre sınırı (normal 40 dk,
-   kritik 70 dk); model sunucusu düşerse bir kez yeniden başlatılır (bu «başarısız» sayılmaz). «Durdur» 1 saniyede işler.
-6. Her işin sonunda kısa satır: süre · kademe · kaç deneme · test sonucu. Ayrıntı iş klasöründeki `kayit.json`'da.
+1. **Kabul listesi**: iş gelince isteğiniz 3–12 maddeye çevrilir (M1, M2…). Telefondaki iş kartında görünür; «Düzelt» ile
+   değiştirebilirsiniz (sonraki denetim yeni listeyle yapılır). **Kritik** işte iş başlamadan bu liste onayınıza gelir.
+2. **Tek ajan** (OpenCode 1.19.3, sabit sürüm) işi yapar. İlk denemede **hafif düşünme** (hızlı); işin türüne göre yalnız gereken
+   araçlar verilir (kod / belge / araştırma / medya); eksik kalırsa ajan araç ister, sonraki deneme geniş araçlarla açılır.
+3. **Kesin kapı** (model çağırmaz): istenen dosyalar, bozuk kod / JSON, talimattaki «## Doğrulama» komutları, işin başında var olan
+   ve DEĞİŞMEMİŞ testler, PDF (boş sayfa, şifre) · Word (doldurulmamış yer) · Excel (#REF! gibi hata) · video / ses (siyah, sessiz,
+   bozuk) · kaynak bağlantıları (bu işte gerçekten açılmış mı) · Türkçe metne karışan Çince / Kiril harf · yarım bırakma.
+   **Ajanın yazdığı test kanıt sayılmaz** (yalnız destek). Var olan bir test değiştirilir / silinir / atlatılırsa iş **kalır**, fark gösterilir.
+4. Kanıtı bulunamayan madde kalırsa: ajan her biri için bir **doğrulama komutu** verir, komutu **program** çalıştırır.
+   Hâlâ kalırsa **denetçi**: ana modelin iki temiz örneği + farklı aileden **ek denetçi** (Gemma 4, işlemcide). Her «uygun» için
+   çıktıdan birebir alıntı istenir ve program alıntıyı dosyada arar; yoksa madde düşer. Denetçiler anlaşamazsa madde «belirsiz».
+5. Geçmezse kademe kademe: aynı oturumda en çok 3 **düzeltme** (derin düşünme) → **en derin düşünme**, temiz sayfa, programın yazdığı
+   kısa devir notuyla en çok 2 deneme → **Kritik** + testli işte **bağımsız ikinci çözüm** → son çare **Claude / Gemini'ye danışma**.
+6. **En iyi hâl korunur**: sonraki deneme işi bozarsa en iyi hâline dönülür. Uzun işte bağlam %70 dolunca yeni oturum açılır.
+   İş klasörü DIŞINDA bir dosyaya dokunulacaksa önce kopyası alınır (20 MB'a kadar) ve sonuçta listelenir.
+7. **Frenler**: aynı adım 4 kez ya da aynı hata 3 kez → o deneme durur; iş başına süre (normal 40 dk, kritik 70 dk); «Durdur»
+   ajanı ve açtığı bütün alt süreçleri 1 saniyede kapatır.
 
-Eski zincire dönmek (yalnız karşılaştırma için): `ayar.json` → `"motor": "eski"`. OpenCode kurulu değilse eski zincir kendiliğinden çalışır.
+**Sonuçlar** (telefonda):
+- ✅ **Doğrulandı** — her madde kesin kontrolle geçti.
+- 📦 **Teslim · kesin testi yok** — dosya üretildi; komutla / denetçiyle doğrulandı ama kesin testi yok.
+- 💬 **Cevaplandı** — bilgi işi (soru, özet, araştırma).
+- ⚠️ **Bitti ama doğrulanamadı** — bakmanız gerekiyor (belirsiz madde, kritik iş, iş klasörü dışında dosyaya dokunuldu).
+  Uygunsa «👍 Kabul ediyorum» (iki dokunuş).
+- ❓ **Danışma gerekiyor** — kontrol geçemedi; danışma dosyası hazır.
+
+Her işin sonunda kısa satır: süre · kademe · deneme sayısı · kanıt türü · ekran kartı enerjisi (Wh). Ayrıntı iş klasöründeki `kayit.json`'da.
+
+Her yeni düzenek `ayar.json` → `"duzenek"` altında tek tek kapatılabilir. Eski zincir (yalnız karşılaştırma): `"motor": "eski"`.
+
+**İlk gün**: kurulumdan sonra **ILK-GUN.cmd** (60–90 dk; hiçbir ayarı değiştirmez, ölçer ve öneri yazar). Sonra bir gece **OLC.cmd**.
 
 ---
 

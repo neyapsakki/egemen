@@ -117,6 +117,14 @@ class Depo:
     def onay_durumu(self, oid):
         return self.istek("GET", "/api/ekip/isci/onay/%d" % oid)
 
+    def kabul_yaz(self, iid, maddeler):
+        """2.1: işin kabul listesi telefondaki iş kartında görünsün (Depo 2.0.2+; eski Depo «bilinmeyen işlem» der, iş sürer)."""
+        return self.istek("POST", "/api/ekip/isci/is/%d" % iid, {"islem": "kabul", "maddeler": maddeler})
+
+    def kabul_oku(self, iid):
+        """Kullanıcı listeyi telefondan düzelttiyse düzeltilmiş metin; yoksa ''."""
+        return (self.istek("POST", "/api/ekip/isci/is/%d" % iid, {"islem": "kabul_oku"}) or {}).get("duzeltme") or ""
+
     def bitir(self, iid, durum, sonuc, dogrulama="", dogrulama_gecti=False, danisma=None, motor=None):
         return self.istek("POST", "/api/ekip/isci/is/%d" % iid, {"islem": "bitir", "durum": durum, "sonuc": sonuc[:60000],
                                                                   "dogrulama": dogrulama[:60000], "dogrulama_gecti": bool(dogrulama_gecti),

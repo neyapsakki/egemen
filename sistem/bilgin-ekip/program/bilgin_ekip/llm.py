@@ -1,19 +1,16 @@
 """Yerel model ile konuşma (llama.cpp «llama-server», OpenAI uyumlu /v1/chat/completions).
 
-Düşünme ayarı: «off» (hızlı adımlar), «low», «high» (plan, denetim), «xhigh» (danışman). Qwen4'ün önerdiği örnekleme değerleri
-kullanılır. Model aracı OpenAI biçiminde çağırmazsa yazının içindeki <tool_call>{...}</tool_call> ya da ```json bloğu da okunur."""
+Düşünme ayarı: «off» (araçsız kısa yardımcı istemler), «low», «high», «xhigh». 2.1: gövde tek yerden hazırlanır (govde.py) —
+llama.cpp #33743'teki HTTP 500'e yol açan çelişkili alanlar gönderilmez; Türkçe cevaba karışan yabancı harf bir kez yeniden ürettirilir. Model aracı OpenAI biçiminde çağırmazsa yazının içindeki <tool_call>{...}</tool_call> ya da ```json bloğu da okunur."""
 import json
 import re
 import time
 import urllib.error
 import urllib.request
 
-from . import ayar
+from . import ayar, govde as G
 
-ORNEKLEME = {
-    "off": {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "min_p": 0.0, "presence_penalty": 1.5},
-    "dusun": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0, "presence_penalty": 0.0},
-}
+ORNEKLEME = G.ORNEKLEME      # eski adla erişen yerler için
 
 
 class ModelHata(Exception):
@@ -21,8 +18,10 @@ class ModelHata(Exception):
 
 
 class Cevap:
-    def __init__(self, icerik="", dusunce="", araclar=None, kullanim=None, sure=0.0):
+    def __init__(self, icerik="", dusunce="", araclar=None, kullanim=None, sure=0.0, bitis="", notlar=None):
         self.icerik, self.dusunce, self.araclar, self.kullanim, self.sure = icerik or "", dusunce or "", araclar or [], kullanim or {}, sure
+        self.bitis = bitis or ""          # finish_reason (length = kesildi)
+        self.notlar = notlar or []        # yeniden üretim / kısaltma gibi olaylar (kayda girer)
 
     def __repr__(self):
         return "Cevap(%r, araclar=%r)" % (self.icerik[:60], [a["ad"] for a in self.araclar])
@@ -128,18 +127,40 @@ class Model:
         except Exception:      # noqa: BLE001
             return False
 
-    def sohbet(self, mesajlar, araclar=None, dusunme="off", en_cok=8192, sure=1800, json_kip=False):
-        govde = {"model": self.ad, "messages": mesajlar, "max_tokens": en_cok, "stream": False}
-        govde.update(ORNEKLEME["off" if dusunme == "off" else "dusun"])
-        govde["reasoning_effort"] = dusunme
-        govde["chat_template_kwargs"] = {"reasoning_effort": dusunme, "enable_thinking": dusunme != "off"}
+    def sohbet(self, mesajlar, araclar=None, dusunme="off", en_cok=8192, sure=1800, json_kip=False, butce=None, aile=None,
+               dil_denetimi=True, tohum=None):
+        """aile: None = ana model (Qwen); "gemma" = ek denetçi. butce: düşünme bütçesi (token; None = seviyeye göre)."""
+        dusunme = G.seviye_duzelt(dusunme)
+        if butce is None and dusunme != "off":
+            butce = {"low": 1024, "high": 4096, "xhigh": 8192}[dusunme]
+        notlar = []
+        c = self._bir_kez(mesajlar, araclar, dusunme, en_cok, sure, json_kip, butce, aile, tohum)
+        if not c.icerik and not c.araclar and c.bitis == "length":      # düşünme sınırda kesildi, cevap boş: bir alt seviye, yarı bütçe
+            alt = {"xhigh": "high", "high": "low", "low": "off"}.get(dusunme, "off")
+            notlar.append("boş+kesik cevap → %s ile yeniden" % alt)
+            c = self._bir_kez(mesajlar, araclar, alt, en_cok, sure, json_kip, (butce or 0) // 2 or None, aile, tohum)
+        if dil_denetimi and ayar.duzenek("yabanci_yazi") and c.icerik and G.yabanci_harf(c.icerik) and \
+                not G.yabanci_serbest(json.dumps(mesajlar, ensure_ascii=False)):
+            notlar.append("yabancı harf (%s) → bir kez yeniden" % G.yabanci_harf(c.icerik)[:6])
+            c2 = self._bir_kez(mesajlar, araclar, dusunme, en_cok, sure, json_kip, butce, aile, (tohum or 0) + 7)
+            if not G.yabanci_harf(c2.icerik) or len(G.yabanci_harf(c2.icerik)) < len(G.yabanci_harf(c.icerik)):
+                c = c2
+        c.notlar = notlar + c.notlar
+        return c
+
+    def _bir_kez(self, mesajlar, araclar, dusunme, en_cok, sure, json_kip, butce, aile, tohum):
+        govde = {"model": self.ad, "messages": mesajlar, "stream": False}
+        G.hazirla(govde, dusunme, butce, en_cok, aile=aile or "qwen")
+        if tohum is not None:
+            govde["seed"] = int(tohum)
         if araclar:
             govde["tools"] = [{"type": "function", "function": {"name": a["ad"], "description": a["aciklama"], "parameters": a["parametreler"]}}
                               for a in araclar]
             govde["tool_choice"] = "auto"
             govde["parallel_tool_calls"] = False
-        if json_kip:
+        if json_kip and dusunme == "off":      # 2.1: düşünen modelde JSON kısıtı düşünmeyi boğuyor («{}» döndü; gerçek denemede görüldü)
             govde["response_format"] = {"type": "json_object"}
+        G.arguman_onar(govde)
         t0 = time.time()
         veri = json.dumps(govde, ensure_ascii=False).encode("utf-8")
         for deneme in range(3):
@@ -154,6 +175,8 @@ class Model:
                     del govde["response_format"]
                     veri = json.dumps(govde, ensure_ascii=False).encode("utf-8")
                     continue
+                if "Conflicting thinking settings" in metin or "supported levels" in metin:
+                    raise ModelHata("Model ayar hatası (düşünme ayarı çelişiyor; yeniden denenmez): %s" % metin[:300]) from None
                 if e.code in (500, 503) and deneme < 2:
                     time.sleep(3 * (deneme + 1))
                     continue
@@ -166,6 +189,7 @@ class Model:
                         time.sleep(3 * (deneme + 1))
                     continue
                 raise ModelHata("Modele ulaşılamadı: %s" % e) from None
+        bitis = ((j.get("choices") or [{}])[0].get("finish_reason")) or ""
         sec = (j.get("choices") or [{}])[0].get("message") or {}
         icerik = sec.get("content") or ""
         dusunce = sec.get("reasoning_content") or ""
@@ -194,4 +218,4 @@ class Model:
         self.toplam["cikti"] += k.get("completion_tokens", 0)
         self.toplam["istek"] += 1
         self.toplam["sure"] += time.time() - t0
-        return Cevap(icerik.strip(), dusunce.strip(), l, k, time.time() - t0)
+        return Cevap(icerik.strip(), dusunce.strip(), l, k, time.time() - t0, bitis=bitis)

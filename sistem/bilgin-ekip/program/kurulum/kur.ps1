@@ -133,7 +133,9 @@ try {
 
   # ------------------------------------------------------------ 4. llama.cpp (model sunucusu)
   Adim 4 'Model sunucusu (llama.cpp, ekran karti surumu)'
-  $rel = Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'BilginEkip' } 'https://api.github.com/repos/ggml-org/llama.cpp/releases/latest'
+  # 2.1: llama.cpp SABIT surum (b13029: ayni ekran kartinda Qwen4 icin olculmus surum). 'latest' kullanilmaz; kendiliginden degismez.
+  $LlamaEtiket = 'b13029'
+  $rel = Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'BilginEkip' } "https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/$LlamaEtiket"
   $cuda = $(if ($SurucuAna -ge 580) { '13' } else { '12' })
   $zip = $rel.assets | Where-Object { $_.name -match "^llama-.*-bin-win-cuda-$cuda\.[0-9.]+-x64\.zip$" } | Select-Object -First 1
   $crt = $rel.assets | Where-Object { $_.name -match "^cudart-llama-bin-win-cuda-$cuda\.[0-9.]+-x64\.zip$" } | Select-Object -First 1
@@ -151,9 +153,13 @@ try {
   $surum = (Calistir $LlamaExe @('--version')) -replace '\s+', ' '
   Not_ ("llama.cpp {0}: {1}" -f $rel.tag_name, $surum.Substring(0, [Math]::Min(160, $surum.Length)))
   $yardim = Calistir $LlamaExe @('--help')
-  $Bayrak = @('-fa', 'on', '--jinja', '--cache-reuse', '256', '-np', '1')
+  # 2.1 bayraklari: MTP derinlik 1, --cache-reuse yok, KV f16, 64K; dusunce butcesi istek basina (-1)
+  $Bayrak = @('-fa', 'on', '--jinja', '-np', '1', '-ub', '1024', '-ctk', 'f16', '-ctv', 'f16')
   if ($yardim -match '--load-mode') { $Bayrak += @('--load-mode', 'mmap', '--lazy-mode', 'on', '-ot', 'per_layer_token_embd=CPU') } else { Uyari 'Bu llama.cpp surumunde --load-mode yok (engram SSD ozelligi kapali).' }
-  if ($yardim -match 'draft-mtp') { $Bayrak += @('--spec-type', 'draft-mtp', '--spec-draft-n-max', '2') }
+  if ($yardim -match 'draft-mtp') { $Bayrak += @('--spec-type', 'draft-mtp', '--spec-draft-n-max', '1') }
+  foreach ($b in @(@('--reasoning-budget', '-1'), @('--ctx-checkpoints', '32'), @('--cache-ram', '8192'))) { if ($yardim -match [regex]::Escape($b[0])) { $Bayrak += $b } }
+  $Bayrak += @('--metrics')
+  if (-not (Test-Path "$hedef\cudart64_*.dll") -and -not (Get-ChildItem $hedef -Filter 'cudart64*.dll' -ErrorAction SilentlyContinue)) { Uyari 'CUDA calisma dosyalari (cudart) llama-server.exe yaninda yok; model islemciye dusebilir. KUR.cmd yeniden calistirilinca tekrar indirir.' }
   Iyi "Model sunucusu: $LlamaExe"
   RaporYaz
 
@@ -201,12 +207,34 @@ try {
     $a2 = Invoke-RestMethod -UseBasicParsing "https://huggingface.co/api/models/unsloth/Qwen3.8-27B-GGUF/tree/main" | Where-Object { $_.path -eq 'Qwen3.8-27B-UD-Q4_K_M.gguf' }
     if ($a2) { $f2 = "$Kok\modeller\$($a2.path)"; Indir "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/$($a2.path)" $f2 $a2.size; $Ikinci = $f2; Iyi 'Ikinci model indi' }
   }
+  # 2.1 ek denetci: ana modelden FARKLI aile (Google Gemma 4), islemcide calisir. Bellek 60 GB ve ustuyse 26B-A4B (4B etkin, islemcide hizli), degilse 12B.
+  $RamGb = [math]::Round($os.TotalVisibleMemorySize / 1MB)
+  if ($RamGb -ge 60) { $drepo = 'unsloth/gemma-4-26B-A4B-it-GGUF'; $Dad = 'Gemma-4-26B-A4B' } else { $drepo = 'unsloth/gemma-4-12b-it-GGUF'; $Dad = 'Gemma-4-12B' }
+  $Denetci = ''
+  try {
+    $da = Invoke-RestMethod -UseBasicParsing "https://huggingface.co/api/models/$drepo/tree/main" | Where-Object { $_.path -match 'UD-Q4_K_XL\.gguf$' -and $_.path -notmatch 'mmproj' } | Select-Object -First 1
+    if ($da) {
+      $Denetci = "$Kok\modeller\denetci\$(Split-Path $da.path -Leaf)"
+      if ((Test-Path $Denetci) -and (Get-Item $Denetci).Length -eq $da.size) { Iyi "Ek denetci zaten inmis ($Dad)" }
+      else {
+        Yaz ("   Ek denetci modeli: {0} ({1:N1} GB; bellek {2} GB'a gore secildi)" -f $Dad, ($da.size / 1GB), $RamGb)
+        New-Item -ItemType Directory -Force -Path "$Kok\modeller\denetci" | Out-Null
+        Indir "https://huggingface.co/$drepo/resolve/main/$($da.path)" $Denetci $da.size
+        if ($da.lfs -and $da.lfs.oid) {
+          Yaz '   dogrulaniyor (SHA-256)...'
+          if ((Get-FileHash $Denetci -Algorithm SHA256).Hash.ToLower() -ne $da.lfs.oid.ToLower()) { Remove-Item $Denetci -Force; $Denetci = ''; Uyari 'Ek denetci bozuk indi (silindi); KUR.cmd yeniden calistirilinca tekrar iner.' }
+        }
+        if ($Denetci) { Iyi "Ek denetci indi ve dogrulandi ($Dad)" }
+      }
+    } else { Uyari "Ek denetci dosyasi bulunamadi ($drepo); denetim ana modelin iki temiz ornegiyle yapilir." }
+  } catch { Uyari ("Ek denetci indirilemedi: {0}. Denetim ana modelin iki temiz ornegiyle yapilir; KUR.cmd yeniden dener." -f $_.Exception.Message); $Denetci = '' }
   RaporYaz
 
   # ------------------------------------------------------------ 6. ayarlar (kullanicinin onceki ayarlari korunur)
   Adim 6 'Ayarlar'
   $ayarYol = "$Kok\ayar.json"
-  $yeni = @{ model = @{ sunucu = $LlamaExe; dosya = $ilk; ad = 'Qwen4-35B-A3B'; bayraklar = $Bayrak; mmproj = $Mmproj } }
+  $yeni = @{ model = @{ sunucu = $LlamaExe; dosya = $ilk; ad = 'Qwen4-35B-A3B'; bayraklar = $Bayrak; bayrak_surum = '2.1'; mmproj = $Mmproj } }
+  if ($Denetci) { $yeni.denetci = @{ dosya = $Denetci; ad = $Dad } }
   if ($Ikinci) { $yeni.model.ikinci_dosya = $Ikinci; $yeni.model.ikinci_ad = 'Qwen3.8-27B' }
   if ($Searx) { $yeni.arama = @{ searxng = $Searx } }
   $json = ($yeni | ConvertTo-Json -Depth 6)

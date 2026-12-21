@@ -10,6 +10,7 @@ Güvenlik:
 * Kendiliğinden güncelleme ve model listesi indirme kapalı (ömürlük, sabit sürüm)."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -29,17 +30,32 @@ KAYIT = os.environ.get("BILGIN_VEKIL_KAYIT")      # sorun ayıklama: son isteği
 
 class Vekil:
     """OpenCode ile model sunucusu arasında, YALNIZ bu bilgisayarın içinden erişilen (127.0.0.1, rastgele kapı) geçici aktarıcı.
-    Neden: 21.12 denemesinde OpenCode, yalnız araç çağrısı içeren asistan mesajını «content: null» diye yolladı; Qwen'in sohbet
-    şablonu bunu kaldıramayıp 500 hatası verdi ve kod ajanı ikinci adımda durdu. Aktarıcı mesajları düzeltir (null → ""), yanıtı
-    olduğu gibi (akış hâlinde) geri verir. Yalnız kod ajanı çalışırken açıktır; iş bitince kapanır."""
+    İşleri (2.1):
+    * gövdeyi tek kuraldan geçirir (govde.hazirla): düşünme seviyesi, örnekleme, bütçe — çelişkili alan gönderilmez (#33743);
+    * mesajları onarır: content null → "", eski düşünceler atılır (kararlılık; geri gönderim 2. fazda ölçülecek), bozuk araç argümanı → {};
+    * sistem mesajının sonuna iş boyunca aynı «hedef kilidi» bloğunu ekler;
+    * akıştan istem / üretim sayısını ve bitiş nedenini okur (bağlam devri ve kesilme denetimi için);
+    * ajan iş klasörü DIŞINDA bir dosyaya yazacak / onu silecekse, araç çağrısı OpenCode'a ulaşmadan önce 20 MB'tan küçük dosyanın
+      kopyasını alır (geri almak mümkün olsun);
+    * süre: ilk cevap 180 sn, akış 180 sn sessiz kalırsa ya da tek çağrı «sure»yi aşarsa keser.
+    Yalnız kod ajanı çalışırken açıktır; iş bitince kapanır."""
 
-    def __init__(self, hedef, dusunme=None, sure=3600):
-        """dusunme: None = modele dokunma; False / True = Qwen'in düşünme kipini her istekte kapat / aç (2.0 kademe merdiveni).
-        sure: tek model çağrısının en uzun süresi (sn)."""
+    def __init__(self, hedef, dusunme=None, sure=900, seviye=None, butce=None, en_cok=None, hedef_kilidi="", is_klasoru=None,
+                 yedek_klasor=None):
+        """dusunme: (eski) True/False → high/off. seviye: off|low|high|xhigh (önceliklidir). None ikisi de: gövdeye dokunma."""
         import http.server
         import socketserver
         import urllib.request
+        from . import govde as G
         hedef = hedef.rstrip("/")
+        if seviye is None and dusunme is not None:
+            seviye = "high" if dusunme else "off"
+        vekil = self
+        self.seviye = seviye
+        self.ist = {"istek": 0, "son_istem": 0, "en_buyuk_istem": 0, "uretim": 0, "dusunme_karakter": 0, "hata": 0, "baslik_supheli": 0,
+                    "bozuk_arguman": 0, "son_bitis": "", "kesik": 0, "dis_etki": [], "ayar_hatasi": 0}
+        self._kilit = threading.Lock()
+        kok = str(Path(is_klasoru).resolve()).lower() if is_klasoru else None
 
         class Isleyici(http.server.BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
@@ -50,16 +66,26 @@ class Vekil:
             def _ilet(self, yontem):
                 uzunluk = int(self.headers.get("Content-Length") or 0)
                 govde = self.rfile.read(uzunluk) if uzunluk else None
+                tahmin = 0
                 if govde and "json" in (self.headers.get("Content-Type") or ""):
                     try:
                         j = json.loads(govde)
-                        Vekil.duzelt(j)
-                        if dusunme is not None and isinstance(j, dict) and "messages" in j:
-                            ef = "high" if dusunme else "off"      # llm.py ile aynı yol (Qwen sohbet şablonu iki anahtarı da okur)
-                            k_ = dict(j.get("chat_template_kwargs") or {})
-                            k_.update(enable_thinking=bool(dusunme), reasoning_effort=ef)
-                            j["chat_template_kwargs"] = k_
-                            j["reasoning_effort"] = ef
+                        if isinstance(j, dict) and "messages" in j:
+                            if not j.get("tools") and "max_tokens" not in j and "max_completion_tokens" not in j:
+                                with vekil._kilit:
+                                    vekil.ist["baslik_supheli"] += 1
+                            Vekil.duzelt(j)
+                            n = G.arguman_onar(j)
+                            if seviye is not None:
+                                sv, bt, ec = seviye, butce, en_cok
+                                if not j.get("tools") and sv != "off":      # araçsız yardımcı istek (başlık / özet): kısa
+                                    sv, bt, ec = "off", None, 1024
+                                G.hazirla(j, sv, bt, ec)
+                            G.hedef_kilidi_ekle(j, hedef_kilidi)
+                            tahmin = G.tahmini_token(j)
+                            with vekil._kilit:
+                                vekil.ist["istek"] += 1
+                                vekil.ist["bozuk_arguman"] += n
                         govde = json.dumps(j, ensure_ascii=False).encode("utf-8")
                         if KAYIT:
                             Path(KAYIT).write_bytes(govde)
@@ -67,35 +93,59 @@ class Vekil:
                         pass
                 bas = {k: v for k, v in self.headers.items() if k.lower() in ("content-type", "accept", "authorization")}
                 r = urllib.request.Request(hedef + self.path, data=govde, method=yontem, headers=bas)
+                son = time.time() + max(30, int(sure))
                 try:
-                    c = urllib.request.urlopen(r, timeout=sure)
+                    c = urllib.request.urlopen(r, timeout=180)
                 except urllib.error.HTTPError as e:
                     c = e
                 except OSError as e:
-                    self.send_response(502)
-                    v = json.dumps({"error": {"message": "model sunucusuna ulaşılamadı: %s" % e}}).encode()
-                    self.send_header("Content-Type", "application/json")
+                    self._hata(502, "model sunucusuna ulaşılamadı: %s" % e)
+                    return
+                kod = c.status if hasattr(c, "status") else c.code
+                if kod >= 400:
+                    v = c.read()
+                    with vekil._kilit:
+                        vekil.ist["hata"] += 1
+                        if b"Conflicting thinking" in v or b"supported levels" in v:
+                            vekil.ist["ayar_hatasi"] += 1
+                    self.send_response(kod)
+                    self.send_header("Content-Type", c.headers.get("Content-Type", "application/json"))
                     self.send_header("Content-Length", str(len(v)))
                     self.end_headers()
                     self.wfile.write(v)
                     return
-                self.send_response(c.status if hasattr(c, "status") else c.code)
+                self.send_response(kod)
                 self.send_header("Content-Type", c.headers.get("Content-Type", "application/json"))
                 self.send_header("Transfer-Encoding", "chunked")
                 self.send_header("Cache-Control", "no-cache")
                 self.end_headers()
+                izle = _AkisIzleyici(vekil, kok, yedek_klasor, tahmin)
                 try:
                     while True:
+                        if time.time() > son:
+                            with vekil._kilit:
+                                vekil.ist["kesik"] += 1
+                            break
                         parca = c.read1(65536) if hasattr(c, "read1") else c.read(65536)
                         if not parca:
                             break
+                        izle.besle(parca)      # bitiş parçasından ÖNCE dış dosya yedeği alınır
                         self.wfile.write(b"%x\r\n%s\r\n" % (len(parca), parca))
                         self.wfile.flush()
+                    izle.bitir()
                     self.wfile.write(b"0\r\n\r\n")
-                except (BrokenPipeError, ConnectionResetError):
+                except (BrokenPipeError, ConnectionResetError, TimeoutError, OSError):
                     pass
                 finally:
                     c.close()
+
+            def _hata(self, kod, mesaj):
+                self.send_response(kod)
+                v = json.dumps({"error": {"message": mesaj}}).encode()
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(v)))
+                self.end_headers()
+                self.wfile.write(v)
 
             def do_POST(self):      # noqa: N802
                 self._ilet("POST")
@@ -106,6 +156,12 @@ class Vekil:
         class S(socketserver.ThreadingMixIn, http.server.HTTPServer):
             daemon_threads = True
             allow_reuse_address = True
+
+            def handle_error(self, request, client_address):      # ajan isteği yarıda bırakınca (bağlantı koptu) günlüğe yığın basma
+                import sys as _s
+                if isinstance(_s.exc_info()[1], (ConnectionResetError, BrokenPipeError, TimeoutError)):
+                    return
+                super().handle_error(request, client_address)
 
         self.sunucu = S(("127.0.0.1", 0), Isleyici)
         self.adres = "http://127.0.0.1:%d" % self.sunucu.server_address[1]
@@ -121,8 +177,8 @@ class Vekil:
             elif isinstance(m["content"], list) and not m["content"]:
                 m["content"] = ""
             for k in ("reasoning_content", "reasoning"):
-                # Araç çağıran asistan mesajındaki düşünce geri yollanınca llama.cpp içeriği null yapıyor ve Qwen şablonu 500 veriyor
-                # (21.12, ikinci deneme). Eski düşünceler modele zaten gerekmez: atılır.
+                # Araç çağıran asistan mesajındaki düşünce geri yollanınca 21.12'de 500 alındı; 2.1'de de atılır (kararlılık).
+                # Geri göndermenin kaliteye etkisi ilk gün A/B ile ölçülecek (2. faz).
                 if k in m and (m[k] is None or m.get("tool_calls") or m.get("role") == "assistant"):
                     del m[k]
             for tc in m.get("tool_calls") or []:
@@ -134,6 +190,117 @@ class Vekil:
     def kapat(self):
         self.sunucu.shutdown()
         self.sunucu.server_close()
+
+
+_YOL_RX = re.compile(r"""(?:[A-Za-z]:\\[^"'\s|&;<>]+|/(?:home|Users|mnt|tmp|srv|opt|var)/[^"'\s|&;<>]+)""")
+_SILEN_RX = re.compile(r"(?i)\b(rm|del|erase|rd|rmdir|move|mv|Remove-Item|Move-Item|Rename-Item|ren|Set-Content|Out-File|Copy-Item|cp|copy)\b|>")
+
+
+class _AkisIzleyici:
+    """Model cevabının akışını (SSE) satır satır okur: bitiş nedeni, sayılar, araç çağrıları. Akışı DEĞİŞTİRMEZ."""
+
+    def __init__(self, vekil, kok, yedek_klasor, tahmin):
+        self.v, self.kok, self.yedek, self.tahmin = vekil, kok, yedek_klasor, tahmin
+        self.tampon = b""
+        self.araclar = {}
+        self.yedeklendi = False
+        self.istem = 0
+
+    def besle(self, parca):
+        self.tampon += parca
+        while b"\n" in self.tampon:
+            satir, self.tampon = self.tampon.split(b"\n", 1)
+            satir = satir.strip()
+            if satir.startswith(b"data:"):
+                satir = satir[5:].strip()
+            if not satir or satir == b"[DONE]" or not satir.startswith(b"{"):
+                continue
+            try:
+                o = json.loads(satir)
+            except ValueError:
+                continue
+            self._isle(o)
+
+    def _isle(self, o):
+        for ch in o.get("choices") or []:
+            d = ch.get("delta") or ch.get("message") or {}
+            r = d.get("reasoning_content") or d.get("reasoning") or ""
+            if r:
+                with self.v._kilit:
+                    self.v.ist["dusunme_karakter"] += len(r)
+            for tc in d.get("tool_calls") or []:
+                i = tc.get("index", 0)
+                a = self.araclar.setdefault(i, {"ad": "", "arg": ""})
+                f = tc.get("function") or {}
+                a["ad"] += f.get("name") or ""
+                arg = f.get("arguments")
+                a["arg"] += arg if isinstance(arg, str) else (json.dumps(arg) if arg else "")
+            if ch.get("finish_reason"):
+                with self.v._kilit:
+                    self.v.ist["son_bitis"] = ch["finish_reason"]
+                if ch["finish_reason"] == "tool_calls" or self.araclar:
+                    self._dis_yedek()
+        k = o.get("usage") or {}
+        t = o.get("timings") or {}
+        ist = k.get("prompt_tokens") or ((t.get("prompt_n") or 0) + (t.get("cache_n") or 0))
+        if ist:
+            self.istem = ist
+        if k.get("completion_tokens"):
+            with self.v._kilit:
+                self.v.ist["uretim"] += int(k["completion_tokens"])
+
+    def _dis_yedek(self):
+        if self.yedeklendi or not self.kok or not self.yedek:
+            return
+        self.yedeklendi = True
+        from . import ayar as _a
+        if not _a.duzenek("dis_yedek"):
+            return
+        for a in self.araclar.values():
+            try:
+                arg = json.loads(a["arg"]) if a["arg"].strip() else {}
+            except ValueError:
+                continue
+            if not isinstance(arg, dict):
+                continue
+            ad = (a["ad"] or "").lower()
+            yollar = []
+            if ad in ("write", "edit", "patch", "multiedit"):
+                yollar = [arg.get("filePath") or arg.get("path") or ""]
+            elif ad in ("bash", "shell") and _SILEN_RX.search(str(arg.get("command") or "")):
+                yollar = _YOL_RX.findall(str(arg.get("command") or ""))
+            for y in yollar:
+                self._yedekle(ad, y)
+
+    def _yedekle(self, ad, y):
+        if not y or not os.path.isabs(y):
+            return
+        try:
+            gercek = str(Path(y).resolve())
+        except OSError:
+            return
+        if gercek.lower().startswith(self.kok):
+            return
+        kayit = {"arac": ad, "yol": gercek, "yedek": None, "zaman": time.strftime("%H:%M:%S")}
+        try:
+            if os.path.isfile(gercek) and os.path.getsize(gercek) <= 20 * 1024 * 1024:
+                Path(self.yedek).mkdir(parents=True, exist_ok=True)
+                h = Path(self.yedek) / ("%03d_%s" % (len(self.v.ist["dis_etki"]) + 1, os.path.basename(gercek)))
+                shutil.copy2(gercek, h)
+                kayit["yedek"] = str(h)
+            kayit["vardi"] = os.path.exists(gercek)
+        except OSError as e:
+            kayit["hata"] = str(e)[:200]
+        with self.v._kilit:
+            self.v.ist["dis_etki"].append(kayit)
+
+    def bitir(self):
+        if self.tampon.strip():
+            self.besle(b"\n")
+        ist = self.istem or self.tahmin
+        with self.v._kilit:
+            self.v.ist["son_istem"] = ist
+            self.v.ist["en_buyuk_istem"] = max(self.v.ist["en_buyuk_istem"], ist)
 
 
 def yol():
@@ -167,7 +334,8 @@ def yapilandirma(a=None, adres=None, mcp=None, disari=False):
             "npm": "@ai-sdk/openai-compatible", "name": "Bilgin yerel model",
             "options": {"baseURL": (adres or m["adres"]).rstrip("/") + "/v1", "apiKey": "yerel"},
             "models": {ad: {"name": ad, "tool_call": True, "reasoning": True,
-                            "limit": {"context": baglam, "output": min(32768, baglam // 4)}}}}},
+                            # 2.1: gerçek bağlamın biraz altı (V1 yerel sağlayıcıda kendiliğinden sıkıştırmıyor, #53935; devri motor yapar)
+                            "limit": {"context": int(baglam * 0.92), "output": min(16384, baglam // 4)}}}}},
         "permission": {"edit": "allow", "read": "allow", "bash": izin, "webfetch": "allow",
                        "external_directory": "allow" if disari else "deny", "doom_loop": "deny"},
         **({"mcp": mcp} if mcp else {}),
@@ -178,8 +346,9 @@ def ortam(a=None, adres=None, mcp=None, disari=False):
     e = dict(os.environ)
     e.update(OPENCODE_CONFIG_CONTENT=json.dumps(yapilandirma(a, adres, mcp, disari), ensure_ascii=False), OPENCODE_DISABLE_PROJECT_CONFIG="1",
              OPENCODE_DISABLE_AUTOUPDATE="1", OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_CLAUDE_CODE="1",
-             PYTHONUTF8="1", NO_COLOR="1")
-    e.pop("OPENCODE_CONFIG", None)
+             PYTHONUTF8="1", PYTHONIOENCODING="utf-8", NO_COLOR="1")
+    for k in ("OPENCODE_CONFIG", "PWD", "OPENCODE_SERVER_URL", "OPENCODE_SERVER_PASSWORD", "OPENCODE_SERVER_USERNAME"):
+        e.pop(k, None)
     return e
 
 

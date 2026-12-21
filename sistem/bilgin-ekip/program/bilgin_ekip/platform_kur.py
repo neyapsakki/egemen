@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import ayar, mcp_kopru, pazar
 
-OPENCODE_SURUM = "1.19.6"
+OPENCODE_SURUM = "1.19.3"      # 2.1: 1.19.4+ Windows'ta stdio MCP çağrılarını kırıyor (OpenCode #59337, v1'de düzeltilmeyecek)
 ANTHROPIC_COMMIT = "c82f95bc9d46711013adb11f692bcd915f559ce0"      # anthropics/skills, 04.12.2026 (docx/pdf/pptx/xlsx Apache-2.0)
 # Anthropic'in resmî eklenti deposundan tek beceri: kurulumu tarayıp eksik otomasyonları ÖNERİR, hiçbir dosyayı değiştirmez (Apache-2.0)
 EK_BECERILER = [("anthropics", "claude-plugins-official", "c9308d8f85c0dd11919e9c9620743e5246980241",
@@ -40,7 +40,9 @@ def _ham_ayar():
 
 
 # ------------------------------------------------------------------ 1. OpenCode
-def opencode_kur(yaz=print):
+def opencode_kur(yaz=print, surum=None, ayara_yaz=True):
+    """surum: yalnız ilk gün testi başka sürümü yan klasöre kurar (ayara yazılmaz)."""
+    OPENCODE_SURUM = surum or globals()["OPENCODE_SURUM"]      # noqa: N806
     paket = "opencode-windows-x64" if ayar.WINDOWS else "opencode-linux-x64"
     hedef = ayar.KOK / "opencode" / OPENCODE_SURUM
     exe = hedef / ("opencode.exe" if ayar.WINDOWS else "opencode")
@@ -64,7 +66,8 @@ def opencode_kur(yaz=print):
     c = subprocess.run([str(exe), "--version"], capture_output=True, text=True, timeout=120, env=_sessiz_ortam())
     if c.returncode != 0 or OPENCODE_SURUM not in c.stdout:
         raise RuntimeError("OpenCode çalışmadı: %s" % (c.stderr or c.stdout)[-300:])
-    ayar.yaz({"kod": {"opencode": str(exe)}})
+    if ayara_yaz:
+        ayar.yaz({"kod": {"opencode": str(exe)}})
     return str(exe)
 
 

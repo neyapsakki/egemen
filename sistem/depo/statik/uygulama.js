@@ -181,7 +181,7 @@
   // ------------------------------------------------------------ görünüm (gizle / göster) ve tema
   var GORUNUM = { gizli: [] };
   var GIZLENEBILIR = [
-    ['ayar-kaydet', 'Ayarlar: Bilgin Kaydet kartı'], ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['gez-egemen', 'Menü: Egemen'], ['egemen-durum', 'Egemen: üstteki durum şeridi'], ['egemen-hizli', 'Egemen: hızlı düğmeler'], ['egemen-mik', 'Egemen: mikrofon düğmesi'], ['ayar-tanitim', 'Ayarlar: Asistan tanıtımı kartı'], ['ekip-tanitim', 'Asistan: «Neler yapabilir?» bağlantısı'], ['ekip-komut', 'Asistan menüsü: uyut / ekran kartını boşalt'], ['ekip-mikrofon', 'Asistan: mikrofon düğmesi'], ['ekip-ek', 'Asistan: dosya / fotoğraf ekleme düğmesi'], ['ekip-kritik', 'Asistan: «Kritik» düğmesi'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-ekip', 'Menü: Asistan (yapay zekâ)'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
+    ['ayar-kaydet', 'Ayarlar: Bilgin Kaydet kartı'], ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['gez-egemen', 'Menü: Egemen'], ['egemen-durum', 'Egemen: üstteki durum şeridi'], ['egemen-hizli', 'Egemen: hızlı düğmeler'], ['egemen-mik', 'Egemen: mikrofon düğmesi'], ['ayar-tanitim', 'Ayarlar: Asistan tanıtımı kartı'], ['ekip-tanitim', 'Asistan: «Neler yapabilir?» bağlantısı'], ['ekip-komut', 'Asistan menüsü: uyut / ekran kartını boşalt'], ['ekip-mikrofon', 'Asistan: mikrofon düğmesi'], ['ekip-ek', 'Asistan: dosya / fotoğraf ekleme düğmesi'], ['ekip-kritik', 'Asistan: «Kritik» düğmesi'], ['ekip-kabul', 'Asistan işi: kabul listesi kartı'], ['ekip-kabul-duzelt', 'Asistan işi: kabul listesini düzelt düğmesi'], ['ekip-sonuc-kabul', 'Asistan işi: «Kabul ediyorum» düğmesi'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-ekip', 'Menü: Asistan (yapay zekâ)'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
     ['ara', 'Üstteki arama kutusu'], ['tema', 'Tema düğmesi'], ['yolrozet', 'Bağlantı yolu işareti (Ev ağı / İnternet)'],
     ['yazma-mikrofon', 'Yazma kutusu: mikrofon'], ['yazma-ek', 'Yazma kutusu: dosya ekle'], ['yazma-bicim', 'Yazma kutusu: «Aa» yazı biçimi'],
     ['satir-tasi', 'Satır menüsü: başka nota taşı'], ['satir-kopyala', 'Satır menüsü: kopyala'], ['satir-blog', 'Satır menüsü: blogda yayımla'],
@@ -544,7 +544,7 @@
      Tehlikeli işlerde iki dokunuşla onay (irsaliyedeki gibi). Zorlanırsa danışma dosyası hazırlar; talimat dosyası buraya yüklenir. */
   var EKIP_TUR = [['otomatik', 'Otomatik'], ['kod', 'Kod'], ['bilgisayar', 'Bilgisayar'], ['belge', 'Belge'], ['not', 'Notlarım'], ['arastirma', 'Araştırma'], ['medya', 'Medya']];
   var EKIP_DURUM = { ek_bekliyor: ['📎', 'Ekler yükleniyor', 'mavi'], bekliyor: ['⏳', 'Sırada', 'mavi'], calisiyor: ['⚙️', 'Çalışıyor', 'mavi'], onay: ['🔐', 'Onay gerekiyor', 'sari'],
-    dogrulandi: ['✅', 'Doğrulandı', 'yesil'], cevap: ['💬', 'Cevaplandı', 'yesil'], dogrulanamadi: ['⚠️', 'Bitti ama doğrulanamadı', 'sari'], basarisiz: ['❌', 'Başarısız', 'kirmizi'],
+    dogrulandi: ['✅', 'Doğrulandı', 'yesil'], teslim: ['📦', 'Teslim · kesin testi yok', 'yesil'], kabul: ['👍', 'Kabul ettiniz', 'yesil'], cevap: ['💬', 'Cevaplandı', 'yesil'], dogrulanamadi: ['⚠️', 'Bitti ama doğrulanamadı', 'sari'], basarisiz: ['❌', 'Başarısız', 'kirmizi'],
     danisma: ['❓', 'Danışma gerekiyor', 'sari'], iptal: ['✋', 'İptal edildi', ''] };
   var ekipZ = null;
   function ikiDokunus(b, soru, f) {      /* ilk dokunuş «emin misiniz?», ikinci dokunuş kabul */
@@ -696,13 +696,26 @@
     icerik.innerHTML = '';
     var ust = el('<div class="kart ic"><div class="ekip-satir"><span id="eiD"></span><span class="bosluk"></span><button class="dugme" id="eiIptal">Durdur</button><button class="dugme" id="eiYeniden" hidden>Yeniden dene</button></div><div class="ekip-metin" id="eiM"></div></div>');
     var onaylar = el('<div id="eiOnay"></div>');
-    var sonuc = el('<div class="kart ic" id="eiSonuc" hidden><h2 style="font-size:16px;margin:0 0 8px">Sonuç</h2><div class="ekip-metin" id="eiS"></div><div id="eiDos"></div><div id="eiDog"></div></div>');
+    var sonuc = el('<div class="kart ic" id="eiSonuc" hidden><h2 style="font-size:16px;margin:0 0 8px">Sonuç</h2><div class="ekip-metin" id="eiS"></div><div id="eiDos"></div><div id="eiDog"></div>' +
+      '<div class="dugmeler" id="eiKabulD" hidden><span class="bosluk"></span><button class="dugme ana-d" id="eiKabul" data-g="ekip-sonuc-kabul">👍 Kabul ediyorum</button></div></div>');
+    /* 2.0.2: kabul listesi — iş bunlara göre denetlenir. Kullanıcı satır satır düzeltebilir (sonraki denetim yeni listeyle). */
+    var kab = el('<div class="kart ic" id="eiKab" data-g="ekip-kabul" hidden><div class="ekip-satir"><h2 style="font-size:16px;margin:0">Kabul listesi</h2><span class="bosluk"></span>' +
+      '<button class="dugme" id="eiKabDuz" data-g="ekip-kabul-duzelt">Düzelt</button></div><p class="soluk kucuk" style="margin:4px 0 8px">İş bu maddelere göre denetlenir.</p><div id="eiKabL"></div>' +
+      '<div id="eiKabF" hidden><textarea class="girdi" id="eiKabT" rows="6" placeholder="Her satıra bir madde"></textarea><div class="dugmeler"><button class="dugme" id="eiKabVaz">Vazgeç</button><span class="bosluk"></span><button class="dugme ana-d" id="eiKabKay">Kaydet</button></div></div></div>');
     var dan = el('<div class="kart ic" id="eiDan" hidden><h2 style="font-size:16px;margin:0 0 6px">❓ Danışma</h2><p class="soluk kucuk">Asistan bu işte zorlandı. Danışma dosyasını indirip Claude\'a ya da Gemini\'ye verin; gelen talimat dosyasını aşağıya yapıştırın ya da yükleyin.</p>' +
       '<div class="dugmeler"><a class="dugme" id="eiDanIndir">⬇ Danışma dosyasını indir</a></div><textarea class="girdi" id="eiTal" rows="5" placeholder="Talimat dosyasının içeriğini buraya yapıştırın"></textarea>' +
       '<div class="dugmeler"><label class="dugme">📎 .md dosyası seç<input type="file" accept=".md,.txt,text/markdown,text/plain" id="eiTalDosya" hidden></label><span class="bosluk"></span><button class="dugme ana-d" id="eiTalGonder">Talimatı uygula</button></div></div>');
     var olay = el('<div class="kart"><div class="ic" style="padding:12px 16px 4px"><h2 style="font-size:16px;margin:0">Adımlar</h2></div><div class="ekip-olaylar" id="eiO"></div></div>');
     var ekk = el('<div class="kart ic" id="eiEk" hidden><h2 style="font-size:16px;margin:0 0 4px">Eklediğiniz dosyalar</h2><div id="eiEkL"></div></div>');
-    [ust, ekk, onaylar, sonuc, dan, olay].forEach(function (x) { icerik.appendChild(x); });
+    [ust, ekk, onaylar, sonuc, kab, dan, olay].forEach(function (x) { icerik.appendChild(x); });
+    gizlilikUygula(icerik);
+    var KAB_IKON = { kesin_gecti: '✅', kapsandi: '✅', destek_gecti: '☑️', denetci_gecti: '☑️', kesin_kaldi: '❌', denetci_kaldi: '❌', belirsiz: '❔', kanitsiz: '⏳' };
+    var KAB_AD = { kesin_gecti: 'kesin kontrolle', kapsandi: 'sizin testinizle', destek_gecti: 'komutla doğrulandı', denetci_gecti: 'denetçi uygun buldu', kesin_kaldi: 'kontrolden geçmedi', denetci_kaldi: 'denetçi eksik buldu', belirsiz: 'denetçiler anlaşamadı — bakın', kanitsiz: 'bekliyor' };
+    var kabMetin = '';
+    $('#eiKabDuz').onclick = function () { $('#eiKabT').value = kabMetin; $('#eiKabF').hidden = false; $('#eiKabDuz').hidden = true; };
+    $('#eiKabVaz').onclick = function () { $('#eiKabF').hidden = true; $('#eiKabDuz').hidden = gizli('ekip-kabul-duzelt'); };
+    ikiDokunus($('#eiKabKay'), 'Emin misiniz? Kaydetmek için bir daha dokunun', function (bit) { api('POST', '/api/ekip/is/' + iid, { islem: 'kabul_duzelt', metin: $('#eiKabT').value }).then(function () { bildir('Kabul listesi kaydedildi; sonraki denetim yeni listeyle yapılır.'); $('#eiKabF').hidden = true; $('#eiKabDuz').hidden = gizli('ekip-kabul-duzelt'); yenile(); }).catch(hataGoster).then(bit); });
+    ikiDokunus($('#eiKabul'), 'Emin misiniz? Kabul etmek için bir daha dokunun', function (bit) { api('POST', '/api/ekip/is/' + iid, { islem: 'sonucu_kabul' }).then(function () { bildir('Sonucu kabul ettiniz.'); yenile(); }).catch(hataGoster).then(bit); });
     $('#eiDanIndir').href = '/api/ekip/is/' + iid + '/danisma.md';
     $('#eiTalDosya').onchange = function () { var f = this.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { $('#eiTal').value = r.result; }; r.readAsText(f); };
     $('#eiTalGonder').onclick = function () { var t = $('#eiTal').value.trim(); if (!t) return bildir('Talimat boş.', true); api('POST', '/api/ekip/is/' + iid, { islem: 'talimat', talimat: t }).then(function () { bildir('Talimat yüklendi; iş yeniden sıraya alındı.'); $('#eiTal').value = ''; yenile(); }).catch(hataGoster); };
@@ -715,7 +728,23 @@
         var x = j.is, bekleyen = x.onaylar.filter(function (o) { return o.durum === 'bekliyor'; });
         $('#eiD').innerHTML = ekipRozet(bekleyen.length ? 'onay' : x.durum) + ' <span class="soluk kucuk">' + h((EKIP_TUR.filter(function (t) { return t[0] === x.tur; })[0] || ['', x.tur])[1]) + '</span>';
         if (ilk) { $('#eiM').textContent = x.metin; ilk = false; }
-        var bitti = ['dogrulandi', 'cevap', 'dogrulanamadi', 'basarisiz', 'danisma', 'iptal'].indexOf(x.durum) >= 0;
+        var bitti = ['dogrulandi', 'teslim', 'cevap', 'dogrulanamadi', 'kabul', 'basarisiz', 'danisma', 'iptal'].indexOf(x.durum) >= 0;
+        var mo = null; try { mo = x.motor ? JSON.parse(x.motor) : null; } catch (e) { mo = null; }
+        var kl = (mo && mo.maddeler && mo.maddeler.length) ? mo.maddeler : null;
+        if (!kl) { try { kl = x.kabul ? JSON.parse(x.kabul) : null; } catch (e) { kl = null; } }
+        if (kl && kl.length) {
+          $('#eiKab').hidden = gizli('ekip-kabul');
+          var kk = $('#eiKabL'); kk.innerHTML = '';
+          kl.forEach(function (m) {
+            var r = el('<div class="ekip-madde"><span class="ekip-madde-i"></span><span class="ekip-madde-m"><b></b> <span></span><br><span class="soluk kucuk"></span></span></div>');
+            r.querySelector('.ekip-madde-i').textContent = KAB_IKON[m.durum] || '⏳';
+            r.querySelector('b').textContent = m.no; r.querySelectorAll('.ekip-madde-m > span')[0].textContent = m.metin;
+            r.querySelectorAll('.ekip-madde-m > span')[1].textContent = (KAB_AD[m.durum] || '') + (m.kanit ? ' · ' + m.kanit : '');
+            kk.appendChild(r);
+          });
+          kabMetin = x.kabul_duzeltme || kl.map(function (m) { return m.metin; }).join('\n');
+        }
+        $('#eiKabulD').hidden = !(x.durum === 'dogrulanamadi' || x.durum === 'teslim') || gizli('ekip-sonuc-kabul');
         $('#eiIptal').hidden = bitti; $('#eiYeniden').hidden = !bitti;
         var ok = $('#eiOnay'); ok.innerHTML = '';
         bekleyen.forEach(function (o) {

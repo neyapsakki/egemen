@@ -45,6 +45,15 @@ def _ev(*p):
     return str(Path(os.environ.get("USERPROFILE") or Path.home()).joinpath(*p))
 
 
+# 2.1 bayrakları (araştırma 21.12.2026): MTP derinlik 1 (#33673 çökmesi derinlik ≥2 + iki slotta), --cache-reuse yok (hibrit modelde
+# etkisiz), düşünce bütçesi istek başına verilebilsin diye -1, geri sarma için bağlam kontrol noktaları. KV nicemlenmez (f16).
+BAYRAK_21 = ["-fa", "on", "--jinja", "-np", "1", "-ub", "1024", "-ctk", "f16", "-ctv", "f16", "--load-mode", "mmap", "--lazy-mode", "on",
+             "-ot", "per_layer_token_embd=CPU", "--spec-type", "draft-mtp", "--spec-draft-n-max", "1", "--reasoning-budget", "-1",
+             "--ctx-checkpoints", "32", "--cache-ram", "8192", "--metrics"]
+BAYRAK_IKINCI = ["-fa", "on", "--jinja", "-np", "1", "-ub", "1024", "--reasoning-budget", "-1", "--ctx-checkpoints", "32",
+                 "--cache-ram", "8192", "--metrics"]
+ESKI_BAYRAK_ISARET = ("--cache-reuse",)      # 2.0 ve öncesinin kurulumunun yazdığı listede vardı
+
 VARSAYILAN = {
     "isci_ad": "Asıl bilgisayar",
     "depo": {"internet": "https://blog.bilgin.biz.tr", "yerel": "https://ev-blog.bilgin.biz.tr:5801"},
@@ -53,14 +62,36 @@ VARSAYILAN = {
         "adres": "http://127.0.0.1:8090",
         "dosya": "",                   # ana model (.gguf; parçalıysa ilk parça)
         "ad": "Qwen4-35B-A3B",
-        "baglam": 131072,
-        "bayraklar": ["-fa", "on", "--jinja", "--load-mode", "mmap", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU",
-                      "--spec-type", "draft-mtp", "--spec-draft-n-max", "2", "--cache-reuse", "256", "-np", "1"],
+        "baglam": 65536,               # 2.1: 64K + f16 (aynı kartta ölçülen tepe 21,9 GB; ~2,6 GB pay)
+        "bayraklar": list(BAYRAK_21),
+        "bayrak_surum": "2.1",
         "ek_bayraklar": [],            # «ayar-bul» ölçüp yazar (ör. --moe-cache-mib)
-        "ikinci_dosya": "",            # isteğe bağlı ikinci görüş modeli (danışman için)
+        "ikinci_dosya": "",            # isteğe bağlı ikinci model (Qwen3.6-35B-A3B Türkçe metin / Qwen3.8-27B)
         "ikinci_ad": "",
+        "ikinci_baglam": 65536,
+        "ikinci_bayraklar": list(BAYRAK_IKINCI),
+        "metin_modeli": "ana",         # ana | ikinci — Türkçe metin ağırlıklı işler (belge, rapor) hangi modelle (ölçümle seçilir)
         "bosta_bosalt_dk": 0,          # 0: model hep hazır (soğuk başlatma yok)
         "baslatma_sn": 600,
+    },
+    # 2.1 — ek denetçi: ana modelden FARKLI aileden (Google Gemma 4), işlemcide çalışır; ekran kartına dokunmaz.
+    # Kanıtı çalıştırılabilir olmayan maddelerde aynı modelin iki temiz örneğine üçüncü oy olarak katılır (anlaşmazlık → «belirsiz»).
+    "denetci": {
+        "etkin": True,
+        "sunucu": "",                  # boşsa model.sunucu (aynı llama-server; ekran kartı kapalı başlatılır)
+        "dosya": "",
+        "ad": "",
+        "adres": "http://127.0.0.1:8091",
+        "baglam": 16384,
+        "bayraklar": ["--jinja", "-np", "1", "-ngl", "0"],
+        "bosta_kapat_dk": 15,          # iş yokken belleği boşaltır (yeniden açılması birkaç saniye)
+        "baslatma_sn": 300,
+    },
+    # 2.1 — her yeni düzenek tek tek kapatılabilir (sorun çıkarsa yalnız o kapatılır, gerisi çalışır)
+    "duzenek": {
+        "kabul_listesi": True, "hedefli_kontrol": True, "denetci_cift": True, "yabanci_yazi": True, "baglam_devri": True,
+        "en_iyi_hal": True, "tikanma_kaydi": True, "profil": True, "enerji": True, "dis_yedek": True, "cuda_denetimi": True,
+        "tur_kontrolleri": True, "test_ozeti": True,
     },
     "danisman": {
         "kip": "yerel",                # yerel | el | api | kapali
@@ -119,6 +150,45 @@ def yaz(degisiklik):
         gecici.write_text(json.dumps(a, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(gecici, AYAR_DOSYA)
         _on["a"] = None
+
+
+def goc():
+    """2.1'e geçiş (bir kez): kurulumun 2.0'da ayar.json'a YAZDIĞI eski model bayraklarını (--cache-reuse, MTP derinlik 2) yenisiyle
+    değiştirir. Kullanıcının elle eklediği başka bir ayar varsa dokunulmaz; değişen her şey gunluk/goc-2.1.txt'ye yazılır."""
+    try:
+        ham = json.loads(AYAR_DOSYA.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    m = ham.get("model") or {}
+    notlar = []
+    b = m.get("bayraklar")
+    if m.get("bayrak_surum") != "2.1":
+        yeni = {"bayrak_surum": "2.1"}
+        if isinstance(b, list) and any(x in b for x in ESKI_BAYRAK_ISARET):
+            ln = list(BAYRAK_21)
+            if "--load-mode" not in b:      # bu llama.cpp sürümünde yoksa eklenmez
+                i = ln.index("--load-mode")
+                del ln[i:i + 4]
+            if "draft-mtp" not in b:
+                i = ln.index("--spec-type")
+                del ln[i:i + 4]
+            yeni["bayraklar"] = ln
+            notlar.append("model.bayraklar: %s → %s" % (" ".join(b), " ".join(ln)))
+        if m.get("baglam") in (131072,):
+            yeni["baglam"] = 65536
+            notlar.append("model.baglam: 131072 → 65536")
+        yaz({"model": yeni})
+        if notlar:
+            try:
+                GUNLUK.mkdir(parents=True, exist_ok=True)
+                (GUNLUK / "goc-2.1.txt").write_text("\n".join(notlar) + "\n", encoding="utf-8")
+            except OSError:
+                pass
+    return notlar
+
+
+def duzenek(ad):
+    return bool((oku().get("duzenek") or {}).get(ad, True))
 
 
 def klasorleri_hazirla():

@@ -9,9 +9,42 @@ def cagri(ad, arg, n):
     return {"role": "assistant", "content": "", "tool_calls": [{"id": "c%d" % n, "type": "function", "function": {"name": ad, "arguments": json.dumps(arg, ensure_ascii=False)}}]}
 
 
+def _kabul(kul):
+    """2.1 kabul listesi çıkarımı (sahte): isteğe göre kontrollü / kontrolsüz maddeler."""
+    if "IKI_MADDE" in kul:
+        return [{"metin": "a.txt oluşturulmuş", "kontrol": {"tur": "dosya_var", "deger": "a.txt"}},
+                {"metin": "b.txt oluşturulmuş", "kontrol": {"tur": "dosya_var", "deger": "b.txt"}}]
+    if "topla.py" in kul:      # 2.1: modelin «komut» kontrolü atılır (kesin sayılmaz); dosya / yazı kontrolleri istekte geçiyorsa kalır
+        return [{"metin": "topla.py yazılmış", "kontrol": {"tur": "dosya_var", "deger": "topla.py"}},
+                {"metin": "topla fonksiyonu var", "kontrol": {"tur": "metin_var", "dosya": "topla.py", "deger": "topla"}},
+                {"metin": "Program çalışınca 5 yazıyor", "kontrol": {"tur": "komut", "deger": "echo 5 > cikti.txt"}}]
+    return [{"metin": "İstenen iş eksiksiz yapılmış", "kontrol": None}]
+
+
+def _denetci(kul, seed):
+    """2.1 denetçi (sahte): ÇIKTILAR'daki ilk kod bloğunun ilk satırını alıntılar. SAHTE_ALINTI → uydurma alıntı;
+    ANLASMAZLIK → örnekler (tohum) farklı karar verir; HATALI → karşılanmadı."""
+    nolar = re.findall(r"(?m)^(M\d+)\. ", kul.split("KABUL MADDELERİ")[-1].split("PROGRAMIN YAPTIĞI")[0])
+    blok = re.findall(r"```(?:diff)?\n(.*?)```", kul.split("ÇIKTILAR:")[-1], re.S)
+    satirlar = [x.strip().lstrip("+") for b in blok for x in b.splitlines() if len(x.strip().lstrip("+")) >= 10 and not x.startswith(("---", "+++", "@@"))]
+    alinti = satirlar[0] if satirlar else ""
+    l = []
+    for no in nolar:
+        ok = "HATALI" not in kul
+        if "ANLASMAZLIK" in kul:
+            ok = seed == 101
+        al = "bu cümle çıktıda hiç geçmiyor ve uydurma" if "SAHTE_ALINTI" in kul else alinti
+        l.append({"no": no, "karsilandi": ok, "alinti": al if ok else "", "neden": "sahte"})
+    return {"maddeler": l, "listede_olmayan_eksikler": []}
+
+
 def cevap(m):
     sistem = m["messages"][0]["content"]
     kul = next((x["content"] for x in m["messages"] if x["role"] == "user"), "")
+    if sistem.startswith("Kullanıcının isteğini, yapılan işin denetlenebileceği"):
+        return {"role": "assistant", "content": json.dumps({"maddeler": _kabul(kul)}, ensure_ascii=False)}
+    if sistem.startswith("Sen bağımsız ve titiz bir denetçisin"):
+        return {"role": "assistant", "content": json.dumps(_denetci(kul, m.get("seed")), ensure_ascii=False)}
     if sistem.startswith("Sen bağımsız bir denetçisin"):      # 2.0 motor: temiz bağlamlı inceleme
         son = [x["content"] for x in m["messages"] if x["role"] == "user"][-1]
         ok = "HATALI" not in son and "(dosya değişmedi)" not in son
@@ -84,7 +117,7 @@ class H(BaseHTTPRequestHandler):
         m = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         KAYIT.append(m)
         c = cevap(m)
-        j = {"choices": [{"message": c, "finish_reason": "tool_calls" if c.get("tool_calls") else "stop"}], "usage": {"prompt_tokens": 100, "completion_tokens": 20}}
+        j = {"choices": [{"message": c, "finish_reason": "tool_calls" if c.get("tool_calls") else "stop"}], "usage": {"prompt_tokens": max(100, len(json.dumps(m.get("messages"), ensure_ascii=False)) // 3), "completion_tokens": 20}}
         b = json.dumps(j, ensure_ascii=False).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 

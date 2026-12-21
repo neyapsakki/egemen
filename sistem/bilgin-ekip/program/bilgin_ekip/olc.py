@@ -18,8 +18,11 @@ import time
 
 from . import SURUM, ayar
 
+# 2.1 kolları: yeni = 2.1 motoru (Kademe 1 düşünme «low»); yeni_high = aynı motor, Kademe 1 «high» (low gerçekten yetiyor mu);
+# ikinci = 2.1 motoru, ikinci model (ör. Qwen3.6-35B-A3B; ayarlıysa); eski = dört rollü zincir (2.0 öncesi)
 ZOR = ["python-hata-duzelt", "python-hata-ayikla", "zam-hesabi", "json-gunluk", "csv-temizle", "excel-ciro", "pdf-siparis", "dosya-duzenle"]
-KOLLAR = ["yeni", "eski"]
+KOLLAR = ["yeni", "yeni_high", "eski"]
+KOL_AD = {"yeni": "YENİ motor (low)", "yeni_high": "YENİ motor (high)", "ikinci": "YENİ motor · ikinci model", "eski": "ESKİ zincir"}
 
 
 def calistir(gorev_adlari=None, tekrar=3, kollar=None):
@@ -31,7 +34,9 @@ def calistir(gorev_adlari=None, tekrar=3, kollar=None):
     from .model import Sunucu, nvidia
     from .motor import Motor
     dis_akil.otomatik_danis = lambda *a, **k: None      # ölçümde dış danışma yok (adil kıyas, kota harcanmaz)
-    kollar = kollar or KOLLAR
+    kollar = kollar or (KOLLAR + (["ikinci"] if ayar.oku()["model"].get("ikinci_dosya") else []))
+    from . import govde
+    ajan_varsayilan = govde.BUTCE["ajan"]
     sun = Sunucu()
     if not sun.hazirla("ana"):
         print("Model başlatılamadı:", sun.son_hata[-400:])
@@ -64,6 +69,9 @@ def calistir(gorev_adlari=None, tekrar=3, kollar=None):
         t0 = time.time()
         altyapi = False
         try:
+            govde.BUTCE["ajan"] = ("high", 8192, 16384) if kol == "yeni_high" else ajan_varsayilan
+            if not sun.hazirla("ikinci" if kol == "ikinci" else "ana"):
+                raise RuntimeError("model açılamadı: %s" % sun.son_hata[-200:])
             if kol == "eski":
                 r = Ekip(m, Danisman(m, sun)).calistir(is_, b)
             else:
@@ -81,9 +89,13 @@ def calistir(gorev_adlari=None, tekrar=3, kollar=None):
             or "Modele ulaşılamadı" in str(r.get("sonuc", ""))[:300]
         sonuc.append({"gorev": ad, "kol": kol, "tekrar": t, "gecti": bool(ok), "elle": ok is None, "sure_sn": round(sure),
                       "durum": r.get("durum"), "bitti_dedi": r.get("durum") in ("dogrulandi", "cevap"), "altyapi": altyapi,
-                      "kademe": mo.get("kademe"), "durma": mo.get("durma_nedeni"), "not": str(not_)[:300]})
+                      "kademe": mo.get("kademe"), "durma": mo.get("durma_nedeni"), "not": str(not_)[:300],
+                      "kanit": mo.get("kanit"), "gpu_wh": mo.get("gpu_wh"), "uretim": (mo.get("vekil") or {}).get("uretim"),
+                      "bozuk_arguman": (mo.get("vekil") or {}).get("bozuk_arguman"),
+                      "yabanci_harf": any("yabancı harf" in str(x) for x in (r.get("dogrulama") or "").splitlines() if "✘" in x)})
         dosya.write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
         print("   → %s (%d sn)%s" % ("GEÇTİ" if ok else "KALDI", sure, " [altyapı hatası]" if altyapi else ""), flush=True)
+    govde.BUTCE["ajan"] = ajan_varsayilan
     rapor = rapor_yaz(sonuc, kollar, adlar, tekrar, time.time() - t_bas, nvidia() or {})
     (kok / ("OLCUM-RAPORU_%s.md" % time.strftime("%d-%m_%H%M"))).write_text(rapor, encoding="utf-8")
     print("\n" + rapor.split("## Görev görev")[0])
@@ -109,6 +121,8 @@ def rapor_yaz(sonuc, kollar, adlar, tekrar, toplam_sn, gpu):
         return {"kosu": len(x), "gecen": len(gecen), "cozdugu": coz,
                 "medyan_sn": round(statistics.median([s["sure_sn"] for s in gecen])) if gecen else None,
                 "yalanci": sum(1 for s in x if s["bitti_dedi"] and not s["gecti"]),
+                "wh": round(sum(s["gpu_wh"] for s in gecen if isinstance(s.get("gpu_wh"), (int, float))) / max(1, len(gecen)), 2) if gecen else None,
+                "yabanci": sum(1 for s in x if s.get("yabanci_harf")), "bozuk": sum(s.get("bozuk_arguman") or 0 for s in x),
                 "altyapi": sum(1 for s in sonuc if s["kol"] == k and s["altyapi"])}
     oz = {k: kol_ozet(k) for k in kollar}
     md = ["# Bilgin Ekip — Tek gecelik ölçüm raporu", "",
@@ -119,9 +133,11 @@ def rapor_yaz(sonuc, kollar, adlar, tekrar, toplam_sn, gpu):
     for k in kollar:
         o = oz[k]
         md.append("- **%s**: %d/%d koşu geçti · çoğunlukla çözdüğü görev: %d/%d · geçen koşu başına medyan süre: %s · "
-                  "«bitti dedi ama testte kaldı»: %d · altyapı hatası (sayılmadı): %d" % (
-                      {"yeni": "YENİ motor", "eski": "ESKİ zincir"}.get(k, k), o["gecen"], o["kosu"], len(o["cozdugu"]), len(adlar),
-                      ("%d dk %02d sn" % (o["medyan_sn"] // 60, o["medyan_sn"] % 60)) if o["medyan_sn"] is not None else "-", o["yalanci"], o["altyapi"]))
+                  "«bitti dedi ama testte kaldı»: %d · yabancı harf: %d · bozuk araç çağrısı: %d · geçen iş başına enerji: %s · "
+                  "altyapı hatası (sayılmadı): %d" % (
+                      KOL_AD.get(k, k), o["gecen"], o["kosu"], len(o["cozdugu"]), len(adlar),
+                      ("%d dk %02d sn" % (o["medyan_sn"] // 60, o["medyan_sn"] % 60)) if o["medyan_sn"] is not None else "-", o["yalanci"],
+                      o["yabanci"], o["bozuk"], ("%.1f Wh" % o["wh"]) if o["wh"] is not None else "-", o["altyapi"]))
     if "yeni" in oz and "eski" in oz:
         a, b_ = oz["yeni"]["cozdugu"], oz["eski"]["cozdugu"]
         md += ["", "- Yalnız YENİ'nin çözdüğü: %s" % (", ".join(sorted(a - b_)) or "yok"),
@@ -136,6 +152,14 @@ def rapor_yaz(sonuc, kollar, adlar, tekrar, toplam_sn, gpu):
         else:
             karar = "**%s** açıkça daha iyi (%+d görev)." % ("YENİ motor" if fark > 0 else "ESKİ zincir", fark)
         md += ["", "**Karar:** " + karar]
+    if "yeni" in oz and "yeni_high" in oz:
+        a, h = oz["yeni"], oz["yeni_high"]
+        if len(h["cozdugu"]) - len(a["cozdugu"]) >= 2:
+            md.append("- Kademe 1 düşünme: **high** açıkça daha iyi (%+d görev) → ayar.json'da değiştirilmesi önerilir." % (len(h["cozdugu"]) - len(a["cozdugu"])))
+        else:
+            md.append("- Kademe 1 düşünme: **low** yeterli (high ile fark 2 görevden küçük); low daha hızlı, kalsın.")
+    if "ikinci" in oz and "yeni" in oz:
+        md.append("- İkinci model: %d görev (ana model: %d)." % (len(oz["ikinci"]["cozdugu"]), len(oz["yeni"]["cozdugu"])))
     md += ["", "## Görev görev", ""]
     for ad in adlar:
         md.append("### %s" % ad)

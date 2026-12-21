@@ -32,8 +32,10 @@ CREATE TABLE IF NOT EXISTS ekip_onay (id INTEGER PRIMARY KEY, is_id INTEGER NOT 
   ayrinti TEXT, durum TEXT NOT NULL DEFAULT 'bekliyor', cevap_zaman TEXT);
 """
 TURLER = ("otomatik", "kod", "bilgisayar", "belge", "not", "arastirma", "medya", "ses", "sohbet")      # 2.0: sohbet = JARVIS sorusu (hızlı yol)
-DURUMLAR = ("ek_bekliyor", "bekliyor", "calisiyor", "onay", "dogrulandi", "cevap", "dogrulanamadi", "basarisiz", "danisma", "iptal")
-BITMIS = ("dogrulandi", "cevap", "dogrulanamadi", "basarisiz", "danisma", "iptal")
+# 2.0.2: «teslim» = iş bitti, dosya üretildi ama kesin testi yok (rozetle); «kabul» = sonucu kullanıcı kendisi kabul etti
+DURUMLAR = ("ek_bekliyor", "bekliyor", "calisiyor", "onay", "dogrulandi", "teslim", "cevap", "dogrulanamadi", "kabul", "basarisiz", "danisma",
+            "iptal")
+BITMIS = ("dogrulandi", "teslim", "cevap", "dogrulanamadi", "kabul", "basarisiz", "danisma", "iptal")
 CEVRIMICI_SN = 90
 _TABLO = set()
 
@@ -52,7 +54,8 @@ def tablolar():
             k.executescript(SEMA)
             # 2.0.1: yeni motorun kaydı (kademe, test sonucu, durma nedeni) ve «Kritik» işaret. Yalnız sütun eklenir; kayıtlara dokunulmaz.
             var = {r[1] for r in k.execute("PRAGMA table_info(ekip_is)").fetchall()}
-            for ad_, tanim in (("kritik", "INTEGER NOT NULL DEFAULT 0"), ("motor", "TEXT")):
+            # 2.0.2: kabul listesi (işçinin çıkardığı) ve kullanıcının telefondan düzelttiği hâli
+            for ad_, tanim in (("kritik", "INTEGER NOT NULL DEFAULT 0"), ("motor", "TEXT"), ("kabul", "TEXT"), ("kabul_duzeltme", "TEXT")):
                 if var and ad_ not in var:
                     k.execute("ALTER TABLE ekip_is ADD COLUMN %s %s" % (ad_, tanim))      # iki kipte de bağlantı kendiliğinden işler
         _TABLO.add(p)
@@ -522,10 +525,12 @@ def onay_durumu(isci, oid):
 
 @_ana
 def bitir(isci, iid, durum_, sonuc, dogrulama, danisma, dogrulama_gecti, motor=None):
-    if durum_ not in BITMIS or durum_ == "iptal":
+    if durum_ not in BITMIS or durum_ in ("iptal", "kabul"):
         durum_ = "basarisiz"
     if durum_ == "dogrulandi" and not dogrulama_gecti:      # «bitti» kararını model değil test verir
         durum_ = "dogrulanamadi"
+    if durum_ == "dogrulandi" and isinstance(motor, dict) and motor.get("kanit") not in (None, "kesin"):      # 2.0.2: yalnız KESİN kanıtla
+        durum_ = "teslim"
     # «cevap»: yalnız soru-cevap işleri (bilgisayarda hiçbir şey değiştirilmediyse); işçi tarafı da denetler
     with vt.Islem() as c:
         x = _sahip(c, iid, isci)
@@ -533,11 +538,77 @@ def bitir(isci, iid, durum_, sonuc, dogrulama, danisma, dogrulama_gecti, motor=N
             durum_ = "iptal"
         c.execute("UPDATE ekip_is SET durum = ?, sonuc = ?, dogrulama = ?, danisma = ?, guncelleme = ?, motor = ? WHERE id = ?",
                   (durum_, str(sonuc or "")[:100000], str(dogrulama or "")[:50000], str(danisma or "")[:200000] or None, vt.simdi(),
-                   json.dumps(motor, ensure_ascii=False)[:4000] if isinstance(motor, dict) else None, int(iid)))
+                   _motor_json(motor), int(iid)))
         c.execute("UPDATE ekip_onay SET durum = 'hayir', cevap_zaman = ? WHERE is_id = ? AND durum = 'bekliyor'", (vt.simdi(), int(iid)))
         c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)", (int(iid), vt.simdi(), "Bitti: " + durum_))
         return {"durum": durum_, "metin": x["metin"], "tur": x["tur"], "sonuc_ozet": str(sonuc or "")[:200]}
 
 
-DURUM_AD = {"dogrulandi": "✅ Doğrulandı", "cevap": "💬 Cevaplandı", "dogrulanamadi": "⚠️ Bitti ama doğrulanamadı", "basarisiz": "❌ Başarısız",
+def _motor_json(motor):
+    """Motor kaydı (2.1'de kabul maddeleri, dış dosyalar…) büyüyebilir; kesilip bozuk JSON olmasın diye önce uzun alanlar kısaltılır."""
+    if not isinstance(motor, dict):
+        return None
+    m = dict(motor)
+    v = json.dumps(m, ensure_ascii=False)
+    for alan in ("dis_etki", "tikanma", "denetci", "vekil", "maddeler"):
+        if len(v) <= 30000:
+            break
+        if isinstance(m.get(alan), list):
+            m[alan] = m[alan][:5]
+        else:
+            m.pop(alan, None)
+        v = json.dumps(m, ensure_ascii=False)
+    return v if len(v) <= 30000 else json.dumps({k: m[k] for k in m if k in ("kademe", "durma_nedeni", "test_sonucu", "kanit")}, ensure_ascii=False)
+
+
+@_ana
+def kabul_yaz(isci, iid, maddeler):
+    if not isinstance(maddeler, list):
+        raise Hata("Kabul listesi geçersiz.")
+    l = [{"no": str(x.get("no", ""))[:6], "metin": str(x.get("metin", ""))[:400], "durum": str(x.get("durum", ""))[:20],
+          "kanit": str(x.get("kanit", ""))[:300]} for x in maddeler[:12] if isinstance(x, dict)]
+    with vt.Islem() as c:
+        _sahip(c, iid, isci)
+        c.execute("UPDATE ekip_is SET kabul = ?, guncelleme = ? WHERE id = ?", (json.dumps(l, ensure_ascii=False), vt.simdi(), int(iid)))
+    return {"adet": len(l)}
+
+
+@_ana
+def kabul_oku(isci, iid):
+    with vt.Islem() as c:
+        x = _sahip(c, iid, isci)
+    return {"duzeltme": dict(x).get("kabul_duzeltme") or ""}
+
+
+@_ana
+def kabul_duzelt(iid, metin, kim):
+    metin = "\n".join(s.strip() for s in str(metin or "").splitlines() if s.strip())[:5000]
+    if not metin:
+        raise Hata("Liste boş olamaz.")
+    with vt.Islem() as c:
+        x = c.execute("SELECT durum FROM ekip_is WHERE id = ?", (int(iid),)).fetchone()
+        if not x:
+            raise Hata("İş bulunamadı.")
+        c.execute("UPDATE ekip_is SET kabul_duzeltme = ?, guncelleme = ? WHERE id = ?", (metin, vt.simdi(), int(iid)))
+        c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'adim', ?)", (int(iid), vt.simdi(), "📝 Kabul listesi düzeltildi"))
+        vt.gecmis_yaz(c, kim, "ekip_kabul", "is:%d" % int(iid), ayrinti={"satir": metin.count("\n") + 1})
+    return {"ok": True}
+
+
+@_ana
+def sonucu_kabul(iid, kim):
+    """«Bitti ama doğrulanamadı» / «Teslim» sonucunu kullanıcı kendisi kabul eder (iki dokunuşla)."""
+    with vt.Islem() as c:
+        x = c.execute("SELECT durum FROM ekip_is WHERE id = ?", (int(iid),)).fetchone()
+        if not x:
+            raise Hata("İş bulunamadı.")
+        if x["durum"] not in ("dogrulanamadi", "teslim"):
+            raise Hata("Bu iş kabul edilecek durumda değil.")
+        c.execute("UPDATE ekip_is SET durum = 'kabul', guncelleme = ? WHERE id = ?", (vt.simdi(), int(iid)))
+        c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)", (int(iid), vt.simdi(), "👍 Sonuç kullanıcı tarafından kabul edildi"))
+        vt.gecmis_yaz(c, kim, "ekip_kabul", "sonuc:%d" % int(iid), ayrinti={"onceki": x["durum"]})
+    return {"ok": True}
+
+
+DURUM_AD = {"dogrulandi": "✅ Doğrulandı", "teslim": "📦 Teslim · kesin testi yok", "kabul": "👍 Kabul ettiniz", "cevap": "💬 Cevaplandı", "dogrulanamadi": "⚠️ Bitti ama doğrulanamadı", "basarisiz": "❌ Başarısız",
             "danisma": "❓ Danışma gerekiyor", "iptal": "İptal edildi", "onay": "🔐 Onay gerekiyor"}

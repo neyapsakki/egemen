@@ -1441,6 +1441,10 @@ async def api_ekip_is(r):
             await asyncio.to_thread(EP.ekler_tamam, iid, r.state.kul["ad"])
         elif islem == "yeniden":
             await asyncio.to_thread(EP.yeniden, iid, r.state.kul["ad"])
+        elif islem == "kabul_duzelt":
+            await asyncio.to_thread(EP.kabul_duzelt, iid, g.get("metin"), r.state.kul["ad"])
+        elif islem == "sonucu_kabul":
+            await asyncio.to_thread(EP.sonucu_kabul, iid, r.state.kul["ad"])
         else:
             raise EP.Hata("Bilinmeyen işlem.")
         return JSONResponse({"ok": True})
@@ -1541,6 +1545,10 @@ async def api_isci_is(r):
         oid = await asyncio.to_thread(EP.onay_iste, r.state.isci, iid, g.get("soru"), g.get("ayrinti"))
         _bildir("🔐 Onay gerekiyor", str(g.get("soru") or ""), "/#ekip/%d" % iid)
         return JSONResponse({"ok": True, "onay_id": oid})
+    if islem == "kabul":
+        return JSONResponse(dict(await asyncio.to_thread(EP.kabul_yaz, r.state.isci, iid, g.get("maddeler")), ok=True))
+    if islem == "kabul_oku":
+        return JSONResponse(dict(await asyncio.to_thread(EP.kabul_oku, r.state.isci, iid), ok=True))
     if islem == "bitir":
         d = await asyncio.to_thread(EP.bitir, r.state.isci, iid, g.get("durum"), g.get("sonuc"), g.get("dogrulama"), g.get("danisma"),
                                     bool(g.get("dogrulama_gecti")), g.get("motor"))

@@ -47,15 +47,18 @@ def main(argv=None):
     ms = a.add_parser("mcp-sunucu")      # 2.0: OpenCode'un kendisi başlatır
     ms.add_argument("--is", dest="is_id", default="")
     ms.add_argument("--klasor", default="")
+    ms.add_argument("--profil", default="genis")      # 2.1: işin türüne göre araç alt kümesi
     ol = a.add_parser("olc")
     ol.add_argument("--tekrar", type=int, default=3)
     ol.add_argument("--gorevler", nargs="*")
     ol.add_argument("--kollar", nargs="*")
+    ig = a.add_parser("ilk-gun")      # 2.1: gerçek donanımda ilk gün ölçümü (ILK-GUN.cmd)
+    ig.add_argument("--yalniz", nargs="*")
     a.add_parser("bagla-kaldir")
     g = p.parse_args(argv)
     if g.komut == "mcp-sunucu":      # stdout MCP konuşmasına ayrılmış: günlük kurulmadan doğrudan
         from .bilgin_mcp import calistir as mcp_calistir
-        mcp_calistir(g.is_id, g.klasor or ".")
+        mcp_calistir(g.is_id, g.klasor or ".", profil=g.profil)
         return 0
     ayar.klasorleri_hazirla()
     from .isci import gunluk_kur
@@ -299,6 +302,10 @@ def main(argv=None):
     if g.komut == "olc":
         from .olc import calistir as olc_calistir
         return olc_calistir(g.gorevler, g.tekrar, g.kollar)
+    if g.komut == "ilk-gun":
+        from .ilk_gun import calistir as ig_calistir
+        ig_calistir(g.yalniz)
+        return 0
     return 0
 
 
