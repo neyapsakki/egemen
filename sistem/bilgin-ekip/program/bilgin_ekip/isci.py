@@ -202,7 +202,7 @@ class Isci:
         for p in sorted(ayar.ISLER.glob("*/bekleyen-sonuc.json")):
             try:
                 s = json.loads(p.read_text(encoding="utf-8"))
-                self.depo.bitir(s["id"], s["durum"], s["sonuc"], s["dogrulama"], s["dogrulama_gecti"], s.get("danisma"))
+                self.depo.bitir(s["id"], s["durum"], s["sonuc"], s["dogrulama"], s["dogrulama_gecti"], s.get("danisma"), s.get("motor"))
                 p.unlink()
                 log.info("bekleyen sonuç gönderildi: iş %s", s["id"])
             except DepoHata as h:
@@ -275,7 +275,13 @@ class Isci:
                 if yollar:
                     b.olay("📎 %d ek bu bilgisayara alındı." % len(yollar))
                 is_ = dict(is_, ek_yollari=yollar)
-                sonuc = self.ekip.calistir(is_, b)
+                from . import kodcu
+                if (ayar.oku().get("motor") or "yeni") == "eski" or not kodcu.yol():      # 2.0: eski zincir yalnız kıyas / OpenCode yoksa
+                    sonuc = self.ekip.calistir(is_, b)
+                else:
+                    from .motor import Motor
+                    b.model = self.model
+                    sonuc = Motor(self.sunucu if self.model_yonet else None, self.model).calistir(is_, b)
             gonderilen = set()
             for yol_ in reversed(sonuc.get("dosyalar") or []):      # aynı adlı iki dosyadan sonuncusu gider
                 ad = os.path.basename(yol_)
@@ -287,7 +293,8 @@ class Isci:
                 except (DepoHata, OSError) as h:
                     log.warning("dosya gönderilemedi (%s): %s", yol_, h)
             try:
-                self.depo.bitir(iid, sonuc["durum"], sonuc["sonuc"], sonuc["dogrulama"], sonuc["dogrulama_gecti"], sonuc.get("danisma"))
+                self.depo.bitir(iid, sonuc["durum"], sonuc["sonuc"], sonuc["dogrulama"], sonuc["dogrulama_gecti"], sonuc.get("danisma"),
+                                sonuc.get("motor"))
             except DepoHata as h:
                 log.error("sonuç gönderilemedi, diske yazıldı: %s", h)
                 p = ayar.ISLER / str(iid) / "bekleyen-sonuc.json"

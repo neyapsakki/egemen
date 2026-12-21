@@ -33,7 +33,9 @@ class Vekil:
     şablonu bunu kaldıramayıp 500 hatası verdi ve kod ajanı ikinci adımda durdu. Aktarıcı mesajları düzeltir (null → ""), yanıtı
     olduğu gibi (akış hâlinde) geri verir. Yalnız kod ajanı çalışırken açıktır; iş bitince kapanır."""
 
-    def __init__(self, hedef):
+    def __init__(self, hedef, dusunme=None, sure=3600):
+        """dusunme: None = modele dokunma; False / True = Qwen'in düşünme kipini her istekte kapat / aç (2.0 kademe merdiveni).
+        sure: tek model çağrısının en uzun süresi (sn)."""
         import http.server
         import socketserver
         import urllib.request
@@ -52,6 +54,12 @@ class Vekil:
                     try:
                         j = json.loads(govde)
                         Vekil.duzelt(j)
+                        if dusunme is not None and isinstance(j, dict) and "messages" in j:
+                            ef = "high" if dusunme else "off"      # llm.py ile aynı yol (Qwen sohbet şablonu iki anahtarı da okur)
+                            k_ = dict(j.get("chat_template_kwargs") or {})
+                            k_.update(enable_thinking=bool(dusunme), reasoning_effort=ef)
+                            j["chat_template_kwargs"] = k_
+                            j["reasoning_effort"] = ef
                         govde = json.dumps(j, ensure_ascii=False).encode("utf-8")
                         if KAYIT:
                             Path(KAYIT).write_bytes(govde)
@@ -60,7 +68,7 @@ class Vekil:
                 bas = {k: v for k, v in self.headers.items() if k.lower() in ("content-type", "accept", "authorization")}
                 r = urllib.request.Request(hedef + self.path, data=govde, method=yontem, headers=bas)
                 try:
-                    c = urllib.request.urlopen(r, timeout=3600)
+                    c = urllib.request.urlopen(r, timeout=sure)
                 except urllib.error.HTTPError as e:
                     c = e
                 except OSError as e:
@@ -142,7 +150,7 @@ def acik():
     return (ayar.oku().get("kod") or {}).get("kip", "arac") != "kapali" and bool(yol())
 
 
-def yapilandirma(a=None, adres=None):
+def yapilandirma(a=None, adres=None, mcp=None, disari=False):
     a = a or ayar.oku()
     m = a["model"]
     ad = m.get("ad") or "yerel"
@@ -160,14 +168,15 @@ def yapilandirma(a=None, adres=None):
             "options": {"baseURL": (adres or m["adres"]).rstrip("/") + "/v1", "apiKey": "yerel"},
             "models": {ad: {"name": ad, "tool_call": True, "reasoning": True,
                             "limit": {"context": baglam, "output": min(32768, baglam // 4)}}}}},
-        "permission": {"edit": "allow", "read": "allow", "bash": izin, "webfetch": "allow", "external_directory": "deny",
-                       "doom_loop": "deny"},
+        "permission": {"edit": "allow", "read": "allow", "bash": izin, "webfetch": "allow",
+                       "external_directory": "allow" if disari else "deny", "doom_loop": "deny"},
+        **({"mcp": mcp} if mcp else {}),
     }
 
 
-def ortam(a=None, adres=None):
+def ortam(a=None, adres=None, mcp=None, disari=False):
     e = dict(os.environ)
-    e.update(OPENCODE_CONFIG_CONTENT=json.dumps(yapilandirma(a, adres), ensure_ascii=False), OPENCODE_DISABLE_PROJECT_CONFIG="1",
+    e.update(OPENCODE_CONFIG_CONTENT=json.dumps(yapilandirma(a, adres, mcp, disari), ensure_ascii=False), OPENCODE_DISABLE_PROJECT_CONFIG="1",
              OPENCODE_DISABLE_AUTOUPDATE="1", OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_CLAUDE_CODE="1",
              PYTHONUTF8="1", NO_COLOR="1")
     e.pop("OPENCODE_CONFIG", None)

@@ -73,6 +73,8 @@ Bilgisayar Depo'ya kendisi bağlanır (Sunucu'ya doğru), dışarıdan bu bilgis
 - **BAGLA.cmd** — Depo bağlantısı koptuysa yeniden bağla
 - **AYAR-BUL.cmd** — en hızlı ayarı yeniden ölç (sürücü / llama.cpp güncellemesinden sonra)
 - **SINAV.cmd** — 8 gerçek görevle başarıyı ölç; rapor `sinav\` klasörüne. Aynı görevler `GOREVLER.md`'de: Claude'a da verip karşılaştırın.
+- **OLC.cmd** — (2.0) tek gecelik ölçüm: YENİ motor ile ESKİ zinciri 8 zor görevde 3'er kez yarıştırır, gizli testle puanlar.
+  Rapor `olcum\` klasörüne; sonunda tek satır karar yazar («hangisi kullanılsın»). Claude / Gemini kotası harcanmaz.
 - **DURUM.cmd** — model, ekran kartı, bağlantı durumu
 - **KALDIR.cmd** — açılış görevini kaldırır (dosyalar silinmez)
 - **GEMINI-AC.cmd** — YouTube özeti için Google Gemini anahtarını girer (isteğe bağlı, ücretsiz kota; boş bırakılırsa kapanır)
@@ -89,17 +91,25 @@ Telefondan da yapılabilenler (Depo → Asistan → ···): **Uyandır**, **As�
 
 ---
 
-## İşler nasıl yürür
+## İşler nasıl yürür (2.0 — yeni motor)
 
-1. **Yönetici** isteği okur, türünü seçer (kod / bilgisayar / belge / not / araştırma / soru), plan yazar.
-2. **Uzman** araçlarla işi yapar (dosya, komut, internet, tarayıcı, notlar).
-3. **Denetçi** işi kuşkuyla kontrol eder: dosyayı açar, testi çalıştırır. Kanıt yoksa «doğrulandı» demez.
-4. **Danışman** yalnız üç anda bakar: plan, üst üste hata, bitirmeden önce (kod / araştırma).
-5. Olmazsa: **danışma dosyası** (Markdown) hazırlanır → indirip Claude'a / Gemini'ye verirsiniz → gelen talimatı Asistan
-   sayfasına yapıştırırsınız → ekip yeniden dener. Başarılı olursa talimat **beceri** olarak saklanır; benzer işte kendiliğinden kullanılır.
+Araştırma (21.12.2026) şunu gösterdi: sıralı işlerde «yönetici → uzman → denetçi» zinciri sonucu kötüleştiriyor; tek ve iyi
+bir ajan + sert test daha iyi. Ajanların «bitti» deyip yanıldığı işler çok; o yüzden «bitti» sözüne değil teste güvenilir.
 
-Danışman ayarı `ayar.json` → `"danisman": {"kip": "yerel"}`: `yerel` (ücretsiz, varsayılan), `el` (yalnız danışma dosyası),
-`kapali`. `api` (dış model) ileride açılabilir; kapalı gelir, açılırsa aylık bütçe sınırı vardır.
+1. **Tek ajan** (hazır ve bakımı yapılan OpenCode) işi yapar; dosya / komut / internet / notlar / PDF-Word-Excel-resim-video
+   araçlarının hepsi elinde.
+2. «Bitti» deyince **zorunlu kontrol turu**: isteğin her maddesini araçla kanıtlar, eksiği düzeltir.
+3. **Test kapısı** (ajan bunu göremez): istenen dosyalar var mı, kod / JSON bozuk mu, talimattaki «## Doğrulama» komutları,
+   projedeki testler. Test yoksa **temiz bağlamlı inceleme**: yalnız istek + üretilen dosyalar + gerçekten çalışan komutların
+   çıktısı (ajanın sözleri değil).
+4. Geçmezse kademe kademe: aynı oturumda en çok 3 **düzeltme** → **derin düşünme** kipi, temiz sayfa, en çok 2 deneme →
+   **Kritik** işaretli ve testi olan işte **bağımsız ikinci çözüm**, testi geçen / en çok geçen / en küçük değişiklik seçilir →
+   son çare **Claude / Gemini'ye danışma** (aboneliğiniz, günlük sınırlı) → olmazsa danışma dosyası.
+5. **Frenler**: aynı adım 4 kez ya da aynı hata 3 kez tekrarlanırsa o deneme durur; iş başına süre sınırı (normal 40 dk,
+   kritik 70 dk); model sunucusu düşerse bir kez yeniden başlatılır (bu «başarısız» sayılmaz). «Durdur» 1 saniyede işler.
+6. Her işin sonunda kısa satır: süre · kademe · kaç deneme · test sonucu. Ayrıntı iş klasöründeki `kayit.json`'da.
+
+Eski zincire dönmek (yalnız karşılaştırma için): `ayar.json` → `"motor": "eski"`. OpenCode kurulu değilse eski zincir kendiliğinden çalışır.
 
 ---
 

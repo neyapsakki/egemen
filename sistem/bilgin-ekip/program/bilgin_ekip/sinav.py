@@ -275,7 +275,13 @@ def calistir(adlar=None):
         print("\n▶ %s" % g["ad"])
         b = Baglam("sinav-" + g["ad"], kl, olay=lambda x, t="adim": print("  " + x[:160]) or False, onay_islevi=lambda s, a="": None)
         t0 = time.time()
-        r = ekip.calistir({"id": "sinav-" + g["ad"], "metin": g["metin"], "tur": g["tur"]}, b)
+        is_ = {"id": "sinav-" + g["ad"], "metin": g["metin"], "tur": g["tur"], "_sinav": True}
+        if (ayar.oku().get("motor") or "yeni") == "eski":
+            r = ekip.calistir(is_, b)
+        else:      # 2.0: yeni motor (gizli test ajana verilmez; denetim aşağıda ayrıca yapılır)
+            from .motor import Motor
+            b.model = m
+            r = Motor(sun, m).calistir(is_, b)
         sure = time.time() - t0
         try:
             ok, not_ = g["denetle"](kl, r["sonuc"])

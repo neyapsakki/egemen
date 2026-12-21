@@ -48,7 +48,13 @@ def tablolar():
         if p in _TABLO:
             return
         with vt._KILIT:
-            vt.ac_kilitsiz().executescript(SEMA)
+            k = vt.ac_kilitsiz()
+            k.executescript(SEMA)
+            # 2.0.1: yeni motorun kaydı (kademe, test sonucu, durma nedeni) ve «Kritik» işaret. Yalnız sütun eklenir; kayıtlara dokunulmaz.
+            var = {r[1] for r in k.execute("PRAGMA table_info(ekip_is)").fetchall()}
+            for ad_, tanim in (("kritik", "INTEGER NOT NULL DEFAULT 0"), ("motor", "TEXT")):
+                if var and ad_ not in var:
+                    k.execute("ALTER TABLE ekip_is ADD COLUMN %s %s" % (ad_, tanim))      # iki kipte de bağlantı kendiliğinden işler
         _TABLO.add(p)
 
 
@@ -219,7 +225,7 @@ def uyandir(iid=None):
 
 # ------------------------------------------------------------------ işler (kullanıcı tarafı)
 @_ana
-def is_ekle(metin, tur, kim, ek_bekle=False):
+def is_ekle(metin, tur, kim, ek_bekle=False, kritik=False):
     metin = str(metin or "").strip()
     if not metin:
         raise Hata("Ne yapılacağını yazın.")
@@ -227,8 +233,8 @@ def is_ekle(metin, tur, kim, ek_bekle=False):
         raise Hata("İş metni çok uzun (en çok 20.000 karakter).")
     tur = tur if tur in TURLER else "otomatik"
     with vt.Islem() as c:
-        c.execute("INSERT INTO ekip_is (olusturma, guncelleme, durum, tur, metin, kim) VALUES (?, ?, ?, ?, ?, ?)",
-                  (vt.simdi(), vt.simdi(), "ek_bekliyor" if ek_bekle else "bekliyor", tur, metin, kim))
+        c.execute("INSERT INTO ekip_is (olusturma, guncelleme, durum, tur, metin, kim, kritik) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                  (vt.simdi(), vt.simdi(), "ek_bekliyor" if ek_bekle else "bekliyor", tur, metin, kim, 1 if kritik else 0))
         iid = c.execute("SELECT last_insert_rowid()").fetchone()[0]
         c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
                   (iid, vt.simdi(), "Ekler yükleniyor…" if ek_bekle else "İş sıraya alındı."))
@@ -515,7 +521,7 @@ def onay_durumu(isci, oid):
 
 
 @_ana
-def bitir(isci, iid, durum_, sonuc, dogrulama, danisma, dogrulama_gecti):
+def bitir(isci, iid, durum_, sonuc, dogrulama, danisma, dogrulama_gecti, motor=None):
     if durum_ not in BITMIS or durum_ == "iptal":
         durum_ = "basarisiz"
     if durum_ == "dogrulandi" and not dogrulama_gecti:      # «bitti» kararını model değil test verir
@@ -525,8 +531,9 @@ def bitir(isci, iid, durum_, sonuc, dogrulama, danisma, dogrulama_gecti):
         x = _sahip(c, iid, isci)
         if x["iptal"]:
             durum_ = "iptal"
-        c.execute("UPDATE ekip_is SET durum = ?, sonuc = ?, dogrulama = ?, danisma = ?, guncelleme = ? WHERE id = ?",
-                  (durum_, str(sonuc or "")[:100000], str(dogrulama or "")[:50000], str(danisma or "")[:200000] or None, vt.simdi(), int(iid)))
+        c.execute("UPDATE ekip_is SET durum = ?, sonuc = ?, dogrulama = ?, danisma = ?, guncelleme = ?, motor = ? WHERE id = ?",
+                  (durum_, str(sonuc or "")[:100000], str(dogrulama or "")[:50000], str(danisma or "")[:200000] or None, vt.simdi(),
+                   json.dumps(motor, ensure_ascii=False)[:4000] if isinstance(motor, dict) else None, int(iid)))
         c.execute("UPDATE ekip_onay SET durum = 'hayir', cevap_zaman = ? WHERE is_id = ? AND durum = 'bekliyor'", (vt.simdi(), int(iid)))
         c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)", (int(iid), vt.simdi(), "Bitti: " + durum_))
         return {"durum": durum_, "metin": x["metin"], "tur": x["tur"], "sonuc_ozet": str(sonuc or "")[:200]}

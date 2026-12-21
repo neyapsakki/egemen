@@ -44,8 +44,19 @@ def main(argv=None):
     bc.add_argument("ad", nargs="?")
     bc.add_argument("--evet", action="store_true", help="güvenilen kaynakta (anthropics) onay sorma")
     a.add_parser("medya-hazirla")
+    ms = a.add_parser("mcp-sunucu")      # 2.0: OpenCode'un kendisi başlatır
+    ms.add_argument("--is", dest="is_id", default="")
+    ms.add_argument("--klasor", default="")
+    ol = a.add_parser("olc")
+    ol.add_argument("--tekrar", type=int, default=3)
+    ol.add_argument("--gorevler", nargs="*")
+    ol.add_argument("--kollar", nargs="*")
     a.add_parser("bagla-kaldir")
     g = p.parse_args(argv)
+    if g.komut == "mcp-sunucu":      # stdout MCP konuşmasına ayrılmış: günlük kurulmadan doğrudan
+        from .bilgin_mcp import calistir as mcp_calistir
+        mcp_calistir(g.is_id, g.klasor or ".")
+        return 0
     ayar.klasorleri_hazirla()
     from .isci import gunluk_kur
     gunluk_kur()
@@ -285,6 +296,9 @@ def main(argv=None):
     if g.komut == "sinav":
         from .sinav import calistir
         return calistir(g.adlar)
+    if g.komut == "olc":
+        from .olc import calistir as olc_calistir
+        return olc_calistir(g.gorevler, g.tekrar, g.kollar)
     return 0
 
 

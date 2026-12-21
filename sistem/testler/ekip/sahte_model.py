@@ -12,6 +12,10 @@ def cagri(ad, arg, n):
 def cevap(m):
     sistem = m["messages"][0]["content"]
     kul = next((x["content"] for x in m["messages"] if x["role"] == "user"), "")
+    if sistem.startswith("Sen bağımsız bir denetçisin"):      # 2.0 motor: temiz bağlamlı inceleme
+        son = [x["content"] for x in m["messages"] if x["role"] == "user"][-1]
+        ok = "HATALI" not in son and "(dosya değişmedi)" not in son
+        return {"role": "assistant", "content": json.dumps({"gecti": ok, "eksikler": [] if ok else ["çıktı eksik"], "gerekce": "sahte inceleme"})}
     if sistem.startswith("Sen Egemen'sin"):      # 2.0 Egemen sohbet (tek çağrı)
         son = [x["content"] for x in m["messages"] if x["role"] == "user"][-1]
         return {"role": "assistant", "content": "Yerel model cevabı: " + son[:80]}

@@ -117,10 +117,10 @@ class Depo:
     def onay_durumu(self, oid):
         return self.istek("GET", "/api/ekip/isci/onay/%d" % oid)
 
-    def bitir(self, iid, durum, sonuc, dogrulama="", dogrulama_gecti=False, danisma=None):
+    def bitir(self, iid, durum, sonuc, dogrulama="", dogrulama_gecti=False, danisma=None, motor=None):
         return self.istek("POST", "/api/ekip/isci/is/%d" % iid, {"islem": "bitir", "durum": durum, "sonuc": sonuc[:60000],
                                                                   "dogrulama": dogrulama[:60000], "dogrulama_gecti": bool(dogrulama_gecti),
-                                                                  "danisma": danisma}, deneme=6)
+                                                                  "danisma": danisma, "motor": motor}, deneme=6)
 
     def dosya_gonder(self, iid, yol_):
         """İşin ürettiği dosyayı Depo'ya koyar (telefondan indirilir). En çok 15 MB."""

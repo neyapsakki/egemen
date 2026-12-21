@@ -1421,7 +1421,7 @@ async def api_ekip_komut(r):
 async def api_ekip_isler(r):
     if r.method == "POST":
         g = await govde(r)
-        iid = await asyncio.to_thread(EP.is_ekle, g.get("metin"), g.get("tur"), r.state.kul["ad"], bool(g.get("ek_var")))
+        iid = await asyncio.to_thread(EP.is_ekle, g.get("metin"), g.get("tur"), r.state.kul["ad"], bool(g.get("ek_var")), bool(g.get("kritik")))
         return JSONResponse({"ok": True, "id": iid})
     return JSONResponse({"ok": True, "isler": await asyncio.to_thread(EP.isler)})
 
@@ -1543,7 +1543,7 @@ async def api_isci_is(r):
         return JSONResponse({"ok": True, "onay_id": oid})
     if islem == "bitir":
         d = await asyncio.to_thread(EP.bitir, r.state.isci, iid, g.get("durum"), g.get("sonuc"), g.get("dogrulama"), g.get("danisma"),
-                                    bool(g.get("dogrulama_gecti")))
+                                    bool(g.get("dogrulama_gecti")), g.get("motor"))
         if d.get("tur") == "sohbet":      # 2.0: JARVIS sorusu — bildirim cevabın kendisi, tıklayınca JARVIS ekranı
             _bildir("Egemen cevap verdi", d.get("sonuc_ozet") or "", "/#egemen")
         else:

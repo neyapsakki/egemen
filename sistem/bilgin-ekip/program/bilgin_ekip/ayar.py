@@ -72,6 +72,7 @@ VARSAYILAN = {
     "komut_onayi": "riskli",           # riskli | hepsi | hicbiri
     "onay_bekleme_dk": 60,
     "adim_siniri": 60,
+    "motor": "yeni",                   # 2.0: yeni = tek ajan (OpenCode) + test kapısı + kademe merdiveni; eski = dört rollü zincir
     "denetim_turu": 2,
     "arama": {"searxng": ""},
     "tarayici": {"gorunur": False},

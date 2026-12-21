@@ -181,7 +181,7 @@
   // ------------------------------------------------------------ görünüm (gizle / göster) ve tema
   var GORUNUM = { gizli: [] };
   var GIZLENEBILIR = [
-    ['ayar-kaydet', 'Ayarlar: Bilgin Kaydet kartı'], ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['gez-egemen', 'Menü: Egemen'], ['egemen-durum', 'Egemen: üstteki durum şeridi'], ['egemen-hizli', 'Egemen: hızlı düğmeler'], ['egemen-mik', 'Egemen: mikrofon düğmesi'], ['ayar-tanitim', 'Ayarlar: Asistan tanıtımı kartı'], ['ekip-tanitim', 'Asistan: «Neler yapabilir?» bağlantısı'], ['ekip-komut', 'Asistan menüsü: uyut / ekran kartını boşalt'], ['ekip-mikrofon', 'Asistan: mikrofon düğmesi'], ['ekip-ek', 'Asistan: dosya / fotoğraf ekleme düğmesi'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-ekip', 'Menü: Asistan (yapay zekâ)'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
+    ['ayar-kaydet', 'Ayarlar: Bilgin Kaydet kartı'], ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['gez-egemen', 'Menü: Egemen'], ['egemen-durum', 'Egemen: üstteki durum şeridi'], ['egemen-hizli', 'Egemen: hızlı düğmeler'], ['egemen-mik', 'Egemen: mikrofon düğmesi'], ['ayar-tanitim', 'Ayarlar: Asistan tanıtımı kartı'], ['ekip-tanitim', 'Asistan: «Neler yapabilir?» bağlantısı'], ['ekip-komut', 'Asistan menüsü: uyut / ekran kartını boşalt'], ['ekip-mikrofon', 'Asistan: mikrofon düğmesi'], ['ekip-ek', 'Asistan: dosya / fotoğraf ekleme düğmesi'], ['ekip-kritik', 'Asistan: «Kritik» düğmesi'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-ekip', 'Menü: Asistan (yapay zekâ)'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
     ['ara', 'Üstteki arama kutusu'], ['tema', 'Tema düğmesi'], ['yolrozet', 'Bağlantı yolu işareti (Ev ağı / İnternet)'],
     ['yazma-mikrofon', 'Yazma kutusu: mikrofon'], ['yazma-ek', 'Yazma kutusu: dosya ekle'], ['yazma-bicim', 'Yazma kutusu: «Aa» yazı biçimi'],
     ['satir-tasi', 'Satır menüsü: başka nota taşı'], ['satir-kopyala', 'Satır menüsü: kopyala'], ['satir-blog', 'Satır menüsü: blogda yayımla'],
@@ -566,6 +566,7 @@
     icerik.appendChild(dk);
     var yk = el('<div class="kart ic ekip-yeni"><textarea class="girdi" id="ekMetin" rows="3" placeholder="Ne yapılsın? Örnek: İndirilenler\'deki PDF\'leri aylara göre klasörle."></textarea>' +
       '<div class="cips" id="ekTur"></div><div class="dugmeler"><span class="soluk kucuk" id="ekTurBilgi">Tür: Otomatik (yönetici kendisi seçer)</span><span class="bosluk"></span>' +
+      '<button class="cip" id="ekKritik" data-g="ekip-kritik" title="Önemli iş: iki ayrı çözüm denenir, testi geçen seçilir (daha uzun sürer)">Kritik</button>' +
       '<label class="ikon-d" id="ekEkD" data-g="ekip-ek" title="Fotoğraf / dosya ekle">' + ikon('ek') + '<input type="file" multiple hidden id="ekDosya"></label>' +
       '<button class="ikon-d" id="ekMik" data-g="ekip-mikrofon" title="Sesle söyle">' + ikon('mikrofon') + '</button><button class="dugme ana-d" id="ekGonder">Gönder</button></div>' +
       '<div id="ekEkler" class="ekip-ekler"></div><div id="ekYuk" class="soluk kucuk" hidden></div>' +
@@ -573,10 +574,12 @@
     icerik.appendChild(yk);
     try { var tsl = sessionStorage.getItem('ekip_taslak'); if (tsl) { $('#ekMetin').value = tsl; sessionStorage.removeItem('ekip_taslak'); setTimeout(function () { $('#ekMetin').focus(); }, 50); } } catch (e) {}
     var tLink = yk.querySelector('[data-g="ekip-tanitim"]'); if (tLink) tLink.hidden = gizli('ekip-tanitim');
-    var tur = 'otomatik';
+    var tur = 'otomatik', kritik = false;
+    $('#ekKritik').onclick = function () { kritik = !kritik; this.classList.toggle('secili', kritik);
+      $('#ekTurBilgi').textContent = kritik ? 'Kritik iş: iki ayrı çözüm denenir, testi geçen seçilir (daha uzun sürer)' : 'Tür: Otomatik (yönetici kendisi seçer)'; };
     EKIP_TUR.forEach(function (t) {
       var c = el('<button class="cip' + (t[0] === tur ? ' secili' : '') + '">' + h(t[1]) + '</button>');
-      c.onclick = function () { tur = t[0]; yk.querySelectorAll('.cip').forEach(function (x) { x.classList.remove('secili'); }); c.classList.add('secili'); $('#ekTurBilgi').textContent = 'Tür: ' + t[1] + (t[0] === 'otomatik' ? ' (yönetici kendisi seçer)' : ''); };
+      c.onclick = function () { tur = t[0]; yk.querySelectorAll('#ekTur .cip').forEach(function (x) { x.classList.remove('secili'); }); c.classList.add('secili'); $('#ekTurBilgi').textContent = 'Tür: ' + t[1] + (t[0] === 'otomatik' ? ' (yönetici kendisi seçer)' : ''); };
       $('#ekTur').appendChild(c);
     });
     $('#ekMik').onclick = function () {
@@ -618,7 +621,7 @@
     $('#ekGonder').onclick = function () {
       var m = $('#ekMetin').value.trim(); if (!m) return bildir('Ne yapılacağını yazın.', true);
       this.disabled = true; var b = this, ekl = ekDosyalar.slice(), y = $('#ekYuk');
-      api('POST', '/api/ekip/isler', { metin: m, tur: tur, ek_var: ekl.length > 0 }).then(function (j) {
+      api('POST', '/api/ekip/isler', { metin: m, tur: tur, ek_var: ekl.length > 0, kritik: kritik }).then(function (j) {
         if (!ekl.length) return j;
         y.hidden = false;
         var p = Promise.resolve();
