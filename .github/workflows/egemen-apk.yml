@@ -1,4 +1,5 @@
 # Egemen — telefon uygulamasını (APK) derler ve «Releases» sayfasına koyar.
+# 21.12.2026: EGEMEN_PAROLA eklendi; ilk imzalı sürüm.
 # Temel: PocketPal AI (MIT, a-ghorbani/pocketpal-ai v1.25.1). Ayrıntı: EGEMEN.md
 #
 # İmza anahtarı: telefona sonraki sürümlerin «güncelleme» olarak kurulabilmesi için hep AYNI anahtarla imzalanır.
