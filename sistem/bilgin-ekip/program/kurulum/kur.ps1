@@ -3,6 +3,8 @@
 # Yaptiklari: envanter raporu, Python ortami, llama.cpp (ekran karti surumu), model indirme (sorar), Depo'ya baglama (kod sorar),
 # performans / uyandirma ayarlari, acilista calisan gorev, hiz olcumu (sorar), son deneme. Hicbir parola sorulmaz / saklanmaz.
 param([switch]$Sessiz)
+# 21.12: pencereye tiklaninca kurulum durmasin (Windows 'Hizli Duzenleme' kapatilir; yalniz bu pencere icin)
+try { Add-Type -Name K -Namespace BilginKonsol -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int h); [DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr h, out uint m); [DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr h, uint m);'; $kh = [BilginKonsol.K]::GetStdHandle(-10); $km = [uint32]0; if ([BilginKonsol.K]::GetConsoleMode($kh, [ref]$km)) { [void][BilginKonsol.K]::SetConsoleMode($kh, (($km -bor 0x80) -band 0xFFFFFFBF)) } } catch { }
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -276,12 +278,15 @@ try {
   if ($LASTEXITCODE -eq 0) { Iyi 'Zaten bagli' }
   else {
     Yaz "   Telefonda: Depo -> Asistan -> sag ustteki ... -> 'Asil bilgisayari bagla'. Cikan 8 haneli kodu yazin." 'Yellow'
+    $s = 1
+    if ($Sessiz) { Uyari "Depo'ya baglama sessiz kurulumda atlandi. Sonra BAGLA.cmd ile 8 haneli kodu bir kez yazin." } else {
     for ($i = 0; $i -lt 3; $i++) {
       $kod = Read-Host '   Kod'
       Push-Location "$Kok\program"; & $vpy -m bilgin_ekip eslestir ($kod -replace '\s', ''); $s = $LASTEXITCODE; Pop-Location
       if ($s -eq 0) { Iyi 'Depo baglandi'; break }
     }
-    if ($s -ne 0) { Uyari "Depo'ya baglanilamadi. Sunucu'da Depo 1.9.0 kurulu mu? Sonra BAGLA.cmd ile baglayin." }
+    }
+    if ($s -ne 0 -and -not $Sessiz) { Uyari "Depo'ya baglanilamadi. Sunucu'da Depo 1.9.0 kurulu mu? Sonra BAGLA.cmd ile baglayin." }
   }
 
   # ------------------------------------------------------------ 8. performans ve uyandirma
@@ -327,7 +332,7 @@ try {
     $wl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
     $oto = (Get-ItemProperty -Path $wl -Name AutoAdminLogon -ErrorAction SilentlyContinue).AutoAdminLogon
     if ($oto -eq '1') { Iyi 'Kendiliginden oturum acma zaten acik' }
-    elseif (Sor 'Bilgisayar acilinca kendiliginden oturum acilsin mi? (Windows parolanizi bir kez SIZ yazarsiniz; ekranda gorunmez, kaydedilmez)' 'E') {
+    elseif (-not $Sessiz -and (Sor 'Bilgisayar acilinca kendiliginden oturum acilsin mi? (Windows parolanizi bir kez SIZ yazarsiniz; ekranda gorunmez, kaydedilmez)' 'E')) {
       $sp = Read-Host '   Windows parolaniz' -AsSecureString
       $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sp)
       try {

@@ -1,0 +1,37 @@
+HEDEF VE BAĞLAM:
+Windows 10/11 üzerinde tek bir RTX 4090 (24 GB VRAM), Intel Core i9-13900K ve 64 GB RAM ile çalışan yerel öncelikli (local-first) bir yapay zekâ ve otomasyon ekosistemi (llama-server / Qwen3.5-35B-A3B ve Qwen3.8-27B sınıfı modeller, iş kuyruğu ve denetçi döngüleri) işletiyorum. Bu sistem kod yazma, mimari tasarım, programatik video/render, dosya/bilgisayar otomasyonu ve araştırma gibi birbirinden çok farklı görevleri yürütecek.
+
+ANA PROBLEMİM:
+Modelin ve ajan çerçevesinin tek bir "altın denge" noktasında çalışmasını istiyorum:
+1. Ne kolaya kaçıp yüzeysel/kötü cevap vererek benim zamanımı harcasın (underthinking / premature convergence / lazy output).
+2. Ne de gereksiz yere uzun düşünüp, döngüye girip veya aşırı ağır render/arama çalıştırarak boşa elektrik, GPU gücü ve duvar saati harcasın (overthinking / wasted compute / silent loops).
+3. Uzun ve çok adımlı işlerde baştaki ana amaç ve kısıtlardan kesinlikle sapmasın (goal drift / scope creep / governance decay / context rot).
+
+Yalnızca LLM istem önerileriyle sınırlı kalma; sistem mühendisliği, GPU enerji verimliliği, kontrol teorisi, derleyici/render boru hatları ve 2025–2026 güncel akademik/endüstri araştırmalarıyla aşağıdaki 6 başlığı derinlemesine araştır:
+
+ARAŞTIRMA BAŞLIKLARI:
+1. Görev Zorluğuna Göre Dinamik Çaba Kalibrasyonu (Underthinking vs Overthinking):
+   - Tek geçişte kolaya kaçmayı önlerken aşırı düşünme (negative flip) çukuruna düşmemeyi sağlayan açık kaynaklı ve eğitim gerektirmeyen yöntemler (ör. DEER/DEER-Pro, Dynasor/Certaindex, token bütçesi zorlama, llama.cpp thinking_budget_tokens, entropi/güven tabanlı erken çıkış).
+   - Bunların Qwen3.5/3.8 sınıfı yerel hibrit/MoE modellerde uygulanabilirliği, sınırları ve gerçekçi kazanç/kayıp oranları.
+
+2. Uzun İşlerde Amaçtan Sapmayı ve Kural Unutmayı Önleme (Goal Persistence & Anti-Drift):
+   - "Governance decay", "context rot", "inherited goal drift" ve parçalı komutlarda performans düşüşünü önleyen kanıtlanmış mimari desenler (Constraint Pinning, dış durum dosyaları/state machine, progress-tracking, yeniden bağlamlandırma/checkpointing, plan-do-verify döngüleri).
+   - Hangi açık kaynaklı kütüphane veya hafif protokoller (maksimum bakım-fayda oranıyla) bu konuda öne çıkıyor?
+
+3. "Doğrulanmış Faydalı Çıktı Başına Enerji ve Token" (Goodput / Compute-per-Watt) Optimizasyonu:
+   - RTX 4090 (24 GB VRAM) + Windows ortamında LLM çıkarımı, ComfyUI ve FFmpeg/render iş yükleri için gerçekçi Watt/Joule verimliliği ayarları (power limit, undervolt, boşta kalma/uyku/Wake-on-LAN eşiği, prompt cache, startup token vergisini azaltma, araç şeması sadeleştirme).
+   - Bir GPU işleminin "maliyetini hak edip etmediğini" otomatik ölçen metrikler ve telemetri araçları.
+
+4. Çok Alanlı (Kod, Mimari, Video/Render, Bilgisayar Kontrolü) "İlerleme Sinyali" ve "Durdurma" Kuralları:
+   - Kod dışındaki alanlarda (mimari karar, video/3D render, uzun belge analizi, GUI/PC otomasyonu) boşa hesaplama yapmadan önce nasıl ucuz ön-doğrulama (progressive refinement, proxy render, dry-run, şema/invariant kontrolü) ve güvenilir "ilerleme yok, dur" (stall/silent-loop detection) dedektörleri kurulur?
+
+5. Kalite Tabanını Eşitleyen (Anti-Laziness) Çıktı Kapıları:
+   - Modelin "tembellik ettiğini" veya görevin yarısını atladığını insan okumadan yakalayan düşük maliyetli yöntemler (deterministik sözleşme kontrolleri, checklist-guided critic, temiz bağlamlı denetçi, kaynak-atıf denetimi, çelişki/eksik alt-soru tespiti).
+
+6. Gerçek Saha Tuzakları ve "Yapmayın" Listesi:
+   - Verimlilik ve hedef kilidi adına kurulup pratikte ters tepen (ör. aşırı katı token sınırı, aşırı sıkıştırma, yanlış erken durdurma, aşırı karmaşık çoklu ajan orkestrasyonu, LLM-hakem yanlılığı) yaklaşımlar ve bunların ölçülmüş kanıtları.
+
+ÇIKTI FORMATI:
+- Her öneriyi "ne kazandırır (ölçülmüş veya tahmini aralık)", "eklediği bakım/karmaşıklık yükü", "hangi görevde çalışır / çalışmaz" ve "kaynak / tarih (2025–2026 öncelikli)" bilgisiyle ver.
+- Sonunda tek bir RTX 4090 + Windows iş istasyonunda en az kodla kurulabilecek, öncelik sıralı (ilk 3 hızlı kazanım + ileri aşama) bir eylem planı çıkar.
+- Pazarlama iddialarını ve doğrulanmamış varsayımları açıkça ayır; Türkçe, teknik derinliği yüksek, sade ve eylem odaklı bir mühendislik raporu olarak yaz.

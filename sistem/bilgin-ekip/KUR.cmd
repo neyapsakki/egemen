@@ -8,10 +8,10 @@ if %errorlevel% neq 0 (
   exit /b
 )
 
-echo Bilgin Ekip kuruluyor. 2-3 soru sorulur (E/H ve Depo'daki 8 haneli kod).
-echo Model indirmesi uzun surer; o sirada bilgisayarin basindan ayrilabilirsiniz.
+echo Bilgin Ekip kuruluyor. Hicbir soru sorulmaz; pencereye dokunmaniz gerekmez.
+echo Model indirmesi uzun surer; bilgisayarin basindan ayrilabilirsiniz.
 echo.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0program\kurulum\kur.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0program\kurulum\kur.ps1" -Sessiz
 echo.
 echo Pencereyi kapatabilirsiniz.
 pause

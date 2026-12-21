@@ -18,3 +18,9 @@ Egemen'de değiştirilenler `EGEMEN.md` dosyasında listelenir.
 
 ## Bütün sistem bu depoda
 Telefon uygulaması deponun kökünde. Sunucu (Bilgin Depo), Asıl bilgisayar (Bilgin Ekip), Firefox eklentisi, kurulum betikleri, testler ve mimari belgeler `sistem/` klasöründe. Genel harita için: **`sistem/SISTEM.md`**.
+
+---
+
+## 📚 Proje belgeleri (Türkçe)
+
+Bu deponun ne olduğunu, nasıl kurulduğunu ve hangi kararın neye dayanarak alındığını anlatan belgeler: **[`kaynak/00-BURADAN-BASLA.md`](kaynak/00-BURADAN-BASLA.md)**

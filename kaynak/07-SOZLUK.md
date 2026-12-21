@@ -1,0 +1,32 @@
+# 7 · Sözlük — teknik kelimelerin sade anlamı
+
+- **Ajan:** Kendi başına adım adım iş yapan yapay zekâ programı (dosya açar, komut çalıştırır, kod yazar).
+- **API:** Programların birbiriyle konuştuğu kapı. «Ücretli API» = her kullanımda para çeken hizmet.
+- **Apollo / Moonlight:** Uzaktan ekran. Apollo bilgisayarda çalışır; Moonlight telefondan ya da başka bilgisayardan ona bağlanır.
+- **Bağlam:** Modelin aynı anda aklında tutabildiği yazı miktarı.
+- **Cloudflare tüneli:** Evdeki bilgisayarı modem ayarına dokunmadan internete güvenli açan yol.
+- **Denetçi:** İşin doğru yapılıp yapılmadığına bakan ikinci yapay zekâ.
+- **Depo (Bilgin Depo):** Sunucu'daki not, dosya, ses ve asistan programı; sistemin merkezi.
+- **Egemen:** Telefon uygulamasının ve bütün projenin adı.
+- **EgemenAI:** Aralık başında Asıl bilgisayarda kurulan ilk deneme sistemi; 21.12'de kaldırıldı.
+- **Erişilebilirlik izni (Android):** Bir uygulamanın ekranı okuyup dokunabilmesi için verilen izin.
+- **GGUF:** Yapay zekâ model dosyası biçimi.
+- **GitHub:** Kodların ve belgelerin saklandığı, herkese açık site.
+- **GPU / ekran kartı:** Yapay zekâyı hızlı çalıştıran parça (Asıl'da RTX 4090).
+- **İşbaşı (Logo İşbaşı):** Korgun Ekmek'in e-irsaliye / e-fatura kestiği hizmet.
+- **Kabul listesi:** «İş bitmiş sayılması için şunlar olmalı» listesi.
+- **Kademe merdiveni:** İş testten geçmezse sırayla denenen yollar (düzelt → temiz sayfa → ikinci aday → danışman).
+- **Kesin kontrol / kapı:** Programın kendisinin yaptığı, yapay zekânın sözüne güvenmeyen kontroller.
+- **llama.cpp / llama-server:** Yapay zekâ modelini bilgisayarda çalıştıran program.
+- **LoRA:** Bir modeli kendi verinle az miktarda eğitme yöntemi.
+- **MCP:** Yapay zekâya araç (PDF okuma, web arama…) bağlamanın standart yolu.
+- **Model:** Yapay zekânın «beyni» olan dosya (ör. Qwen4-35B-A3B).
+- **MoE (uzman karışımı):** Her soruda modelin yalnız bir kısmının çalıştığı, bu yüzden hızlı olan model türü.
+- **MTP:** Modelin birkaç kelimeyi önceden tahmin ederek hızlanması.
+- **OpenCode:** Bilgin Ekip'in kullandığı hazır, açık kaynak kod yazma ajanı.
+- **PostgreSQL / SQLite:** Veritabanı programları. PostgreSQL büyük ve sağlam; SQLite tek dosyalık ve basit.
+- **PWA:** Telefona uygulama gibi eklenen web sayfası.
+- **Sunucu (frkn):** Dükkândaki 7/24 açık laptop.
+- **Asıl bilgisayar (frknb):** RTX 4090'lı güçlü masaüstü.
+- **Wake-on-LAN:** Kapalı bilgisayarı ağ üzerinden uzaktan açma.
+- **Vekil:** Ajan ile model arasında duran, istekleri düzelten ara program.

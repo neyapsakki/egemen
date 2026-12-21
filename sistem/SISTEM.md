@@ -1,5 +1,7 @@
 # Bilgin kişisel yapay zekâ sistemi — genel harita
 
+> **22.12.2026 notu:** Bu harita Bilgin Ekip 2.0 öncesinden kalmadır. Güncel ve ayrıntılı anlatım: `kaynak/00-BURADAN-BASLA.md` ve `kaynak/02-MIMARI.md`. (Bilgin Ekip artık tek ajan + test kapısı + kademe merdiveniyle çalışır; yönetici → uzman zinciri kaldırıldı.)
+
 Furkan Bilgin'in kişisel, ticari olmayan, açık geliştirme projesi. Herkes inceleyebilir, kendi sistemine uyarlayabilir.
 Parolalar, anahtarlar ve kişisel veriler bu depoda yoktur. Hepsi kullanıcının kendi bilgisayarlarındaki gizli dosyalardadır.
 

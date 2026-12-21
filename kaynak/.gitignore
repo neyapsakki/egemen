@@ -1,0 +1,5 @@
+yerel-ozel/
+*.key
+*.pem
+.env
+gizli*
