@@ -13,7 +13,7 @@ try { Add-Type -Name K -Namespace BilginKonsol2 -MemberDefinition '[DllImport("k
 
 $PKT = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Depo = 'C:\BilginDepo'
-$Ekip = @('E:\BilginEkip', 'C:\BilginEkip') | Where-Object { Test-Path (Join-Path $_ 'venv\Scripts\python.exe') } | Select-Object -First 1
+$Ekip = @('E:\BilginEkip', 'C:\BilginEkip') | Where-Object { Test-Path ($_ + '\venv\Scripts\python.exe') } | Select-Object -First 1
 $basla = Get-Date
 $Yonetici = $false
 try { $Yonetici = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { }
