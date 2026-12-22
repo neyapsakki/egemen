@@ -29,6 +29,7 @@ printf '#!/bin/bash\n[ -f /tmp/sim/py314 ] && { echo "C:\\\\Python314\\\\python.
 python3 - <<'P'
 p='/tmp/sim/pkt/sim.ps1'; s=open(p,encoding='utf-8-sig').read()
 s=s.replace("function Get-CimInstance { }","function Get-CimInstance { if ((\"$args\" -match 'powershell') -and (Test-Path /tmp/sim/oteki)) { [pscustomobject]@{CommandLine='powershell -File E:\\x\\program\\kurulum\\kur.ps1 -Sessiz';ProcessId=1}; Remove-Item /tmp/sim/oteki } }\nfunction Start-Sleep {}")
+assert s.count('studyo kur hepsi')==1; s=s.replace('studyo kur hepsi','studyo liste')      # stüdyonun kendisi gerçek Windows'ta denenir: windows/studyo_kur_dene.ps1
 open(p,'w',encoding='utf-8-sig').write(s)
 P
 G="timeout 280 pwsh -NoProfile -File $S/pkt/sim.ps1"; V() { grep '^SURUM' $E/program/bilgin_ekip/__init__.py; }

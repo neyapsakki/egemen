@@ -207,6 +207,13 @@ async def calis():
     gorevler.append(asyncio.create_task(takip.zamanlayici()))
     gorevler.append(asyncio.create_task(anlam.zamanlayici()))
     gorevler.append(asyncio.create_task(celiskiler.zamanlayici()))
+    from . import ekip, sozler      # 2.3: söz takibi; geceye bırakılan / bekleyen iş için uyandırma
+    gorevler.append(asyncio.create_task(sozler.zamanlayici()))
+    gorevler.append(asyncio.create_task(ekip.zamanlayici()))
+    from . import ogren      # 2.3: günü gelen tekrarlar
+    gorevler.append(asyncio.create_task(ogren.zamanlayici()))
+    from . import guncelle      # 2.3: telefondan başlatılan güncellemenin sonucunu bildirir
+    gorevler.append(asyncio.create_task(guncelle.acilis()))
     from . import video      # 1.7: canlı TV listesi her gece kendiliğinden denenir (ilk açılışta liste yoksa 3 dk sonra)
     gorevler.append(asyncio.create_task(video.tv_zamanlayici()))
     gorevler.append(asyncio.create_task(video.havuz_isit()))      # 1.8.2: Keşfet / Kısa açılışta bekletmesin

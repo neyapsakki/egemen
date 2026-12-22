@@ -1,7 +1,15 @@
 {
  "ok": true,
- "surum": 4,
+ "surum": 5,
  "videolar": [
+  {
+   "ad": "0-telefonla-yonetim",
+   "baslik": "Telefonla nasıl yönetilir? (3:39)"
+  },
+  {
+   "ad": "0-nerede-yarar",
+   "baslik": "Hangi işte gerçekten yarar? (4:05)"
+  },
   {
    "ad": "1-genel",
    "baslik": "Bilgin Asistan nedir?"
@@ -40,6 +48,108 @@
    "video": "1-genel",
    "aciklama": "Yazın ya da mikrofonla söyleyin. Yönetici planlar, uzman yapar, denetçi kanıtla kontrol eder. Sonuç telefonunuza gelir.",
    "ornek": "İndirilenler'deki PDF'leri aylara göre klasörle"
+  },
+  {
+   "id": "ekran",
+   "ikon": "👁",
+   "baslik": "Telefonda ekranı görür, kullanır",
+   "durum": "her_zaman",
+   "aciklama": "Kenardaki düğmeye dokunun: açık uygulamadaki yazıyı ve resmin içindeki yazıyı seçip nota gönderir, ekranın üstüne yazıp çizersiniz, «burada ne var, ne önerirsin» diye sorarsınız. «YouTube'u aç, kek tarifi ara» deyince kendisi yapar. Gönder, sil, öde gibi düğmelere basmadan önce sorar; banka ve parola kutularına bakmaz. Egemen telefon uygulaması ister: Egemen → Ayarlar → Ekran yardımcısı."
+  },
+  {
+   "id": "telefonyedek",
+   "ikon": "📱",
+   "baslik": "iPhone ve Android yedeği",
+   "durum": "her_zaman",
+   "aciklama": "Telefonu Sunucu'ya kabloyla takın, «Yedekle» deyin. iPhone'un tamamı (mesajlar, fotoğraflar, rehber, notlar) ya da Android'in dosyaları 10 TB diske iner; yedek bitince yeniden açılıp sayılır. Araçlar → Telefonu yedekle."
+  },
+  {
+   "id": "okul",
+   "ikon": "🎓",
+   "baslik": "Kişisel üniversite",
+   "durum": "her_zaman",
+   "aciklama": "«Türev öğrenmek istiyorum» deyin: konuyu sırasıyla böler, anlatır, soru sorar, cevabı vermeden ipucuyla götürür. Hesapları model değil matematik programı denetler; unuttuklarınızı zamanı gelince yeniden sorar. Araçlar → Öğren."
+  },
+  {
+   "id": "kisisesi",
+   "ikon": "🗣",
+   "baslik": "Konuşanı sesinden tanır",
+   "durum": "her_zaman",
+   "aciklama": "Kendinizin, kardeşinizin, babanızın sesini 20 saniyelik kayıtla tanıtın; Egemen'e kim konuştuysa ona göre cevap verir. Parola yerine geçmez. Ayarlar → Kimin sesi?"
+  },
+  {
+   "id": "studyo",
+   "ikon": "🏗",
+   "baslik": "Üretim stüdyosu",
+   "durum": "studyo",
+   "aciklama": "Bilim hesabı, ders animasyonu, robot benzetimi, makine parçası, elektronik devre, Arduino programı, oyun, Android uygulaması, C/C++ programı, güvenlik denetimi. Her işin kendi deneyicisi var: devre çalıştırılır, oyun açılır, uygulama derlenir; geçmeyen iş «bitti» denmez.",
+   "ornek": "Arduino için 3 röleli fırın zamanlayıcısı programı yaz ve derle"
+  },
+  {
+   "id": "guncelle",
+   "ikon": "⬆",
+   "baslik": "Depo kendini telefondan yeniler",
+   "durum": "her_zaman",
+   "aciklama": "Yeni sürüm çıkınca Ayarlar'da görünür; «Güncelle»ye bir kez basarsınız. Önce yedek alır, açılmazsa eskisine döner."
+  },
+  {
+   "id": "fis",
+   "ikon": "🧾",
+   "baslik": "Fiş hafızası",
+   "durum": "her_zaman",
+   "aciklama": "Araçlar → Fişler → Fiş çek. Tutarı, tarihi ve kalemleri okuyup saklar; toplam tutmazsa «bakın» der. Sonra Egemen'e sorun. Asıl bilgisayar kapalıyken de çalışır."
+  },
+  {
+   "id": "soz",
+   "ikon": "🤝",
+   "baslik": "Söz takibi",
+   "durum": "her_zaman",
+   "aciklama": "Notunuza «Ahmet teklifi cumaya yollayacak» yazınca «takip edeyim mi?» diye sorar. Siz onaylamadan hatırlatma kurmaz. Araçlar → Sözler."
+  },
+  {
+   "id": "plan",
+   "ikon": "🗓",
+   "baslik": "Kesin plan yapar",
+   "durum": "her_zaman",
+   "aciklama": "Vardiya, dağıtım sırası, üretim miktarı, sipariş. En iyisini hesaplar, kuralları tek tek sınar; olmuyorsa hangi kuralın sıkıştırdığını söyler.",
+   "ornek": "Ali, Ayşe, Hasan, Veli ve Elif'le haftalık vardiya yap. Sabah 2, akşam 1 kişi. Ali salı izinli. Excel olarak ver"
+  },
+  {
+   "id": "toplanti",
+   "ikon": "🎙",
+   "baslik": "Toplantı özeti",
+   "durum": "ses",
+   "aciklama": "Tür olarak «Toplantı» seçip ses kaydını ekleyin. Kararları, sözleri ve tarihleri dakikasıyla çıkarır; dakikaya dokununca orası çalar. Konuşanı sesinden ayıramaz."
+  },
+  {
+   "id": "karsi",
+   "ikon": "⚔",
+   "baslik": "Karşı görüş",
+   "durum": "her_zaman",
+   "aciklama": "Kararınızı yazıp «Karşı görüş»e basın. Zayıf yerlerini dayanağıyla söyler, dayanağı tutmayan itirazı göstermez. Bulamazsa «risk bulamadım» der."
+  },
+  {
+   "id": "sema",
+   "ikon": "🔀",
+   "baslik": "Şema çizer",
+   "durum": "her_zaman",
+   "aciklama": "Anlattığınız işi kutu ve oklarla çizer. Yazı taşmaz, oklar kutuların içinden geçmez.",
+   "ornek": "Ekmek üretimini şema olarak çiz: un kabul, yoğurma, dinlendirme, pişirme, dağıtım"
+  },
+  {
+   "id": "uygulama",
+   "ikon": "📱",
+   "baslik": "Size özel telefon uygulaması",
+   "durum": "kod_ajani",
+   "aciklama": "Yaptığı küçük program telefonda dokununca açılır. Girdikleriniz Depo'da saklanır; program notlarınıza ve internete erişemez. Araçlar → Uygulamalarım.",
+   "ornek": "Telefonda kullanacağım ekmek maliyeti hesaplayan küçük uygulama yap"
+  },
+  {
+   "id": "gece",
+   "ikon": "🌙",
+   "baslik": "Geceye bırakma ve boşta uyku",
+   "durum": "her_zaman",
+   "aciklama": "«Geceye bırak» denen iş 22.00'den sonra yapılır. Asıl bilgisayar 30 dakika boş kalınca uyur, iş gelince telefon uyandırır. Moonlight ya da indirme varken uyumaz."
   },
   {
    "id": "resim",

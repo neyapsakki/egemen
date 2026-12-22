@@ -93,7 +93,7 @@ android {
         versionCode ((System.getenv("EGEMEN_SURUM_KODU") ?: "1") as Integer)
         versionName (System.getenv("EGEMEN_SURUM") ?: "1.0.0")
         ndk {
-            abiFilters "arm64-v8a", "x86_64"
+            abiFilters "arm64-v8a"      // Egemen: telefon arm64; x86_64 yalnız indirmeyi büyütüyordu
         }
     }
     externalNativeBuild {
@@ -212,6 +212,7 @@ tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    implementation project(':egemen-ekran')      // Egemen: ekran yardımcısı
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

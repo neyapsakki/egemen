@@ -729,6 +729,21 @@ def _resim_uret(b, istem, dosya_adi="", boyut="kare", adet=1, tohum=None):
     return resim.arac(b, istem, dosya_adi, boyut, adet, tohum)
 
 
+def _plan_yap(b, tur, veri, kaydet=""):
+    from .uzman import planlayici
+    return planlayici.arac(b, tur, veri, kaydet)
+
+
+def _sema_ciz(b, kutular, oklar, baslik="", yon="asagi", dosya_adi="sema"):
+    from .uzman import sema
+    return sema.arac(b, kutular, oklar, baslik, yon, dosya_adi)
+
+
+def _studyo(b, islem, paket="", dosya="", ek=None):
+    from .uzman import studyo
+    return studyo.arac(b, islem, paket, dosya, ek)
+
+
 def _celiski_bul(b, konu="", metin=""):
     """Notlarda (Depo) ve geçmiş iş hafızasında çelişen bilgi. metin verilirse o da karşılaştırılır (yeni yazılacak not gibi)."""
     from . import celiski, hafiza
@@ -811,6 +826,16 @@ ARACLAR = {
                    "sessiz_at · ses_cikar · sustur · ses_duzelt · dikey (deger=kirp isteğe bağlı) · boyut (deger=yükseklik) · kucult (deger=MB) · hiz (deger=kat) · altyazi (deger=dosya.srt) · kare (bas=an).",
                    _s({"yol": S, "islem": S, "cikti": S, "bas": dict(S, description="ör. 1:20"), "son": S, "araliklar": {"type": "array", "items": dict(S, description="ör. 0:10-0:25")},
                        "dosyalar": {"type": "array", "items": S}, "deger": S}, ["islem"]), _video_isle),
+    "plan_yap": ("KESİN en iyi plan (hesap çözücü; tahmin değil), sonucu kural kural sınar. tur: vardiya · dagitim (duraklara en kısa sıra, araçlara bölme) · uretim (eldeki malzemeyle en kazançlı miktar) · siparis (gün gün stok / sipariş). "
+                 "veri kalıbı için önce «planlama» becerisini aç. Elle plan yapma, sonucu değiştirme. kaydet: plan.xlsx",
+                 _s({"tur": {"type": "string", "enum": ["vardiya", "dagitim", "uretim", "siparis"]}, "veri": {"type": "object"}, "kaydet": S}, ["tur", "veri"]), _plan_yap),
+    "sema_ciz": ("Akış / örgüt / bağlantı şeması çizer (SVG + PNG); yazı taşmaz, oklar kutudan geçmez, kendisi denetler. Yerleşimi sen yapma.",
+                 _s({"baslik": S, "yon": {"type": "string", "enum": ["asagi", "saga"]}, "dosya_adi": S,
+                     "kutular": {"type": "array", "items": _s({"id": S, "ad": S, "not": S, "tur": {"type": "string", "enum": ["basla", "is", "karar", "bitir", "uyari", "depo"]}}, ["id", "ad"])},
+                     "oklar": {"type": "array", "description": "[[\"a\",\"b\",\"evet\"]]: başlangıç id, bitiş id, isteğe bağlı yazı", "items": {"type": "array", "items": S}}}, ["kutular", "oklar"]), _sema_ciz),
+    "studyo": ("Üretim ve bilim stüdyosu: her alanın gerçek aracı ve KESİN denetimi. islem: liste (hangi paketler kurulu) · calistir (paket=bilim|mekanik|elektronik|robotik|animasyon, dosya=.py: o paketin ortamında koşar) · "
+               "denetle (dosya: .cir .kicad_sch .kicad_pcb .step project.godot platformio.ini settings.gradle .c .cpp) · android_iskelet (dosya=klasör, ek=[uygulama adı]) · guvenlik (dosya ya da klasör). Önce ilgili beceriyi aç.",
+               _s({"islem": {"type": "string", "enum": ["liste", "calistir", "denetle", "android_iskelet", "guvenlik"]}, "paket": S, "dosya": S, "ek": {"type": "array", "items": S}}, ["islem"]), _studyo),
     "resim_uret": ("Yazıdan resim üretir (bu bilgisayarda, ücretsiz). istem'i AYRINTILI ve İNGİLİZCE yaz: konu, ortam, ışık, bakış açısı, tarz. Resimde yazı isteniyorsa harfi harfine tek tırnakta ver "
                    "('SICAK EKMEK'). boyut: kare, yatay, dikey, genis, hikaye, a4 ya da 1024x768.",
                    _s({"istem": S, "dosya_adi": S, "boyut": S, "adet": I, "tohum": I}, ["istem"]), _resim_uret),

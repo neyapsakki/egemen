@@ -18,13 +18,13 @@ log = logging.getLogger("ekip.mcp_sunucu")
 # 2.1: claude_sor / gemini_sor ajanın listesinden çıktı — danışmayı (günlük sınırlı abonelik) yalnız motor Kademe 5'te yapar.
 ARACLAR = ["dosya_oku", "resme_bak", "video_ozetle", "seslendir", "youtube_ozetle", "web_ara", "web_oku", "notlarda_ara", "not_oku",
            "nota_ekle", "hafizada_ara", "metin_isle", "tarayici", "belge_ara", "belge_oku", "beceri_ac", "denetle",
-           "satir_oku", "satir_duzenle", "cikti_oku", "kod_haritasi", "tablo_hesapla", "celiski_bul", "video_isle", "resim_uret"]      # 2.3
+           "satir_oku", "satir_duzenle", "cikti_oku", "kod_haritasi", "tablo_hesapla", "celiski_bul", "video_isle", "resim_uret", "plan_yap", "sema_ciz", "studyo"]      # 2.4
 # 2.1: işin türüne göre araç alt kümesi (az araç = daha az yanlış araç seçimi). Yanlış profilde ajan «arac_grubu_iste» der;
 # motor bir sonraki denemeyi geniş profille açar.
 PROFILLER = {
-    "kod": ["satir_oku", "satir_duzenle", "kod_haritasi", "cikti_oku", "tablo_hesapla", "dosya_oku", "denetle", "beceri_ac", "belge_ara", "belge_oku", "web_ara", "web_oku", "resme_bak", "notlarda_ara", "not_oku", "hafizada_ara"],
-    "belge": ["tablo_hesapla", "celiski_bul", "satir_oku", "satir_duzenle", "cikti_oku", "resim_uret", "dosya_oku", "metin_isle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "resme_bak", "beceri_ac", "denetle"],
-    "arastirma": ["cikti_oku", "celiski_bul", "tablo_hesapla", "web_ara", "web_oku", "youtube_ozetle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "dosya_oku", "tarayici", "belge_ara", "belge_oku", "beceri_ac", "denetle"],
+    "kod": ["studyo", "sema_ciz", "plan_yap", "satir_oku", "satir_duzenle", "kod_haritasi", "cikti_oku", "tablo_hesapla", "dosya_oku", "denetle", "beceri_ac", "belge_ara", "belge_oku", "web_ara", "web_oku", "resme_bak", "notlarda_ara", "not_oku", "hafizada_ara"],
+    "belge": ["studyo", "tablo_hesapla", "plan_yap", "sema_ciz", "celiski_bul", "satir_oku", "satir_duzenle", "cikti_oku", "resim_uret", "dosya_oku", "metin_isle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "resme_bak", "beceri_ac", "denetle"],
+    "arastirma": ["studyo", "cikti_oku", "celiski_bul", "tablo_hesapla", "web_ara", "web_oku", "youtube_ozetle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "dosya_oku", "tarayici", "belge_ara", "belge_oku", "beceri_ac", "denetle"],
     "medya": ["video_isle", "resim_uret", "cikti_oku", "resme_bak", "video_ozetle", "seslendir", "youtube_ozetle", "dosya_oku", "notlarda_ara", "beceri_ac", "denetle"],
     "genis": list(ARACLAR),
 }
@@ -43,8 +43,12 @@ def baglam(is_id, klasor):
     return b
 
 
+KAPALI = {"plan_yap": "planlayici", "sema_ciz": "sema", "seslendir": "ses", "studyo": "studyo"}      # 2.4: telefondaki düğme (Anayasa'nın dokuz kabiliyeti kapatılamaz)
+
+
 def profil_araclari(profil):
-    return list(PROFILLER.get(profil) or PROFILLER["genis"])
+    from . import ayar
+    return [a for a in PROFILLER.get(profil) or PROFILLER["genis"] if a not in KAPALI or ayar.telefon(KAPALI[a])]
 
 
 def _arac_istegi(klasor, profil):

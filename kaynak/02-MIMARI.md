@@ -1,6 +1,6 @@
 # 2 · Mimari — sistem nasıl kurulu
 
-**Durum tarihi:** 22.12.2026 · 03:30
+**Durum tarihi:** 22.12.2026 · 22:45
 **Dayanak:** kodun kendisi (bu depo), `incelemeler/MEVCUT-SISTEM-TEKNIK-OZET_21-12_1825.md`, `raporlar-ve-loglar/BILGIN-EKIP-2.1-RAPOR_21-12_2055.md`, cihazlarda yapılan kontroller.
 
 > **Önemli ayrım:** Aşağıda her parçanın yanında «canlıda» mı, yoksa «kodlandı, kurulmayı bekliyor» mu olduğu yazılıdır.
@@ -42,6 +42,10 @@
     - **Beyin seçimi:** kişisel bilgi geçen sorular yalnız Asıl bilgisayarda; genel sorular ücretsiz buluta (FreeLLMAPI).
     - Silen / değiştiren sesli komutlar iki dokunuşla onay ister.
   - 2.0.2 ile gelenler: «kabul listesi» kartı, «Teslim» ve «Kabul» durumları, «👍 Kabul ediyorum» düğmesi (bkz. Bilgin Ekip 2.1).
+- **Depo 2.3.0 paketi** — kodlandı, **kurulmayı bekliyor**. Yukarıdaki 2.0.2'nin işini de yapar. Yeni parçalar (`sistem/depo/`):
+  - `telefon.py` iPhone / Android yedeği (K28) · `guncelle.py` telefondan yenileme (K29) · `ekran.py` telefonun ekran yardımcısına cevap ve adım (K30)
+  - `kisi_sesi.py` konuşanı tanıma (K31) · `ogren.py` + `kesin.py` kişisel üniversite (K32)
+  - `fis.py` fiş okuma · `uygulamacik.py` telefonda küçük uygulamalar · `sozler.py` söz takibi · `dugme.py` özellik düğmeleri (K27)
 - **Korgun Ekmek fırın programı** — ayrı proje. Kendi PostgreSQL'i var. Egemen ona **dokunmaz**.
 - **Apollo** — uzaktan ekran (Moonlight ile bağlanılır). 21.12'de Asıl'daki gibi ayarlandı: bağlanan cihazın boyunda sanal ekran açar, bağlıyken laptop ekranını kapatır.
 
@@ -55,7 +59,7 @@
 
 **Üzerinde çalışanlar:**
 - **Apollo** — uzaktan ekran. Bağlanınca monitör kararır, sanal ekran açılır.
-- **Bilgin Ekip 2.2.1** kurulu (`E:\BilginEkip`); 2.3.0 paketi hazır (22.12.2026 13:40).
+- **Bilgin Ekip 2.3.0** kurulu (`E:\BilginEkip`); 2.4.0 paketi hazır (K27, K32). Üretim stüdyosu `E:\BilginEkip\studyo` altında, alan başına ayrı ortam.
 - EgemenAI (eski deneme sistemi) 21.12'de kaldırıldı (bkz. karar kaydı K14).
 
 ### Bilgin Ekip nasıl çalışır (sade anlatım)
@@ -108,7 +112,7 @@
 
 ## 3. Telefon
 
-- **Egemen uygulaması (APK 1.0.3)** — canlı, GitHub «Releases»'tan indirilir.
+- **Egemen uygulaması** — canlı (1.0.3); ekran yardımcılı yeni sürüm yayımda (K30), GitHub «Releases»'tan indirilir.
   - Temeli PocketPal AI (açık kaynak, MIT). Adı, renkleri, Türkçesi değişti; titreşim kapalı.
   - İnternet yokken telefonun içindeki küçük modelle çalışır.
   - İnternet varken Depo'ya cihaz anahtarıyla bağlanır (QR okutarak).

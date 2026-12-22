@@ -8,6 +8,8 @@
 
 Kendi bilgisayarlarımda çalışan, hiçbir şirkete, aboneliğe ya da tek bir modele bağlı olmayan, telefondan söylediğimi yapan, notlarımla birlikte düşünen ve zamanla gelişen bir yapay zekâ ve otomasyon sistemi.
 
+**İlke (22.12.2026):** «Biz yapay zekâ kurmuyoruz, ekosistem kuruyoruz. Öğretmen o olacak, öğrenci de benim.» (K33)
+
 ---
 
 ## Dört ana hedef

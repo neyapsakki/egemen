@@ -179,6 +179,10 @@ class Depo:
         """2.3: Depo'nun bulduğu çelişen notlar (Depo 2.2+)."""
         return self.istek("GET", "/api/ekip/isci/celiski").get("liste", [])
 
+    def soz_ekle(self, iid, sozler):
+        """2.4: toplantıda verilen sözler telefona ADAY olarak gider (Depo 2.3+); kullanıcı onaylamadan hatırlatma kurulmaz."""
+        return self.istek("POST", "/api/ekip/isci/soz", {"is_id": iid, "sozler": sozler[:30]})
+
     def not_oku(self, nid):
         return self.istek("GET", "/api/ekip/isci/notlar?not=%d" % int(nid)).get("not")
 

@@ -60,6 +60,8 @@ def main(argv=None):
     a.add_parser("bagli-mi")
     a.add_parser("anayasa")      # 2.3: olmazsa olmaz dokuz kabiliyeti gerçekten çalıştırarak dener
     g = p.parse_args(argv)
+    if g.komut in ("sinav", "olc", "ilk-gun", "ayar-bul"):
+        ayar.pencere_donmasin()
     if g.komut == "mcp-sunucu":      # stdout MCP konuşmasına ayrılmış: günlük kurulmadan doğrudan
         from .bilgin_mcp import calistir as mcp_calistir
         mcp_calistir(g.is_id, g.klasor or ".", profil=g.profil)

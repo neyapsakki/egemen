@@ -3,6 +3,7 @@
 Girişsiz açık olanlar: blog ana sayfası (yalnız YAYINDAKİ yazılar), yayındaki yazı, o yazının dosyaları, giriş sayfası, sabit dosyalar.
 Geri kalan her şey girişli. Yazma istekleri ayrıca «X-Depo: 1» başlığı ister (başka siteden gelen sahte istek çalışmaz)."""
 import asyncio
+import contextvars
 import json
 import os
 import re
@@ -17,7 +18,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, linuxs as LX, takip as TK, jarvis as J, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, guncelle as GU, kesin as KE, ogren as OG, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -79,7 +80,7 @@ def girisli(f):
         jeton = vt.AKTIF.set(k if k.get("rol") == "uye" else None)      # 1.6: istek, giren kişinin kendi alanında çalışır
         try:
             return await f(r)
-        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, ValueError) as h:
+        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, F.Hata, SZ.Hata, UY.Hata, TE.Hata, GU.Hata, KS.Hata, OG.Hata, KE.Hata, ValueError) as h:
             return hata_json(h)
         finally:
             vt.AKTIF.reset(jeton)
@@ -729,6 +730,8 @@ async def dosya_ver(r):
     b = {"Cache-Control": "private, max-age=3600"}
     if r.query_params.get("indir"):
         return FileResponse(t, media_type="application/octet-stream", filename=os.path.basename(t), headers=b)
+    if os.path.splitext(t)[1].lower() in (".html", ".htm", ".xhtml", ".svg", ".xml"):      # 2.3: sayfa dosyası kilitli kutuda açılır (Depo'nun oturumuna, notlarına erişemez)
+        b["Content-Security-Policy"] = "sandbox allow-scripts allow-forms allow-modals allow-popups"
     return FileResponse(t, media_type=D.mime(t), headers=b, content_disposition_type="inline", filename=os.path.basename(t))
 
 
@@ -800,7 +803,7 @@ async def api_arac(r):
         threading.Thread(target=f, daemon=True, name="arac-kur").start()
         await asyncio.sleep(0.2)
     return JSONResponse({"ok": True, "linux": await asyncio.to_thread(LX.durum), "anlam": {"hazir": AN.kurulu(), "is": dict(AN.KUR)},
-                         "takip": await asyncio.to_thread(lambda: len(TK.liste())), "celiski": await asyncio.to_thread(CL.say)}, headers={"Cache-Control": "no-store"})
+                         "takip": await asyncio.to_thread(lambda: len(TK.liste())), "celiski": await asyncio.to_thread(CL.say), "soz": await asyncio.to_thread(SZ.say)}, headers={"Cache-Control": "no-store"})
 
 
 @girisli
@@ -858,6 +861,9 @@ async def api_yedek(r):
         elif g.get("islem") == "simdi":
             asyncio.get_running_loop().run_in_executor(None, Y.korgun_yedekle, r.state.kul["ad"])
             await asyncio.sleep(0.3)
+        elif g.get("islem") == "depo_dene":      # 2.3: Depo'nun kendi yedeği gerçekten açılıyor mu
+            await asyncio.to_thread(Y.depo_yedekle)
+            await asyncio.to_thread(Y.depo_dene, r.state.kul["ad"])
     return JSONResponse({"ok": True, "yedek": await asyncio.to_thread(Y.durum)})
 
 
@@ -1199,6 +1205,115 @@ async def v1_sohbet(r):
     return StreamingResponse(uret(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+def _v1_resim(g):
+    import base64
+    b = g.get("resim")
+    if not b:
+        return None
+    try:
+        v = base64.b64decode(str(b), validate=True)
+    except ValueError:
+        raise ER.Hata("Ekran resmi bozuk geldi.") from None
+    if len(v) > 8 << 20:
+        raise ER.Hata("Ekran resmi çok büyük.")
+    return v
+
+
+def _pcm(b):
+    import numpy as np
+    if len(b) < 3200 or len(b) > 16000 * 2 * 180:
+        raise KS.Hata("Ses çok kısa ya da çok uzun (en çok 3 dakika).")
+    return np.frombuffer(b[:len(b) // 2 * 2], dtype="<i2").astype(np.float32) / 32768.0
+
+
+def _kim(x):
+    try:
+        return KS.kim(x)
+    except Exception:      # noqa: BLE001 — kim olduğu anlaşılamasa da konuşma yazıya çevrilir
+        return None
+
+
+@girisli
+@yonetici
+async def api_kisi(r):
+    """Kimin sesi: kaydet (tarayıcıdan webm / opus), adını değiştir, sil, dene."""
+    if r.method == "POST":
+        kim, i = r.state.kul["ad"], r.query_params.get("islem")
+        if i == "kur":
+            await asyncio.to_thread(KS.kur)
+        elif i in ("kaydet", "dene"):
+            b = await r.body()
+            if len(b) > 12 << 20:
+                raise KS.Hata("Kayıt çok uzun.")
+            x = (await asyncio.to_thread(S._webm_coz, b)).astype("float32") / 32768.0
+            if i == "dene":
+                return JSONResponse({"ok": True, "kim": await asyncio.to_thread(KS.kim, x)})
+            await asyncio.to_thread(KS.kaydet, r.query_params.get("ad"), x, kim, r.query_params.get("id"))
+        elif i in ("sil", "ad"):
+            await asyncio.to_thread(KS.sil, int(r.query_params.get("id") or 0), kim, r.query_params.get("ad") if i == "ad" else None)
+        else:
+            raise KS.Hata("Bilinmeyen işlem.")
+    return JSONResponse({"ok": True, "kurulu": KS.kurulu(), "kisiler": await asyncio.to_thread(KS.liste)}, headers=_J0)
+
+
+async def v1_egemen(r):
+    """2.3: telefondaki Egemen'in ekran yardımcısı. GET notlar · POST not / geri / ekran (soru; cevap satır satır JSON gelir ki bağlantı kopmasın)."""
+    c, h = await asyncio.to_thread(_v1_cihaz, r)
+    if h:
+        return h
+    ne, kim = r.path_params["ne"], "Egemen telefon (%s)" % c["ad"]
+    try:
+        if not await asyncio.to_thread(DG.acik, "ekran"):
+            raise ER.Hata("Ekran yardımcısı kapalı. Depo → Ayarlar → Egemen özellikleri'nden açılır.")
+        if r.method == "GET" and ne == "notlar":
+            return JSONResponse({"ok": True, "notlar": await asyncio.to_thread(ER.not_listesi)}, headers=_J0)
+        if int(r.headers.get("content-length") or 0) > 14 << 20:
+            raise ER.Hata("Gönderilen çok büyük.")
+        if r.method == "GET" and ne == "kisiler":
+            return JSONResponse({"ok": True, "kurulu": KS.kurulu(), "kisiler": await asyncio.to_thread(KS.liste)}, headers=_J0)
+        if r.method == "POST" and ne in ("ses", "kisi"):      # gövde: 16 kHz tek kanal 16 bit ham ses
+            x = _pcm(await r.body())
+            if ne == "kisi":
+                i = await asyncio.to_thread(KS.kaydet, urllib.parse.unquote(r.query_params.get("ad") or ""), x, kim, r.query_params.get("id"))
+                return JSONResponse({"ok": True, "id": i, "kisiler": await asyncio.to_thread(KS.liste)})
+            p, k = await asyncio.gather(S.cevir(x, kesin=True), asyncio.to_thread(_kim, x))
+            return JSONResponse({"ok": True, "metin": " ".join(t for _, _, t in p if t).strip(), "kim": k})
+        g = await govde(r) if r.method == "POST" else {}
+        g = g if isinstance(g, dict) else {}
+        if r.method == "POST" and ne == "not":
+            return JSONResponse(dict(await asyncio.to_thread(ER.not_ekle, g, _v1_resim(g), kim), ok=True))
+        if r.method == "POST" and ne == "geri":
+            return JSONResponse({"ok": True, "n": await asyncio.to_thread(ER.geri_al, g.get("satirlar"), kim)})
+        if r.method == "POST" and ne in ("ekran", "adim"):
+            resim = _v1_resim(g)
+        else:
+            return JSONResponse({"error": {"message": "Bulunamadı."}}, status_code=404)
+    except (ER.Hata, KS.Hata, N.Hata, D.Hata, ValueError, TypeError) as e:
+        return JSONResponse({"error": {"message": str(e)[:300]}}, status_code=400)
+    dur, dm = threading.Event(), {"m": ""}
+
+    async def uret():
+        gorev = asyncio.get_running_loop().run_in_executor(None, (lambda: ER.adim(c, g, lambda m: dm.update(m=m), dur.is_set)) if ne == "adim" else (lambda: ER.sor(c, g, resim, lambda m: dm.update(m=m), dur.is_set)))
+        son, t = "", time.time()
+        while not gorev.done():
+            await asyncio.wait({gorev}, timeout=.25)
+            if dm["m"] != son or time.time() - t > 5:
+                son, t = dm["m"], time.time()
+                yield json.dumps({"durum": son}, ensure_ascii=False) + "\n"
+                if await r.is_disconnected():
+                    dur.set()
+                    return
+        try:
+            j = gorev.result()
+        except (ER.Hata, J.Hata, EP.Hata, N.Hata, D.Hata) as e:
+            j = {"hata": str(e)[:300]}
+        except Exception as e:      # noqa: BLE001
+            j = {"hata": "Beklenmedik hata: %s" % str(e)[:200]}
+        yield json.dumps(j, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(uret(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
 @girisli
 @yonetici
 @_j_hata
@@ -1506,7 +1621,7 @@ async def api_ekip_komut(r):
 async def api_ekip_isler(r):
     if r.method == "POST":
         g = await govde(r)
-        iid = await asyncio.to_thread(EP.is_ekle, g.get("metin"), g.get("tur"), r.state.kul["ad"], bool(g.get("ek_var")), bool(g.get("kritik")))
+        iid = await asyncio.to_thread(EP.is_ekle, g.get("metin"), g.get("tur"), r.state.kul["ad"], bool(g.get("ek_var")), bool(g.get("kritik")), bool(g.get("gece")), {"karsi": bool(g.get("karsi"))})
         return JSONResponse({"ok": True, "id": iid})
     return JSONResponse({"ok": True, "isler": await asyncio.to_thread(EP.isler)})
 
@@ -1528,6 +1643,8 @@ async def api_ekip_is(r):
             await asyncio.to_thread(EP.yeniden, iid, r.state.kul["ad"])
         elif islem == "kabul_duzelt":
             await asyncio.to_thread(EP.kabul_duzelt, iid, g.get("metin"), r.state.kul["ad"])
+        elif islem == "hemen":
+            await asyncio.to_thread(EP.hemen_basla, iid, r.state.kul["ad"])
         elif islem == "sonucu_kabul":
             await asyncio.to_thread(EP.sonucu_kabul, iid, r.state.kul["ad"])
         else:
@@ -1705,6 +1822,210 @@ async def api_isci_ek(r):
 
 
 @isci_gerekli
+async def api_isci_soz(r):
+    """2.3: toplantıda verilen sözler (aday). Kullanıcı «Takip et» demeden hatırlatma kurulmaz."""
+    g = await govde(r)
+    x = await asyncio.to_thread(EP.is_al, int(g.get("is_id") or 0))
+    if x.get("isci_id") != r.state.isci["id"]:
+        raise EP.Hata("Bu iş bu işçiye ait değil.")
+    def _yaz():
+        with vt.ana():
+            return SZ.toplantidan(x["id"], g.get("sozler") or []) if DG.acik("soz") else 0
+    n = await asyncio.to_thread(_yaz)
+    if n:
+        _bildir("Toplantıda %d söz bulundu" % n, "Takip edeyim mi?", "/#sozler")
+    return JSONResponse({"ok": True, "eklenen": n})
+
+
+# ------------------------------------------------------------------ 2.3: fişler, uygulamalar, sözler, özellik düğmeleri
+_J0 = {"Cache-Control": "no-store"}
+
+
+@girisli
+async def api_fisler(r):
+    if r.method == "POST":      # gövde = fotoğraf
+        if not DG.acik("fis"):
+            raise ValueError("Fiş hafızası kapalı (Ayarlar → Egemen özellikleri).")
+        veri = b""
+        async for p in r.stream():
+            veri += p
+            if len(veri) > F.SINIR:
+                raise F.Hata("Fotoğraf çok büyük (en çok 25 MB).")
+        fid = await asyncio.to_thread(F.ekle, r.query_params.get("ad"), veri, r.state.kul["ad"])
+        ct = contextvars.copy_context()      # okuma arka planda; aynı kişinin alanında
+        threading.Thread(target=lambda: ct.run(F.isle, fid), daemon=True, name="fis-oku").start()
+        return JSONResponse({"ok": True, "id": fid})
+    q = r.query_params.get("q") or ""
+    return JSONResponse({"ok": True, "fisler": await asyncio.to_thread(F.liste, q), "kurulu": F.kurulu(), "acik": await asyncio.to_thread(DG.acik, "fis"),
+                         "cevap": await asyncio.to_thread(F.cevapla, q) if q else None}, headers=_J0)
+
+
+@girisli
+async def api_fis(r):
+    fid, kim = r.path_params["fid"], r.state.kul["ad"]
+    if r.method == "POST":
+        g = await govde(r)
+        i = g.get("islem")
+        if i == "duzelt":
+            await asyncio.to_thread(F.duzelt, fid, g, kim)
+        elif i in ("sil", "geri"):
+            await asyncio.to_thread(F.sil, fid, kim, i == "geri")
+        elif i == "yeniden":
+            await asyncio.to_thread(F.isle, fid)
+        else:
+            raise ValueError("Bilinmeyen işlem.")
+    return JSONResponse({"ok": True, "fis": await asyncio.to_thread(F.al, fid)}, headers=_J0)
+
+
+@girisli
+async def fis_resim(r):
+    p = await asyncio.to_thread(F.yol, r.path_params["fid"])
+    return FileResponse(p, media_type=D.mime(p), headers={"Cache-Control": "private, max-age=86400"})
+
+
+@girisli
+async def api_uygulamalar(r):
+    if r.method == "POST":
+        g = await govde(r)
+        if not DG.acik("uygulama"):
+            raise ValueError("Uygulamalarım kapalı (Ayarlar → Egemen özellikleri).")
+        if g.get("is_id"):
+            if uye_mi(r):
+                return JSONResponse({"ok": False, "hata": "Bu bölüm yalnız yöneticiye açık."}, status_code=403)
+            p = await asyncio.to_thread(EP.dosya_yolu, int(g["is_id"]), str(g.get("dosya") or ""))
+        else:
+            p = await asyncio.to_thread(D.tam, str(g.get("yol") or ""))
+        if os.path.splitext(p)[1].lower() not in (".html", ".htm") or not os.path.isfile(p):
+            raise UY.Hata("Yalnız .html dosyası uygulama olarak eklenir.")
+        def _oku():
+            with open(p, "rb") as f:
+                return f.read(UY.SINIR + 1)
+        uid, var = await asyncio.to_thread(UY.ekle, await asyncio.to_thread(_oku), g.get("ad"), r.state.kul["ad"], int(g["is_id"]) if g.get("is_id") else None)
+        return JSONResponse({"ok": True, "id": uid, "guncellendi": var})
+    return JSONResponse({"ok": True, "uygulamalar": await asyncio.to_thread(UY.liste), "acik": await asyncio.to_thread(DG.acik, "uygulama")}, headers=_J0)
+
+
+@girisli
+async def api_uygulama(r):
+    uid, g, kim = r.path_params["uid"], await govde(r), r.state.kul["ad"]
+    i = g.get("islem")
+    if i in ("sil", "geri"):
+        await asyncio.to_thread(UY.sil, uid, kim, i == "geri")
+    elif i == "ad":
+        await asyncio.to_thread(UY.ad_degistir, uid, g.get("ad"), kim)
+    else:
+        raise ValueError("Bilinmeyen işlem.")
+    return JSONResponse({"ok": True})
+
+
+@girisli
+async def api_uygulama_veri(r):
+    """Kilitli kutudaki uygulamanın kayıt köprüsü; isteği kutu değil, onu açan Depo sayfası yapar."""
+    g = await govde(r)
+    await asyncio.to_thread(UY.veri_yaz, r.path_params["uid"], g.get("islem"), g.get("anahtar"), g.get("deger"))
+    return JSONResponse({"ok": True})
+
+
+@girisli
+async def uygulama_ic(r):
+    if not await asyncio.to_thread(DG.acik, "uygulama"):
+        return PlainTextResponse("Uygulamalarım kapalı.", status_code=403)
+    h = await asyncio.to_thread(UY.sayfa, r.path_params["uid"])
+    return HTMLResponse(h, headers={"Cache-Control": "no-store", "Content-Security-Policy": UY.CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"})
+
+
+@girisli
+async def api_sozler(r):
+    if r.method == "POST":
+        g = await govde(r)
+        await asyncio.to_thread(SZ.cevapla, int(g.get("id") or 0), g.get("islem"), r.state.kul["ad"], g.get("tarih"))
+    return JSONResponse(dict(await asyncio.to_thread(SZ.liste), ok=True, acik=await asyncio.to_thread(DG.acik, "soz")), headers=_J0)
+
+
+@girisli
+@yonetici
+async def api_dugme(r):
+    if r.method == "POST":
+        g = await govde(r)
+        await asyncio.to_thread(DG.yaz, str(g.get("ad") or ""), g.get("deger"), r.state.kul["ad"])
+    return JSONResponse(dict(await asyncio.to_thread(DG.hepsi), ok=True), headers=_J0)
+
+
+@girisli
+async def api_ogren(r):
+    """2.3 Kişisel Üniversite. Uzun hazırlıklar arka planda; sayfa durumu sorar."""
+    if not await asyncio.to_thread(DG.acik, "ogren"):
+        return JSONResponse({"ok": True, "acik": False}, headers=_J0)
+    q, T = r.query_params, asyncio.to_thread
+    if r.method == "GET":
+        d = await T(OG.kavram_al, q["kavram"]) if q.get("kavram") else await T(OG.ders_al, q["ders"]) if q.get("ders") else {"tekrarlar": await T(OG.tekrarlar)} if q.get("tekrar") else await T(OG.liste)
+        return JSONResponse(dict(d, ok=True, acik=True), headers=_J0)
+    g = await govde(r)
+    i, kim = g.get("islem"), r.state.kul["ad"]
+    if i == "yeni":
+        return JSONResponse({"ok": True, "id": await T(OG.yeni_ders, g.get("konu"), g.get("seviye"), kim)})
+    if i == "cevap":
+        return JSONResponse(dict(await T(OG.cevapla, g.get("soru"), g.get("cevap"), g.get("ipucu")), ok=True))
+    if i == "ipucu":
+        return JSONResponse({"ok": True, "ipucu": await T(OG.ipucu, g.get("soru"), g.get("sira") or 0)})
+    if i == "cozum":
+        return JSONResponse(dict(await T(OG.cozum, g.get("soru")), ok=True))
+    if i == "hoca":
+        return JSONResponse(dict(await T(OG.hocaya_sor, g.get("kavram"), g.get("metin")), ok=True))
+    if i == "ciz":
+        k = (await T(OG.kavram_al, g.get("kavram"), False))["kavram"]
+        if not k["grafik"]:
+            raise OG.Hata("Bu kavramda grafik yok.")
+        return JSONResponse({"ok": True, "nokta": await T(OG.ciz, k["grafik"], g.get("deger") or {})})
+    if i == "hesap":
+        return JSONResponse(dict(await T(KE.calis, {"islem": "hesapla", "ifade": g.get("ifade")}), ok=True))
+    if i == "yeniden":
+        await T(OG._hazirlat, (await T(OG._kavram, g.get("kavram")))["id"]) if g.get("kavram") else await T(OG.yeniden, g.get("ders"))
+    elif i == "sil":
+        await T(OG.ders_sil, g.get("ders"), kim)
+    else:
+        raise OG.Hata("Bilinmeyen işlem.")
+    return JSONResponse({"ok": True})
+
+
+@girisli
+async def api_telefon(r):
+    """2.3: kabloyla Sunucu'ya takılan telefonun yedeği. Şifre yalnız bu istekte geçer; saklanmaz, günlüğe yazılmaz."""
+    if not await asyncio.to_thread(DG.acik, "telefon"):
+        return JSONResponse({"ok": True, "acik": False}, headers=_J0)
+    if r.method == "POST":
+        g = await govde(r)
+        i, kim = g.get("islem"), r.state.kul["ad"]
+        if i == "basla":
+            await asyncio.to_thread(TE.basla, g.get("tur"), g.get("kimlik"), g.get("sifre"), kim)
+        elif i == "durdur":
+            await asyncio.to_thread(TE.durdur)
+        elif i == "incele":
+            await asyncio.to_thread(TE.incele, int(g.get("id") or 0), g.get("sifre"))
+        elif i == "apple":
+            await asyncio.to_thread(TE.apple_goster, int(g.get("id") or 0))
+        elif i == "sil":
+            await asyncio.to_thread(TE.sil, int(g.get("id") or 0), kim)
+        else:
+            raise TE.Hata("Bilinmeyen işlem.")
+    d = await asyncio.to_thread(TE.durum)
+    if r.query_params.get("cihaz"):
+        d["cihazlar"] = await asyncio.to_thread(TE.cihazlar)
+    return JSONResponse(dict(d, ok=True, acik=True), headers=_J0)
+
+
+@girisli
+@yonetici
+async def api_guncelle(r):
+    """2.3: Depo'yu telefondan yenileme. Kaynak değiştirilemez: yalnız işletmenin kendi deposu."""
+    if r.method == "POST":
+        g = await govde(r)
+        await asyncio.to_thread(GU.basla, str(g.get("surum") or ""), r.state.kul["ad"])
+        return JSONResponse(dict(await asyncio.to_thread(GU.durum), ok=True), headers=_J0)
+    return JSONResponse(dict(await asyncio.to_thread(GU.bak if r.query_params.get("bak") else GU.durum), ok=True), headers=_J0)
+
+
+@isci_gerekli
 async def api_isci_onay(r):
     return JSONResponse(dict(await asyncio.to_thread(EP.onay_durumu, r.state.isci, int(r.path_params["oid"])), ok=True))
 
@@ -1776,6 +2097,12 @@ def uygulama():
         Route("/api/ekip/is/{iid:int}/dosya/{ad}", api_ekip_dosya),
         Route("/api/ekip/is/{iid:int}/ek", api_ekip_ek_yukle, methods=["POST"]), Route("/api/ekip/is/{iid:int}/ek/{ad}", api_ekip_ek_al),
         Route("/api/ekip/isci/is/{iid:int}/ek/{ad}", api_isci_ek), Route("/api/ekip/isci/notlar", api_isci_notlar), Route("/api/ekip/isci/celiski", api_isci_celiski),
+        Route("/api/ekip/isci/soz", api_isci_soz, methods=["POST"]),
+        Route("/api/fis", api_fisler, methods=["GET", "POST"]), Route("/api/fis/{fid:int}", api_fis, methods=["GET", "POST"]), Route("/fis/{fid:int}/resim", fis_resim),
+        Route("/api/uygulama", api_uygulamalar, methods=["GET", "POST"]), Route("/api/uygulama/{uid:int}", api_uygulama, methods=["POST"]),
+        Route("/api/uygulama/{uid:int}/veri", api_uygulama_veri, methods=["POST"]), Route("/uygulama/{uid:int}/", uygulama_ic),
+        Route("/api/sozler", api_sozler, methods=["GET", "POST"]), Route("/api/dugme", api_dugme, methods=["GET", "POST"]),
+        Route("/api/ogren", api_ogren, methods=["GET", "POST"]), Route("/api/kisi", api_kisi, methods=["GET", "POST"]), Route("/api/telefon", api_telefon, methods=["GET", "POST"]), Route("/api/guncelle", api_guncelle, methods=["GET", "POST"]),
         Route("/api/ekip/isci/nota-ekle", api_isci_nota_ekle, methods=["POST"]),
         Route("/api/ekip/isci/is-ekle", api_isci_is_ekle, methods=["POST"]),
         Route("/api/not/{nid:int}", api_not, methods=["GET", "PATCH", "DELETE"]),
@@ -1811,7 +2138,7 @@ def uygulama():
         Route("/api/jarvis/durum", api_jarvis_durum), Route("/api/jarvis/sor", api_jarvis_sor, methods=["POST"]),
         Route("/api/jarvis/onay/{oid:int}", api_jarvis_onay, methods=["POST"]), Route("/api/jarvis/ayar", api_jarvis_ayar, methods=["GET", "POST"]),
         Route("/api/jarvis/defter", api_jarvis_defter), Route("/api/egemen/cihaz", api_egemen_cihaz, methods=["GET", "POST"]),
-        Route("/v1/models", v1_models), Route("/v1/chat/completions", v1_sohbet, methods=["POST"]),
+        Route("/v1/models", v1_models), Route("/v1/egemen/{ne}", v1_egemen, methods=["GET", "POST"]), Route("/v1/chat/completions", v1_sohbet, methods=["POST"]),
         Mount("/statik", StaticFiles(directory=STATIK), name="statik"),
     ]
     return YerelCors(Basliklar(Starlette(routes=yollar)))       # sıkıştırma yok: video / büyük dosyada «kaldığı yerden» (Range) bozulmasın

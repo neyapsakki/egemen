@@ -1,6 +1,6 @@
 # Egemen · kaynak klasörü — buradan başlayın
 
-**Son güncelleme:** 22.12.2026 · 13:40
+**Son güncelleme:** 22.12.2026 · 23:15
 **Sahibi:** Furkan Bilgin
 **Proje:** Egemen — kendi bilgisayarlarında çalışan, hiçbir şirkete bağımlı olmayan kişisel yapay zekâ ve otomasyon sistemi.
 

@@ -300,8 +300,61 @@ Egemen'e «telefonu kullanma + ekranı görme» kararı (22.12)
   - Bilgin Kaydet (Firefox eklentisi) gerekmiyor. Yazıyı ve resmi nota aktarma işini Egemen yapacak.
   - Egemen karşılıklı konuşurken ekranda ne olduğunu görecek (Claude ve Gemini'nin ekran görme özelliği gibi).
   - Ekrana bakmadan da sözle verilen işi yapacak: «şunu yap, bunu yap» denince telefonu yönetecek.
-- **Durum:** Karar verildi, kodu henüz yazılmadı. Önce nasıl olacağı konuşulacak, «başla» denince kodlanacak.
+- **Durum:** 22.12 akşamı kodlandı → K30.
 
 ## K26 · Güvenlik bilgisi GitHub geçmişinden de silindi
 - **Tarih:** 22.12.2026 13:42 · **Kim:** Furkan Bey
 - **Karar:** Oturum, kilit ve ağ ayrıntıları yalnız güncel sürümden değil, eski sürüm geçmişinden de kaldırıldı. Asılları yalnız Asıl bilgisayarda durur.
+
+## K27 · 2. ve 3. Dalga'dan alınan 12 iş kodlandı: Bilgin Ekip 2.4 + Depo 2.3
+- **Tarih:** 22.12.2026 19:23 («başla») · **Kim:** Furkan Bey
+- **Karar:** Önce üç uzun tanıtım videosu, sonra 12 işin hepsi ve Excel makro düzeltmesi tek pakette. Boşta uyku 30 dakika. Asıl bilgisayarın elektriği iş yeri aboneliği.
+- **Uygulama kararları (Claude):**
+  - **Planlayıcı:** model formül yazmaz, yalnız hazır kalıbı doldurur; çözücü kurulu SciPy'nin içindekidir. Çıkan plan, çözücüden ayrı yazılmış kurallarla sınanır; biri tutmazsa verilmez.
+  - **Uygulamalarım:** kilitli kutuda açılır (aynı köken izni yok, ağ yok). Kayıtları Depo'da durur, notlara erişemez. Bu arada eski bir açık da kapatıldı: Dosyalar'daki .html artık Depo'nun oturumuyla değil, kilitli açılır.
+  - **Fişler:** Sunucu'da, işlemcide okunur. Rakam yalnız fotoğraftan gelir; kalemler toplamı tutmazsa «bakın» denir.
+  - **Söz takibi:** yalnız ileri tarihli ve gelecek zamanlı cümle. Kullanıcı onaylamadan hatırlatma kurulmaz. Eski notlar taranmaz.
+  - **Toplantı ve karşı görüş:** model araçsız, dar kalıpta cevap verir; her maddeyi Python kaynağında arar, bulamadığını atar. Konuşan sesinden ayırt edilmez.
+  - **Boşta uyku:** Windows'un kendi uyku süresi kullanılır; program yalnız iş, indirme ve Moonlight sırasında uykuyu tutar.
+  - **Düğmeler:** Anayasa'nın dokuz kabiliyeti listede yoktur; kapatılamaz.
+  - **Excel makro hatası:** LibreOffice makro sırasında kendiliğinden kapanıyordu. Temiz bir Windows'ta aynı belirti bir kez yakalandı. Deneme artık ekran kartını kullanmadan açılır, kapanırsa başka biçimle yeniden dener. Asıl'daki kesin neden, orada çalışınca belli olacak.
+
+## K28 · iPhone ve Android'in tam yedeği Sunucu'ya, kabloyla
+- **Tarih:** 22.12.2026 20:36 · **Kim:** Furkan Bey
+- **Karar:** Telefon Sunucu'ya kabloyla takılır, telefondan (Depo) «Yedekle» denir; yedek 10 TB diske iner.
+- **Uygulama kararları (Claude):** iPhone için pymobiledevice3 (kendi ayrı ortamında), Android için adb. Yedek bitince yeniden açılıp sayılır; sayılmadan «tamam» denmez. Apple sürücüsü kurulumda iner.
+- **Denenmeyen:** gerçek iPhone ve gerçek Android. Taklit telefonla ve gerçek Windows'ta denendi.
+
+## K29 · Depo kendini telefondan yeniler
+- **Tarih:** 22.12.2026 20:37 · **Kim:** Furkan Bey («Sunucu'ya ayar çek, uzaktan olsun»)
+- **Karar:** Ayarlar'da «Güncelle» düğmesi. Kaynak yalnız bu GitHub deposudur; her dosyanın özeti `sistem/surum.json` ile karşılaştırılır, tutmazsa kurulmaz. Önce yedek alınır, açılmazsa eskisine dönülür.
+- **Her yayında:** sürüm numarası büyütülür, `python sistem/kurulum/surum_yap.py "yenilikler"` aynı kayıtta gönderilir.
+
+## K30 · Egemen telefonda ekranı görür ve kullanır
+- **Tarih:** 22.12.2026 20:54–20:59 · **Kim:** Furkan Bey
+- **Karar:** Hep duran kenar düğmesi; her uygulamada yazı ve resim içindeki yazıyı seçip nota gönderme; ekranın üstüne yazma ve çizme, çizerken kaydırabilme; ekranı görerek öneri; sözle verilen işi yapma; cevap sesli ya da yazılı.
+- **Uygulama kararları (Claude):**
+  - Android'in Erişilebilirlik izniyle çalışır. Ekrana yalnız çağrılınca bakar; sürekli kayıt yoktur.
+  - Resimdeki yazı telefonda, internetsiz okunur.
+  - Parola kutuları okunmaz. Banka uygulamalarında çalışmaz.
+  - Gönder, sil, öde, ara (telefon) gibi düğmelerden önce sorar. Bu kilit hem telefonda hem Depo'dadır.
+- **Denenmeyen:** Furkan Bey'in kendi telefonu. Sanal Android 14 telefonda denendi.
+
+## K31 · Konuşanı sesinden tanır
+- **Tarih:** 22.12.2026 20:59 · **Kim:** Furkan Bey
+- **Karar:** Aile sesleri adla tanıtılır; Egemen kimin konuştuğunu bilir. Tanıma Sunucu'da yapılır, ses dışarı gitmez.
+- **Sınır:** Parola yerine geçmez. Kısa ve gürültülü seste «bilmiyorum» der. Yanlış kişi demektense susması seçildi.
+
+## K32 · Kişisel üniversite ve üretim stüdyosu
+- **Tarih:** 22.12.2026 21:03–21:24 · **Kim:** Furkan Bey («faydalı bulduklarını kodla»)
+- **Karar:** Öğretmen Egemen, öğrenci Furkan Bey. Stüdyo on alanda gerçekten üretir. Araştırma: `arastirmalar/Kisisel-Universite-ve-Studyo-Ozet_22-12.md`.
+- **Uygulama kararları (Claude):**
+  - Hesabı model değil matematik programı (SymPy) yapar ve denetler. Bozuk soru öğrenciye gösterilmez. Notu da program verir.
+  - Tekrar zamanlaması FSRS ile. Hoca cevabı vermez, ipucuyla götürür.
+  - Stüdyodaki her alan ayrı klasörde, ayrı ortamda; biri bozulursa ötekiler çalışır. Her alanın deneyicisi, işi «bitti» demeden çalıştırır.
+  - Alan başına ayrı model kurulmaz: tek model, alan başına ayrı araç ve ayrı kapı. Kartta iki model aynı anda durmuyor; ayrı uzman modelin daha iyi olduğuna dair kanıt bulunamadı.
+
+## K33 · İlke: biz yapay zekâ değil, ekosistem kuruyoruz
+- **Tarih:** 22.12.2026 21:03 · **Kim:** Furkan Bey
+- **Söz:** «Biz yapay zekâ kurmuyoruz, ekosistem kuruyoruz. Öğretmen o olacak, öğrenci de benim.»
+- **Anlamı:** Model değişebilir; kalıcı olan notlar, beceriler, araçlar, kapılar ve dersler. Yeni iş tasarlanırken önce buna bakılır.

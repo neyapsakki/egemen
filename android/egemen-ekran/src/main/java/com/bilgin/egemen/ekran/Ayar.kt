@@ -1,0 +1,56 @@
+package com.bilgin.egemen.ekran
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Ayarlar. Depo anahtarı telefonun kendi anahtar kasasıyla (AndroidKeyStore) şifrelenip saklanır. */
+class Ayar(c: Context) {
+    private val p = c.applicationContext.getSharedPreferences("egemen_ekran", Context.MODE_PRIVATE)
+
+    private fun kasa(): SecretKey {
+        val k = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (k.getKey("egemen_ekran", null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+            init(KeyGenParameterSpec.Builder("egemen_ekran", KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+        }.generateKey()
+    }
+
+    val adres: String get() = p.getString("adres", "") ?: ""
+    val anahtar: String get() = try {
+        val b = Base64.decode(p.getString("anahtar", ""), Base64.NO_WRAP)
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.DECRYPT_MODE, kasa(), GCMParameterSpec(128, b, 0, 12))
+        String(c.doFinal(b, 12, b.size - 12))
+    } catch (e: Exception) { "" }
+    val bagli: Boolean get() = adres.isNotEmpty() && anahtar.isNotEmpty()
+
+    /** «https://…/v1#anahtar=egm_…» → kaydeder. Yalnız https (deneme ağında 10.0.2.2 hariç). */
+    fun bagla(qr: String): Boolean {
+        val m = Regex("^(https://[^\\s#]+|http://10\\.0\\.2\\.2:\\d+[^\\s#]*?)/v1/?#anahtar=(egm_[A-Za-z0-9]{20,80})$").find(qr.trim()) ?: return false
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, kasa()) }
+        val s = c.iv + c.doFinal(m.groupValues[2].toByteArray())
+        p.edit().putString("adres", m.groupValues[1]).putString("anahtar", Base64.encodeToString(s, Base64.NO_WRAP)).apply()
+        return true
+    }
+
+    private fun b(ad: String, v: Boolean) = p.getBoolean(ad, v)
+    var dugme: Boolean get() = b("dugme", true); set(v) { p.edit().putBoolean("dugme", v).apply() }
+    var hemen: Boolean get() = b("hemen", false); set(v) { p.edit().putBoolean("hemen", v).apply() }
+    var secince: Boolean get() = b("secince", true); set(v) { p.edit().putBoolean("secince", v).apply() }
+    var sesli: Boolean get() = b("sesli", true); set(v) { p.edit().putBoolean("sesli", v).apply() }
+    var sohbet: Boolean get() = b("sohbet", false); set(v) { p.edit().putBoolean("sohbet", v).apply() }
+    var notId: Int get() = p.getInt("not_id", 0); set(v) { p.edit().putInt("not_id", v).apply() }
+    var notAd: String get() = p.getString("not_ad", "") ?: ""; set(v) { p.edit().putString("not_ad", v).apply() }
+    var y: Int get() = p.getInt("y", -1); set(v) { p.edit().putInt("y", v).apply() }
+    var sagda: Boolean get() = b("sagda", true); set(v) { p.edit().putBoolean("sagda", v).apply() }
+    fun izle(l: android.content.SharedPreferences.OnSharedPreferenceChangeListener) = p.registerOnSharedPreferenceChangeListener(l)
+    fun birak(l: android.content.SharedPreferences.OnSharedPreferenceChangeListener) = p.unregisterOnSharedPreferenceChangeListener(l)
+}

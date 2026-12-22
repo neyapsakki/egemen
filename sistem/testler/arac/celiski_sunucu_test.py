@@ -52,7 +52,7 @@ with sync_playwright() as p:
         x = t.new_context(viewport={"width": gen, "height": 800}, locale="tr-TR"); s = x.new_page(); h = []; s.on("pageerror", lambda e: h.append(str(e)))
         s.goto(U + "/giris"); s.evaluate("async()=>{await fetch('/api/giris',{method:'POST',headers:{'Content-Type':'application/json','X-Depo':'1'},body:JSON.stringify({ad:'furkan',parola:'deneme.parola1'})})}")
         s.goto(U + "/#araclar"); s.wait_for_selector(".arac-sat"); 
-        if gen == 390: s.screenshot(path=K + "/c0.png"); d("Araçlar'da «Çelişen notlar» satırı", s.locator(".arac-sat", has_text="Çelişen notlar").count() == 1 and s.locator(".arac-sat").count() == 5, s.locator(".arac-sat").count())
+        if gen == 390: s.screenshot(path=K + "/c0.png"); d("Araçlar'da «Çelişen notlar» satırı", s.locator(".arac-sat", has_text="Çelişen notlar").count() == 1 and s.locator(".arac-sat").count() == 10, s.locator(".arac-sat").count())
         s.locator(".arac-sat", has_text="Çelişen notlar").click(); s.wait_for_selector("[class*=cl-]"); s.wait_for_timeout(500); s.screenshot(path=K + "/c-%s.png" % ad)
         d("%s: taşma yok, hata yok" % ad, s.evaluate("document.documentElement.scrollWidth-innerWidth") <= 0 and not h, h)
     t.close()

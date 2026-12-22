@@ -1,28 +1,27 @@
 # 5 · Durum ve yapılacaklar
 
-**Durum anı:** 22.12.2026 · 19:20
+**Durum anı:** 22.12.2026 · 23:15
 
 ---
 
 ## Şu an ne oluyor
 
-- **Asıl'da Bilgin Ekip 2.3.0 kurulu (22.12 14:05)**; dokuz kabiliyet orada denendi, hepsi geçti. Denetçi modeli ve fotoğraftan 3 boyut indi; resim modeli iniyor. Açık hata: Excel makro denemesi geçmedi (`Binary URP bridge disposed during call`).
-- **Sunucu'da Depo 1.8.4 duruyor (son okuma 21.12).** Depo 2.2.0 için `EGEMEN-KUR.cmd` orada da çalıştırılmalı; telefondan bağlama ancak ondan sonra yapılır.
+- **Yeni paket hazır: Bilgin Ekip 2.4.0 + Depo 2.3.0** (K27–K32). Henüz kurulmadı. Asıl'da `E:\EgemenAI-kaynak\EGEMEN-KURULUM`; aynısı sohbette ZIP olarak.
+- **Egemen telefon uygulaması** ekran yardımcısıyla yeniden derlendi (K30): GitHub → Releases.
+- **Asıl'da Bilgin Ekip 2.3.0 kurulu.** Depo'ya henüz bağlı değil.
+- **Sunucu'da Depo 1.8.4 duruyor (son okuma 21.12).** Bağlama, yeni paket orada kurulunca yapılır.
 
 ---
 
-## Furkan Bey'in yapacakları
+## Furkan Bey'in yapacakları (sırayla)
 
-0. **Yeni paket:** `EGEMEN-KUR.cmd` Asıl'da (`E:\EgemenAI-kaynak\EGEMEN-KURULUM`) ve Sunucu'da çift tıklanır; yarım kalan ilk kurulumu da tamamlar. (Aşağıdaki GUNCELLE-2.0.2 artık GEREKMEZ; yeni paket onun işini de yapar.)
-
-1. **Kurulum bitince:**
-   - Telefonda Depo → Asistan → ⋯ → «Asıl bilgisayarı bağla»; çıkan 8 haneli kodu `E:\BilginEkip\BAGLA.cmd` ile bir kez girmek (sorusuz kurulumda atlandı).
-   - `E:\BilginEkip\ILK-GUN.cmd` çalıştırmak; raporu Claude okur, kararı tek satırla verir.
-   - Bir gece `OLC.cmd` çalıştırmak (yeni motor ile eski zinciri 8 zor görevde yarıştırır).
-2. ~~Sunucu'da GUNCELLE-2.0.2.cmd~~ → 0. maddedeki yeni paket.
-3. ~~Bilgin Kaydet~~ → iptal (K25); Mozilla hesabı gerekmez.
-4. **Cloudflare:** EgemenAI'den kalan eski adres kaydını silmek (acele değil).
-5. **İsteğe bağlı:** Asıl bilgisayardaki `.cloudflared` klasöründe EgemenAI'nin eski tünel anahtarı var; istenirse silinir.
+1. **Sunucu:** `EGEMEN-KUR.cmd`'ye çift tıklamak. Son kez elle; sonrakiler telefondan «Güncelle» ile.
+2. **Asıl:** `EGEMEN-KUR.cmd`'ye çift tıklamak. Stüdyo için yaklaşık 5 GB + KiCad iner.
+3. **Bağlama:** telefonda Depo → Asistan → ⋯ → «Asıl bilgisayarı bağla»; 8 haneli kodu `E:\BilginEkip\BAGLA.cmd`'ye girmek.
+4. **Telefon:** yeni Egemen APK'sını kurmak → Ayarlar → Ekran yardımcısı → Kur.
+5. **iPhone yedeği:** Sunucu'ya kabloyla takmak → Depo → Araçlar → Telefonu yedekle. Yedek sayılmadan eski telefon silinmemeli.
+6. **Ölçüm:** `ILK-GUN.cmd` ve bir gece `OLC.cmd`; raporu Claude okur.
+7. **İsteğe bağlı:** Cloudflare'de EgemenAI'den kalan adresi silmek; Asıl'daki `.cloudflared` klasöründeki eski anahtarı silmek.
 
 ---
 
@@ -39,12 +38,9 @@
 ## Sıradaki işler (Furkan Bey «başla» deyince)
 
 1. **ILK-GUN raporunu okumak**, gerekirse ayarları düzeltmek.
-2. **Egemen'e telefonu kullanma + ekranı görme** (Android Erişilebilirlik) — ayrıntı K25. Karşılıklı konuşurken ekranı görür; ekrana bakmadan da sözle verilen işi yapar («şunu aç, şunu yaz, notuma aktar»). Uyandırma sözü yok. Riskli işler iki dokunuşla onaylı. **Telefon uygulamasında henüz kodu yok.**
-3. **Bilgin Ekip küçük düzeltmeleri** (bir sonraki pakette):
-   - kurulumda ekran kartı dosyalarının (cudart) her seferinde kontrolü,
-   - ILK-GUN.cmd ve OLC.cmd pencerelerinde de «tıklayınca durma» kapalı olsun,
-   - sorusuz kip seçeneği bütün .cmd'lerde.
-0. **HER SOHBETTE HATIRLATILACAK — 2. ve 3. Dalga planları:** alınacak 12 iş ve faydaları `incelemeler/2-VE-3-DALGA-FAYDA-LISTESI_22-12_1920.md`. «başla» bekleniyor.
+2. **Gerçek cihazda denenmemiş olanlar:** iPhone ve Android yedeği, ekran yardımcısı Furkan Bey'in telefonunda, yerel modelle ders anlatımı ve toplantı özeti. İlk kullanımda sonuç buraya yazılacak.
+3. ~~Bilgin Ekip küçük düzeltmeleri~~ → 22.12 akşamı yapıldı: eksik ekran kartı dosyası her kurulumda tamamlanır; uzun ölçüm pencereleri tıklayınca durmaz; `.cmd` dosyaları `/sessiz` ile beklemeden kapanır.
+0. **HER SOHBETTE HATIRLATILACAK — 2. ve 3. Dalga planları:** 12 iş 22.12 akşamı kodlandı (K27); kişisel üniversite ve stüdyo aynı gece eklendi (K32). Kalan: Asıl'da gerçek işlerle ölçmek (toplantı ve karşı görüşün kalitesi yerel modelle orada görülür).
 0. **HER SOHBETTE HATIRLATILACAK — Mikro-Uzmanlık planı (Faz 1-2-3):** `talimatlar/5-Mikro-Uzmanlik-ve-Harness-Plani_22-12.md`; bizde olan / eksik karşılaştırması `incelemeler/MIKRO-UZMANLIK-PLANI-KARSILASTIRMA_22-12_*.md`. Furkan Bey: «bunları yaparız, unutma, unutturma.» Eksik çıkan dokuz kabiliyet 22.12'de kodlandı (`ANAYASA.md`). Kalan: Asıl'da gerçek işlerle ölçmek; plandaki hazır projelerden (Crawl4AI gibi) bizdekinden iyi olan var mı, yan yana ölçmek; planın kalan maddelerini tek tek kapatmak.
 4. **Onarım flaşındaki ONAR.cmd düzeltmesi:** Disk türü tespiti WinPE'de olmayan `findstr`'a dayanıyordu.
 

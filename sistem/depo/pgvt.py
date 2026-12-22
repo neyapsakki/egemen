@@ -214,6 +214,14 @@ class PgBag:
     def _ac(self):
         pg = psycopg_()
         self.cn = pg.connect(self.dsn, autocommit=True)
+        from psycopg.adapt import Loader      # noqa: PLC0415
+
+        class Sayi(Loader):      # SUM() PostgreSQL'de Decimal döner; Depo SQLite'taki gibi düz sayı bekler (JSON'a yazılamıyordu)
+            def load(self, data):
+                s = bytes(data).decode()
+                return int(s) if s.lstrip("-").isdigit() else float(s)
+
+        self.cn.adapters.register_loader("numeric", Sayi)
         with self.cn.cursor() as c:
             c.execute('CREATE SCHEMA IF NOT EXISTS "%s"' % self.sema)
             c.execute('SET search_path TO "%s"' % self.sema)

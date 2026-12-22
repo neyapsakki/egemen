@@ -13,3 +13,5 @@ Temel: a-ghorbani/pocketpal-ai, v1.25.1 (2 Aralık 2026), MIT.
 | Depo QR'ı: `…/v1#anahtar=…` okununca anahtar kendiliğinden yazılır | src/components/RemoteModelSheet/RemoteModelSheet.tsx |
 | Ekrandaki «PocketPal» adları «Egemen» (tr, en) | src/locales/tr.json, en.json |
 | Bulut hesabı / PalsHub / Google girişi kapalı (.env derlemede boş) | .github/workflows/egemen-apk.yml |
+| Ekran yardımcısı: kenar düğmesi, yazı / resimdeki yazıyı seçme, kalem, ekranı görerek cevap, telefonu kullanma (K30) | android/egemen-ekran (React Native'den bağımsız modül), src/screens/SettingsScreen/EkranYardimcisiCard.tsx, src/specs/NativeEkranYardimcisi.ts |
+| Ekran yardımcısının sanal telefonda denenmesi | android/ekran-deneme, sistem/testler/telefon/sanal_telefon.py |

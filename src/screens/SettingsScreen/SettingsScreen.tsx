@@ -48,6 +48,7 @@ import {
 } from '../../components';
 import {AuthSheet} from '../../components/PalsHub';
 import {AccountCard} from './AccountCard';
+import {EkranYardimcisiCard} from './EkranYardimcisiCard';
 import {LocalApiServerCard} from './LocalApiServerCard';
 import {PurchasesCard} from './PurchasesCard';
 
@@ -1688,6 +1689,8 @@ export const SettingsScreen: React.FC = observer(() => {
           <PurchasesCard onSignInPress={() => setShowAuthSheet(true)} />
 
           <AccountCard />
+
+          <EkranYardimcisiCard />
 
           <LocalApiServerCard />
 

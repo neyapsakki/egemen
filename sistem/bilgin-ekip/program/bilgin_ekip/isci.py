@@ -12,11 +12,12 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
 
-from . import SURUM, ayar, model as M
+from . import SURUM, ayar, model as M, uyku
 from .ajan import Ekip
 from .araclar import Baglam
 from .danisman import Danisman
@@ -71,9 +72,9 @@ def ozellikler():
         return _OZ["v"]
     import importlib.util as iu
     from . import beceri, dis_akil, kodcu
-    from .uzman import resim
+    from .uzman import resim, studyo
     a = ayar.oku()
-    v = {"resim": resim.kurulu(), "goz": bool(a["model"].get("mmproj")), "ocr": bool(iu.find_spec("rapidocr")), "ses": bool(iu.find_spec("faster_whisper")),
+    v = {"resim": resim.kurulu(), "studyo": ", ".join(x["paket"] for x in studyo.liste() if x["hazir"]), "goz": bool(a["model"].get("mmproj")), "ocr": bool(iu.find_spec("rapidocr")), "ses": bool(iu.find_spec("faster_whisper")),
          "seslendirme": bool(iu.find_spec("piper")), "kod_ajani": bool(kodcu.yol()), "beceri": len(beceri.katalog()),
          "claude": bool(dis_akil._yol("claude")), "gemini": bool(dis_akil._yol("gemini")),
          "youtube": bool((a.get("gemini") or {}).get("etkin")),
@@ -161,7 +162,7 @@ class Isci:
         g = M.nvidia() or {}
         a = ayar.oku()["model"]
         return dict(self.ag, model=a.get("ad"), model_durum=self.model_durum, ekran_karti=g.get("ad"), vram_bos_mb=g.get("bos_mb"),
-                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, ozellik=dict(ozellikler(), anayasa_eksik=_OZ.get("anayasa") or []))
+                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, uyku=uyku.durum(), ozellik=dict(ozellikler(), anayasa_eksik=_OZ.get("anayasa") or []))
 
     def model_ac(self):
         if not self.model_yonet:
@@ -174,7 +175,7 @@ class Isci:
 
     def komut_isle(self, k):
         if k == "uyu":
-            if not self.calisan:
+            if not self.calisan and not uyku.moonlight():
                 uyut()
         elif k == "model_bosalt":
             self.sunucu.durdur()
@@ -185,6 +186,8 @@ class Isci:
     def nabiz(self):
         try:
             j = self.depo.nabiz(self.bilgi())
+            if isinstance(j.get("ayarlar"), dict):
+                self.telefon_ayari(j["ayarlar"])
             if j.get("komut"):
                 self.komut_isle(j["komut"])
             return j
@@ -193,9 +196,21 @@ class Isci:
                 log.error("Depo bu işçiyi tanımıyor (anahtar kaldırılmış). Yeniden eşleştirin: BAGLA.cmd")
             return None
 
+    def telefon_ayari(self, a):
+        """2.4: telefondaki «Egemen özellikleri» düğmeleri. Değiştiyse yazılır; uyku süresi Windows'a uygulanır."""
+        a = {str(k)[:40]: v for k, v in a.items() if isinstance(v, (bool, int))}
+        if a != (ayar.oku().get("telefon") or {}):
+            ayar.yaz({"telefon": a})
+            log.info("telefondaki özellik ayarları alındı: %s", ", ".join(k for k, v in a.items() if not v) or "hepsi açık")
+        uyku.uygula(a.get("uyku_dk", 0) if a.get("uyku", True) else 0)
+
     def _nabiz_dongusu(self):
         while not self._dur.is_set():
             self.nabiz()
+            try:
+                uyku.bak(self.calisan, uyku_engelle)
+            except Exception:      # noqa: BLE001
+                log.warning("uyku denetimi", exc_info=True)
             self.sunucu.bosta_denetle() if not self.calisan else None
             if not self.calisan:
                 M.DENETCI.bosta_denetle()
@@ -229,12 +244,19 @@ class Isci:
         sistem = y.get("sistem") or "Türkçe, kısa ve net cevap ver."
         try:
             from . import hafiza
-            h = hafiza.bul(y.get("soru") or "", n=3)
+            h = [] if y.get("ekran") else hafiza.bul(y.get("soru") or "", n=3)
             if h:
                 sistem += "\n\nGeçmiş işlerden notlar (yalnız bağlam):\n" + "\n".join("- [%s] %s" % (t, m.replace("\n", " | ")[:300]) for t, m in h)
         except Exception:      # noqa: BLE001
             pass
-        if not self.model_ac():
+        try:
+            resimler = self._ekran_resimleri(is_)
+        except (DepoHata, OSError, ValueError) as h:
+            resimler = []
+            sistem += " (Ekranın resmi açılamadı: %s)" % str(h)[:100]
+        if resimler:      # 2.4: ekranın resmi gören modele; olduğu gibi son soruya eklenir
+            gecmis[-1] = {"role": "user", "content": [{"type": "text", "text": gecmis[-1]["content"]}] + resimler}
+        if not (self.goz_ac() if resimler else self.model_ac()):
             durum, cevap = "basarisiz", "Yerel model açılamadı: %s" % self.model_durum
         else:
             try:
@@ -248,6 +270,31 @@ class Isci:
         except DepoHata as h:
             log.error("sohbet cevabı gönderilemedi: %s", h)
         log.info("sohbet %s: %s (%.1f sn)", iid, durum, time.time() - t0)
+
+    def goz_ac(self):
+        """Resim gerektiren iş: gören model açık değilse o ayarla yeniden açılır (~yarım dakika)."""
+        if self.model_yonet:
+            self.sunucu.goz_iste()
+        return self.model_ac()
+
+    def _ekran_resimleri(self, is_):
+        from . import medya
+        if not is_.get("ekler") or not medya.goz_var():
+            return []
+        l = []
+        with tempfile.TemporaryDirectory() as t:      # ekranın resmi bilgisayarda kalmaz
+            for i, e in enumerate(is_["ekler"][:3]):
+                p = os.path.join(t, "%d.jpg" % i)
+                self.depo.ek_indir(is_["id"], e["ad"], p)
+                l.append(medya.resim_parcasi(p))
+        return l
+
+    def _asil_is(self, is_, b):
+        from . import kodcu
+        if (ayar.oku().get("motor") or "yeni") == "eski" or not kodcu.yol():      # 2.0: eski zincir yalnız kıyas / OpenCode yoksa
+            return self.ekip.calistir(is_, b)
+        from .motor import Motor
+        return Motor(self.sunucu if self.model_yonet else None, self.model).calistir(is_, b)
 
     def is_yap(self, is_):
         iid = is_["id"]
@@ -278,13 +325,26 @@ class Isci:
                 if yollar:
                     b.olay("📎 %d ek bu bilgisayara alındı." % len(yollar))
                 is_ = dict(is_, ek_yollari=yollar)
-                from . import kodcu
-                if (ayar.oku().get("motor") or "yeni") == "eski" or not kodcu.yol():      # 2.0: eski zincir yalnız kıyas / OpenCode yoksa
-                    sonuc = self.ekip.calistir(is_, b)
-                else:
-                    from .motor import Motor
-                    b.model = self.model
-                    sonuc = Motor(self.sunucu if self.model_yonet else None, self.model).calistir(is_, b)
+                sec = is_.get("secenek") if isinstance(is_.get("secenek"), dict) else {}
+                b.model = self.model
+                try:
+                    if is_.get("tur") == "toplanti":
+                        from . import toplanti
+                        sonuc = toplanti.calistir(is_, b, self.model)
+                    elif sec.get("karsi"):
+                        from . import karsi
+                        sonuc = karsi.calistir(is_, b, self.model)
+                    else:
+                        sonuc = self._asil_is(is_, b)
+                except DepoHata:
+                    raise
+                except Exception as h:      # noqa: BLE001 — iş «çalışıyor»da asılı kalıp sonsuza dek yeniden denenmesin
+                    log.exception("iş %s beklenmedik hatayla durdu", iid)
+                    sonuc = {"durum": "basarisiz", "sonuc": "Beklenmedik bir hata oldu: %s\n\nAyrıntı Asıl bilgisayarda BilginEkip\\gunluk\\isci.log" % str(h)[:300], "dogrulama": "", "dogrulama_gecti": False}
+                sonuc.setdefault("danisma", None)
+                if ayar.telefon("sesli_ozet"):
+                    from . import ozet
+                    sonuc["motor"] = dict(sonuc.get("motor") or {}, ozet=ozet.sesli(sonuc.get("sonuc"), self.model if sonuc.get("durum") != "basarisiz" else None))
             gonderilen = set()
             for yol_ in reversed(sonuc.get("dosyalar") or []):      # aynı adlı iki dosyadan sonuncusu gider
                 ad = os.path.basename(yol_)
@@ -304,6 +364,11 @@ class Isci:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(json.dumps(dict(sonuc, id=iid), ensure_ascii=False), encoding="utf-8")
             log.info("iş %s bitti: %s", iid, sonuc["durum"])
+            if sonuc.get("sozler"):
+                try:
+                    self.depo.soz_ekle(iid, sonuc["sozler"])
+                except DepoHata as h:
+                    log.warning("sözler telefona gönderilemedi: %s", h)
             from . import telegram
             telegram.is_bitti(iid, sonuc["durum"], sonuc["sonuc"], ayar.oku()["depo"].get("internet", ""))
         finally:
