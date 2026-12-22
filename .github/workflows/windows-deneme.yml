@@ -16,5 +16,5 @@ jobs:
       - name: dene
         shell: powershell
         run: |
-          python -X utf8 sistem\testler\windows\depo_dene.py
+          powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\apple_dene.ps1
           exit $LASTEXITCODE
