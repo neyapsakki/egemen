@@ -1,0 +1,67 @@
+package com.bilgin.egemen.ekran
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+
+/** Ekran yardımcısının ayarları: bağlantı, izinler, düğmeler. */
+class AyarActivity : Activity() {
+    private lateinit var a: Ayar; private lateinit var cz: Cizer; private lateinit var s: LinearLayout; private var baglanti = ""
+
+    override fun onCreate(b: Bundle?) { super.onCreate(b); a = Ayar(this); cz = Cizer(this); s = cz.sutun().apply { setPadding(cz.dp(16), cz.dp(12), cz.dp(16), cz.dp(40)) }
+        window.decorView.setBackgroundColor(0xFF0E141B.toInt()); setContentView(ScrollView(this).apply { setBackgroundColor(0xFF0E141B.toInt()); fitsSystemWindows = true; addView(s) }); gelen(intent) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); gelen(i); ciz() }
+    override fun onResume() { super.onResume(); ciz(); if (a.bagli && baglanti.isEmpty()) dene() }
+
+    /** egemen://bagla?q=https://…/v1#anahtar=… (Depo → Ayarlar → Egemen → «Bu telefonu bağla») — önce sorulur. */
+    private fun gelen(i: Intent) {
+        if (i.getBooleanExtra("mikrofon", false)) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        val q = i.data?.takeIf { it.scheme == "egemen" }?.getQueryParameter("q") ?: return; i.data = null
+        val ev = Uri.parse(q).host ?: "?"
+        AlertDialog.Builder(this).setTitle("Depo'ya bağlansın mı?").setMessage("Adres: $ev\n\nBu adres sizin Depo'nuzsa «Bağla» deyin.").setPositiveButton("Bağla") { _, _ -> bagla(q) }.setNegativeButton("Vazgeç", null).show()
+    }
+    private fun bagla(q: String) { baglanti = if (a.bagla(q)) "deneniyor…" else "Bağlantı yazısı geçersiz."; ciz(); if (a.bagli) dene() }
+    private fun dene() = DepoAg(a).al("notlar", { baglanti = "✓ Bağlı"; ciz() }, { baglanti = it; ciz() })
+
+    private fun kart(b: String, ac: String, vararg v: View) = s.addView(cz.sutun().apply {
+        background = cz.kutu(0xFF18212B.toInt(), 14); setPadding(cz.dp(16), cz.dp(14), cz.dp(16), cz.dp(14)); addView(cz.yazi(b, 17f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD }); if (ac.isNotEmpty()) addView(cz.yazi(ac, 14f, R_.SOLUK).apply { setPadding(0, cz.dp(4), 0, cz.dp(8)); setLineSpacing(0f, 1.15f) }); v.forEach { addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = cz.dp(6) }) }
+    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = cz.dp(12) })
+
+    @Suppress("DEPRECATION")
+    private fun anahtar(m: String, ac: String, v: Boolean, f: (Boolean) -> Unit) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL; setPadding(0, cz.dp(6), 0, cz.dp(6)); addView(cz.sutun().apply { addView(cz.yazi(m, 15f)); addView(cz.yazi(ac, 12.5f, R_.SOLUK)) }, LinearLayout.LayoutParams(0, -2, 1f)); addView(Switch(this@AyarActivity).apply { isChecked = v; contentDescription = m; isHapticFeedbackEnabled = false; setOnCheckedChangeListener { _, x -> f(x) } })
+    }
+
+    private fun ciz() {
+        s.removeAllViews(); s.addView(cz.yazi("Egemen ekran yardımcısı", 21f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(cz.dp(2), cz.dp(4), 0, cz.dp(14)) })
+        val ac = EkranServisi.acik(this); val mk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        kart("1. Depo", if (a.bagli) (baglanti.ifEmpty { "Kayıtlı" }) + " · " + (Uri.parse(a.adres).host ?: "") else "Telefonda Depo'yu açın: Ayarlar → Egemen → Telefon bağla → «Bu telefonu bağla».",
+            cz.dugme(if (a.bagli) "Bağlantıyı değiştir" else "Bağlantı yazısını yapıştır") { val g = EditText(this).apply { hint = "https://…/v1#anahtar=…" }; AlertDialog.Builder(this).setTitle("Bağlantı yazısı").setView(g).setPositiveButton("Bağla") { _, _ -> bagla(g.text.toString()) }.setNegativeButton("Vazgeç", null).show() })
+        if (ac) kart("2. Ekranı görme izni", "✓ Açık. Kapatmak isterseniz aynı yerden kapatılır.", cz.dugme("İzin sayfası") { izin() })
+        else kart("2. Ekranı görme izni", "«İzin sayfası»na basın → «Yüklü uygulamalar» → «Egemen ekran yardımcısı» → açın → «İzin ver».\n\n«Kısıtlanmış ayar» diye uyarırsa: «Uygulama bilgisi»ne basın → sağ üstte ⋮ → «Kısıtlanmış ayarlara izin ver», sonra yeniden deneyin.", cz.dugme("İzin sayfası", true) { izin() }, cz.dugme("Uygulama bilgisi") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) })
+        kart("3. Mikrofon izni", if (mk) "✓ Açık" else "Konuşarak kullanmak için.", *(if (mk) arrayOf() else arrayOf<View>(cz.dugme("Mikrofona izin ver", true) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })))
+        kart("Nasıl çalışsın", "", anahtar("Kenar düğmesi", "Her uygulamada kenarda durur; sürükleyip taşıyabilirsiniz", a.dugme) { a.dugme = it }, anahtar("Yazı seçince sor", "Elle yazı seçince «Nota gönder» çıkar", a.secince) { a.secince = it; ciz() },
+            anahtar("Sormadan hemen gönder", "Seçtiğiniz yazı bekletmeden nota gider; «Geri al» çıkar", a.hemen) { a.hemen = it; if (it) a.secince = true; ciz() }, anahtar("Sesli cevap", "Kapalıyken yalnız yazıyla cevap verir", a.sesli) { a.sesli = it }, anahtar("Sohbet sürsün", "Cevaptan sonra yine dinler; siz susunca biter", a.sohbet) { a.sohbet = it })
+        kart("Notlar nereye gitsin?", "«" + a.notAd.ifEmpty { "Telefondan" } + "»", cz.dugme("Başka not seç") { notSec() })
+        kart("Neyi görür?", "Yalnız siz çağırınca ekrana bakar. Şifre kutularını okumaz, banka ekranlarına dokunmaz. Mesajlaşma ve kişisel bilgi olan ekranlar internetteki yapay zekâya gitmez; yalnız sizin bilgisayarınız bakar.")
+    }
+    private fun izin() = startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    private fun notSec() = DepoAg(a).al("notlar", { j ->
+        val l = j.getJSONArray("notlar"); val n = (0 until l.length()).map { l.getJSONObject(it) }; val ad = arrayOf("Telefondan (kendiliğinden)") + n.map { it.optString("baslik") }
+        AlertDialog.Builder(this).setTitle("Notlar nereye gitsin?").setItems(ad) { _, i -> if (i == 0) { a.notId = 0; a.notAd = "" } else { a.notId = n[i - 1].getInt("id"); a.notAd = n[i - 1].optString("baslik") }; ciz() }.show()
+    }, { AlertDialog.Builder(this).setMessage(it).setPositiveButton("Tamam", null).show() })
+    override fun onRequestPermissionsResult(k: Int, p: Array<out String>, g: IntArray) { super.onRequestPermissionsResult(k, p, g); ciz() }
+}

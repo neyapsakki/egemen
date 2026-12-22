@@ -51,9 +51,10 @@ def saatleri_yaz(liste, kim):
 
 
 def durum():
-    son = vt.oku("SELECT * FROM yedek_kayit ORDER BY id DESC LIMIT 30")
+    son = vt.oku("SELECT * FROM yedek_kayit WHERE tur <> 'depo_deneme' ORDER BY id DESC LIMIT 30")
     sag = vt.tek("SELECT * FROM yedek_kayit WHERE tur = 'korgun' AND durum = 'tamam' ORDER BY id DESC LIMIT 1")
-    return {"saatler": saatler(), "son": son, "son_saglam": sag, "calisiyor": dict(_CALISIYOR) if _CALISIYOR["tur"] else None,
+    dn = vt.tek("SELECT basla, durum, ayrinti FROM yedek_kayit WHERE tur = 'depo_deneme' ORDER BY id DESC LIMIT 1")
+    return {"deneme": dict(dn, ayrinti=json.loads(dn["ayrinti"] or "{}")) if dn else None, "saatler": saatler(), "son": son, "son_saglam": sag, "calisiyor": dict(_CALISIYOR) if _CALISIYOR["tur"] else None,
             "korgun_klasor": ayar.KORGUN_KLASOR, "korgun_var": os.path.isdir(ayar.KORGUN_KLASOR)}
 
 
@@ -355,6 +356,97 @@ def depo_yedekle():
             print("Üye yedeği (%s): %s" % (u.get("ad"), h_), flush=True)
 
 
+# ------------------------------------------------------------------ 2.3: Depo'nun kendi yedeği GERÇEKTEN geri yüklenebiliyor mu? (haftada bir)
+DENEME_GUN = 7
+
+
+def _depo_yedekleri():
+    """[(kişi adı, üye kaydı ya da None, en yeni yedek dosyası)]"""
+    from . import kimlik as K
+    kl = ayar.yol(ayar.KLASOR_SISTEM, "yedek")
+    son = lambda k: max(glob.glob(os.path.join(k, "depo-*.sqlite")), key=os.path.getmtime, default=None)      # noqa: E731
+    l = [("yönetici", None, son(kl))]
+    for u in K.acik_uyeler():
+        with vt.baglam(u):
+            if vt.var_mi():
+                l.append((u.get("ad") or "üye", u, son(os.path.join(kl, "kullanicilar", "u%d" % u["id"]))))
+    return l
+
+
+def _geri_yukle_dene(yedek_, klasor):
+    """Yedeği ayrı bir klasöre açar, iç denetimden geçirir, sayar ve şimdiki kayıtlarla karşılaştırır. Şimdiki veriye DOKUNMAZ. Döner: (sayılar, [sorun])."""
+    h = os.path.join(klasor, "geri.sqlite")
+    shutil.copy2(yedek_, h)
+    sorun, say = [], {}
+    an = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(os.path.getmtime(yedek_) - 120))
+    c = sqlite3.connect(h)
+    try:
+        r = c.execute("PRAGMA integrity_check").fetchone()[0]
+        if r != "ok":
+            return say, ["dosyanın iç denetimi geçmedi: %s" % str(r)[:120]]
+        var = {x[0] for x in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        for t, ad in (("not_", "not"), ("satir", "not satırı"), ("yazi", "blog yazısı"), ("hatirlatma", "hatırlatma"), ("ekip_is", "iş"), ("fis", "fiş")):
+            try:
+                canli = {x["id"] for x in vt.oku("SELECT id FROM %s WHERE olusturma < ?" % t, an)}
+            except Exception:      # noqa: BLE001 — bu tablo bu kişide hiç açılmamış
+                continue
+            if t not in var:
+                if canli:
+                    sorun.append("%s tablosu yedekte yok" % ad)
+                continue
+            y = {x[0] for x in c.execute("SELECT id FROM %s" % t)}
+            say[ad] = len(y)
+            if canli - y:
+                sorun.append("yedekte %d %s eksik" % (len(canli - y), ad))
+        if "satir" in var:      # yazılar gerçekten okunuyor mu; nota eklenen dosyalar diskte duruyor mu
+            n = sum(len(x[0] or "") for x in c.execute("SELECT metin FROM satir"))
+            say["harf"] = n
+            D = [x[0] for x in c.execute("SELECT dosya FROM satir WHERE dosya IS NOT NULL AND dosya <> '' AND silindi IS NULL")]
+            u = vt.uye()
+            kk = [ayar.kok()] + ([str(u.get("klasor"))] if u and u.get("klasor") else [])
+            yok = [d for d in D if not any(os.path.exists(os.path.join(k, d)) for k in kk)]
+            say["dosya"] = len(D)
+            if yok:
+                say["bulunamayan_dosya"] = len(yok)
+    finally:
+        c.close()
+    return say, sorun
+
+
+def depo_dene(kim="zamanlayici"):
+    """Haftalık deneme. Sonuç yedek_kayit'a (tur = depo_deneme) yazılır; sorun varsa telefona bildirim gider."""
+    import tempfile
+    basla, ayr, sorun = vt.simdi(), {"kim": kim, "kisiler": {}}, []
+    try:
+        for ad, u, y in _depo_yedekleri():
+            if not y:
+                sorun.append("%s: hiç yedek yok" % ad)
+                continue
+            if time.time() - os.path.getmtime(y) > 3 * 86400:
+                sorun.append("%s: son yedek %d günlük" % (ad, (time.time() - os.path.getmtime(y)) / 86400))
+            with tempfile.TemporaryDirectory(prefix="depo-geri-") as g, vt.baglam(u):
+                say, s = _geri_yukle_dene(y, g)
+            ayr["kisiler"][ad] = dict(say, yedek=os.path.basename(y))
+            sorun += ["%s: %s" % (ad, x) for x in s]
+    except Exception as h_:      # noqa: BLE001
+        sorun.append("yedek açılamadı (%s: %s)" % (type(h_).__name__, str(h_)[:160]))
+    ayr["sorun"] = sorun
+    with vt.ana(), vt.Islem() as c:
+        c.execute("INSERT INTO yedek_kayit (tur, basla, bit, durum, ayrinti) VALUES ('depo_deneme', ?, ?, ?, ?)", (basla, vt.simdi(), "hata" if sorun else "tamam", json.dumps(ayr, ensure_ascii=False)))
+    if sorun:
+        try:
+            from . import bildirim as BL
+            BL.herkese({"baslik": "Depo yedeğinde sorun var", "metin": "; ".join(sorun)[:180], "id": None, "adres": "/#yedek", "etiket": "yedek-deneme"})
+        except Exception:      # noqa: BLE001
+            pass
+    return ayr
+
+
+def depo_deneme_zamani(simdi=None):
+    s = vt.tek("SELECT basla FROM yedek_kayit WHERE tur = 'depo_deneme' ORDER BY id DESC LIMIT 1")
+    return not s or time.mktime(time.strptime(s["basla"], "%Y-%m-%d %H:%M:%S")) < (simdi or time.time()) - DENEME_GUN * 86400 + 3600
+
+
 async def zamanlayici():
     """Dakikada bir bakar: ayarlanan saat geldiyse ve o gün o saatte yedek alınmadıysa başlatır. Disk takılı değilse bekler;
     takılınca kaçırılan yedek hemen alınır."""
@@ -380,5 +472,9 @@ async def zamanlayici():
                 from . import dosya
                 await asyncio.to_thread(dosya.cop_temizle)
                 son_depo = bugun
+                from . import dugme, fis
+                await asyncio.to_thread(fis.temizle)
+                if dugme.acik("yedek_denetim") and await asyncio.to_thread(depo_deneme_zamani):
+                    await asyncio.to_thread(depo_dene)
         except Exception as h:      # noqa: BLE001
             print("Zamanlayıcı:", h, flush=True)

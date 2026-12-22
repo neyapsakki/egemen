@@ -196,7 +196,7 @@ a { color: var(--vurgu); text-decoration: none; }
 .tablo th, .tablo td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--cizgi); vertical-align: top; }
 .tablo th { color: var(--soluk); font-weight: 600; font-size: 12.5px; }
 .tablo-kap { overflow-x: auto; }
-.ayar-izgara { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.ayar-izgara { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
 
 /* ---- menü, pencere, bildirim ---- */
 .menu { position: fixed; z-index: 100; min-width: 220px; background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: 12px; box-shadow: var(--golge2); padding: 6px;
@@ -547,6 +547,11 @@ body.v-acik .bildirim { z-index: 280; }
 
 /* 1.9: Asistan (Bilgin Ekip) */
 .ekip-satir { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.ekip-ust { flex-wrap: nowrap; }
+.ekip-ust > b, .ekip-ust .rozet { white-space: nowrap; }
+#ekD { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 480px) { .ekip-model { display: none; } }
+.dugmeler .dugme { max-width: 100%; white-space: normal; text-align: center; }
 .ekip-satir .bosluk, .ekip-yeni .bosluk, #eiDan .bosluk { flex: 1; }
 .ekip-durum, .ekip-yeni { margin-bottom: 12px; }
 .ekip-yeni textarea { width: 100%; resize: vertical; min-height: 72px; }
@@ -651,3 +656,25 @@ body.v-acik .bildirim { z-index: 280; }
 .tk-gec div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 14px; font-variant-numeric: tabular-nums; } .tk-dug { flex-wrap: wrap; } .hata-yazi { color: var(--tehlike); }
 .izleyici .orta.uc { position: relative; padding: 0; background: linear-gradient(#e9edf3, #cfd7e2); } .uc-bilgi { position: absolute; left: 12px; bottom: 10px; margin: 0; padding: 4px 10px; border-radius: 8px; background: rgba(13, 19, 32, .72); color: #fff; font-size: 13px; pointer-events: none; }
 @media (max-width: 480px) { .alt-gez button { font-size: 9.5px; padding: 6px 0; letter-spacing: -.1px; } }
+
+/* 2.3 — fişler, uygulamalar, sözler, biçimli sonuç */
+.fis-ust { justify-content: flex-start; flex-wrap: wrap; } .fis-sor { display: flex; gap: 8px; margin-top: 12px; } .fis-sor .girdi { flex: 1; min-width: 0; }
+.fis-cevap { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--yuzey2); font-weight: 600; }
+.fis-uyari { border-color: #d9a441; } .fis-iki { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .fis-kalem { display: grid; grid-template-columns: 1fr 112px 40px; gap: 6px; margin-bottom: 6px; align-items: center; }
+.fis-kalem .girdi { min-width: 0; } .fis-kalem [data-t] { text-align: right; } .fis-resim { width: 100%; border-radius: 8px; display: block; }
+.uy-kutu { display: block; width: 100%; height: calc(100dvh - 190px); min-height: 420px; border: 1px solid var(--cizgi); border-radius: 12px; background: #fff; }
+.soz-kart { padding: 14px 16px; margin-bottom: 10px; overflow-wrap: anywhere; } .soz-kart .tikla { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; } .soz-kart .dugmeler { margin-top: 10px; }
+.ekip-sec { margin-top: 6px; } .ekip-md { white-space: normal; } .ekip-md p { margin: 0 0 10px; } .ekip-md h4 { margin: 14px 0 6px; font-size: 15px; } .ekip-md ul, .ekip-md ol { margin: 0 0 10px; padding-left: 22px; } .ekip-md li { margin: 4px 0; }
+.ekip-md .tablo-kap { overflow-x: auto; margin: 0 0 12px; } .ekip-md td.sg { text-align: right; font-variant-numeric: tabular-nums; } .ekip-md code { background: var(--yuzey2); padding: 1px 5px; border-radius: 5px; }
+.ekip-an { font-size: 12px; padding: 2px 8px; min-height: 28px; } .ekip-ses { width: 100%; margin-bottom: 10px; } .ekip-onizle img { display: block; max-width: 100%; max-height: 420px; border-radius: 10px; margin: 8px 0; } .ekip-uy { margin: 6px 0 10px; }
+#icerik > .kart + .kart, #icerik > .kart + #eiOnay + .kart { margin-top: 12px; } #fsKE { margin-bottom: 14px; }
+/* 2.3 Telefonu yedekle */
+.tel-not{margin-top:10px}
+.tel-not summary{cursor:pointer;font-weight:600;min-height:28px}
+.tel-not ol{margin:10px 0;padding-left:20px;line-height:1.55}
+.tel-not li,.tel-say .anahtar span{overflow-wrap:anywhere}
+.tel-bos{text-align:center;padding:26px 18px}
+.tel-bos svg{opacity:.55}
+.tel-bos p{margin:6px 0 0}
+.tel-ana{flex:1;min-height:44px;justify-content:center}
+.tel-kart{margin-bottom:12px}
