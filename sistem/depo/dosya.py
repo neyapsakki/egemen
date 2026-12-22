@@ -149,8 +149,11 @@ def yazilabilir(yol_):
         raise Hata("Korgun yedek klasörü salt okunurdur: burada değişiklik yapılamaz.")
 
 
+_MIME3 = {".glb": "model/gltf-binary", ".stl": "model/stl"}      # 2.1: 3 boyutlu dosyalar (Windows'un kayıt defterinden bağımsız)
+
+
 def mime(ad):
-    return mimetypes.guess_type(ad)[0] or "application/octet-stream"
+    return _MIME3.get(os.path.splitext(str(ad))[1].lower()) or mimetypes.guess_type(ad)[0] or "application/octet-stream"
 
 
 def _uye_ana_liste(u):

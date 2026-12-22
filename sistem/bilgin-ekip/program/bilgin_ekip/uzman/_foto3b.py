@@ -107,6 +107,7 @@ hedef.mkdir(parents=True, exist_ok=True)
 ad = g["ad"]
 glb = ag.copy()
 glb.apply_transform(np.array([[0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 0, 0], [0, 0, 0, 1.0]]))
+glb.apply_scale((float(g.get("baski_mm") or 0) or 100.0) / 1000 / float(max(glb.extents)))      # gerçek boy bilinmez: baskı boyu ya da 10 cm
 glb.export(str(hedef / (ad + ".glb")))
 cik = {"glb": ad + ".glb", "ucgen": len(ag.faces), "su_gecirmez": bool(ag.is_watertight), "uyari": uyari, "sure": 0}
 mm = float(g.get("baski_mm") or 0)

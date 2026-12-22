@@ -17,7 +17,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, ayar, bildirim as BL, jarvis as J, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, ayar, bildirim as BL, linuxs as LX, takip as TK, jarvis as J, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -79,7 +79,7 @@ def girisli(f):
         jeton = vt.AKTIF.set(k if k.get("rol") == "uye" else None)      # 1.6: istek, giren kişinin kendi alanında çalışır
         try:
             return await f(r)
-        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, ValueError) as h:
+        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, ValueError) as h:
             return hata_json(h)
         finally:
             vt.AKTIF.reset(jeton)
@@ -759,7 +759,75 @@ async def api_ara(r):
                     if len(bul) >= 100:
                         return bul
         return bul
-    return JSONResponse({"ok": True, "notlar": notlar_[:50], "dosyalar": await asyncio.to_thread(dosya_ara)})
+    dosyalar_, yakin = await asyncio.gather(asyncio.to_thread(dosya_ara), asyncio.to_thread(_anlamca, q, {n["id"] for n in notlar_}))
+    return JSONResponse({"ok": True, "notlar": notlar_[:50], "dosyalar": dosyalar_, "yakin": yakin})
+
+
+def _anlamca(q, var):
+    """2.1: kelimesi geçmeyen ama anlamca yakın notlar (model kuruluysa; en az 2 sözcük ya da 6 harf)."""
+    if len(q) < 6 and " " not in q:
+        return []
+    try:
+        l = [x for x in AN.ara(q) if x[0] not in var]
+    except Exception as e:      # noqa: BLE001 — anlam araması bozulsa da kelime araması çalışsın
+        ayar.olcum("anlam araması hatası", "", str(e)[:120])
+        return []
+    ad = {n["id"]: n for n in vt.oku("SELECT id, baslik, guncelleme FROM not_ WHERE silindi IS NULL AND id IN (%s)" % ",".join("?" * len(l)), *[x[0] for x in l])} if l else {}
+    return [dict(ad[i], parca=p) for i, _, p in l if i in ad]
+
+
+# ------------------------------------------------------------------ 2.1 Araçlar: Linux, sayfa takibi, anlam modeli
+async def linux_dosya(r: Request):
+    if not await asyncio.to_thread(oturum_al, r):
+        return RedirectResponse("/giris", 303)
+    ad = r.path_params.get("ad") or "linux.html"
+    p = LX.yol(ad)
+    if not p:
+        return PlainTextResponse("Bulunamadı", status_code=404)
+    tur = {"html": "text/html; charset=utf-8", "js": "text/javascript", "css": "text/css", "wasm": "application/wasm", "json": "application/json", "txt": "text/plain; charset=utf-8"}.get(ad.rsplit(".", 1)[-1], "application/octet-stream")
+    return FileResponse(p, media_type=tur, headers={"Cache-Control": "private, max-age=31536000, immutable" if r.query_params.get("d") else "no-cache"})
+
+
+@girisli
+async def api_arac(r):
+    if r.method == "POST":
+        if uye_mi(r):
+            return JSONResponse({"ok": False, "hata": "Bu bölüm yalnız yöneticiye açık."}, status_code=403)
+        g = await govde(r)
+        f = {"linux": LX.kur, "anlam": AN.kur}.get(g.get("kur"))
+        if not f:
+            raise ValueError("Bilinmeyen araç.")
+        threading.Thread(target=f, daemon=True, name="arac-kur").start()
+        await asyncio.sleep(0.2)
+    return JSONResponse({"ok": True, "linux": await asyncio.to_thread(LX.durum), "anlam": {"hazir": AN.kurulu(), "is": dict(AN.KUR)},
+                         "takip": await asyncio.to_thread(lambda: len(TK.liste()))}, headers={"Cache-Control": "no-store"})
+
+
+@girisli
+async def api_takip(r):
+    kim = r.state.kul["ad"]
+    if r.method == "POST":
+        g = await govde(r)
+        if g.get("islem") == "dene":
+            return JSONResponse(dict(await asyncio.to_thread(TK.dene, str(g.get("adres") or ""), g.get("tur") or "fiyat", g.get("aranan")), ok=True))
+        tid = await asyncio.to_thread(TK.ekle, kim, str(g.get("adres") or ""), g.get("ad"), g.get("tur") or "fiyat", g.get("aranan"), g.get("hedef") or None, g.get("aralik") or 12)
+        return JSONResponse({"ok": True, "id": tid})
+    return JSONResponse({"ok": True, "takipler": await asyncio.to_thread(TK.liste)}, headers={"Cache-Control": "no-store"})
+
+
+@girisli
+async def api_takip_bir(r):
+    tid = r.path_params["tid"]
+    if r.method == "POST":
+        g = await govde(r)
+        if g.get("islem") == "bak":
+            x = await asyncio.to_thread(vt.tek, "SELECT * FROM takip WHERE id = ?", tid)
+            if not x:
+                raise ValueError("Takip bulunamadı.")
+            return JSONResponse({"ok": True, "sonuc": await asyncio.to_thread(TK.isle, x)})
+        await asyncio.to_thread(TK.degistir, tid, r.state.kul["ad"], g)
+        return JSONResponse({"ok": True})
+    return JSONResponse({"ok": True, "gecmis": await asyncio.to_thread(TK.gecmis, tid)}, headers={"Cache-Control": "no-store"})
 
 
 # ------------------------------------------------------------------ yedek, ayarlar
@@ -1163,7 +1231,7 @@ class Basliklar:
                 if yol_.startswith("/statik/") and b"v=" in sorgu:      # 1.3: sürümlü dosya telefonda saklanır (her açılışta yeniden inmez)
                     h = [x for x in h if x[0].lower() != b"cache-control"] + [(b"cache-control", b"public, max-age=31536000, immutable")]
                 gecen = time.time() - t0
-                if gecen > 1.0 and not yol_.startswith(("/dosya", "/onizleme", "/api/yukle", "/ws/", "/video/akis", "/api/video/")):
+                if gecen > 1.0 and not yol_.startswith(("/dosya", "/onizleme", "/api/yukle", "/ws/", "/video/akis", "/api/video/", "/linux/", "/api/takip")):
                     ayar.olcum("yavaş istek", yol_, "%.1f sn" % gecen)
                 if not acik:      # 1.1: panel adresleri (blog. ve ev ağı) arama motorlarına kapalı
                     h.append((b"x-robots-tag", b"noindex, nofollow, noarchive"))
@@ -1712,6 +1780,8 @@ def uygulama():
         Route("/api/video/benim", api_video_benim, methods=["GET", "POST"]), Route("/api/video/kesfet", api_video_kesfet), Route("/api/video/muzik-dosya", api_video_muzik_dosya),
         Route("/api/video/coz", api_video_coz), Route("/api/video/bilgi", api_video_bilgi), Route("/api/video/kanal", api_video_kanal), Route("/video/akis", video_akis),
         WebSocketRoute("/ws/ses", ws_ses),
+        Route("/linux", lambda r: RedirectResponse("/linux/linux.html", 303)), Route("/linux/{ad}", linux_dosya),
+        Route("/api/arac", api_arac, methods=["GET", "POST"]), Route("/api/takip", api_takip, methods=["GET", "POST"]), Route("/api/takip/{tid:int}", api_takip_bir, methods=["GET", "POST"]),
         Route("/api/jarvis/durum", api_jarvis_durum), Route("/api/jarvis/sor", api_jarvis_sor, methods=["POST"]),
         Route("/api/jarvis/onay/{oid:int}", api_jarvis_onay, methods=["POST"]), Route("/api/jarvis/ayar", api_jarvis_ayar, methods=["GET", "POST"]),
         Route("/api/jarvis/defter", api_jarvis_defter), Route("/api/egemen/cihaz", api_egemen_cihaz, methods=["GET", "POST"]),
