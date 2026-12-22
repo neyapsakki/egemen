@@ -22,6 +22,8 @@ class EkranOku(s: AccessibilityService) {
 
     init {
         val b = s.packageName
+        // Sistem, dinlemediğimiz olaylarda (kaydırma, yeni içerik) eski ekranı önbellekten verebiliyor: her bakışta tazelenir
+        if (android.os.Build.VERSION.SDK_INT >= 33) s.clearCache()
         val w = try { s.windows } catch (e: Exception) { emptyList<AccessibilityWindowInfo>() }
         val pen = w.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.sortedByDescending { it.layer }
         val kok = pen.firstOrNull { it.isActive || it.isFocused }?.root?.takeIf { it.packageName != b } ?: pen.mapNotNull { it.root }.firstOrNull { it.packageName != b } ?: s.rootInActiveWindow?.takeIf { it.packageName != b }
@@ -40,7 +42,8 @@ class EkranOku(s: AccessibilityService) {
     }
 
     private fun gez(n: AccessibilityNodeInfo, ek: Rect, d: Int, say: IntArray) {
-        if (d > 60 || say[0]++ > 4000 || !n.isVisibleToUser) return
+        if (d > 60 || say[0]++ > 4000) return
+        if (android.os.Build.VERSION.SDK_INT < 33 && !n.refresh() || !n.isVisibleToUser) return
         val r = Rect(); n.getBoundsInScreen(r)
         val icinde = Rect.intersects(r, ek) && r.width() > 1 && r.height() > 1
         if (icinde) {

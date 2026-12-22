@@ -230,7 +230,8 @@ def denetli_yazi(t):
             return "%s = %s (hoca %s yazmıştı; hesapla düzeltildi)" % (p[0], ("%.6g" % a["sayi"]).replace(".", ",") if a["sayi"] is not None and not re.search(r"[a-zA-Z]", a["yazi"]) else a["yazi"], p[1])
         except KE.Hata:
             return ic
-    return re.sub(r"⟦([^⟦⟧]{3,200})⟧", bak, t), n[0]
+    guzel = lambda s: re.sub(r"\s*\*\s*", "·", s.replace("**", "^")).replace("sqrt", "√")      # yıldız Markdown'ı bozmasın      # noqa: E731
+    return re.sub(r"⟦([^⟦⟧]{3,200})⟧", lambda m: guzel(bak(m)), t), n[0]
 
 
 SORU_KURAL = """Yalnız JSON dizisi yaz. Her soru:

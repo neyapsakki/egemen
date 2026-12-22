@@ -65,21 +65,21 @@ try:
     sh("settings put secure enabled_accessibility_services %s/com.bilgin.egemen.ekran.EkranServisi; settings put secure accessibility_enabled 1" % PK); time.sleep(3)
     sh("am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % PK); time.sleep(2); 
     # kendi paketimiz görmezden gelinir: örnek ekran ayrı pakette kurulu kopyadır
-    OR = "com.bilgin.egemen.ornek"; sh("am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % OR); time.sleep(2); d("kenar düğmesi başka uygulamanın üstünde", bul("Egemen", tam=True)); gor("kenar")
+    OR = "com.bilgin.egemen.ornek"; ornek = lambda: sh("am force-stop %s; am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % (OR, OR)); ornek(); time.sleep(2); d("kenar düğmesi başka uygulamanın üstünde", bul("Egemen", tam=True)); gor("kenar")
     e = dokum(True); d("ekrandaki yazılar ve öğeler okundu", "Ornek secilebilir yazi burada" in e["yazi"] and any(o["yazi"] == "Videolar" and o["tikla"] for o in e["ogeler"]), e); d("şifre kutusunun içi okunmadı", "gizliparola" not in json.dumps(e) and any(o["sifre"] for o in e["ogeler"]), e)
     # ---- elle seçme
     x = next(o for o in [None] if o is None) or None
     def uzun(m):
         l = subprocess.run(["adb", "exec-out", "screencap -p"], capture_output=True).stdout; return l
     sz = [int(v) for v in re.search(r"(\d+)x(\d+)", sh("wm size")).groups()]
-    yer = json.loads(base64.b64decode(yay("--ez ekran true"))) ; sh("input swipe 260 345 260 345 900"); time.sleep(2); gor("secim"); ci = bul("Seçili:", 5)
+    yer = json.loads(base64.b64decode(yay("--ez ekran true"))) ; sh("input swipe 260 526 260 526 900"); time.sleep(2.5); gor("secim"); ci = bul("Seçili:", 5)
     if not ci:
-        for y in range(230, 420, 25):
+        for y in range(470, 600, 25):
             sh("input swipe 200 %d 200 %d 900" % (y, y)); time.sleep(1.5); ci = bul("Seçili:", 1)
             if ci: break
     d("uygulamada elle seçince «Nota gönder» çıktı", ci, [z["m"] for z in dokum()])
     if ci: sec = ci["m"].replace("Seçili: ", ""); dok("Nota gönder"); d("seçilen yazı notta, uygulama adıyla", notta(sec.strip("…")) and notta("Ornek"), notlar()); d("geri alma düğmesi", bul("Geri al", 6, True)); gor("nota-gitti"); n0 = len(notlar()); dok("Geri al"); time.sleep(2); d("geri alındı", len(notlar()) < n0)
-    sh("input keyevent 4"); sh("am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % OR); time.sleep(1.5)
+    sh("input keyevent 4"); ornek(); time.sleep(1.5)
     # ---- resimdeki yazıyı seçme (Chrome)
     sh("echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome"); sh("am start -a android.intent.action.VIEW -d http://10.0.2.2:5901/sayfa com.android.chrome"); time.sleep(12); gor("chrome")
     e = dokum(True); d("Chrome sayfasının yazısı ve adresi görüldü", "300 ml su" in e["yazi"] and "10.0.2.2" in e["adres"], {k: str(e[k])[:300] for k in e})
@@ -88,10 +88,10 @@ try:
     dok("Nota gönder"); l = notta("249"); d("resimdeki yazı nota gitti, kaynağı Chrome", l and any(s["bicim"] == "kaynak" and "Chrome" in s["metin"] for s in l), l)
     # ---- kalem
     dok("Egemen"); dok("Kalem"); sh("input swipe 200 600 700 900 400"); sh("input swipe 700 600 200 900 400"); gor("kalem"); bb = Image.open(io.BytesIO(adb("exec-out", "screencap -p", ham=True))).convert("RGB"); kir = sum(1 for p in bb.crop((180, 580, 720, 920)).resize((270, 170)).getdata() if p[0] > 200 and p[1] < 110 and p[2] < 100); d("ekranın üstüne çizildi", kir > 60, kir)
-    sh("am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % OR); time.sleep(1.5); dok("Kalem açık, kaydırmaya geç"); o1 = dokum(True)["yazi"]; sh("input swipe 500 1500 500 500 300"); time.sleep(1.2); o2 = dokum(True)["yazi"]; bb = Image.open(io.BytesIO(adb("exec-out", "screencap -p", ham=True))).convert("RGB"); kir2 = sum(1 for p in bb.crop((180, 580, 720, 920)).resize((270, 170)).getdata() if p[0] > 200 and p[1] < 110 and p[2] < 100); d("«Kaydır»da alttaki uygulama kaydı, çizim durdu", o1 != o2 and kir2 > 60, (kir2, o2[:80])); gor("kalem-kaydir")
+    ornek(); time.sleep(1.5); dok("Kalem açık, kaydırmaya geç"); o1 = dokum(True)["yazi"]; sh("input swipe 500 1500 500 500 300"); time.sleep(1.2); o2 = dokum(True)["yazi"]; bb = Image.open(io.BytesIO(adb("exec-out", "screencap -p", ham=True))).convert("RGB"); kir2 = sum(1 for p in bb.crop((180, 580, 720, 920)).resize((270, 170)).getdata() if p[0] > 200 and p[1] < 110 and p[2] < 100); d("«Kaydır»da alttaki uygulama kaydı, çizim durdu", o1 != o2 and kir2 > 60, (kir2, o2[:80])); gor("kalem-kaydir")
     dok("Nota al"); d("çizimli ekran nota girdi", notta("ekran-", 20), notlar()); dok("Kapat", tam=True); d("kalem kapandı", not bul("Çizim alanı", 1, True))
     # ---- soru (yazıyla), klavye
-    sh("am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % OR); time.sleep(1.5); CEV[0] = "Bu ekranda bir liste var."; dok("Egemen"); dok("Konuş / sor"); gor("panel"); dok("Soru kutusu"); time.sleep(1.5); d("klavye açıldı", "mInputShown=true" in sh("dumpsys input_method") or "mImeWindowVis=3" in sh("dumpsys input_method") or "inputShown=true" in sh("dumpsys input_method").lower().replace("minputshown", "inputShown")); sh("input text 'burada%sne%svar'"); time.sleep(1); gor("klavye"); gx = bul("Gönder", 3, True); d("panel klavyenin üstünde", gx and gx["y"] < sz[1] * .72, gx); BUL.clear(); dok("Gönder"); r = bul("Cevap: Bu ekranda bir liste", 25); gor("cevap"); d("ekranı görerek cevap verdi", r and BUL and "Satir 3" in BUL[-1]["messages"][-1]["content"] and "burada ne var" in BUL[-1]["messages"][-1]["content"], (BUL[-1:] and BUL[-1]["messages"][-1]["content"][:300], [z["m"][:50] for z in dokum()])); d("şifre kutusunun içi beyne gitmedi", "gizliparola" not in json.dumps(BUL))
+    ornek(); time.sleep(1.5); CEV[0] = "Bu ekranda bir liste var."; dok("Egemen"); dok("Konuş / sor"); gor("panel"); dok("Soru kutusu"); time.sleep(1.5); d("klavye açıldı", "mInputShown=true" in sh("dumpsys input_method") or "mImeWindowVis=3" in sh("dumpsys input_method") or "inputShown=true" in sh("dumpsys input_method").lower().replace("minputshown", "inputShown")); sh("input text 'burada%sne%svar'"); time.sleep(1); gor("klavye"); gx = bul("Gönder", 3, True); d("panel klavyenin üstünde", gx and gx["y"] < sz[1] * .72, gx); BUL.clear(); dok("Gönder"); r = bul("Cevap: Bu ekranda bir liste", 25); gor("cevap"); d("ekranı görerek cevap verdi", r and BUL and "Satir 3" in BUL[-1]["messages"][-1]["content"] and "burada ne var" in BUL[-1]["messages"][-1]["content"], (BUL[-1:] and BUL[-1]["messages"][-1]["content"][:300], [z["m"][:50] for z in dokum()])); d("şifre kutusunun içi beyne gitmedi", "gizliparola" not in json.dumps(BUL))
     n0 = len(notlar()); dok("Bunu not al"); d("«Bunu not al» ekranı nota yazdı", bul("notuna ekledim", 20) and len(notlar()) > n0, notlar()[-1:])
     def yaz(m): dok("Soru kutusu"); time.sleep(.8); sh("input text '%s'" % m.replace(" ", "%s")); time.sleep(.5); dok("Gönder")
     # ---- telefonu kullanma
@@ -107,7 +107,7 @@ try:
     # ---- hemen gönder, menüdeki Nota gönder, ayar sayfası
     sh("am start -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT 'Menuden%sgelen%syazi' -n %s/com.bilgin.egemen.ekran.NotaActivity" .replace("%s/com", PK + "/com").replace("%s", " ").replace("Menuden gelen yazi", "MenudenGelenYazi")); d("seçme menüsündeki «Nota gönder»", notta("MenudenGelenYazi", 12), notlar()[-2:])
     sh("am start -W -n %s/com.bilgin.egemen.ekran.AyarActivity" % PK); time.sleep(3); gor("ayar-sayfasi")
-    P("/api/dugme", {"ad": "ekran", "deger": False}); sh("am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % OR); time.sleep(1); dok("Egemen"); dok("Ekranı nota al"); d("Depo'da kapatılınca anlaşılır söz", bul("kapalı", 15)); P("/api/dugme", {"ad": "ekran", "deger": True})
+    P("/api/dugme", {"ad": "ekran", "deger": False}); ornek(); time.sleep(1); dok("Egemen"); dok("Ekranı nota al"); d("Depo'da kapatılınca anlaşılır söz", bul("kapalı", 15)); P("/api/dugme", {"ad": "ekran", "deger": True})
 except Exception: d("beklenmedik", False, traceback.format_exc()[-900:]); print(traceback.format_exc())
 co = adb("logcat", "-d", "-b", "crash"); d("uygulama hiç çökmedi", "com.bilgin" not in co, co[-1500:]); open(O + "/logcat.txt", "w").write(adb("logcat", "-d")[-400000:]); pr.kill()
 print("SNC SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata, "(%d OK)" % ok); sys.exit(bool(hata))

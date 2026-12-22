@@ -3152,9 +3152,10 @@
     }).catch(hataGoster);
   }
   function grafikKutu(kid, g) {
-    var k = el('<div class="kart ic tel-kart"><h2 style="font-size:16px;margin:0 0 4px">Elle deneyin</h2>' + (g.aciklama ? '<p class="soluk kucuk">' + h(g.aciklama) + '</p>' : '') + '<div class="ogr-graf"></div><p class="kucuk ogr-form"></p><div class="ogr-kay"></div></div>'), d = {}, z = null, no = 0;
+    var k = el('<div class="kart ic tel-kart"><h2 style="font-size:16px;margin:0 0 4px">Elle deneyin</h2>' + (g.aciklama ? '<p class="soluk kucuk">' + h(g.aciklama) + '</p>' : '') + '<div class="ogr-graf"></div><p class="kucuk ogr-form"></p><div class="ogr-kay"></div></div>'), d = {}, z = null, no = 0, sab = null;
     function cizG(p) {
       var v = p.map(function (q) { return q[1]; }).filter(function (q) { return q !== null; }).sort(function (a, b) { return a - b; }), n = v.length, a = v[Math.floor(n * .02)], b = v[Math.ceil(n * .98) - 1]; if (a === b) { a -= 1; b += 1; } var pay = (b - a) * .12; a -= pay; b += pay;
+      if (sab && b - a < (sab[1] - sab[0]) * 2.6 && b - a > (sab[1] - sab[0]) * .3 && a > sab[0] - (sab[1] - sab[0]) * 1.5 && b < sab[1] + (sab[1] - sab[0]) * 1.5) { a = sab[0]; b = sab[1]; } else sab = [a, b];      /* eksen yerinde dursun ki değişim gözle görülsün */
       var X = function (x) { return (x - g.bas) / (g.bit - g.bas) * 340 + 30; }, Y = function (y) { return 190 - (y - a) / (b - a) * 180; }, yol = '', acik = false;
       p.forEach(function (q) { if (q[1] === null || q[1] < a - (b - a) || q[1] > b + (b - a)) { acik = false; return; } yol += (acik ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1); acik = true; });
       var iz = '', adim = function (u) { var t = Math.pow(10, Math.floor(Math.log10(u / 5))), m = u / 5 / t; return (m > 5 ? 10 : m > 2 ? 5 : m > 1 ? 2 : 1) * t; }, sx = adim(g.bit - g.bas), sy = adim(b - a), yz = function (t) { return String(Math.round(t * 1e6) / 1e6).replace('.', ','); };

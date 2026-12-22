@@ -16,6 +16,7 @@ LISTE = {
     "uyku": ("Boşta uyku", "Asıl bilgisayar boş kalınca uyur; iş, indirme ya da Moonlight varken uyumaz", "asil"),
     "planlayici": ("Kesin planlayıcı", "Vardiya, dağıtım sırası, üretim ve sipariş planı", "asil"),
     "sema": ("Şema çizme", "Anlattığınız işi şemaya çevirir", "asil"),
+    "studyo": ("Üretim stüdyosu", "Elektronik, makine, oyun, Android, bilim araçları ve denetimleri", "asil"),
     "ses": ("Seslendirme dosyası", "Yazıdan ses dosyası yapar", "asil"),
     "sesli_ozet": ("Sesli özet", "Biten işin sonucunu üç cümleyle okur", "asil"),
 }
