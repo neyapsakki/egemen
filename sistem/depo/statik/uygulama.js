@@ -3529,7 +3529,7 @@
     ustBaslik('Asistan: neler yapabilir?');
     var sn_ = SAYFA_NO;
     icerik.innerHTML = '<div class="soluk kucuk" style="padding:16px">Okunuyor…</div>';
-    Promise.all([api('GET', '/statik/tanitim/ozellikler.json?v=5'), api('GET', '/api/ekip/durum').catch(function () { return {}; })]).then(function (r) {
+    Promise.all([api('GET', '/statik/tanitim/ozellikler.json?v=6'), api('GET', '/api/ekip/durum').catch(function () { return {}; })]).then(function (r) {
       if (sn_ !== SAYFA_NO) return;
       var t = r[0], is = (r[1].isciler || []).slice().sort(function (a, b) { return (b.son || 0) - (a.son || 0); })[0];
       var oz = is && is.bilgi && is.bilgi.ozellik, acik = is && is.cevrimici;

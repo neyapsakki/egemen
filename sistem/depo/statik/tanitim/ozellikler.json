@@ -1,6 +1,6 @@
 {
  "ok": true,
- "surum": 4,
+ "surum": 5,
  "videolar": [
   {
    "ad": "0-telefonla-yonetim",
@@ -48,6 +48,49 @@
    "video": "1-genel",
    "aciklama": "Yazın ya da mikrofonla söyleyin. Yönetici planlar, uzman yapar, denetçi kanıtla kontrol eder. Sonuç telefonunuza gelir.",
    "ornek": "İndirilenler'deki PDF'leri aylara göre klasörle"
+  },
+  {
+   "id": "ekran",
+   "ikon": "👁",
+   "baslik": "Telefonda ekranı görür, kullanır",
+   "durum": "her_zaman",
+   "aciklama": "Kenardaki düğmeye dokunun: açık uygulamadaki yazıyı ve resmin içindeki yazıyı seçip nota gönderir, ekranın üstüne yazıp çizersiniz, «burada ne var, ne önerirsin» diye sorarsınız. «YouTube'u aç, kek tarifi ara» deyince kendisi yapar. Gönder, sil, öde gibi düğmelere basmadan önce sorar; banka ve parola kutularına bakmaz. Egemen telefon uygulaması ister: Egemen → Ayarlar → Ekran yardımcısı."
+  },
+  {
+   "id": "telefonyedek",
+   "ikon": "📱",
+   "baslik": "iPhone ve Android yedeği",
+   "durum": "her_zaman",
+   "aciklama": "Telefonu Sunucu'ya kabloyla takın, «Yedekle» deyin. iPhone'un tamamı (mesajlar, fotoğraflar, rehber, notlar) ya da Android'in dosyaları 10 TB diske iner; yedek bitince yeniden açılıp sayılır. Araçlar → Telefonu yedekle."
+  },
+  {
+   "id": "okul",
+   "ikon": "🎓",
+   "baslik": "Kişisel üniversite",
+   "durum": "her_zaman",
+   "aciklama": "«Türev öğrenmek istiyorum» deyin: konuyu sırasıyla böler, anlatır, soru sorar, cevabı vermeden ipucuyla götürür. Hesapları model değil matematik programı denetler; unuttuklarınızı zamanı gelince yeniden sorar. Araçlar → Öğren."
+  },
+  {
+   "id": "kisisesi",
+   "ikon": "🗣",
+   "baslik": "Konuşanı sesinden tanır",
+   "durum": "her_zaman",
+   "aciklama": "Kendinizin, kardeşinizin, babanızın sesini 20 saniyelik kayıtla tanıtın; Egemen'e kim konuştuysa ona göre cevap verir. Parola yerine geçmez. Ayarlar → Kimin sesi?"
+  },
+  {
+   "id": "studyo",
+   "ikon": "🏗",
+   "baslik": "Üretim stüdyosu",
+   "durum": "studyo",
+   "aciklama": "Bilim hesabı, ders animasyonu, robot benzetimi, makine parçası, elektronik devre, Arduino programı, oyun, Android uygulaması, C/C++ programı, güvenlik denetimi. Her işin kendi deneyicisi var: devre çalıştırılır, oyun açılır, uygulama derlenir; geçmeyen iş «bitti» denmez.",
+   "ornek": "Arduino için 3 röleli fırın zamanlayıcısı programı yaz ve derle"
+  },
+  {
+   "id": "guncelle",
+   "ikon": "⬆",
+   "baslik": "Depo kendini telefondan yeniler",
+   "durum": "her_zaman",
+   "aciklama": "Yeni sürüm çıkınca Ayarlar'da görünür; «Güncelle»ye bir kez basarsınız. Önce yedek alır, açılmazsa eskisine döner."
   },
   {
    "id": "fis",
