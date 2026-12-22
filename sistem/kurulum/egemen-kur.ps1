@@ -1,7 +1,8 @@
 ﻿# Egemen kurulumu — TEK dosya, iki bilgisayarda da çalışır; hangisinde olduğunu kendisi anlar.
-#   Sunucu (C:\BilginDepo)  : Depo 2.3.0  → fiş hafızası, söz takibi, uygulamalarım, gece işi, yedek denemesi; çelişen notlar, Araçlar, 3 boyutlu dosya
+#   Sunucu (C:\BilginDepo)  : Depo 2.3.0  → telefonu yedekle (iPhone / Android), telefondan güncelleme, fiş hafızası, söz takibi, uygulamalarım, gece işi, yedek denemesi; çelişen notlar, Araçlar, 3 boyutlu dosya
 #   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.4.0 → kesin planlayıcı, şema, toplantı özeti, karşı görüş, sesli özet, boşta uyku; Anayasa'nın dokuz kabiliyeti (kaynak/ANAYASA.md), Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları
 # Önce yedek alınır, yeni sürüm yerine konmadan DENENİR, açılmazsa eski sürüm kendiliğinden geri gelir. Soru sorulmaz. Yeniden çalıştırmak zararsızdır.
+param([string]$Uzaktan = '')      # telefondaki «Güncelle» düğmesi: sonuç bu dosyaya yazılır; yönetici izni isteyen parçalar atlanır
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -14,6 +15,8 @@ $PKT = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Depo = 'C:\BilginDepo'
 $Ekip = @('E:\BilginEkip', 'C:\BilginEkip') | Where-Object { Test-Path (Join-Path $_ 'venv\Scripts\python.exe') } | Select-Object -First 1
 $basla = Get-Date
+$Yonetici = $false
+try { $Yonetici = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { }
 $script:LOG = Join-Path $env:TEMP 'egemen-guncelleme.txt'
 function Yaz($m, $renk = 'Gray') { Add-Content -LiteralPath $script:LOG -Value ((Get-Date).ToString('HH:mm:ss') + '  ' + $m) -Encoding UTF8; Write-Host ("$m" -replace '✔', '[TAMAM]' -replace '…', '...') -ForegroundColor $renk }      # siyah pencere ✔ yerine ? gösteriyor
 function Kos($exe, [string[]]$a) {      # dış program: çıktısı günlüğe, kod $script:KOD'a
@@ -52,7 +55,7 @@ function DepoGuncelle {
 
   Yaz '• Yeni sürüm yerine konmadan deneniyor…'
   $env:PYTHONPATH = $PKT; $env:DEPO_KOK = Join-Path $env:TEMP 'depo-deneme-yok'
-  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, dugme, fis, sozler, uygulamacik, ayar; web.uygulama()')
+  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, dugme, fis, sozler, uygulamacik, telefon, guncelle, ayar; web.uygulama()')
   Remove-Item Env:PYTHONPATH, Env:DEPO_KOK -ErrorAction SilentlyContinue
   if ($script:KOD -ne 0) { throw "Yeni sürüm bu bilgisayarda açılamadı; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }
 
@@ -99,10 +102,56 @@ function DepoGuncelle {
   Pop-Location
   if ($o -match 'FIS True') { Yaz '✔ Fiş okuma denendi, çalışıyor (telefonda: Araçlar → Fişler)' 'Green'; [void]$sonuc.Add('Fiş okuma denendi: çalışıyor') } else { Yaz '– Fiş okuma kurulamadı; Depo çalışıyor. Bu dosya yeniden çalıştırılınca yeniden denenir.' 'Yellow'; [void]$sonuc.Add('Fiş okuma kurulamadı') }
 
-  if (-not (Test-Path (Join-Path $K 'veritabani.json'))) {
+  try { TelefonKur $K $PY } catch { Yaz ('– Telefon yedeği parçası kurulamadı: ' + $_.Exception.Message + ' Depo çalışıyor; bu dosya yeniden çalıştırılınca yeniden denenir.') 'Yellow'; [void]$sonuc.Add('Telefon yedeği parçası kurulamadı') }
+
+  if (-not (Test-Path (Join-Path $K 'veritabani.json')) -and $Yonetici) {
     try { PostgreKur $K $PY $DEN $yeni } catch { Yaz ("– PostgreSQL bu sefer kurulamadı: {0}  Depo şimdiki veritabanıyla sorunsuz çalışıyor; bu dosya yeniden çalıştırılınca yeniden denenir." -f $_.Exception.Message) 'Yellow'; Remove-Item (Join-Path $K 'pg-tasi.istek') -ErrorAction SilentlyContinue; [void]$sonuc.Add('PostgreSQL kurulamadı (Depo eski veritabanıyla çalışıyor)') }
   }
 }
+
+# «iPhone'u yedekle»: ayrı Python ortamı (Depo'nunkine karışmaz) + Apple'ın kendi sürücüsü (iTunes) + Google'ın Android bağlantı aracı
+function TelefonKur($K, $PY) {
+  $O = Join-Path $K 'telefon-ortami'; $OP = Join-Path $O 'Scripts\python.exe'
+  Yaz '• Telefon yedeği kuruluyor (iPhone ve Android; yaklaşık 350 MB)…'
+  if (-not (Test-Path $OP)) { [void](Kos $PY @('-m', 'venv', $O)); if ($script:KOD -ne 0) { throw 'ayrı ortam açılamadı.' } }
+  [void](Kos $OP @('-m', 'pip', 'install', 'pymobiledevice3==11.82.0', '--quiet', '--disable-pip-version-check')); if ($script:KOD -ne 0) { throw 'iPhone parçası inemedi.' }
+  $o = Kos $OP @('-X', 'utf8', '-c', 'from pymobiledevice3.services.mobilebackup2 import Mobilebackup2Service; from pymobiledevice3 import usbmux, lockdown; import pyiosbackup; print(''IPHONE HAZIR'')')
+  if ($o -notmatch 'IPHONE HAZIR') { throw 'iPhone parçası bu bilgisayarda açılmadı.' }
+  $adb = Join-Path $K 'platform-tools\adb.exe'
+  if (-not (Test-Path $adb)) {
+    $z = Join-Path $env:TEMP 'platform-tools.zip'; $g = Join-Path $env:TEMP ('pt-' + [guid]::NewGuid().ToString('N'))
+    try {
+      Invoke-WebRequest -UseBasicParsing -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $z
+      Expand-Archive -Path $z -DestinationPath $g -Force
+      $im = Get-AuthenticodeSignature (Join-Path $g 'platform-tools\adb.exe')
+      if ($im.Status -ne 'Valid' -or $im.SignerCertificate.Subject -notmatch 'O=Google LLC') { throw 'Android aracının imzası Google''a ait değil; kullanılmadı.' }
+      Move-Item (Join-Path $g 'platform-tools') (Join-Path $K 'platform-tools')
+    } catch { Yaz ('– Android aracı kurulamadı: ' + $_.Exception.Message) 'Yellow' }
+    finally { Remove-Item $z -Force -ErrorAction SilentlyContinue; Remove-Item $g -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+  if (Test-Path $adb) { $o = Kos $adb @('version'); if ($script:KOD -eq 0) { Yaz '✔ Android yedeği hazır' 'Green'; [void]$sonuc.Add('Android yedeği hazır') } }
+  if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue) -and -not (AppleKapisi) -and $Yonetici) {
+    Yaz '• Apple''ın telefon sürücüsü (iTunes) kuruluyor (yaklaşık 200 MB)…'
+    [void](Kos 'winget' @('install', '-e', '--id', 'Apple.iTunes', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'))
+    if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue)) {      # winget yoksa Apple'ın kendi adresinden; imza denetlenir
+      $e = Join-Path $env:TEMP 'iTunes64Setup.exe'
+      Invoke-WebRequest -UseBasicParsing -Uri 'https://www.apple.com/itunes/download/win64' -OutFile $e
+      $im = Get-AuthenticodeSignature $e
+      if ($im.Status -ne 'Valid' -or $im.SignerCertificate.Subject -notmatch 'O=Apple Inc') { Remove-Item $e -Force; throw 'inen iTunes''un imzası Apple''a ait değil; kurulmadı.' }
+      $p = Start-Process -FilePath $e -ArgumentList '/quiet', '/norestart' -Wait -PassThru
+      Remove-Item $e -Force -ErrorAction SilentlyContinue
+      if ($p.ExitCode -notin 0, 3010, 1641) { throw "iTunes kurulamadı (kod $($p.ExitCode))." }
+    }
+  }
+  $sv = Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue
+  if ($sv -and $sv.Status -ne 'Running' -and $Yonetici) { Set-Service $sv.Name -StartupType Automatic; Start-Service $sv.Name }
+  for ($i = 0; $i -lt 20 -and -not (AppleKapisi); $i++) { Start-Sleep 1 }
+  Push-Location $K
+  $o = Kos $PY @('-c', 'from depo import telefon as T; k = T.kurulu(); r = T._kos({''is'': ''liste''}, None, 60); print(''TELEFON'', k[''iphone''], k[''surucu''], k[''android''], ''LISTE'', r.get(''tamam''), r.get(''hata''))')
+  Pop-Location
+  if ($o -match 'TELEFON True True \w+ LISTE True') { Yaz '✔ iPhone yedeği hazır (telefonda: Araçlar → Telefonu yedekle)' 'Green'; [void]$sonuc.Add('iPhone yedeği hazır') } else { Yaz ('– iPhone yedeği: Apple sürücüsü henüz cevap vermiyor. Bilgisayarı bir kez yeniden başlatın. ' + $o) 'Yellow'; [void]$sonuc.Add('iPhone yedeği: bilgisayar bir kez yeniden başlatılmalı') }
+}
+function AppleKapisi { $t = New-Object Net.Sockets.TcpClient; try { $t.Connect('127.0.0.1', 27015); return $true } catch { return $false } finally { $t.Close() } }
 
 # 2.0'da kararlaştırılan veritabanı (Depo'nun KENDİ PostgreSQL'i; fırınınkine dokunulmaz). Depo çalıştıktan SONRA, ayrı adım.
 function PostgreKur($K, $PY, $DEN, $yeni) {
@@ -333,7 +382,7 @@ $hata = $false
 try {
   $birsey = $false
   if (Test-Path (Join-Path $Depo 'depo\ayar.py')) { $birsey = $true; try { DepoGuncelle } catch { $hata = $true; Yaz ("OLMADI (Sunucu): " + $_.Exception.Message) 'Red'; [void]$sonuc.Add('Depo güncellenemedi: ' + $_.Exception.Message) } }
-  if ($Ekip) { $birsey = $true; try { EkipGuncelle } catch { $hata = $true; Yaz ("OLMADI (Asıl bilgisayar): " + $_.Exception.Message) 'Red'; [void]$sonuc.Add('Bilgin Ekip güncellenemedi: ' + $_.Exception.Message) } }
+  if ($Ekip -and -not $Uzaktan) { $birsey = $true; try { EkipGuncelle } catch { $hata = $true; Yaz ("OLMADI (Asıl bilgisayar): " + $_.Exception.Message) 'Red'; [void]$sonuc.Add('Bilgin Ekip güncellenemedi: ' + $_.Exception.Message) } }
   if (-not $birsey) { $hata = $true; Yaz 'Bu bilgisayarda ne Bilgin Depo (C:\BilginDepo) ne Bilgin Ekip (E:\BilginEkip) bulundu.' 'Red' }
 } finally {
   $sn = [int]((Get-Date) - $basla).TotalSeconds
@@ -341,5 +390,6 @@ try {
   Yaz '==================== SONUÇ ====================' 'Cyan'
   foreach ($x in $sonuc) { Yaz (' - ' + $x) }
   Yaz (' Süre: {0} dk {1} sn · Günlük: {2}' -f [Math]::Floor($sn / 60), ($sn % 60), $script:LOG)
+  if ($Uzaktan) { [IO.File]::WriteAllText($Uzaktan, (ConvertTo-Json -Compress @{ tamam = -not $hata; hedef = (Surum (Join-Path $PKT 'depo\ayar.py')); sonuc = @($sonuc); t = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }), (New-Object Text.UTF8Encoding $false)) }
   if ($hata) { Yaz ' Bu pencerenin görüntüsünü Claude''a gönderin.' 'Yellow' }
 }

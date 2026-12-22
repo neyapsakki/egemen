@@ -18,7 +18,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, dugme as DG, fis as F, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, dugme as DG, fis as F, guncelle as GU, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -80,7 +80,7 @@ def girisli(f):
         jeton = vt.AKTIF.set(k if k.get("rol") == "uye" else None)      # 1.6: istek, giren kişinin kendi alanında çalışır
         try:
             return await f(r)
-        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, F.Hata, SZ.Hata, UY.Hata, ValueError) as h:
+        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, F.Hata, SZ.Hata, UY.Hata, TE.Hata, GU.Hata, ValueError) as h:
             return hata_json(h)
         finally:
             vt.AKTIF.reset(jeton)
@@ -1842,6 +1842,43 @@ async def api_dugme(r):
     return JSONResponse(dict(await asyncio.to_thread(DG.hepsi), ok=True), headers=_J0)
 
 
+@girisli
+async def api_telefon(r):
+    """2.3: kabloyla Sunucu'ya takılan telefonun yedeği. Şifre yalnız bu istekte geçer; saklanmaz, günlüğe yazılmaz."""
+    if not await asyncio.to_thread(DG.acik, "telefon"):
+        return JSONResponse({"ok": True, "acik": False}, headers=_J0)
+    if r.method == "POST":
+        g = await govde(r)
+        i, kim = g.get("islem"), r.state.kul["ad"]
+        if i == "basla":
+            await asyncio.to_thread(TE.basla, g.get("tur"), g.get("kimlik"), g.get("sifre"), kim)
+        elif i == "durdur":
+            await asyncio.to_thread(TE.durdur)
+        elif i == "incele":
+            await asyncio.to_thread(TE.incele, int(g.get("id") or 0), g.get("sifre"))
+        elif i == "apple":
+            await asyncio.to_thread(TE.apple_goster, int(g.get("id") or 0))
+        elif i == "sil":
+            await asyncio.to_thread(TE.sil, int(g.get("id") or 0), kim)
+        else:
+            raise TE.Hata("Bilinmeyen işlem.")
+    d = await asyncio.to_thread(TE.durum)
+    if r.query_params.get("cihaz"):
+        d["cihazlar"] = await asyncio.to_thread(TE.cihazlar)
+    return JSONResponse(dict(d, ok=True, acik=True), headers=_J0)
+
+
+@girisli
+@yonetici
+async def api_guncelle(r):
+    """2.3: Depo'yu telefondan yenileme. Kaynak değiştirilemez: yalnız işletmenin kendi deposu."""
+    if r.method == "POST":
+        g = await govde(r)
+        await asyncio.to_thread(GU.basla, str(g.get("surum") or ""), r.state.kul["ad"])
+        return JSONResponse(dict(await asyncio.to_thread(GU.durum), ok=True), headers=_J0)
+    return JSONResponse(dict(await asyncio.to_thread(GU.bak if r.query_params.get("bak") else GU.durum), ok=True), headers=_J0)
+
+
 @isci_gerekli
 async def api_isci_onay(r):
     return JSONResponse(dict(await asyncio.to_thread(EP.onay_durumu, r.state.isci, int(r.path_params["oid"])), ok=True))
@@ -1919,6 +1956,7 @@ def uygulama():
         Route("/api/uygulama", api_uygulamalar, methods=["GET", "POST"]), Route("/api/uygulama/{uid:int}", api_uygulama, methods=["POST"]),
         Route("/api/uygulama/{uid:int}/veri", api_uygulama_veri, methods=["POST"]), Route("/uygulama/{uid:int}/", uygulama_ic),
         Route("/api/sozler", api_sozler, methods=["GET", "POST"]), Route("/api/dugme", api_dugme, methods=["GET", "POST"]),
+        Route("/api/telefon", api_telefon, methods=["GET", "POST"]), Route("/api/guncelle", api_guncelle, methods=["GET", "POST"]),
         Route("/api/ekip/isci/nota-ekle", api_isci_nota_ekle, methods=["POST"]),
         Route("/api/ekip/isci/is-ekle", api_isci_is_ekle, methods=["POST"]),
         Route("/api/not/{nid:int}", api_not, methods=["GET", "PATCH", "DELETE"]),

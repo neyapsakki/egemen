@@ -7,6 +7,19 @@ Model bu bilgisayarda çalışır (RTX 4090). İnternetteki ücretli bir hizmete
 
 ---
 
+## 2.4 ile gelenler
+
+- **Kesin plan:** «Beş kişiyle haftalık vardiya yap, Ali salı izinli, Excel olarak ver». Dağıtım sırası, üretim miktarı ve sipariş için de geçerli. En iyisini hesaplar, kuralları sınar.
+- **Şema:** «Ekmek üretimini şema olarak çiz».
+- **Toplantı:** telefonda tür olarak «Toplantı»yı seçip ses kaydını ekleyin. Konuşanı sesinden ayıramaz; ad kayıtta söylendiyse yazar.
+- **Karşı görüş:** kararınızı yazıp «Karşı görüş» düğmesine basın.
+- **Geceye bırak:** iş 22.00'den sonra yapılır.
+- **Telefon uygulaması:** «Telefonda ekmek maliyeti hesaplayan küçük uygulama yap» → iş bitince «Uygulama olarak ekle».
+- **Boşta uyku:** 30 dakika boş kalınca uyur; iş, indirme ya da Moonlight varken uyumaz. Kapatmak: telefonda Ayarlar → Egemen özellikleri.
+- **Excel makro denemesi:** ekran kartı sürücüsünden etkilenmeyen açılışla yeniden yazıldı; LibreOffice kapanırsa kendisi yeniden dener.
+
+---
+
 ## 2.3 ile gelenler: Anayasa'nın dokuz kabiliyeti
 
 Hepsi kendiliğinden devrededir; ayar istemez. Ayrıntı: `kaynak/ANAYASA.md`.

@@ -4,6 +4,7 @@
   // ------------------------------------------------------------ yardımcılar
   var $ = function (s, k) { return (k || document).querySelector(s); };
   var IK = {
+    telefon: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
     not: '<path d="M6 3h9l5 5v13H6z"/><path d="M15 3v5h5M9 12h8M9 16h6"/>',
     dosya: '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     blog: '<path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
@@ -182,7 +183,7 @@
   // ------------------------------------------------------------ görünüm (gizle / göster) ve tema
   var GORUNUM = { gizli: [] };
   var GIZLENEBILIR = [
-    ['ayar-kaydet', 'Ayarlar: Bilgin Kaydet kartı'], ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['ayar-ozellik', 'Ayarlar: Egemen özellikleri kartı'], ['ekip-karsi', 'Asistan: Karşı görüş düğmesi'], ['ekip-gece', 'Asistan: Geceye bırak düğmesi'], ['ekip-dinle', 'Asistan: Dinle düğmesi'], ['ekip-uygulama', 'Asistan: Uygulama olarak ekle düğmesi'], ['gez-egemen', 'Menü: Egemen'], ['egemen-durum', 'Egemen: üstteki durum şeridi'], ['egemen-hizli', 'Egemen: hızlı düğmeler'], ['egemen-mik', 'Egemen: mikrofon düğmesi'], ['ayar-tanitim', 'Ayarlar: Asistan tanıtımı kartı'], ['ekip-tanitim', 'Asistan: «Neler yapabilir?» bağlantısı'], ['ekip-komut', 'Asistan menüsü: uyut / ekran kartını boşalt'], ['ekip-mikrofon', 'Asistan: mikrofon düğmesi'], ['ekip-ek', 'Asistan: dosya / fotoğraf ekleme düğmesi'], ['ekip-kritik', 'Asistan: «Kritik» düğmesi'], ['ekip-kabul', 'Asistan işi: kabul listesi kartı'], ['ekip-kabul-duzelt', 'Asistan işi: kabul listesini düzelt düğmesi'], ['ekip-sonuc-kabul', 'Asistan işi: «Kabul ediyorum» düğmesi'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-ekip', 'Menü: Asistan (yapay zekâ)'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
+    ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['ayar-ozellik', 'Ayarlar: Egemen özellikleri kartı'], ['dosya-telefon', 'Dosyalar: Telefonu yedekle düğmesi'], ['ayar-telefon', 'Ayarlar: Telefonu yedekle kartı'], ['ekip-karsi', 'Asistan: Karşı görüş düğmesi'], ['ekip-gece', 'Asistan: Geceye bırak düğmesi'], ['ekip-dinle', 'Asistan: Dinle düğmesi'], ['ekip-uygulama', 'Asistan: Uygulama olarak ekle düğmesi'], ['gez-egemen', 'Menü: Egemen'], ['egemen-durum', 'Egemen: üstteki durum şeridi'], ['egemen-hizli', 'Egemen: hızlı düğmeler'], ['egemen-mik', 'Egemen: mikrofon düğmesi'], ['ayar-tanitim', 'Ayarlar: Asistan tanıtımı kartı'], ['ekip-tanitim', 'Asistan: «Neler yapabilir?» bağlantısı'], ['ekip-komut', 'Asistan menüsü: uyut / ekran kartını boşalt'], ['ekip-mikrofon', 'Asistan: mikrofon düğmesi'], ['ekip-ek', 'Asistan: dosya / fotoğraf ekleme düğmesi'], ['ekip-kritik', 'Asistan: «Kritik» düğmesi'], ['ekip-kabul', 'Asistan işi: kabul listesi kartı'], ['ekip-kabul-duzelt', 'Asistan işi: kabul listesini düzelt düğmesi'], ['ekip-sonuc-kabul', 'Asistan işi: «Kabul ediyorum» düğmesi'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-ekip', 'Menü: Asistan (yapay zekâ)'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
     ['gez-araclar', 'Menü: Araçlar'], ['ara', 'Üstteki arama kutusu'], ['tema', 'Tema düğmesi'], ['yolrozet', 'Bağlantı yolu işareti (Ev ağı / İnternet)'],
     ['yazma-mikrofon', 'Yazma kutusu: mikrofon'], ['yazma-ek', 'Yazma kutusu: dosya ekle'], ['yazma-bicim', 'Yazma kutusu: «Aa» yazı biçimi'],
     ['satir-tasi', 'Satır menüsü: başka nota taşı'], ['satir-kopyala', 'Satır menüsü: kopyala'], ['satir-blog', 'Satır menüsü: blogda yayımla'],
@@ -235,7 +236,7 @@
   function yonlendir() {
     SAYFA_NO++; menuKapat(); egKapat();
     var hs = decodeURIComponent(location.hash.slice(1) || 'notlar'), p = hs.split('/'), s = p[0];
-    var gezS = { not: 'notlar', yazi: 'blog', ara: 'notlar', hatirlatmalar: 'notlar', cikti: 'notlar', tanitim: 'ayarlar', takip: 'araclar', celiski: 'araclar', fisler: 'araclar', fis: 'araclar', uygulamalar: 'araclar', uygulama: 'araclar', sozler: 'araclar' }[s] || s;
+    var gezS = { not: 'notlar', yazi: 'blog', ara: 'notlar', hatirlatmalar: 'notlar', cikti: 'notlar', tanitim: 'ayarlar', takip: 'araclar', celiski: 'araclar', fisler: 'araclar', fis: 'araclar', uygulamalar: 'araclar', uygulama: 'araclar', sozler: 'araclar', telefon: 'araclar' }[s] || s;
     if (ROL === 'uye' && (gezS === 'blog' || gezS === 'yedek' || gezS === 'video' || gezS === 'ekip' || gezS === 'egemen')) { location.hash = '#notlar'; return; }
     gezCiz(gezS);
     yazmaKapat();
@@ -260,6 +261,7 @@
     if (s === 'uygulamalar') return uygulamalarCiz();
     if (s === 'uygulama') return uygulamaCiz(+p[1]);
     if (s === 'sozler') return sozlerCiz();
+    if (s === 'telefon') return telefonCiz();
     if (s === 'tanitim') return tanitimCiz();
     if (s === 'gecmis') return gecmisCiz(p.slice(1).join('/'));
     if (s === 'ara') return araCiz(p.slice(1).join('/'));
@@ -2442,6 +2444,7 @@
         var yn = el('<button class="dugme" data-g="dosya-yeni">' + ikon('arti') + 'Klasör</button>');
         yn.onclick = function () { sor('Yeni klasör adı', '').then(function (a) { if (a) api('POST', '/api/klasor', { ust: j.yol, ad: a }).then(function () { dosyalarCiz(j.yol); }).catch(hataGoster); }); };
         dg.appendChild(yk); dg.appendChild(yn);
+        if (!j.yol) { var ty = el('<button class="dugme" data-g="dosya-telefon">' + ikon('telefon') + 'Telefonu yedekle</button>'); ty.onclick = function () { location.hash = '#telefon'; }; dg.appendChild(ty); }
       } else dg.appendChild(el('<span class="rozet sari">Salt okunur (Korgun yedeği)</span>'));
       var gr = el('<button class="ikon-d" data-g="dosya-gorunum" title="Görünüm">' + ikon(D_GORUNUM === 'izgara' ? 'liste' : 'izgara') + '</button>');
       gr.onclick = function () { D_GORUNUM = D_GORUNUM === 'izgara' ? 'liste' : 'izgara'; try { localStorage.setItem('depo_dgor', D_GORUNUM); } catch (e) {} dosyalarCiz(j.yol); };
@@ -2735,10 +2738,11 @@
       $('#sesBellek').checked = s.ayar.bellekte !== false; $('#sesKayit').checked = s.ayar.kaydet !== false;
       $('#sesKaydet').onclick = function () { api('POST', '/api/ses', { cihaz: $('#sesCihaz').value, sozluk: $('#sesSozluk').value, duzelt: $('#sesDuzelt').value, bellekte: $('#sesBellek').checked, kaydet: $('#sesKayit').checked }).then(function () { bildir('Kaydedildi. Değişiklik bir sonraki kayıtta geçerli.'); }).catch(hataGoster); };
       iz.appendChild(bildirimKarti());
+      var tyk = el('<div class="kart ic" data-g="ayar-telefon"><h2 style="font-size:16px;margin:0 0 6px">Telefonu yedekle</h2><p class="soluk kucuk">iPhone\'un tamamı; Android\'in dosyaları, kişileri, mesajları 10 TB diske. Telefon Sunucu\'ya kabloyla takılır.</p><div class="dugmeler"><button class="dugme ana-d">Aç</button></div></div>'); tyk.querySelector('button').onclick = function () { location.hash = '#telefon'; }; tyk.hidden = gizli('ayar-telefon'); iz.appendChild(tyk);
+      if (!uye) iz.appendChild(guncelleKarti());
       if (!uye) iz.appendChild(egemenKarti());
       if (!uye) iz.appendChild(tanitimKarti());
       if (!uye) iz.appendChild(ozellikKarti());
-      iz.appendChild(kaydetKarti());
       if (!uye) iz.appendChild(kullanicilarKarti());
       var ck = el('<div class="kart ic"><h2 style="font-size:16px;margin:0 0 10px">Giriş yapılmış cihazlar</h2><div id="cihazL"></div><p class="soluk kucuk">Kaybolan telefonu buradan kaldırın; o cihaz bir daha parolasız giremez.</p></div>');
       iz.appendChild(ck);
@@ -2904,6 +2908,7 @@
       function satir(ik, ad, ac, sag, f) { var r = el('<div class="kart arac-sat"><span class="k-ikon">' + ikon(ik, ' width="24" height="24"') + '</span><span class="ad"><b>' + h(ad) + '</b><div class="soluk kucuk">' + h(ac) + '</div></span></div>'); if (sag) r.appendChild(sag); if (f) { r.classList.add('tikla'); r.onclick = f; } icerik.appendChild(r); return r; }
       function kurD(ne, i, mb) { var b = el('<button class="dugme ana-d">' + (i.suruyor ? h(i.satir) : i.hata ? 'Yeniden dene' : 'Kur (' + mb + ' MB)') + '</button>'); b.disabled = i.suruyor; b.onclick = function (e) { e.stopPropagation(); b.disabled = true; api('POST', '/api/arac', { kur: ne }).then(araclarCiz).catch(function (h_) { hataGoster(h_); b.disabled = false; }); }; return b; }
       var L = j.linux, A = j.anlam, yon = ROL !== 'uye';
+      satir('telefon', 'Telefonu yedekle', 'iPhone ya da Android: kişiler, mesajlar, WhatsApp, fotoğraflar. Telefon Sunucu\'ya kabloyla takılır.', null, function () { location.hash = '#telefon'; });
       satir('resim', 'Fişler', 'Fişi çekin, tutarını okuyup saklasın. Sonra sorun: «una bu ay ne verdim?»', null, function () { location.hash = '#fisler'; });
       satir('zil', 'Sözler', j.soz ? j.soz + ' söz bulundu. Takip edeyim mi?' : 'Notlarda verilen sözleri bulur, günü gelince hatırlatır.', j.soz ? el('<span class="rozet sari">' + j.soz + '</span>') : null, function () { location.hash = '#sozler'; });
       satir('kopya', 'Uygulamalarım', 'Asistanın size yaptığı küçük programlar.', null, function () { location.hash = '#uygulamalar'; });
@@ -3095,6 +3100,120 @@
       bolum('Takip edeyim mi?', j.aday, function (x, k) { dg(k, 'Geç', '', is(x, 'gec')); dg(k, 'Takip et', ' ana-d', is(x, 'takip')); });
       bolum('Takipte', j.takip, function (x, k) { dg(k, 'Bırak', '', is(x, 'gec')); dg(k, 'Oldu', ' ana-d', is(x, 'bitti')); });
     }).catch(hataGoster);
+  }
+  // ------------------------------------------------------------ 2.3 TELEFONU YEDEKLE
+  var TEL_Z = null;
+  var TEL_AD = { iphone: 'iPhone', android: 'Android' };
+  function sureYaz(sn) { var d = Math.max(1, Math.round(sn / 60)); return d < 60 ? d + ' dakika' : Math.floor(d / 60) + ' saat ' + (d % 60 ? d % 60 + ' dk' : ''); }
+  function telSifre(baslik, yeni) {
+    return pencere('<h3>' + h(baslik) + '</h3>' + (yeni ? '<p class="kucuk">Yedeği açacak bir şifre koyun ve <b>bir kâğıda yazın</b>. Unutulursa yedek bir daha açılamaz. Depo bu şifreyi saklamaz.</p><p class="soluk kucuk">Bu telefonda daha önce yedek şifresi konduysa onu yazın.</p>' : '<p class="soluk kucuk">Yedeği alırken koyduğunuz şifre.</p>') +
+      '<div class="alan"><label>Yedek şifresi</label><input class="girdi" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="tsA"></div>' + (yeni ? '<div class="alan"><label>Bir daha yazın</label><input class="girdi" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" id="tsB"></div>' : '') +
+      '<p class="kucuk" id="tsH" style="color:var(--tehlike)" hidden></p><div class="dugmeler"><button class="dugme" data-v>Vazgeç</button><button class="dugme ana-d" data-t>' + (yeni ? 'Yedeği başlat' : 'Aç') + '</button></div>', function (p, kapat) {
+      p.querySelector('[data-v]').onclick = function () { kapat(null); };
+      p.querySelector('[data-t]').onclick = function () {
+        var a = p.querySelector('#tsA').value, b = yeni ? p.querySelector('#tsB').value : a, u = p.querySelector('#tsH');
+        var m = a.length < 4 ? 'En az 4 karakter olmalı.' : a !== b ? 'İki yazdığınız aynı değil.' : '';
+        if (m) { u.textContent = m; u.hidden = false; return; } kapat(a);
+      };
+    });
+  }
+  function telefonCiz() {
+    ustBaslik('Telefonu yedekle', function () { location.hash = '#araclar'; }); clearTimeout(TEL_Z);
+    var sn_ = SAYFA_NO, imza = '', uArk = 0;
+    icerik.innerHTML = '';
+    var isK = el('<div></div>'), cK = el('<div></div>'), yK = el('<div></div>'), nK = el('<div></div>');
+    [isK, cK, yK, nK].forEach(function (x) { icerik.appendChild(x); });
+    cK.appendChild(el('<div class="kart ic tel-kart"><p class="soluk" style="margin:0">Takılı telefonlara bakılıyor…</p></div>'));
+    nK.appendChild(el('<details class="kart ic tel-not"><summary>iPhone nasıl yedeklenir?</summary><ol><li>iPhone\'u Sunucu\'ya kabloyla takın, kilidini açın.</li><li>Telefonda «Bu bilgisayara güven» sorusuna <b>Güven</b> deyip telefon şifrenizi girin.</li><li>Burada «iPhone\'u yedekle»ye basın, bir yedek şifresi koyun.</li><li>Bitene kadar kablo takılı kalsın. İlk yedek telefonun doluluğuna göre 1-4 saat sürer; sonrakiler kısadır.</li></ol><p class="soluk kucuk">Gelen: kişiler, mesajlar, WhatsApp konuşmaları, fotoğraflar, notlar, arama kayıtları, uygulama verileri, kayıtlı parolalar, sağlık. Gelmeyen: yalnız iCloud\'da duran fotoğraflar ve uygulamaların kendisi (App Store\'dan iner). Banka uygulamaları yeniden giriş ister.</p></details>'));
+    nK.appendChild(el('<details class="kart ic tel-not"><summary>Android nasıl yedeklenir?</summary><ol><li>Telefonda WhatsApp → Ayarlar → Sohbetler → Sohbet yedeği → <b>Yedekle</b>.</li><li>Ayarlar → Telefon hakkında → <b>Yapı numarası</b>\'na 7 kez dokunun.</li><li>Ayarlar → Geliştirici seçenekleri → <b>USB hata ayıklama</b>\'yı açın, kabloyu takın.</li><li>Telefonda çıkan soruya <b>İzin ver</b> deyin, sonra burada düğmeye basın.</li></ol><p class="soluk kucuk">Gelen: fotoğraflar, bütün dosyalar, kişiler, SMS, aramalar, WhatsApp\'ın yedeği, uygulama kurulum dosyaları. Öteki uygulamaların iç verisini Android vermez. İş bitince USB hata ayıklamayı kapatın.</p></details>'));
+    nK.appendChild(el('<details class="kart ic tel-not"><summary>Yedek yeni iPhone\'a nasıl yüklenir?</summary><ol><li>Yedeğin altındaki <b>iTunes\'a göster</b> düğmesine basın.</li><li>Yeni iPhone\'u Sunucu\'ya takın. İlk açılıştaysanız «Uygulamalar ve Veriler» ekranında <b>Mac veya PC\'den</b> seçin.</li><li>Sunucu\'da iTunes\'u açın → <b>Bu yedekten geri yükle</b> → bu telefonu seçin → yedek şifresini yazın.</li></ol><p class="soluk kucuk">Yeni telefonun iOS sürümü eskisinden geri olmamalı. İki telefon elinizdeyse en kolayı Apple\'ın «Hızlı Başlangıç»ıdır; bu yedek o zaman güvencenizdir.</p></details>'));
+
+    function isCiz(i) {
+      isK.innerHTML = '';
+      if (!i) return;
+      if (i.baskasi) { if (i.suruyor) isK.appendChild(el('<div class="kart ic tel-kart"><p style="margin:0">Şu an başka bir kullanıcının telefonu yedekleniyor.</p></div>')); return; }
+      if (!i.suruyor) return;
+      var y = Math.round(i.yuzde || 0), gec = Date.now() / 1000 - i.basla;
+      var k = el('<div class="kart ic tel-kart"><div class="baslik-satir"><h2 style="font-size:17px">' + h(i.ad || TEL_AD[i.tur]) + ' yedekleniyor</h2><span style="flex:1"></span><b>%' + y + '</b></div><div class="disk-cubuk"><i style="width:' + y + '%"></i></div><p class="kucuk" style="margin:8px 0">' + h(i.asama || '') + '</p><p class="soluk kucuk" style="margin:0">' + sureYaz(gec) + ' geçti' + (y >= 3 && y < 99 ? ' · yaklaşık ' + sureYaz(gec * (100 - y) / y) + ' kaldı' : '') + ' · Bu sayfayı kapatabilirsiniz, bitince haber gelir.</p><div class="dugmeler"><button class="dugme">Durdur</button></div></div>');
+      ikiDokun(k.querySelector('button'), function () { api('POST', '/api/telefon', { islem: 'durdur' }).then(tazele).catch(hataGoster); });
+      isK.appendChild(k);
+    }
+    function cihazCiz(j) {
+      cK.innerHTML = '';
+      if (j.is && j.is.suruyor) return;
+      var ku = j.kurulu, l = j.cihazlar || [];
+      if (!ku.iphone || !ku.surucu) cK.appendChild(el('<div class="kart ic tel-kart"><p style="margin:0"><b>iPhone parçası ' + (ku.iphone ? 'çalışmıyor' : 'kurulu değil') + '.</b> ' + (ku.iphone ? 'Sunucu\'da iTunes\'u bir kez açın ya da bilgisayarı yeniden başlatın.' : 'Sunucu\'da EGEMEN-KUR.cmd dosyasını çalıştırın.') + '</p></div>'));
+      if (!l.length) { cK.appendChild(el('<div class="kart ic tel-bos">' + ikon('telefon', ' width="40" height="40"') + '<p><b>Takılı telefon yok</b></p><p class="soluk kucuk">Telefonu Sunucu\'ya kabloyla takın ve kilidini açın; burada kendiliğinden görünür.</p></div>')); return; }
+      l.forEach(function (c) {
+        var k = el('<div class="kart ic tel-kart"><div class="baslik-satir"><span class="k-ikon">' + ikon('telefon', ' width="26" height="26"') + '</span><span class="ad" style="min-width:0"><b>' + h(c.ad) + '</b><div class="soluk kucuk">' + h([c.model, c.surum ? (c.tur === 'iphone' ? 'iOS ' : 'Android ') + c.surum : '', c.yol].filter(Boolean).join(' · ')) + '</div></span></div>' + (c.not || !c.guven ? '<p class="kucuk">' + h(c.not || 'Başlatınca telefonda «Güven» sorusu çıkar; kabul edin.') + '</p>' : '') + '<div class="dugmeler"><button class="dugme ana-d tel-ana">' + (c.tur === 'iphone' ? 'iPhone\'u yedekle' : 'Android\'i yedekle') + '</button></div></div>');
+        var b = k.querySelector('button');
+        function basla(s) { b.disabled = true; api('POST', '/api/telefon', { islem: 'basla', tur: c.tur, kimlik: c.kimlik, sifre: s }).then(function () { imza = ''; tazele(); }).catch(function (e) { b.disabled = false; hataGoster(e); }); }
+        if (c.tur === 'iphone') b.onclick = function () { telSifre('iPhone\'u yedekle', true).then(function (s) { if (s) basla(s); }); };
+        else { b.disabled = !c.guven; ikiDokun(b, function () { basla(''); }); }
+        cK.appendChild(k);
+      });
+    }
+    function yedekCizT(j) {
+      yK.innerHTML = '';
+      if (j.yedekler.length) yK.appendChild(el('<h2 style="font-size:16px;margin:16px 0 8px">Alınan yedekler</h2>'));
+      j.yedekler.forEach(function (y) {
+        if (y.durum === 'suruyor') return;
+        var sa = y.ozet.sayilar || {}, ro = { tamam: 'yesil">✔ ' + (y.tur === 'iphone' ? 'Açıldı, sayıldı' : 'Tamam'), bakin: 'sari">Bakın', yarim: 'sari">Yarım', hata: 'kirmizi">Olmadı' }[y.durum] || '">' + h(y.durum);
+        var k = el('<div class="kart ic tel-kart"><div class="baslik-satir"><span class="ad" style="min-width:0"><b>' + h(y.ad || TEL_AD[y.tur]) + '</b><div class="soluk kucuk">' + h([y.model, zamanYaz(y.bit || y.basla), y.boyut ? boyutYaz(y.boyut) : ''].filter(Boolean).join(' · ')) + '</div></span><span style="flex:1"></span><span class="rozet ' + ro + '</span></div>' + (y.hata ? '<p class="kucuk">' + h(y.hata) + '</p>' : '') + '<div class="tel-say"></div></div>');
+        var t = k.querySelector('.tel-say');
+        Object.keys(sa).forEach(function (a) { t.appendChild(el('<div class="anahtar"><span>' + h(a.charAt(0).toLocaleUpperCase('tr') + a.slice(1)) + '</span><b>' + Number(sa[a]).toLocaleString('tr-TR') + '</b></div>')); });
+        (y.ozet.uyari || []).forEach(function (u) { t.appendChild(el('<p class="kucuk">⚠ ' + h(u) + '.</p>')); });
+        if (y.klasor) k.appendChild(el('<p class="soluk kucuk">Yeri: ' + h(y.klasor) + '</p>'));
+        if (y.benim) {
+          var d = el('<div class="dugmeler"></div>');
+          if (y.tur === 'iphone' && y.durum !== 'hata') {
+            var a = el('<button class="dugme">Aç ve say</button>'); a.onclick = function () { telSifre('Yedeği aç ve say').then(function (s) { if (!s) return; a.disabled = true; a.textContent = 'Açılıyor…'; api('POST', '/api/telefon', { islem: 'incele', id: y.id, sifre: s }).then(function () { bildir('Yedek açıldı, sayıldı.'); imza = ''; tazele(); }).catch(function (e) { a.disabled = false; a.textContent = 'Aç ve say'; hataGoster(e); }); }); }; d.appendChild(a);
+            var g = el('<button class="dugme">iTunes\'a göster</button>'); g.onclick = function () { g.disabled = true; api('POST', '/api/telefon', { islem: 'apple', id: y.id }).then(function () { bildir('Hazır. Sunucu\'da iTunes\'u açınca yedek listede görünür.'); g.disabled = false; }).catch(function (e) { g.disabled = false; hataGoster(e); }); }; d.appendChild(g);
+          }
+          var s = el('<button class="dugme tehlike">Sil</button>'); ikiDokun(s, function () { s.disabled = true; api('POST', '/api/telefon', { islem: 'sil', id: y.id }).then(function () { imza = ''; tazele(); }).catch(function (e) { s.disabled = false; hataGoster(e); }); }); d.appendChild(s);
+          k.appendChild(d);
+        }
+        yK.appendChild(k);
+      });
+    }
+    function tazele() {
+      clearTimeout(TEL_Z);
+      api('GET', '/api/telefon?cihaz=1').then(function (j) {
+        if (sn_ !== SAYFA_NO) return;
+        if (!j.acik) { icerik.innerHTML = '<div class="bos"><p>Telefon yedeği kapalı. Ayarlar → Egemen özellikleri\'nden açılır.</p></div>'; return; }
+        var ac = icerik.querySelector('[data-emin]');      /* onay sorusu açıkken ekran altından değişmesin */
+        if (!isK.querySelector('[data-emin]') || !(j.is && j.is.suruyor)) isCiz(j.is);
+        var im = JSON.stringify([j.cihazlar, j.kurulu, j.yedekler, !!(j.is && j.is.suruyor)]);
+        if (im !== imza && !ac) { imza = im; cihazCiz(j); yedekCizT(j); }
+        uArk = 0; TEL_Z = setTimeout(tazele, j.is && j.is.suruyor ? 2500 : 5000);
+      }).catch(function (e) { if (sn_ !== SAYFA_NO) return; if (!uArk++) hataGoster(e); TEL_Z = setTimeout(tazele, 8000); });
+    }
+    tazele();
+  }
+  // ------------------------------------------------------------ 2.3 DEPO'YU TELEFONDAN GÜNCELLE
+  function guncelleKarti() {
+    var k = el('<div class="kart ic"><h2 style="font-size:16px;margin:0 0 6px">Depo sürümü</h2><div id="guI"><p class="soluk kucuk">Bakılıyor…</p></div></div>'), z = null;
+    function ciz(j) {
+      var a = k.querySelector('#guI'), s = j.son_is; a.innerHTML = ''; clearTimeout(z);
+      a.appendChild(el('<div class="anahtar"><span>Kurulu</span><b>' + h(j.surum) + '</b></div>'));
+      if (j.suruyor) { a.appendChild(el('<p class="kucuk"><span class="rozet mavi">⏳ ' + h(j.asama) + '</span></p>')); a.appendChild(el('<p class="soluk kucuk">Notlarınıza dokunulmaz. Sayfayı kapatabilirsiniz, bitince haber gelir.</p>')); izle(); return; }
+      if (j.hata) a.appendChild(el('<p class="kucuk" style="color:var(--tehlike)">' + h(j.hata) + '</p>'));
+      else if (s && s.bitti) a.appendChild(el('<p class="kucuk">' + (s.tamam ? '✔ ' + h(s.hedef) + ' kuruldu · ' + zamanYaz(s.basla) : '⚠ ' + h(s.hedef) + ' kurulamadı, eski sürüm çalışıyor.') + '</p>'));
+      if (j.yeni) {
+        a.appendChild(el('<p><b>Yeni sürüm var: ' + h(j.yeni) + '</b></p>'));
+        if (j.yenilikler.length) a.appendChild(el('<ul class="kucuk">' + j.yenilikler.map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul>'));
+        var d = el('<div class="dugmeler"><button class="dugme ana-d">Güncelle</button></div>'), b = d.querySelector('button');
+        ikiDokun(b, function () { b.disabled = true; api('POST', '/api/guncelle', { surum: j.yeni }).then(ciz).catch(function (e) { b.disabled = false; hataGoster(e); }); });
+        a.appendChild(d);
+      } else {
+        if (j.son) a.appendChild(el('<p class="soluk kucuk">Depo güncel.</p>'));
+        var y = el('<div class="dugmeler"><button class="dugme">Yeni sürüm var mı?</button></div>'); y.querySelector('button').onclick = function () { var t = this; t.disabled = true; t.textContent = 'Bakılıyor…'; bakG(); }; a.appendChild(y);
+      }
+    }
+    function bakG() { api('GET', '/api/guncelle?bak=1').then(ciz).catch(function (e) { hataGoster(e); api('GET', '/api/guncelle').then(ciz).catch(function () {}); }); }
+    function izle() { z = setTimeout(function () { if (!document.body.contains(k)) return; fetch('/api/guncelle', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { if (j.ok) ciz(j); else izle(); }).catch(izle); }, 4000); }      /* Depo kapanıp açılırken hata gösterme */
+    api('GET', '/api/guncelle').then(function (j) { ciz(j); }).catch(function (e) { k.querySelector('#guI').textContent = e.message; });
+    return k;
   }
   function ozellikKarti() {
     var k = el('<div class="kart ic" data-g="ayar-ozellik"><h2 style="font-size:16px;margin:0 0 6px">Egemen özellikleri</h2><p class="soluk kucuk">Kapattığınız özellik çalışmaz; bilgileri silinmez.</p><div id="ozL"></div></div>');
