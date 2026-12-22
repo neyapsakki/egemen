@@ -134,6 +134,6 @@ from bilgin_ekip import bilgin_mcp as BM
 d("her yeni araç uygun iş türünde açık", {"satir_duzenle", "kod_haritasi", "cikti_oku"} <= set(BM.PROFILLER["kod"]) and {"video_isle", "resim_uret"} <= set(BM.PROFILLER["medya"]) and {"tablo_hesapla", "celiski_bul"} <= set(BM.PROFILLER["belge"]))
 l = anayasa.denetle(); d("anayasa denetimi 9/9", len(l) == 9 and not any(x[2] for x in l), l)
 E_ = T / "eksik"; shutil.copytree(Path(anayasa.__file__).parent, E_ / "bilgin_ekip"); t = (E_ / "bilgin_ekip/uzman/tablo.py"); t.write_text(t.read_text(encoding="utf-8").replace('"DECIMAL(38,%d)" % ond', '"FLOAT"'), encoding="utf-8")
-k = (E_ / "bilgin_ekip/bilgin_mcp.py"); k.write_text(k.read_text(encoding="utf-8").replace('"video_isle", "resim_uret"]', ']'), encoding="utf-8"); import subprocess
+k = (E_ / "bilgin_ekip/bilgin_mcp.py"); k.write_text(k.read_text(encoding="utf-8").replace('"video_isle", "resim_uret", "plan_yap", "sema_ciz"]', '"plan_yap", "sema_ciz"]'), encoding="utf-8"); import subprocess
 q = subprocess.run([sys.executable, "-m", "bilgin_ekip", "anayasa"], cwd=E_, env=dict(os.environ, PYTHONPATH=str(E_)), capture_output=True, text=True); d("bir kabiliyet bozulunca / çıkarılınca denetim KALIYOR", q.returncode == 1 and "✘ Madde 6" in q.stdout and "✘ Madde 8" in q.stdout and "✔ Madde 5" in q.stdout, q.stdout + q.stderr[-300:])
 shutil.rmtree(T, ignore_errors=True); print("SONUÇ:", "HATASIZ" if not hata else "HATA %d" % hata, "(%d ✔)" % ok); sys.exit(bool(hata))

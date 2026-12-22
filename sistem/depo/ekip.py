@@ -31,7 +31,7 @@ CREATE INDEX IF NOT EXISTS ekip_olay_is ON ekip_olay(is_id, id);
 CREATE TABLE IF NOT EXISTS ekip_onay (id INTEGER PRIMARY KEY, is_id INTEGER NOT NULL, olusturma TEXT NOT NULL, soru TEXT NOT NULL,
   ayrinti TEXT, durum TEXT NOT NULL DEFAULT 'bekliyor', cevap_zaman TEXT);
 """
-TURLER = ("otomatik", "kod", "bilgisayar", "belge", "not", "arastirma", "medya", "ses", "sohbet")      # 2.0: sohbet = JARVIS sorusu (hızlı yol)
+TURLER = ("otomatik", "kod", "bilgisayar", "belge", "not", "arastirma", "medya", "ses", "sohbet", "toplanti")      # 2.0: sohbet = JARVIS sorusu (hızlı yol)
 # 2.0.2: «teslim» = iş bitti, dosya üretildi ama kesin testi yok (rozetle); «kabul» = sonucu kullanıcı kendisi kabul etti
 DURUMLAR = ("ek_bekliyor", "bekliyor", "calisiyor", "onay", "dogrulandi", "teslim", "cevap", "dogrulanamadi", "kabul", "basarisiz", "danisma",
             "iptal")
@@ -55,7 +55,8 @@ def tablolar():
             # 2.0.1: yeni motorun kaydı (kademe, test sonucu, durma nedeni) ve «Kritik» işaret. Yalnız sütun eklenir; kayıtlara dokunulmaz.
             var = {r[1] for r in k.execute("PRAGMA table_info(ekip_is)").fetchall()}
             # 2.0.2: kabul listesi (işçinin çıkardığı) ve kullanıcının telefondan düzelttiği hâli
-            for ad_, tanim in (("kritik", "INTEGER NOT NULL DEFAULT 0"), ("motor", "TEXT"), ("kabul", "TEXT"), ("kabul_duzeltme", "TEXT")):
+            for ad_, tanim in (("kritik", "INTEGER NOT NULL DEFAULT 0"), ("motor", "TEXT"), ("kabul", "TEXT"), ("kabul_duzeltme", "TEXT"),
+                              ("zaman", "TEXT"), ("secenek", "TEXT")):      # 2.3: en erken başlama (gece işi), karşı görüş
                 if var and ad_ not in var:
                     k.execute("ALTER TABLE ekip_is ADD COLUMN %s %s" % (ad_, tanim))      # iki kipte de bağlantı kendiliğinden işler
         _TABLO.add(p)
@@ -153,7 +154,12 @@ def nabiz(isci, surum, bilgi, ip=None):
             komut = json.loads(k["deger"])
         except ValueError:
             komut = None
-    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "komut": komut}
+    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "komut": komut, "ayarlar": _dugmeler()}
+
+
+def _dugmeler():
+    from . import dugme
+    return dugme.isciye()
 
 
 KOMUTLAR = {"uyu": "Asıl bilgisayar uyusun", "model_bosalt": "Ekran kartı boşaltılsın (model kapatılsın)", "model_yukle": "Model yeniden yüklensin"}
@@ -228,25 +234,97 @@ def uyandir(iid=None):
 
 # ------------------------------------------------------------------ işler (kullanıcı tarafı)
 @_ana
-def is_ekle(metin, tur, kim, ek_bekle=False, kritik=False):
+def is_ekle(metin, tur, kim, ek_bekle=False, kritik=False, gece=False, secenek=None):
     metin = str(metin or "").strip()
     if not metin:
         raise Hata("Ne yapılacağını yazın.")
     if len(metin) > 20000:
         raise Hata("İş metni çok uzun (en çok 20.000 karakter).")
     tur = tur if tur in TURLER else "otomatik"
+    zaman = gece_zamani() if gece else None
+    sec = {k: True for k in ("karsi",) if isinstance(secenek, dict) and secenek.get(k)}
     with vt.Islem() as c:
-        c.execute("INSERT INTO ekip_is (olusturma, guncelleme, durum, tur, metin, kim, kritik) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                  (vt.simdi(), vt.simdi(), "ek_bekliyor" if ek_bekle else "bekliyor", tur, metin, kim, 1 if kritik else 0))
+        c.execute("INSERT INTO ekip_is (olusturma, guncelleme, durum, tur, metin, kim, kritik, zaman, secenek) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                  (vt.simdi(), vt.simdi(), "ek_bekliyor" if ek_bekle else "bekliyor", tur, metin, kim, 1 if kritik else 0, zaman, json.dumps(sec) if sec else None))
         iid = c.execute("SELECT last_insert_rowid()").fetchone()[0]
         c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
-                  (iid, vt.simdi(), "Ekler yükleniyor…" if ek_bekle else "İş sıraya alındı."))
+                  (iid, vt.simdi(), "Ekler yükleniyor…" if ek_bekle else ("🌙 Geceye bırakıldı; %s'da başlayacak." % zaman[11:16]) if zaman else "İş sıraya alındı."))
+    if not ek_bekle and not zaman:
+        _uyandir_arka()
     return iid
+
+
+# ------------------------------------------------------------------ 2.3: geceye bırakma ve iş gelince kendiliğinden uyandırma
+GECE = (22, 6)      # üç zamanlı tarifede ucuz saatler
+
+
+def gece_zamani(t=None):
+    """Şimdi geceyse hemen (None), değilse bugün 22.00."""
+    t = t or time.localtime()
+    return None if t.tm_hour >= GECE[0] or t.tm_hour < GECE[1] else time.strftime("%Y-%m-%d ", t) + "%02d:00:00" % GECE[0]
+
+
+_UYANDIRMA = {"zaman": 0.0, "sayi": 0}
+
+
+def uyandirma_gerek(simdi=None):
+    """Zamanı gelmiş iş bekliyor, bilgisayar kapalı ve son denemeden 10 dk geçti (en çok üst üste 3 kez; bilgisayar açılınca sayaç sıfırlanır)."""
+    from . import dugme
+    s = simdi or time.time()
+    i = vt.tek("SELECT son, mac FROM ekip_isci ORDER BY id LIMIT 1")
+    if not i or not i["mac"] or not dugme.acik("oto_uyandir"):
+        return False
+    if s - (i["son"] or 0) < CEVRIMICI_SN:
+        _UYANDIRMA.update(zaman=0.0, sayi=0)
+        return False
+    if s - _UYANDIRMA["zaman"] < 600 or _UYANDIRMA["sayi"] >= 3:
+        return False
+    return bool(vt.tek("SELECT id FROM ekip_is WHERE durum = 'bekliyor' AND iptal = 0 AND (zaman IS NULL OR zaman <= ?) LIMIT 1", time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(s))))
+
+
+@_ana
+def uyandirma_turu():
+    if not uyandirma_gerek():
+        return False
+    _UYANDIRMA.update(zaman=time.time(), sayi=_UYANDIRMA["sayi"] + 1)
+    try:
+        uyandir()
+        return True
+    except Hata:
+        return False
+
+
+def _uyandir_arka():
+    import threading
+    _UYANDIRMA["sayi"] = 0      # yeni iş: yeniden denenebilir
+    threading.Thread(target=lambda: uyandirma_turu(), daemon=True, name="uyandir").start()
+
+
+async def zamanlayici():
+    import asyncio
+    while True:
+        await asyncio.sleep(60)
+        try:
+            if ayar.kok_hazir():
+                await asyncio.to_thread(uyandirma_turu)
+        except Exception:      # noqa: BLE001
+            pass
+
+
+@_ana
+def hemen_basla(iid, kim):
+    """Geceye bırakılan işi beklemeden başlatır."""
+    with vt.Islem() as c:
+        n = c.execute("UPDATE ekip_is SET zaman = NULL, guncelleme = ? WHERE id = ? AND durum = 'bekliyor'", (vt.simdi(), int(iid))).rowcount
+        if not n:
+            raise Hata("İş zaten başlamış ya da bitmiş.")
+        c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)", (int(iid), vt.simdi(), "Beklemeden başlatılıyor (%s)." % kim))
+    _uyandir_arka()
 
 
 @_ana
 def isler(sinir=100):
-    l = vt.oku("SELECT id, olusturma, guncelleme, durum, tur, metin, deneme, kim, "
+    l = vt.oku("SELECT id, olusturma, guncelleme, durum, tur, metin, deneme, kim, zaman, "
                "(SELECT COUNT(*) FROM ekip_onay o WHERE o.is_id = ekip_is.id AND o.durum = 'bekliyor') AS bekleyen_onay "
                "FROM ekip_is WHERE tur != 'sohbet' ORDER BY id DESC LIMIT ?", int(sinir))      # 2.0: JARVIS soruları Asistan listesini doldurmasın
     for x in l:
@@ -309,6 +387,8 @@ def ekler_tamam(iid, kim):
             n = len(ekler(iid))
             c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
                       (int(iid), vt.simdi(), "📎 %d ek yüklendi; iş sıraya alındı." % n))
+    if x["durum"] == "ek_bekliyor":
+        _uyandir_arka()
 
 
 def ek_yolu(iid, ad):
@@ -340,7 +420,7 @@ def guvenli_ad(ad):
 def dosyalar(iid):
     try:
         k = _dosya_klasoru(iid)
-        return [{"ad": a, "boyut": os.path.getsize(os.path.join(k, a))} for a in sorted(os.listdir(k)) if not a.endswith(".yeni")]
+        return [{"ad": a, "boyut": os.path.getsize(os.path.join(k, a))} for a in sorted(os.listdir(k)) if not a.endswith(".yeni") and not a.startswith("_") and os.path.isfile(os.path.join(k, a))]
     except (OSError, Hata):
         return []
 
@@ -424,6 +504,7 @@ def talimat_ver(iid, talimat, kim):
                   (talimat, vt.simdi(), int(iid)))
         c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
                   (int(iid), vt.simdi(), "Talimat dosyası yüklendi; iş yeniden sıraya alındı (%s)." % kim))
+    _uyandir_arka()
 
 
 @_ana
@@ -436,6 +517,7 @@ def yeniden(iid, kim):
             raise Hata("İş zaten sırada ya da çalışıyor.")
         c.execute("UPDATE ekip_is SET durum = 'bekliyor', iptal = 0, deneme = deneme + 1, guncelleme = ? WHERE id = ?", (vt.simdi(), int(iid)))
         c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)", (int(iid), vt.simdi(), "Yeniden sıraya alındı (%s)." % kim))
+    _uyandir_arka()
 
 
 # ------------------------------------------------------------------ işçi tarafı
@@ -450,8 +532,8 @@ def sonraki_is(isci):
         if x is not None:
             c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
                       (x["id"], vt.simdi(), "↻ %s işe kaldığı yerden devam ediyor." % isci["ad"]))
-            return dict(x, ekler=ekler(x["id"]))
-        x = c.execute("SELECT * FROM ekip_is WHERE durum = 'bekliyor' AND iptal = 0 ORDER BY (tur = 'sohbet') DESC, id LIMIT 1").fetchone()      # 2.0: JARVIS soruları öne
+            return dict(x, ekler=ekler(x["id"]), secenek=json.loads(dict(x).get("secenek") or "{}"))
+        x = c.execute("SELECT * FROM ekip_is WHERE durum = 'bekliyor' AND iptal = 0 AND (zaman IS NULL OR zaman <= ?) ORDER BY (tur = 'sohbet') DESC, id LIMIT 1", (vt.simdi(),)).fetchone()      # 2.0: JARVIS soruları öne
         if x is None:
             return None
         c.execute("UPDATE ekip_is SET durum = 'calisiyor', isci_id = ?, guncelleme = ? WHERE id = ?", (isci["id"], vt.simdi(), x["id"]))
@@ -459,6 +541,7 @@ def sonraki_is(isci):
                   (x["id"], vt.simdi(), "%s işi aldı." % isci["ad"]))
         x = dict(x, ekler=ekler(x["id"]))
         x["durum"] = "calisiyor"
+        x["secenek"] = json.loads(x.get("secenek") or "{}")
         return x
 
 

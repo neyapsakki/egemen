@@ -1,6 +1,6 @@
 ﻿# Egemen kurulumu — TEK dosya, iki bilgisayarda da çalışır; hangisinde olduğunu kendisi anlar.
-#   Sunucu (C:\BilginDepo)  : Depo 2.2.0  → çelişen notlar, Araçlar (Linux, fiyat takibi, anlamıyla arama), 3 boyutlu dosya
-#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.3.0 → Anayasa'nın dokuz kabiliyeti (kaynak/ANAYASA.md), Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları
+#   Sunucu (C:\BilginDepo)  : Depo 2.3.0  → fiş hafızası, söz takibi, uygulamalarım, gece işi, yedek denemesi; çelişen notlar, Araçlar, 3 boyutlu dosya
+#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.4.0 → kesin planlayıcı, şema, toplantı özeti, karşı görüş, sesli özet, boşta uyku; Anayasa'nın dokuz kabiliyeti (kaynak/ANAYASA.md), Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları
 # Önce yedek alınır, yeni sürüm yerine konmadan DENENİR, açılmazsa eski sürüm kendiliğinden geri gelir. Soru sorulmaz. Yeniden çalıştırmak zararsızdır.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -52,7 +52,7 @@ function DepoGuncelle {
 
   Yaz '• Yeni sürüm yerine konmadan deneniyor…'
   $env:PYTHONPATH = $PKT; $env:DEPO_KOK = Join-Path $env:TEMP 'depo-deneme-yok'
-  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, ayar; web.uygulama()')
+  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, dugme, fis, sozler, uygulamacik, ayar; web.uygulama()')
   Remove-Item Env:PYTHONPATH, Env:DEPO_KOK -ErrorAction SilentlyContinue
   if ($script:KOD -ne 0) { throw "Yeni sürüm bu bilgisayarda açılamadı; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }
 
@@ -90,6 +90,14 @@ function DepoGuncelle {
   Pop-Location
   if ($o -match 'LINUX True') { Yaz '✔ Linux sayfası hazır (telefonda: Araçlar → Linux)' 'Green'; [void]$sonuc.Add('Tarayıcıda Linux hazır') } else { Yaz '– Linux inemedi; telefonda Araçlar → Linux → Kur ile yeniden denenir.' 'Yellow' }
   if ($o -match 'ANLAM True') { Yaz '✔ Anlamıyla arama hazır' 'Green'; [void]$sonuc.Add('Anlamıyla arama hazır') } else { Yaz '– Anlam modeli inemedi; telefonda Araçlar → Kur ile yeniden denenir.' 'Yellow' }
+
+  # Fiş okuma (RapidOCR; işlemcide, internetsiz). Olmazsa Depo yine çalışır; fişler fotoğraf olarak saklanır.
+  Yaz '• Fiş okuma parçası kuruluyor (yaklaşık 90 MB)…'
+  [void](Kos $PY @('-m', 'pip', 'install', 'rapidocr>=3.4,<4', 'onnxruntime>=1.20', '--quiet', '--disable-pip-version-check'))
+  Push-Location $K
+  $o = Kos $PY @('-c', 'from depo import fis; r = fis.kendini_dene(); print(''FIS'', r)')
+  Pop-Location
+  if ($o -match 'FIS True') { Yaz '✔ Fiş okuma denendi, çalışıyor (telefonda: Araçlar → Fişler)' 'Green'; [void]$sonuc.Add('Fiş okuma denendi: çalışıyor') } else { Yaz '– Fiş okuma kurulamadı; Depo çalışıyor. Bu dosya yeniden çalıştırılınca yeniden denenir.' 'Yellow'; [void]$sonuc.Add('Fiş okuma kurulamadı') }
 
   if (-not (Test-Path (Join-Path $K 'veritabani.json'))) {
     try { PostgreKur $K $PY $DEN $yeni } catch { Yaz ("– PostgreSQL bu sefer kurulamadı: {0}  Depo şimdiki veritabanıyla sorunsuz çalışıyor; bu dosya yeniden çalıştırılınca yeniden denenir." -f $_.Exception.Message) 'Yellow'; Remove-Item (Join-Path $K 'pg-tasi.istek') -ErrorAction SilentlyContinue; [void]$sonuc.Add('PostgreSQL kurulamadı (Depo eski veritabanıyla çalışıyor)') }
@@ -179,7 +187,7 @@ function EkipGuncelle {
   if ($script:KOD -ne 0) { throw 'Python paketleri kurulamadı (internet?). Eski sürüm çalışmaya devam ediyor.' }
   Yaz '• Yeni sürüm yerine konmadan deneniyor…'
   $env:BILGIN_EKIP_KOK = $K; $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $K 'tarayici'; $env:PYTHONPATH = Join-Path $PKT 'ekip\program'
-  $o = Kos $PY @('-c', 'from bilgin_ekip import motor, isci, bilgin_mcp, beceri, dersler, uzman; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, foto3b, harita, tablo, video, resim; n=len([a for a,x in beceri.katalog().items() if x.get(''tetik'')]); assert n>=14, n; parca.kutu(10,10,10)')
+  $o = Kos $PY @('-c', 'from bilgin_ekip import motor, isci, bilgin_mcp, beceri, dersler, uzman; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, foto3b, harita, tablo, video, resim, planlayici, sema; from bilgin_ekip import karsi, toplanti, ozet, okunus, soztarih, uyku; assert planlayici.calis(''siparis'', {''ihtiyac'': [5, 5, 5], ''stok'': 10})[''durum''] == ''en_iyi''; n=len([a for a,x in beceri.katalog().items() if x.get(''tetik'')]); assert n>=17, n; parca.kutu(10,10,10)')
   if ($script:KOD -eq 0) { $o = Kos $PY @('-m', 'bilgin_ekip', 'anayasa') }      # dokuz kabiliyet: biri eksikse bu sürüm yerine KONMAZ
   Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue
   if ($script:KOD -ne 0) { throw "Yeni sürüm denemeden geçmedi; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }

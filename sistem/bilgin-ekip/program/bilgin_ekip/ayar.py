@@ -192,6 +192,11 @@ def duzenek(ad):
     return bool((oku().get("duzenek") or {}).get(ad, True))
 
 
+def telefon(ad):
+    """2.4: telefondaki «Egemen özellikleri» düğmesi (Depo'dan nabızla gelir). Gelmediyse açık sayılır."""
+    return bool((oku().get("telefon") or {}).get(ad, True))
+
+
 def klasorleri_hazirla():
     for k in (KOK, GIZLI, ISLER, BECERILER, COP, GUNLUK, SINAV):
         k.mkdir(parents=True, exist_ok=True)

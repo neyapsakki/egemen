@@ -51,7 +51,7 @@ def calistir(dosya, adimlar, makro=False, sure=180):
     """Dosyayı gizli LibreOffice'te açıp adımları yapar (asıl dosya DEĞİŞMEZ; kopyasıyla çalışılır). LibreOffice yoksa None.
     2.4: LibreOffice kendiliğinden kapanırsa (ekran kartı sürücüsü vb.) başka açılış biçimleriyle yeniden dener."""
     r, h = None, []
-    for bicim in ("kartsiz", "gorunmez", "eski"):
+    for bicim in ("kartsiz", "gorunmez", "kartsiz", "eski"):      # 22.12: yeni kurulan LibreOffice ilk açılışta kendini yeniden başlatabiliyor (temiz Windows'ta görüldü)
         r = _calistir(dosya, adimlar, makro, sure, bicim)
         if not (r and r.get("coktu")):
             break

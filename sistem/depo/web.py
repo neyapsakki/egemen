@@ -3,6 +3,7 @@
 Girişsiz açık olanlar: blog ana sayfası (yalnız YAYINDAKİ yazılar), yayındaki yazı, o yazının dosyaları, giriş sayfası, sabit dosyalar.
 Geri kalan her şey girişli. Yazma istekleri ayrıca «X-Depo: 1» başlığı ister (başka siteden gelen sahte istek çalışmaz)."""
 import asyncio
+import contextvars
 import json
 import os
 import re
@@ -17,7 +18,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, linuxs as LX, takip as TK, jarvis as J, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, dugme as DG, fis as F, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -79,7 +80,7 @@ def girisli(f):
         jeton = vt.AKTIF.set(k if k.get("rol") == "uye" else None)      # 1.6: istek, giren kişinin kendi alanında çalışır
         try:
             return await f(r)
-        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, ValueError) as h:
+        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, F.Hata, SZ.Hata, UY.Hata, ValueError) as h:
             return hata_json(h)
         finally:
             vt.AKTIF.reset(jeton)
@@ -729,6 +730,8 @@ async def dosya_ver(r):
     b = {"Cache-Control": "private, max-age=3600"}
     if r.query_params.get("indir"):
         return FileResponse(t, media_type="application/octet-stream", filename=os.path.basename(t), headers=b)
+    if os.path.splitext(t)[1].lower() in (".html", ".htm", ".xhtml", ".svg", ".xml"):      # 2.3: sayfa dosyası kilitli kutuda açılır (Depo'nun oturumuna, notlarına erişemez)
+        b["Content-Security-Policy"] = "sandbox allow-scripts allow-forms allow-modals allow-popups"
     return FileResponse(t, media_type=D.mime(t), headers=b, content_disposition_type="inline", filename=os.path.basename(t))
 
 
@@ -800,7 +803,7 @@ async def api_arac(r):
         threading.Thread(target=f, daemon=True, name="arac-kur").start()
         await asyncio.sleep(0.2)
     return JSONResponse({"ok": True, "linux": await asyncio.to_thread(LX.durum), "anlam": {"hazir": AN.kurulu(), "is": dict(AN.KUR)},
-                         "takip": await asyncio.to_thread(lambda: len(TK.liste())), "celiski": await asyncio.to_thread(CL.say)}, headers={"Cache-Control": "no-store"})
+                         "takip": await asyncio.to_thread(lambda: len(TK.liste())), "celiski": await asyncio.to_thread(CL.say), "soz": await asyncio.to_thread(SZ.say)}, headers={"Cache-Control": "no-store"})
 
 
 @girisli
@@ -858,6 +861,9 @@ async def api_yedek(r):
         elif g.get("islem") == "simdi":
             asyncio.get_running_loop().run_in_executor(None, Y.korgun_yedekle, r.state.kul["ad"])
             await asyncio.sleep(0.3)
+        elif g.get("islem") == "depo_dene":      # 2.3: Depo'nun kendi yedeği gerçekten açılıyor mu
+            await asyncio.to_thread(Y.depo_yedekle)
+            await asyncio.to_thread(Y.depo_dene, r.state.kul["ad"])
     return JSONResponse({"ok": True, "yedek": await asyncio.to_thread(Y.durum)})
 
 
@@ -1506,7 +1512,7 @@ async def api_ekip_komut(r):
 async def api_ekip_isler(r):
     if r.method == "POST":
         g = await govde(r)
-        iid = await asyncio.to_thread(EP.is_ekle, g.get("metin"), g.get("tur"), r.state.kul["ad"], bool(g.get("ek_var")), bool(g.get("kritik")))
+        iid = await asyncio.to_thread(EP.is_ekle, g.get("metin"), g.get("tur"), r.state.kul["ad"], bool(g.get("ek_var")), bool(g.get("kritik")), bool(g.get("gece")), {"karsi": bool(g.get("karsi"))})
         return JSONResponse({"ok": True, "id": iid})
     return JSONResponse({"ok": True, "isler": await asyncio.to_thread(EP.isler)})
 
@@ -1528,6 +1534,8 @@ async def api_ekip_is(r):
             await asyncio.to_thread(EP.yeniden, iid, r.state.kul["ad"])
         elif islem == "kabul_duzelt":
             await asyncio.to_thread(EP.kabul_duzelt, iid, g.get("metin"), r.state.kul["ad"])
+        elif islem == "hemen":
+            await asyncio.to_thread(EP.hemen_basla, iid, r.state.kul["ad"])
         elif islem == "sonucu_kabul":
             await asyncio.to_thread(EP.sonucu_kabul, iid, r.state.kul["ad"])
         else:
@@ -1705,6 +1713,136 @@ async def api_isci_ek(r):
 
 
 @isci_gerekli
+async def api_isci_soz(r):
+    """2.3: toplantıda verilen sözler (aday). Kullanıcı «Takip et» demeden hatırlatma kurulmaz."""
+    g = await govde(r)
+    x = await asyncio.to_thread(EP.is_al, int(g.get("is_id") or 0))
+    if x.get("isci_id") != r.state.isci["id"]:
+        raise EP.Hata("Bu iş bu işçiye ait değil.")
+    def _yaz():
+        with vt.ana():
+            return SZ.toplantidan(x["id"], g.get("sozler") or []) if DG.acik("soz") else 0
+    n = await asyncio.to_thread(_yaz)
+    if n:
+        _bildir("Toplantıda %d söz bulundu" % n, "Takip edeyim mi?", "/#sozler")
+    return JSONResponse({"ok": True, "eklenen": n})
+
+
+# ------------------------------------------------------------------ 2.3: fişler, uygulamalar, sözler, özellik düğmeleri
+_J0 = {"Cache-Control": "no-store"}
+
+
+@girisli
+async def api_fisler(r):
+    if r.method == "POST":      # gövde = fotoğraf
+        if not DG.acik("fis"):
+            raise ValueError("Fiş hafızası kapalı (Ayarlar → Egemen özellikleri).")
+        veri = b""
+        async for p in r.stream():
+            veri += p
+            if len(veri) > F.SINIR:
+                raise F.Hata("Fotoğraf çok büyük (en çok 25 MB).")
+        fid = await asyncio.to_thread(F.ekle, r.query_params.get("ad"), veri, r.state.kul["ad"])
+        ct = contextvars.copy_context()      # okuma arka planda; aynı kişinin alanında
+        threading.Thread(target=lambda: ct.run(F.isle, fid), daemon=True, name="fis-oku").start()
+        return JSONResponse({"ok": True, "id": fid})
+    q = r.query_params.get("q") or ""
+    return JSONResponse({"ok": True, "fisler": await asyncio.to_thread(F.liste, q), "kurulu": F.kurulu(), "acik": await asyncio.to_thread(DG.acik, "fis"),
+                         "cevap": await asyncio.to_thread(F.cevapla, q) if q else None}, headers=_J0)
+
+
+@girisli
+async def api_fis(r):
+    fid, kim = r.path_params["fid"], r.state.kul["ad"]
+    if r.method == "POST":
+        g = await govde(r)
+        i = g.get("islem")
+        if i == "duzelt":
+            await asyncio.to_thread(F.duzelt, fid, g, kim)
+        elif i in ("sil", "geri"):
+            await asyncio.to_thread(F.sil, fid, kim, i == "geri")
+        elif i == "yeniden":
+            await asyncio.to_thread(F.isle, fid)
+        else:
+            raise ValueError("Bilinmeyen işlem.")
+    return JSONResponse({"ok": True, "fis": await asyncio.to_thread(F.al, fid)}, headers=_J0)
+
+
+@girisli
+async def fis_resim(r):
+    p = await asyncio.to_thread(F.yol, r.path_params["fid"])
+    return FileResponse(p, media_type=D.mime(p), headers={"Cache-Control": "private, max-age=86400"})
+
+
+@girisli
+async def api_uygulamalar(r):
+    if r.method == "POST":
+        g = await govde(r)
+        if not DG.acik("uygulama"):
+            raise ValueError("Uygulamalarım kapalı (Ayarlar → Egemen özellikleri).")
+        if g.get("is_id"):
+            if uye_mi(r):
+                return JSONResponse({"ok": False, "hata": "Bu bölüm yalnız yöneticiye açık."}, status_code=403)
+            p = await asyncio.to_thread(EP.dosya_yolu, int(g["is_id"]), str(g.get("dosya") or ""))
+        else:
+            p = await asyncio.to_thread(D.tam, str(g.get("yol") or ""))
+        if os.path.splitext(p)[1].lower() not in (".html", ".htm") or not os.path.isfile(p):
+            raise UY.Hata("Yalnız .html dosyası uygulama olarak eklenir.")
+        def _oku():
+            with open(p, "rb") as f:
+                return f.read(UY.SINIR + 1)
+        uid, var = await asyncio.to_thread(UY.ekle, await asyncio.to_thread(_oku), g.get("ad"), r.state.kul["ad"], int(g["is_id"]) if g.get("is_id") else None)
+        return JSONResponse({"ok": True, "id": uid, "guncellendi": var})
+    return JSONResponse({"ok": True, "uygulamalar": await asyncio.to_thread(UY.liste), "acik": await asyncio.to_thread(DG.acik, "uygulama")}, headers=_J0)
+
+
+@girisli
+async def api_uygulama(r):
+    uid, g, kim = r.path_params["uid"], await govde(r), r.state.kul["ad"]
+    i = g.get("islem")
+    if i in ("sil", "geri"):
+        await asyncio.to_thread(UY.sil, uid, kim, i == "geri")
+    elif i == "ad":
+        await asyncio.to_thread(UY.ad_degistir, uid, g.get("ad"), kim)
+    else:
+        raise ValueError("Bilinmeyen işlem.")
+    return JSONResponse({"ok": True})
+
+
+@girisli
+async def api_uygulama_veri(r):
+    """Kilitli kutudaki uygulamanın kayıt köprüsü; isteği kutu değil, onu açan Depo sayfası yapar."""
+    g = await govde(r)
+    await asyncio.to_thread(UY.veri_yaz, r.path_params["uid"], g.get("islem"), g.get("anahtar"), g.get("deger"))
+    return JSONResponse({"ok": True})
+
+
+@girisli
+async def uygulama_ic(r):
+    if not await asyncio.to_thread(DG.acik, "uygulama"):
+        return PlainTextResponse("Uygulamalarım kapalı.", status_code=403)
+    h = await asyncio.to_thread(UY.sayfa, r.path_params["uid"])
+    return HTMLResponse(h, headers={"Cache-Control": "no-store", "Content-Security-Policy": UY.CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"})
+
+
+@girisli
+async def api_sozler(r):
+    if r.method == "POST":
+        g = await govde(r)
+        await asyncio.to_thread(SZ.cevapla, int(g.get("id") or 0), g.get("islem"), r.state.kul["ad"], g.get("tarih"))
+    return JSONResponse(dict(await asyncio.to_thread(SZ.liste), ok=True, acik=await asyncio.to_thread(DG.acik, "soz")), headers=_J0)
+
+
+@girisli
+@yonetici
+async def api_dugme(r):
+    if r.method == "POST":
+        g = await govde(r)
+        await asyncio.to_thread(DG.yaz, str(g.get("ad") or ""), g.get("deger"), r.state.kul["ad"])
+    return JSONResponse(dict(await asyncio.to_thread(DG.hepsi), ok=True), headers=_J0)
+
+
+@isci_gerekli
 async def api_isci_onay(r):
     return JSONResponse(dict(await asyncio.to_thread(EP.onay_durumu, r.state.isci, int(r.path_params["oid"])), ok=True))
 
@@ -1776,6 +1914,11 @@ def uygulama():
         Route("/api/ekip/is/{iid:int}/dosya/{ad}", api_ekip_dosya),
         Route("/api/ekip/is/{iid:int}/ek", api_ekip_ek_yukle, methods=["POST"]), Route("/api/ekip/is/{iid:int}/ek/{ad}", api_ekip_ek_al),
         Route("/api/ekip/isci/is/{iid:int}/ek/{ad}", api_isci_ek), Route("/api/ekip/isci/notlar", api_isci_notlar), Route("/api/ekip/isci/celiski", api_isci_celiski),
+        Route("/api/ekip/isci/soz", api_isci_soz, methods=["POST"]),
+        Route("/api/fis", api_fisler, methods=["GET", "POST"]), Route("/api/fis/{fid:int}", api_fis, methods=["GET", "POST"]), Route("/fis/{fid:int}/resim", fis_resim),
+        Route("/api/uygulama", api_uygulamalar, methods=["GET", "POST"]), Route("/api/uygulama/{uid:int}", api_uygulama, methods=["POST"]),
+        Route("/api/uygulama/{uid:int}/veri", api_uygulama_veri, methods=["POST"]), Route("/uygulama/{uid:int}/", uygulama_ic),
+        Route("/api/sozler", api_sozler, methods=["GET", "POST"]), Route("/api/dugme", api_dugme, methods=["GET", "POST"]),
         Route("/api/ekip/isci/nota-ekle", api_isci_nota_ekle, methods=["POST"]),
         Route("/api/ekip/isci/is-ekle", api_isci_is_ekle, methods=["POST"]),
         Route("/api/not/{nid:int}", api_not, methods=["GET", "PATCH", "DELETE"]),

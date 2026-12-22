@@ -17,7 +17,7 @@ jobs:
         run: |
           winget install -e --id TheDocumentFoundation.LibreOffice --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
           if not exist "C:\Program Files\LibreOffice\program\soffice.exe" choco install libreoffice-fresh -y --no-progress
-          python -m pip install -q xlsxwriter openpyxl pypdfium2 olefile
+          python -m pip install -q xlsxwriter openpyxl pypdfium2 olefile scipy numpy pillow "rapidocr>=3.4,<4" onnxruntime starlette httpx cryptography uvicorn python-multipart faster-whisper websockets
           python -X utf8 sistem\testler\windows\lo_dene.py
       - name: sonuc
         if: always()

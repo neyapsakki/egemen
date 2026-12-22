@@ -534,7 +534,20 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None):
                {"niyet": n, "beyin": (sonuc or {}).get("beyin"), "oturum": oturum}, int((time.time() - t0) * 1000), hata)
 
 
+def _fis_cevabi(metin):
+    """2.3: «una bu ay ne verdim?» — fiş hafızasından, yapay zekâsız. Fiş sorusu değilse ya da hiç fiş yoksa None."""
+    from . import dugme, fis
+    try:
+        return fis.cevapla(metin) if dugme.acik("fis") else None
+    except Exception as h:      # noqa: BLE001 — fiş bölümü bozulsa da sohbet sürer
+        defter("jarvis", "fis_hata", str(h)[:300])
+        return None
+
+
 def soru_sor(metin, oturum, kim, sesli=False, beyin_iste=None):
+    f = _fis_cevabi(metin)
+    if f:
+        return _cevap(oturum, f["cevap"], "fis", sesli, fisler=f["fisler"])
     neden = kisisel_mi(metin)
     pc = _pc_durum()
     bulut_olur = not neden and beyin_iste != "pc" and bulut_acik_mi()
@@ -707,6 +720,10 @@ def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
             d = yap(n, oturum, kim, True)
             beyin = "komut"
             return d["cevap"], beyin
+        f = _fis_cevabi(metin)
+        if f:
+            beyin = "fis"
+            return f["cevap"], beyin
         neden = kisisel_mi(metin)
         if not neden and bulut_acik_mi():
             try:

@@ -376,7 +376,8 @@ _PIPER = {}
 
 
 def seslendir(b, metin, dosya_adi="", hiz=1.0):
-    metin = str(metin or "").strip()
+    from . import okunus
+    metin = okunus.cevir(metin)      # 2.4: rakam, para, tarih, telefon okunuşuyla
     if not metin:
         return "Seslendirilecek yazı boş."
     if len(metin) > 60000:
