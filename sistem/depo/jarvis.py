@@ -318,9 +318,9 @@ SISTEM = ("Sen Egemen'sin: Furkan Bilgin'in kişisel asistanı. Her zaman Türk�
           "Bugünün tarihi: %s.")
 
 
-def bulut_sor(gecmis, en_cok=700, sure=40):
+def bulut_sor(gecmis, en_cok=700, sure=40, sistem=None):
     v = bulut_ayar()
-    m = [{"role": "system", "content": SISTEM % time.strftime("%d.%m.%Y")}] + gecmis
+    m = [{"role": "system", "content": sistem or SISTEM % time.strftime("%d.%m.%Y")}] + gecmis
     govde = json.dumps({"model": v["model"], "messages": m, "max_tokens": en_cok, "temperature": 0.4}).encode("utf-8")
     r = urllib.request.Request(v["adres"].rstrip("/") + "/chat/completions", data=govde, headers=_bas(v))
     with urllib.request.urlopen(r, timeout=sure) as c:

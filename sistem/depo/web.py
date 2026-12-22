@@ -18,7 +18,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, dugme as DG, fis as F, guncelle as GU, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, guncelle as GU, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -1205,6 +1205,69 @@ async def v1_sohbet(r):
     return StreamingResponse(uret(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+def _v1_resim(g):
+    import base64
+    b = g.get("resim")
+    if not b:
+        return None
+    try:
+        v = base64.b64decode(str(b), validate=True)
+    except ValueError:
+        raise ER.Hata("Ekran resmi bozuk geldi.") from None
+    if len(v) > 8 << 20:
+        raise ER.Hata("Ekran resmi çok büyük.")
+    return v
+
+
+async def v1_egemen(r):
+    """2.3: telefondaki Egemen'in ekran yardımcısı. GET notlar · POST not / geri / ekran (soru; cevap satır satır JSON gelir ki bağlantı kopmasın)."""
+    c, h = await asyncio.to_thread(_v1_cihaz, r)
+    if h:
+        return h
+    ne, kim = r.path_params["ne"], "Egemen telefon (%s)" % c["ad"]
+    try:
+        if not await asyncio.to_thread(DG.acik, "ekran"):
+            raise ER.Hata("Ekran yardımcısı kapalı. Depo → Ayarlar → Egemen özellikleri'nden açılır.")
+        if r.method == "GET" and ne == "notlar":
+            return JSONResponse({"ok": True, "notlar": await asyncio.to_thread(ER.not_listesi)}, headers=_J0)
+        if int(r.headers.get("content-length") or 0) > 14 << 20:
+            raise ER.Hata("Gönderilen çok büyük.")
+        g = await govde(r) if r.method == "POST" else {}
+        g = g if isinstance(g, dict) else {}
+        if r.method == "POST" and ne == "not":
+            return JSONResponse(dict(await asyncio.to_thread(ER.not_ekle, g, _v1_resim(g), kim), ok=True))
+        if r.method == "POST" and ne == "geri":
+            return JSONResponse({"ok": True, "n": await asyncio.to_thread(ER.geri_al, g.get("satirlar"), kim)})
+        if r.method == "POST" and ne == "ekran":
+            resim = _v1_resim(g)
+        else:
+            return JSONResponse({"error": {"message": "Bulunamadı."}}, status_code=404)
+    except (ER.Hata, N.Hata, D.Hata, ValueError, TypeError) as e:
+        return JSONResponse({"error": {"message": str(e)[:300]}}, status_code=400)
+    dur, dm = threading.Event(), {"m": ""}
+
+    async def uret():
+        gorev = asyncio.get_running_loop().run_in_executor(None, lambda: ER.sor(c, g, resim, lambda m: dm.update(m=m), dur.is_set))
+        son, t = "", time.time()
+        while not gorev.done():
+            await asyncio.wait({gorev}, timeout=.25)
+            if dm["m"] != son or time.time() - t > 5:
+                son, t = dm["m"], time.time()
+                yield json.dumps({"durum": son}, ensure_ascii=False) + "\n"
+                if await r.is_disconnected():
+                    dur.set()
+                    return
+        try:
+            j = gorev.result()
+        except (ER.Hata, J.Hata, EP.Hata, N.Hata, D.Hata) as e:
+            j = {"hata": str(e)[:300]}
+        except Exception as e:      # noqa: BLE001
+            j = {"hata": "Beklenmedik hata: %s" % str(e)[:200]}
+        yield json.dumps(j, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(uret(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
 @girisli
 @yonetici
 @_j_hata
@@ -1992,7 +2055,7 @@ def uygulama():
         Route("/api/jarvis/durum", api_jarvis_durum), Route("/api/jarvis/sor", api_jarvis_sor, methods=["POST"]),
         Route("/api/jarvis/onay/{oid:int}", api_jarvis_onay, methods=["POST"]), Route("/api/jarvis/ayar", api_jarvis_ayar, methods=["GET", "POST"]),
         Route("/api/jarvis/defter", api_jarvis_defter), Route("/api/egemen/cihaz", api_egemen_cihaz, methods=["GET", "POST"]),
-        Route("/v1/models", v1_models), Route("/v1/chat/completions", v1_sohbet, methods=["POST"]),
+        Route("/v1/models", v1_models), Route("/v1/egemen/{ne}", v1_egemen, methods=["GET", "POST"]), Route("/v1/chat/completions", v1_sohbet, methods=["POST"]),
         Mount("/statik", StaticFiles(directory=STATIK), name="statik"),
     ]
     return YerelCors(Basliklar(Starlette(routes=yollar)))       # sıkıştırma yok: video / büyük dosyada «kaldığı yerden» (Range) bozulmasın

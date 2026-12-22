@@ -11,7 +11,7 @@ for p in ("Notlar", "Blog", "Dosyalar", "Ses", "KORGUN-YEDEK", ".sistem", ".cop"
 a = subprocess.run(["git", "archive", "--format=zip", "-o", r"C:\eski.zip", "f164584", "sistem/depo"], cwd=S.parent); shutil.unpack_archive(r"C:\eski.zip", r"C:\eski"); shutil.copytree(r"C:\eski\sistem\depo", K / "depo")
 kos(sys.executable, "-m", "venv", K / "venv"); PY = K / "venv/Scripts/python.exe"
 r = kos(PY, "-m", "pip", "install", "-q", "starlette", "httpx", "cryptography", "uvicorn", "python-multipart", "websockets", "numpy", "pillow", "faster-whisper", "onnxruntime", "tokenizers", "psutil"); print(r.stderr[-300:])
-E = dict(os.environ, DEPO_DENEME="1", DEPO_GUNCELLE_API="http://127.0.0.1:5899", PYTHONUTF8="1", DEPO_YEREL_AG="0"); E.pop("PYTHONPATH", None)
+E = dict(os.environ, DEPO_DENEME="1", DEPO_GUNCELLE_API="http://127.0.0.1:5899", PYTHONUTF8="1"); E.pop("PYTHONPATH", None)
 r = kos(PY, "-c", "from depo import kimlik as K, vt; vt.ac(); K.kullanici_ekle('furkan','deneme.parola1')", cwd=K, env=E); print(r.stdout[-300:], r.stderr[-800:])
 def dongu():
     while not DUR:

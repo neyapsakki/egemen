@@ -8,6 +8,7 @@ LISTE = {
     "fis": ("Fiş hafızası", "Fiş fotoğrafını okur, «una bu ay ne verdim?» sorusunu cevaplar", "sunucu"),
     "soz": ("Söz takibi", "Notlarda ve toplantıda verilen sözleri bulur, «takip edeyim mi?» diye sorar", "sunucu"),
     "uygulama": ("Uygulamalarım", "Asistanın yaptığı küçük programlar telefonda açılır", "sunucu"),
+    "ekran": ("Telefon ekranını görme", "Seçtiğiniz yazı nota gider; hangi uygulamadaysanız ekrana bakıp cevap verir", "sunucu"),
     "telefon": ("Telefonu yedekle", "Kabloyla takılan iPhone ya da Android'i 10 TB diske yedekler", "sunucu"),
     "yedek_denetim": ("Yedek denemesi", "Haftada bir yedeği gerçekten açar, sayar; eksik varsa haber verir", "sunucu"),
     "oto_uyandir": ("İş gelince uyandır", "İş verince Asıl bilgisayarı kendisi uyandırır", "sunucu"),
