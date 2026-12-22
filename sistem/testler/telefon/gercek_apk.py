@@ -22,7 +22,7 @@ def dok(m, sn=25):
         time.sleep(1.5)
     return False
 yaz = lambda x: sorted(set(t for t in re.findall(r'(?:text|content-desc)="([^"]+)"', x)))[:60]
-sh("settings put global hide_error_dialogs 1; input keyevent 82; wm dismiss-keyguard"); r = subprocess.run(["adb", "install", "-r", "--abi", "arm64-v8a", sys.argv[1]], capture_output=True, text=True); d("APK kuruldu", "Success" in r.stdout, r.stdout + r.stderr)
+sh("settings put global hide_error_dialogs 1; input keyevent 82; wm dismiss-keyguard"); r = subprocess.run(["adb", "install", "-r", sys.argv[1]], capture_output=True, text=True); d("APK kuruldu", "Success" in r.stdout, r.stdout + r.stderr)
 sh("logcat -c; am start -W -n %s/com.pocketpal.MainActivity" % PK); time.sleep(45); gor("acilis"); x = agac(); d("Egemen açıldı", PK in x and "FATAL" not in sh("logcat -d -b crash"), sh("logcat -d -b crash")[:1500] or yaz(x)); print("not:", yaz(x), flush=True)
 for a in ("Atla", "Geç", "Skip", "Başla", "Tamam"): 
     k = kutu(a)
