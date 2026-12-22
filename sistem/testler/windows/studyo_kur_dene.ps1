@@ -1,4 +1,4 @@
-# Gerçek Windows PowerShell 5.1: kurulumdaki StudyoKur işlevi, sahte Asıl klasöründe baştan sona.
+﻿# Gerçek Windows PowerShell 5.1: kurulumdaki StudyoKur işlevi, sahte Asıl klasöründe baştan sona.
 $ErrorActionPreference = 'Continue'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $ps = Join-Path $PWD 'sistem\kurulum\egemen-kur.ps1'
 $er = $null; $agac = [Management.Automation.Language.Parser]::ParseFile($ps, [ref]$null, [ref]$er)
