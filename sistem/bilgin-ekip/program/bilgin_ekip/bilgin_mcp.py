@@ -17,14 +17,14 @@ log = logging.getLogger("ekip.mcp_sunucu")
 
 # 2.1: claude_sor / gemini_sor ajanın listesinden çıktı — danışmayı (günlük sınırlı abonelik) yalnız motor Kademe 5'te yapar.
 ARACLAR = ["dosya_oku", "resme_bak", "video_ozetle", "seslendir", "youtube_ozetle", "web_ara", "web_oku", "notlarda_ara", "not_oku",
-           "nota_ekle", "hafizada_ara", "metin_isle", "tarayici"]
+           "nota_ekle", "hafizada_ara", "metin_isle", "tarayici", "belge_ara", "belge_oku", "beceri_ac", "denetle"]
 # 2.1: işin türüne göre araç alt kümesi (az araç = daha az yanlış araç seçimi). Yanlış profilde ajan «arac_grubu_iste» der;
 # motor bir sonraki denemeyi geniş profille açar.
 PROFILLER = {
-    "kod": ["notlarda_ara", "not_oku", "hafizada_ara", "dosya_oku"],
-    "belge": ["dosya_oku", "metin_isle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "resme_bak"],
-    "arastirma": ["web_ara", "web_oku", "youtube_ozetle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "dosya_oku", "tarayici"],
-    "medya": ["resme_bak", "video_ozetle", "seslendir", "youtube_ozetle", "dosya_oku", "notlarda_ara"],
+    "kod": ["dosya_oku", "denetle", "beceri_ac", "belge_ara", "belge_oku", "web_ara", "web_oku", "resme_bak", "notlarda_ara", "not_oku", "hafizada_ara"],
+    "belge": ["dosya_oku", "metin_isle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "resme_bak", "beceri_ac", "denetle"],
+    "arastirma": ["web_ara", "web_oku", "youtube_ozetle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "dosya_oku", "tarayici", "belge_ara", "belge_oku", "beceri_ac", "denetle"],
+    "medya": ["resme_bak", "video_ozetle", "seslendir", "youtube_ozetle", "dosya_oku", "notlarda_ara", "beceri_ac", "denetle"],
     "genis": list(ARACLAR),
 }
 ACIKLAMA_EK = {"dosya_oku": " OpenCode'un kendi okuma aracı PDF / Word / Excel / taranmış belgeyi açamaz; bunlar için bunu kullan."}

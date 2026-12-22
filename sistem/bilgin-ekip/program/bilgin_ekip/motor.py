@@ -12,7 +12,11 @@
   (OpenCode V1 yerel modelde kendiliğinden sıkıştırmıyor). İş klasörü dışına dokunulan dosyalar önceden yedeklenir ve raporlanır.
 * Sonuç sınıfları: Doğrulandı (yalnız kesin) · Teslim — kesin testi yok · Cevap · Doğrulanamadı (kullanıcı bakmalı) · Danışma.
 Merdiven: 1 ajan (low) → kapı → 2 aynı oturumda ≤3 düzeltme (high) → 3 temiz oturum + devir notu ≤2 (xhigh) → 4 kritik + testli:
-bağımsız ikinci aday → 5 danışman (Claude / Gemini aboneliği, günlük sınırlı)."""
+bağımsız ikinci aday → 5 danışman (Claude / Gemini aboneliği, günlük sınırlı).
+
+2.2 (22.12.2026): beceriler (uzmanlık talimatları) bu motora bağlandı — 2.0/2.1'de yalnız eski zincir okuyordu, yeni motor hiç
+kullanmıyordu; ders defteri (dersler.py); bağlam devrinde kullanıcının ek talimatı ve kabul listesi artık taşınır; komutlar kendi
+Python'umuzla çalışır."""
 import difflib
 import fnmatch
 import hashlib
@@ -26,7 +30,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import ayar, bilgin_mcp, danisma, dis_akil, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol
+from . import ayar, beceri, bilgin_mcp, danisma, dersler, dis_akil, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol
 from . import denetci as D
 from .ajan import beklenen_ciktilar, cikti_var_mi
 from .govde import adim as adim_butce
@@ -68,6 +72,11 @@ class Iptal(Exception):
 
 
 # ------------------------------------------------------------------ yardımcılar
+def _ortam():
+    from .araclar import komut_ortami
+    return komut_ortami()
+
+
 def _ozet(x):
     return hashlib.sha1(json.dumps(x, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()[:16]
 
@@ -223,7 +232,9 @@ def opencode(b, mesaj, klasor, oturum=None, dusun=False, sure=900, sinav=False, 
     k = [oc, "run", "--format", "json", "--auto", "--pure", "--dir", str(kl), "--title", "Bilgin %s" % b.is_id]
     if oturum:
         k += ["--session", oturum]
-    k += ["--", guvenlik.gizli_temizle(mesaj)]
+    mesaj = guvenlik.gizli_temizle(mesaj)
+    uzun = len(mesaj) > 20000      # Windows komut satırı en çok 32.767 harf: uzun istek (yapıştırılmış belge vb.) standart girişten verilir
+    k += [] if uzun else ["--", mesaj]
     if ayar.WINDOWS and oc.lower().endswith(".cmd"):
         k = ["cmd", "/c"] + k
     c = Calisma()
@@ -234,8 +245,10 @@ def opencode(b, mesaj, klasor, oturum=None, dusun=False, sure=900, sinav=False, 
     t0 = time.time()
     p = None
     try:
-        p = isnesnesi.baslat(k, cwd=str(kl), stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+        p = isnesnesi.baslat(k, cwd=str(kl), stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE if uzun else subprocess.DEVNULL,
                              env=kodcu.ortam(adres=vekil.adres, mcp=mcp, disari=True))
+        if uzun:
+            threading.Thread(target=_girise_yaz, args=(p, mesaj), daemon=True).start()
         _izle(b, p, c, sure, vekil)
     finally:
         if p is not None:
@@ -244,6 +257,14 @@ def opencode(b, mesaj, klasor, oturum=None, dusun=False, sure=900, sinav=False, 
     c.sure = time.time() - t0
     c.vekil = dict(vekil.ist)
     return c
+
+
+def _girise_yaz(p, mesaj):
+    try:
+        p.stdin.write(mesaj.encode("utf-8") if not getattr(p.stdin, "encoding", None) else mesaj)
+        p.stdin.close()
+    except (OSError, ValueError):
+        pass
 
 
 def _izle(b, p, c, sure, vekil=None):
@@ -472,11 +493,11 @@ class Motor:
             except OSError:
                 pass
         py = "python" if ayar.WINDOWS else "python3"
-        if saglam and [p for p in saglam if p.endswith(".py")] and shutil.which(py):
+        if saglam and [p for p in saglam if p.endswith(".py")] and shutil.which(py, path=_ortam().get("PATH")):
             dosya = " ".join('"%s"' % p for p in saglam if p.endswith(".py"))
             r = self._komut("%s -m pytest -q --no-header -p no:cacheprovider %s" % (py, dosya), b.calisma, sure=600)
             ekle("var olan proje testleri (%d dosya)" % len(saglam), r[0] in (0, 5), r[1][-1500:])
-        if yeni_test and [p for p in yeni_test if p.endswith(".py")] and shutil.which(py):
+        if yeni_test and [p for p in yeni_test if p.endswith(".py")] and shutil.which(py, path=_ortam().get("PATH")):
             dosya = " ".join('"%s"' % p for p in yeni_test if p.endswith(".py"))
             r = self._komut("%s -m pytest -q --no-header -p no:cacheprovider %s" % (py, dosya), b.calisma, sure=600)
             # geçmesi KANIT değildir (destek); ama ajanın kendi testi bile geçmiyorsa bu kesin bir sorundur
@@ -609,7 +630,7 @@ class Motor:
             else:
                 k = ["bash", "-lc", kmt]
             r = subprocess.run(k, cwd=str(kl), capture_output=True, timeout=sure, creationflags=0x08000000 if ayar.WINDOWS else 0,
-                               env=dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8"))
+                               env=_ortam())
             return r.returncode, (r.stdout.decode("utf-8", "replace") + r.stderr.decode("utf-8", "replace"))[-3000:]
         except subprocess.TimeoutExpired:
             return 124, "zaman aşımı (%d sn)" % sure
@@ -747,11 +768,30 @@ class Motor:
                 gecmis = "\n\nGeçmiş işlerden notlar (yalnız bağlam):\n" + "\n".join("- [%s] %s" % (t, m.replace("\n", " | ")[:300]) for t, m in h)
         except Exception:      # noqa: BLE001
             pass
+        ek_bilgi = ""
+        try:
+            if ayar.duzenek("beceriler"):
+                yazi, secilen = beceri.is_istemi(istek)
+                ek_bilgi += yazi
+                kayit["beceriler"] = secilen
+                if secilen:
+                    b.olay("📘 Uzmanlık: %s" % ", ".join(secilen))
+            if ayar.duzenek("ders_defteri") and not is_.get("_sinav"):
+                dl = dersler.bul(istek, is_.get("tur") or "")
+                if dl:
+                    kayit["dersler"] = [i for i, _ in dl]
+                    ek_bilgi += "\n\nÖNCEKİ HATALARDAN DERSLER (kesin kontrolden çıktı):\n" + "\n".join("- " + m for _, m in dl)
+                    b.olay("📒 %d ders hatırlandı." % len(dl))
+        except Exception:      # noqa: BLE001 — beceri / ders okunamazsa iş yine yapılır
+            log.warning("beceri / ders eklenemedi", exc_info=True)
+        talimat = TALIMAT
         maddeler = kabul.cikar(is_, self._model() if not is_.get("_sinav") else None, beklenen_ciktilar(is_["metin"], b.calisma))
         yasaklar = ["var olan testleri değiştirme / silme / atlatma", "isteğin dışına çıkma", "kanıtsız «bitti» deme"]
         kilit_yol, kilit_oz = kabul.kilit_yaz(b, is_, maddeler, yasaklar)
         kilit_icerik = kilit_yol.read_text(encoding="utf-8")
         kilit_blok = kabul.sistem_blogu(is_)
+        if ek_bilgi:      # sistem mesajına vekil ekler: komut satırı sınırına (Windows 32 bin harf) takılmaz, bağlam devrinde kaybolmaz
+            kilit_blok += "\n\n<uzmanlik>" + ek_bilgi + "\n</uzmanlik>"
         self._kabul_bildir(b, maddeler)
         if kritik and not is_.get("_sinav") and (getattr(b, "depo", None) is not None or getattr(b, "_onay", None)):
             try:
@@ -763,9 +803,10 @@ class Motor:
             except Exception:      # noqa: BLE001 — onay alınamazsa (bağlantı) iş sürer; liste yine kartta
                 log.warning("kabul listesi onayı alınamadı", exc_info=True)
         ilk_mesaj = "%s\n\nİŞ:\n%s%s%s\n\nKABUL LİSTESİ (iş bunlara göre denetlenecek):\n%s\n\nÇalışma klasörü: %s" % (
-            TALIMAT, istek, ekler, gecmis, kabul.liste_metni(maddeler), b.calisma)
+            talimat, istek, ekler, gecmis, kabul.liste_metni(maddeler), b.calisma)
         rekor = EnIyi(b)
-        durum = {"gezilen": set(), "son_bitis": ""}
+        durum = {"gezilen": set(), "son_bitis": "", "talimat": talimat, "istek": istek + ekler, "maddeler": maddeler, "once": once}
+        ilk_kapi = None
         son_cevap, k_ = "", None
         try:
             # ---------------------------------------------- Kademe 1: yap (low) → KESİN kapı
@@ -777,6 +818,7 @@ class Motor:
             son_cevap = "\n".join(c.metin)
             k_ = self._kapi_tam(is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor, ilk=True)
             son_cevap = k_.pop("_cevap", son_cevap)
+            ilk_kapi = {"gecti": k_["gecti"], "eksikler": list(k_["eksikler"])}
             # ---------------------------------------------- Kademe 2: aynı oturumda düzeltme (high)
             n = 0
             while not k_["gecti"] and n < FREN["duzeltme"] and not self._sure_bitti(bitis) and oturum:
@@ -797,7 +839,7 @@ class Motor:
                 kayit["kademe"] = 3
                 b.olay("🧠 En derin düşünme, temiz sayfa (%d/%d)…" % (n, FREN["dusunme_deneme"]))
                 devir = self._devir_notu(is_, istek, maddeler, k_, kayit, once, bitis, "Bu işi daha önce denedin, kontrolü geçemedi.")
-                c = self._calistir_guvenli(b, "%s\n\n%s" % (TALIMAT, devir), None, "temiz", bitis, kayit, is_, profil, kilit_blok, durum=durum)
+                c = self._calistir_guvenli(b, "%s\n\n%s" % (talimat, devir), None, "temiz", bitis, kayit, is_, profil, kilit_blok, durum=durum)
                 oturum = c.oturum or oturum
                 profil = self._profil_genislet(b, profil, kayit)
                 son_cevap = "\n".join(c.metin) or son_cevap
@@ -820,7 +862,8 @@ class Motor:
                     is2 = dict(is_, talimat="(%s gelen talimat)\n%s" % (dis_akil.KAYNAK[d_[0]], d_[1]))
                     istek2 = is2["metin"] + "\n\nKULLANICININ GETİRDİĞİ TALİMAT (buna uy):\n" + is2["talimat"]
                     c = self._calistir_guvenli(b, "%s\n\nİŞ:\n%s\n\nKABUL LİSTESİ:\n%s\n\nÇalışma klasörü: %s" % (
-                        TALIMAT, istek2, kabul.liste_metni(maddeler), b.calisma), None, "temiz", bitis, kayit, is_, profil, kilit_blok, durum=durum)
+                        talimat, istek2 + ekler, kabul.liste_metni(maddeler), b.calisma), None, "temiz", bitis, kayit, is_, profil, kilit_blok,
+                        durum=dict(durum, istek=istek2 + ekler))
                     son_cevap = "\n".join(c.metin) or son_cevap
                     k_ = self._kapi_tam(is2, b, t0, son_cevap, once, maddeler, durum, kayit, c.oturum, bitis, profil, kilit_blok, rekor)
             # ---------------------------------------------- en iyi hâl
@@ -837,6 +880,7 @@ class Motor:
                 b.olay("⚠ Hedef kilidi dosyası değiştirilmişti; geri yazıldı.")
             if not kayit["durma_nedeni"]:
                 kayit["durma_nedeni"] = "bitti" if k_["gecti"] else ("sure_siniri" if self._sure_bitti(bitis) else "denemeler_bitti")
+            self._ders_al(is_, b, kayit, ilk_kapi, k_)
             return self._son(b, is_, k_, son_cevap, t0, kayit, once, olcer=olcer)
         except Iptal:
             kayit["durma_nedeni"] = "iptal"
@@ -849,6 +893,19 @@ class Motor:
             return self._son(b, is_, self._ozetle({"gecti": False, "test_var": False, "gecen": 0, "toplam": 0, "kanit": [], "destek": [],
                                                    "eksikler": [str(e)], "maddeler": maddeler}),
                              "Beklenmeyen hata: %s: %s" % (type(e).__name__, e), t0, kayit, once, durum="basarisiz", olcer=olcer)
+
+    def _ders_al(self, is_, b, kayit, ilk_kapi, k_):
+        """Sayaçlar ve yeni ders YALNIZ kesin kontrol sonucuyla (deneme / sınav işleri deftere girmez)."""
+        if is_.get("_sinav") or not ayar.duzenek("ders_defteri") or not k_.get("test_var"):
+            return
+        try:
+            dersler.sonuc(kayit.get("dersler"), bool(ilk_kapi and ilk_kapi["gecti"]))
+            yeni = dersler.cikar(is_, self._model(), ilk_kapi, k_, k_["gecti"])
+            if yeni:
+                kayit["yeni_ders"] = yeni
+                b.olay("📒 Ders çıkarıldı: %s" % yeni[0][:160])
+        except Exception:      # noqa: BLE001
+            log.warning("ders defteri", exc_info=True)
 
     def _kapi_tam(self, is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor, ilk=False):
         """Kesin kapı → (kesin hata yoksa) hedefli tur [yalnız ilk kez] → kesin kapı yeniden → denetçi → en iyi hâl kaydı."""
@@ -917,7 +974,8 @@ class Motor:
         denenen = []
         for d in kayit["denemeler"][-6:]:
             denenen.append("kademe %s (%s): %s, %d araç adımı" % (d["kademe"], d.get("adim"), d["durma"], d["arac"]))
-        sonraki = (k_["eksikler"][:1] or ["%s maddesini karşıla" % (k_.get("kanitsiz") or ["?"])[0]])[0]
+        sonraki = (k_["eksikler"][:1] or (["%s maddesini karşıla" % k_["kanitsiz"][0]] if k_.get("kanitsiz") else
+                                          ["klasördeki dosyalara bak, kaldığın yerden sürdür ve işi bitir"]))[0]
         return ("%s\n\nASIL İSTEK (birebir; kimlik %s):\n%s\n\nMADDE DURUMLARI:\n%s\n\nKESİN KONTROL SONUCU:\n%s\n\nDEĞİŞEN DOSYALAR: %s\n\n"
                 "SON HATALAR:\n%s\n\nDENENİP OLMAYANLAR:\n%s\n\nYASAK: var olan testleri değiştirme; aynı yolu aynen tekrarlama.\n"
                 "KALAN SÜRE: %d dk\nSONRAKİ TEK ADIM: %s\n\nÇalışma klasörü (dosyalar önceki denemelerden kalma): %s\n"
@@ -973,9 +1031,12 @@ class Motor:
             if c.durma == "baglam_dolu" and devir < FREN["devir"] and not self._sure_bitti(bitis):
                 devir += 1
                 kayit["devir"] += 1
-                once = {"_kok": str(b.calisma), "_ozet": {}, "_icerik": {}}
+                # 2.2: önceden yalnız ilk istek taşınıyordu; kullanıcının ek talimatı, ekleri ve kabul listesi kayboluyordu
+                dr = durum or {}
+                once = dr.get("once") or {"_kok": str(b.calisma), "_ozet": {}, "_icerik": {}}
                 k_gecici = {"kanit": [], "eksikler": [], "kanitsiz": []}
-                mesaj = "%s\n\n%s" % (TALIMAT, self._devir_notu(is_, is_["metin"], [], k_gecici, kayit, once, bitis,
+                istek = dr.get("istek") or (is_["metin"] + (("\n\nKULLANICININ GETİRDİĞİ TALİMAT (buna uy):\n" + is_["talimat"]) if is_.get("talimat") else ""))
+                mesaj = "%s\n\n%s" % (dr.get("talimat") or TALIMAT, self._devir_notu(is_, istek, dr.get("maddeler") or [], k_gecici, kayit, once, bitis,
                                                                   "Bağlam doldu; işe YENİ oturumda kaldığın yerden devam et. Son yazdığın: %s" %
                                                                   ("\n".join(c.metin))[-1500:]))
                 oturum = None
@@ -1025,7 +1086,8 @@ class Motor:
         b2 = type(b)(b.is_id, aday, olay=b._olay, onay_islevi=getattr(b, "_onay", None), depo=getattr(b, "depo", None))
         b2.model = getattr(b, "model", None)
         c = self._calistir_guvenli(b2, ilk_mesaj.replace(str(kok), str(aday)) + "\n\nYaklaşım: önce testi / beklenen sonucu yaz, sonra en küçük "
-                                   "değişiklikle yap.", None, "temiz", bitis, kayit, is_, profil, kilit_blok)
+                                   "değişiklikle yap.", None, "temiz", bitis, kayit, is_, profil, kilit_blok,
+                                   durum=dict(durum, once=None, gezilen=set(durum.get("gezilen") or ())))
         cevap2 = "\n".join(c.metin)
         donusum = {p: str(aday / Path(p).relative_to(kok)) for p in once["_ozet"]}
         once2 = dict(once, _kok=str(aday), _ozet={donusum[p]: v for p, v in once["_ozet"].items()},
@@ -1143,7 +1205,8 @@ class Motor:
                  "maddeler": [{"no": x["no"], "metin": x["metin"][:300], "durum": x["durum"], "kanit": (x.get("kanit") or "")[:300]} for x in mad],
                  "profil": kayit.get("profil"), "model": kayit.get("model"), "sure_sn": round(sure), "vekil": kayit.get("vekil"),
                  "tikanma": kayit.get("tikanma")[:10], "dis_etki": dis[:20], "rekor_kullanildi": kayit.get("rekor_kullanildi"),
-                 "denetci": kayit.get("denetci"), "devir": kayit.get("devir"), "test_degisti": [os.path.basename(p) for p in k_.get("test_degisti") or []]}
+                 "denetci": kayit.get("denetci"), "devir": kayit.get("devir"), "beceriler": kayit.get("beceriler") or [],
+                 "yeni_ders": kayit.get("yeni_ders") or [], "test_degisti": [os.path.basename(p) for p in k_.get("test_degisti") or []]}
         motor.update(enerji)
         return {"durum": durum, "sonuc": (cevap or "(cevap yok)") + ek + alt, "dogrulama": dogrulama,
                 "dogrulama_gecti": bool(k_["gecti"] and kanit == "kesin"), "danisma": md, "dosyalar": dosyalar[-20:], "motor": motor}

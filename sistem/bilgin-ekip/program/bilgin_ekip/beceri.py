@@ -8,6 +8,7 @@ Aynı klasörler Claude Code, OpenCode, Codex, Goose gibi araçlarla da uyumludu
 gövde ancak model «beceri_ac» aracıyla açınca okunur; ek dosyalar gerekince dosya_oku ile. Açılan beceri bağlam sıkıştırmasında silinmez.
 
 Nereden okunur (yalnız kullanıcının kendi klasörleri — indirilen bir projenin içindeki beceriler OKUNMAZ):
+  program\\bilgin_ekip\\yetenekler\\…  (2.2: programla gelen, elle yazılmış uzmanlıklar: Excel, Linux, sanal bilgisayar, 3 boyut…)
   BilginEkip\\beceriler\\…            (kurulanlar, öğrenilenler; eski tek dosyalık .md beceriler de)
   %USERPROFILE%\\.agents\\skills\\…   (öteki ajanlarla ortak klasör)
 Kurulan her becerinin kaynağı, sürümü (commit) ve dosya özetleri beceriler.lock'ta tutulur (bkz. pazar.py)."""
@@ -51,8 +52,11 @@ def on_bilgi(metin):
     return d, metin[m.end():]
 
 
+YETENEK = Path(__file__).resolve().parent / "yetenekler"
+
+
 def koklar():
-    return [ayar.BECERILER, Path(os.environ.get("USERPROFILE") or Path.home()) / ".agents" / "skills"]
+    return [YETENEK, ayar.BECERILER, Path(os.environ.get("USERPROFILE") or Path.home()) / ".agents" / "skills"]
 
 
 def katalog():
@@ -79,7 +83,8 @@ def katalog():
             if not d.get("description"):
                 continue      # standart: açıklamasız beceri yüklenmez (model ne zaman kullanacağını bilemez)
             k[ad] = {"ad": ad, "aciklama": d["description"][:1024], "yol": p, "klasor": p.parent, "tur": "klasor",
-                     "lisans": d.get("license", "")}
+                     "lisans": d.get("license", ""), "tetik": d.get("tetik", ""), "oncelik": int(d.get("oncelik") or 0) if str(d.get("oncelik") or "0").isdigit() else 0,
+                     "yerine": [x.strip() for x in (d.get("yerine") or "").split(",") if x.strip()]}
     return k
 
 
@@ -120,6 +125,56 @@ def katalog_istemi(metin, en_cok=30):
     yazi = ("\n\nBECERİLER: Aşağıdakiler kullanıcının kurduğu becerilerdir (uzman talimatları). İş bunlardan birine uyuyorsa ÖNCE "
             "«beceri_ac» aracıyla aç ve talimatına uy; beceri bir betik (scripts/…) söylüyorsa onu komut aracıyla çalıştır.\n" + "\n".join(satir))
     return yazi, [x["ad"] for x in k]
+
+
+def sec(metin, n=2, k=None):
+    """2.2 — İşe uyan beceriler, KESİN kuralla (model tahmini yok): önce «/beceri-adı», sonra becerinin kendi «tetik» kalıbı.
+    En çok 2 (ölçüm: işe 2–3 odaklı beceri en iyisi; dörtten sonrası ve yanlış beceri başarıyı düşürüyor). Tetiklenen yoksa boş döner."""
+    k = katalog() if k is None else k
+    metin = metin or ""
+    m = re.match(r"^\s*/([a-z0-9][a-z0-9-]*)\b", metin)
+    secili = [m.group(1)] if m and m.group(1) in k else []
+    kucuk = metin.replace("İ", "i").replace("I", "ı").lower()
+    adaylar = []
+    for ad, x in k.items():
+        if not x.get("tetik") or ad in secili:
+            continue
+        try:
+            b = {y.group(0) for y in re.finditer(x["tetik"], kucuk)}
+        except re.error:
+            continue
+        if b:
+            adaylar.append((x["oncelik"], len(b), ad))
+    for _, _, ad in sorted(adaylar, key=lambda a: (-a[0], -a[1], a[2])):
+        if len(secili) >= n:
+            break
+        if any(ad in k[s].get("yerine", []) for s in secili):
+            continue
+        secili.append(ad)
+    return secili
+
+
+def is_istemi(metin, sinir=9000):
+    """Seçilen becerilerin gövdesi + geri kalanların kısa listesi. Döner: (yazı, seçilen adlar)."""
+    k = katalog()
+    secili = sec(metin, k=k)
+    parca = []
+    for ad in secili:
+        g = ac(ad)
+        if g:
+            parca.append(g if len(g) <= sinir else g[:sinir] + "\n… (devamı için bilgin_beceri_ac)\n</skill_content>")
+    gizli = {y for s in secili for y in k[s].get("yerine", [])}
+    kalan = [x for a, x in k.items() if a not in secili and a not in gizli]
+    if len(kalan) > 12:
+        p = _bm25(kelimeler(metin), [kelimeler(x["ad"] + " " + x["aciklama"]) for x in kalan])
+        kalan = [kalan[i] for s_, i in p[:12]]
+    yazi = ""
+    if parca:
+        yazi += "\n\nUZMANLIK TALİMATI (bu iş için seçildi; adımlarına uy):\n" + "\n".join(parca)
+    if kalan:
+        yazi += "\n\nÖteki beceriler (gerekirse bilgin_beceri_ac ile aç): " + "; ".join(
+            "%s — %s" % (x["ad"], re.sub(r"\s+", " ", x["aciklama"])[:90]) for x in kalan)
+    return yazi, secili
 
 
 def ac(ad):

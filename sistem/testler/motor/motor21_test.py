@@ -271,7 +271,7 @@ async def mcp_dene():
         async with ClientSession(r_, w_) as s_:
             await s_.initialize()
             l = sorted(x.name for x in (await s_.list_tools()).tools)
-            c1 = await s_.call_tool("web_ara", {"sorgu": "x"})
+            c1 = await s_.call_tool("video_ozetle", {"yol": "x"})
             c2 = await s_.call_tool("arac_grubu_iste", {"grup": "arastirma", "neden": "web lazım"})
             return l, c1.content[0].text, c2.content[0].text
 l, c1, c2 = asyncio.run(mcp_dene())

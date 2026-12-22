@@ -277,6 +277,11 @@ def hepsi(dosyalar, cevap, istek, girdiler, son_bitis, gezilen):
                 l += medya(p)
         except Exception as e:      # noqa: BLE001 — kontrolün kendisi bozulursa iş «kaldı» sayılmaz
             log.warning("kontrol çalışmadı %s: %s", p, e)
+    try:      # 2.2: uzman denetçileri — yeniden hesaplama, tarayıcıda deneme, su geçirmezlik, betik sözdizimi
+        from . import uzman
+        l += [_k(*x) for x in uzman.kontroller(dosyalar)]
+    except Exception as e:      # noqa: BLE001
+        log.warning("uzman denetimi çalışmadı: %s", e)
     if gezilen is not None:
         l += kaynaklar(dosyalar, cevap, gezilen)
     return l

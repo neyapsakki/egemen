@@ -92,6 +92,7 @@ VARSAYILAN = {
         "kabul_listesi": True, "hedefli_kontrol": True, "denetci_cift": True, "yabanci_yazi": True, "baglam_devri": True,
         "en_iyi_hal": True, "tikanma_kaydi": True, "profil": True, "enerji": True, "dis_yedek": True, "cuda_denetimi": True,
         "tur_kontrolleri": True, "test_ozeti": True,
+        "beceriler": True, "ders_defteri": True, "derin_excel": True, "html_denemesi": True,      # 2.2
     },
     "danisman": {
         "kip": "yerel",                # yerel | el | api | kapali

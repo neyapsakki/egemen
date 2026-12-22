@@ -81,7 +81,8 @@ class Vekil:
                                 if not j.get("tools") and sv != "off":      # araçsız yardımcı istek (başlık / özet): kısa
                                     sv, bt, ec = "off", None, 1024
                                 G.hazirla(j, sv, bt, ec)
-                            G.hedef_kilidi_ekle(j, hedef_kilidi)
+                            # uzmanlık bölümü yalnız işi yapan isteklere; başlık / özet gibi araçsız istekler kısa kalsın
+                            G.hedef_kilidi_ekle(j, hedef_kilidi if j.get("tools") else hedef_kilidi.split("\n\n<uzmanlik>")[0])
                             tahmin = G.tahmini_token(j)
                             with vekil._kilit:
                                 vekil.ist["istek"] += 1
@@ -343,7 +344,10 @@ def yapilandirma(a=None, adres=None, mcp=None, disari=False):
 
 
 def ortam(a=None, adres=None, mcp=None, disari=False):
-    e = dict(os.environ)
+    # 2.2: ajanın çalıştırdığı «python» BİZİM Python'umuz olsun (paketler orada); LibreOffice / Node da bulunsun. Önceden genel PATH
+    # gidiyordu: ajan «No module named openpyxl / pytest» görüp doğru işi yanlış sanıyordu.
+    from .araclar import komut_ortami
+    e = komut_ortami()
     e.update(OPENCODE_CONFIG_CONTENT=json.dumps(yapilandirma(a, adres, mcp, disari), ensure_ascii=False), OPENCODE_DISABLE_PROJECT_CONFIG="1",
              OPENCODE_DISABLE_AUTOUPDATE="1", OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_CLAUDE_CODE="1",
              PYTHONUTF8="1", PYTHONIOENCODING="utf-8", NO_COLOR="1")

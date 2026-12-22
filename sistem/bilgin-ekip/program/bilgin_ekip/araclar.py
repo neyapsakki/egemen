@@ -365,6 +365,9 @@ def komut_ortami():
     import sys
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
     ek = [os.path.dirname(sys.executable)]
+    kod = str(Path(__file__).resolve().parent.parent)      # 2.2: «python -m bilgin_ekip.uzman…» her klasörden çalışsın
+    if kod not in (env.get("PYTHONPATH") or "").split(os.pathsep):
+        env["PYTHONPATH"] = os.pathsep.join(x for x in (env.get("PYTHONPATH"), kod) if x)
     if ayar.WINDOWS:
         ek += [p for p in (r"C:\Program Files\LibreOffice\program", r"C:\Program Files\nodejs", str(ayar.KOK / "node" / "node_modules" / ".bin"))
                if os.path.isdir(p)]
@@ -468,18 +471,14 @@ class _Metin(html.parser.HTMLParser):
         return re.sub(r"\n\s*\n+", "\n\n", t).strip()
 
 
-def web_oku(b, adres):
-    if not re.match(r"^https?://", adres or "", re.I):
-        return "Adres http:// ya da https:// ile başlamalı."
-    try:
-        ham, tur, cs, son = _getir(adres)
-    except Exception as e:      # noqa: BLE001
-        return "Sayfa açılamadı: %s (JavaScript isteyen sayfalar için «tarayici» aracını kullanın)" % e
+def _sayfa_ac(adres):
+    """(başlık, metin, bağlantılar, son adres)"""
+    ham, tur, cs, son = _getir(adres)
     if "pdf" in tur or adres.lower().endswith(".pdf"):
         import io
         from pypdf import PdfReader
         r = PdfReader(io.BytesIO(ham))
-        return kisalt("PDF %s:\n%s" % (son, "\n\n".join((s.extract_text() or "") for s in r.pages[:60])), 30000)
+        return "", "PDF %s:\n%s" % (son, "\n\n".join((s.extract_text() or "") for s in r.pages[:60])), None, son
     for kod in filter(None, [cs, "utf-8", "cp1254", "latin-1"]):
         try:
             t = ham.decode(kod)
@@ -487,13 +486,29 @@ def web_oku(b, adres):
         except (UnicodeDecodeError, LookupError):
             continue
     if "html" not in tur and "<html" not in t[:2000].lower():
-        return kisalt("%s:\n%s" % (son, t), 30000)
+        return "", "%s:\n%s" % (son, t), None, son
     p = _Metin(son)
     p.feed(t)
-    m = p.metin()
-    b.kanitlar.append({"web": son, "baslik": p.baslik.strip()[:200]})
-    linkler = "\n".join("- %s → %s" % l for l in p.linkler[:30])
-    return kisalt("Başlık: %s\nAdres: %s\n\n%s\n\nBağlantılar:\n%s" % (p.baslik.strip(), son, m, linkler), 24000)
+    return p.baslik.strip(), p.metin(), p.linkler, son
+
+
+def sayfa_metni(adres):
+    """Sayfanın KESİLMEMİŞ yazısı (alıntı denetimi için)."""
+    b, m, _, _ = _sayfa_ac(adres)
+    return b + "\n" + m
+
+
+def web_oku(b, adres):
+    if not re.match(r"^https?://", adres or "", re.I):
+        return "Adres http:// ya da https:// ile başlamalı."
+    try:
+        baslik, m, linkler, son = _sayfa_ac(adres)
+    except Exception as e:      # noqa: BLE001
+        return "Sayfa açılamadı: %s (JavaScript isteyen sayfalar için «tarayici» aracını kullanın)" % e
+    if linkler is None:
+        return kisalt(m, 30000)
+    b.kanitlar.append({"web": son, "baslik": baslik[:200]})
+    return kisalt("Başlık: %s\nAdres: %s\n\n%s\n\nBağlantılar:\n%s" % (baslik, son, m, "\n".join("- %s → %s" % l for l in linkler[:30])), 24000)
 
 
 def web_ara(b, sorgu, adet=8):
@@ -638,6 +653,40 @@ def _metin_isle(b, talimat, metin="", dosya=""):
     return "(%s)\n%s" % (yer, sonuc)
 
 
+def _belge_ara(b, sorgu, adet=5):
+    from .uzman import belge
+    return belge.ara_yazi(sorgu, max(1, min(int(adet or 5), 10)))
+
+
+def _belge_oku(b, no):
+    from .uzman import belge
+    return belge.oku(no)
+
+
+def _beceri_ac(b, ad, dosya=""):
+    from . import beceri
+    if not dosya:
+        return beceri.ac(ad) or "Böyle beceri yok. Olanlar: %s" % ", ".join(sorted(beceri.katalog()))
+    x = beceri.katalog().get(ad)
+    if not x or not x["klasor"]:
+        return "Bu becerinin ek dosyası yok."
+    p = (x["klasor"] / dosya).resolve()
+    if not p.is_relative_to(x["klasor"].resolve()) or not p.is_file():
+        return "Becerinin klasöründe böyle dosya yok: %s" % dosya
+    return kisalt(p.read_text(encoding="utf-8", errors="replace"), 30000)
+
+
+def _denetle(b, yol):
+    from . import uzman
+    p = _yol(b, yol)
+    if not p.is_file():
+        return "Dosya yok: %s" % p
+    ok, m, y = uzman.denetle(p)
+    if not m:
+        return "Bu tür için denetçi yok (olanlar: %s)." % ", ".join(sorted(uzman.MODUL))
+    return y if ok is not None else "Denenemedi: %s" % y
+
+
 def _kod_ajani(b, gorev, klasor="", sure_sn=1800):
     from . import kodcu
     return kodcu.calistir(b, gorev, klasor, sure_sn)
@@ -662,6 +711,15 @@ ARACLAR = {
               _s({"komut": S, "klasor": dict(S, description="çalışılacak klasör (boşsa işin klasörü)"), "sure": dict(I, description="en çok saniye")}, ["komut"]), komut),
     "web_ara": ("İnternette arar (birden çok kaynak). Güncel bilgi gereken her soruda önce bunu kullan.", _s({"sorgu": S, "adet": I}, ["sorgu"]), web_ara),
     "web_oku": ("Bir internet sayfasının (ya da PDF'in) yazısını okur.", _s({"adres": S}, ["adres"]), web_oku),
+    "belge_ara": ("Çevrimdışı Linux ve sanal bilgisayar belgelerinde arar (Arch Wiki, tldr komut örnekleri, VirtualBox kılavuzu). Linux komutu, "
+                  "ayar dosyası, çekirdek, disk, ağ, servis, kurulum sorularında ezberden yazma: önce bunu İngilizce anahtar sözcükle kullan.",
+                  _s({"sorgu": dict(S, description="ör. systemd timer OnCalendar"), "adet": I}, ["sorgu"]), _belge_ara),
+    "belge_oku": ("belge_ara sonucunda çıkan #numaralı parçanın tamamını okur.", _s({"no": I}, ["no"]), _belge_oku),
+    "beceri_ac": ("Bir uzmanlık talimatını (beceri) açar; «dosya» verilirse becerinin ek dosyasını okur (ör. references/ag.md).",
+                  _s({"ad": S, "dosya": S}, ["ad"]), _beceri_ac),
+    "denetle": ("Ürettiğin dosyayı KESİN denetler; iş bittiğinde de AYNI denetim yapılır, o yüzden bitirmeden önce çağır ve çıkan her sorunu düzelt. "
+                "Excel: yeniden hesaplar, hata hücresi ve makro denemesi. HTML: tarayıcıda açar, düğmelere basar, BILGIN_TEST'i çalıştırır. "
+                "STL / 3MF / GLB: su geçirmezlik, ölçü. .sh / .ps1 / .cmd / .json / .service: sözdizimi.", _s({"yol": S}, ["yol"]), _denetle),
     "notlarda_ara": ("Kullanıcının Bilgin Depo notlarında arar.", _s({"sorgu": S}, ["sorgu"]), notlarda_ara),
     "not_oku": ("Bilgin Depo'daki bir notun tamamını okur.", _s({"not_id": I}, ["not_id"]), not_oku),
     "nota_ekle": ("Kullanıcının Bilgin Depo notuna yazı ekler (telefondan onay ister). not_id yoksa yeni not açılır.",
