@@ -112,7 +112,7 @@
 
 ## 3. Telefon
 
-- **Egemen uygulaması** — canlı (1.0.3); ekran yardımcılı yeni sürüm yayımda (K30), GitHub «Releases»'tan indirilir.
+- **Egemen uygulaması** — telefonda 1.0.3 kurulu; ekran yardımcılı 1.0.7 yayımda (K30), GitHub «Releases»'tan indirilir.
   - Temeli PocketPal AI (açık kaynak, MIT). Adı, renkleri, Türkçesi değişti; titreşim kapalı.
   - İnternet yokken telefonun içindeki küçük modelle çalışır.
   - İnternet varken Depo'ya cihaz anahtarıyla bağlanır (QR okutarak).

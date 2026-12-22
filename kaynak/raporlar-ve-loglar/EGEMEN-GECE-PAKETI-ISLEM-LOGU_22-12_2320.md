@@ -1,6 +1,6 @@
 # Gece paketi — işlem logu
 
-**Tarih:** 22.12.2026 · 19:23 – 23:20 · **Sürümler:** Bilgin Ekip 2.4.0, Depo 2.3.0, Egemen telefon uygulaması
+**Tarih:** 22.12.2026 · 19:23 – 00:10 · **Sürümler:** Bilgin Ekip 2.4.0, Depo 2.3.0, Egemen telefon uygulaması
 
 | Saat | Ne yapıldı |
 |---|---|
@@ -12,6 +12,8 @@
 | 21:03–22:45 | Araştırma, kişisel üniversite, üretim stüdyosu (K32) |
 | 22:00–23:15 | Sanal telefon ve gerçek Windows denemeleri, bulunan hataların düzeltilmesi |
 | 23:15 | Eski listeden kalan küçük düzeltmeler |
+| 23:35–23:58 | Telefon uygulaması Türkçeye bağlandı, 1.0.7 derlendi ve yayımlandı |
+| 00:05 | Yayımlanan 1.0.7 sanal telefonda açıldı: Türkçe, ayar kartı, kurulum sayfası, kenar düğmesi |
 
 ## Denemede bulunup düzeltilen hatalar
 
@@ -41,6 +43,7 @@
 | Anayasa | 43 / 43, dokuz kabiliyetin hepsi |
 | Egemen sohbeti | 33 / 33 |
 | Telefon uygulaması ayar sayfaları | 164 / 164 |
+| Yayımlanan 1.0.7, sanal telefonda | açılış, Türkçe, ayar kartı, kurulum sayfası, düğme, çökme yok |
 | Gerçek Windows: Depo kurulumu, PostgreSQL, iPhone ve Android parçaları, güncelleme | hatasız, 20 not yerinde |
 | Gerçek Windows: stüdyo | 10 / 10 alan, 12 dakika, 4,8 GB (KiCad hariç) |
 | Konuşanı tanıma (40 kişilik ses kümesi) | 2,5 saniyeden uzun temiz seste 30 / 30 doğru; yabancıyı aileden sanma yaklaşık %1–2 |

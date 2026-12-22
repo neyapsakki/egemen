@@ -1,13 +1,13 @@
 # 5 · Durum ve yapılacaklar
 
-**Durum anı:** 22.12.2026 · 23:15
+**Durum anı:** 23.12.2026 · 00:10
 
 ---
 
 ## Şu an ne oluyor
 
 - **Yeni paket hazır: Bilgin Ekip 2.4.0 + Depo 2.3.0** (K27–K32). Henüz kurulmadı. Asıl'da `E:\EgemenAI-kaynak\EGEMEN-KURULUM`; aynısı sohbette ZIP olarak.
-- **Egemen telefon uygulaması** ekran yardımcısıyla yeniden derlendi (K30): GitHub → Releases.
+- **Egemen telefon uygulaması** 1.0.7: ekran yardımcısı (K30) ve Türkçe. https://github.com/neyapsakki/egemen/releases/tag/v1.0.7
 - **Asıl'da Bilgin Ekip 2.3.0 kurulu.** Depo'ya henüz bağlı değil.
 - **Sunucu'da Depo 1.8.4 duruyor (son okuma 21.12).** Bağlama, yeni paket orada kurulunca yapılır.
 
@@ -18,7 +18,7 @@
 1. **Sunucu:** `EGEMEN-KUR.cmd`'ye çift tıklamak. Son kez elle; sonrakiler telefondan «Güncelle» ile.
 2. **Asıl:** `EGEMEN-KUR.cmd`'ye çift tıklamak. Stüdyo için yaklaşık 5 GB + KiCad iner.
 3. **Bağlama:** telefonda Depo → Asistan → ⋯ → «Asıl bilgisayarı bağla»; 8 haneli kodu `E:\BilginEkip\BAGLA.cmd`'ye girmek.
-4. **Telefon:** yeni Egemen APK'sını kurmak → Ayarlar → Ekran yardımcısı → Kur.
+4. **Telefon:** Egemen 1.0.7'yi kurmak → Ayarlar → Ekran yardımcısı → Kur.
 5. **iPhone yedeği:** Sunucu'ya kabloyla takmak → Depo → Araçlar → Telefonu yedekle. Yedek sayılmadan eski telefon silinmemeli.
 6. **Ölçüm:** `ILK-GUN.cmd` ve bir gece `OLC.cmd`; raporu Claude okur.
 7. **İsteğe bağlı:** Cloudflare'de EgemenAI'den kalan adresi silmek; Asıl'daki `.cloudflared` klasöründeki eski anahtarı silmek.

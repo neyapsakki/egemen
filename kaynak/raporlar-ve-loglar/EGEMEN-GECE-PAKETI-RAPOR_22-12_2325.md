@@ -1,13 +1,13 @@
 # Gece paketi — rapor
 
-**Tarih:** 22.12.2026 · **Sürümler:** Bilgin Ekip 2.4.0, Depo 2.3.0, Egemen telefon uygulaması
+**Tarih:** 22.12.2026 · **Sürümler:** Bilgin Ekip 2.4.0, Depo 2.3.0, Egemen telefon uygulaması 1.0.7
 
 ## Sabah yapılacaklar
 
 1. **Sunucu:** `EGEMEN-KUR.cmd`'ye çift tıklayın. Son kez elle; sonrakiler telefondan «Güncelle» ile.
 2. **Asıl:** aynı dosya (`E:\EgemenAI-kaynak\EGEMEN-KURULUM`).
 3. **Bağlama:** telefonda Depo → Asistan → ⋯ → «Asıl bilgisayarı bağla». Kodu `E:\BilginEkip\BAGLA.cmd`'ye yazın.
-4. **Telefon:** yeni Egemen'i kurun → Ayarlar → Ekran yardımcısı → Kur.
+4. **Telefon:** yeni Egemen'i kurun (1.0.7: https://github.com/neyapsakki/egemen/releases/tag/v1.0.7) → Ayarlar → Ekran yardımcısı → Kur.
    - Android «kısıtlanmış ayar» derse: Telefon ayarları → Uygulamalar → Egemen → sağ üst ⋮ → «Kısıtlanmış ayarlara izin ver».
 5. **iPhone:** Sunucu'ya kabloyla takın, «Güven» deyin → Depo → Araçlar → Telefonu yedekle.
 
