@@ -93,6 +93,20 @@ def _temizle(bay):
     return l
 
 
+def _mtpsiz(bay):
+    l, i = [], 0
+    while i < len(bay):
+        if str(bay[i]) in ("--spec-type", "--spec-draft-n-max"):
+            i += 2
+            continue
+        l.append(bay[i])
+        i += 1
+    return l
+
+
+SON = None      # çalışan Sunucu (resme_bak gören modeli buradan ister)
+
+
 class Sunucu:
     """Tek llama-server süreci. ana / ikinci model arasında geçiş = yeniden başlatma (tek ekran kartı)."""
 
@@ -103,6 +117,19 @@ class Sunucu:
         self._kilit = threading.RLock()
         self.son_hata = ""
         self.cikti_dosya = ayar.GUNLUK / "model-sunucu.log"
+        self.goz_t = 0.0      # 2.4: gören model ne zaman istendi
+        self.goz_acik = False
+        global SON
+        SON = self
+
+    def goz_iste(self):
+        """Gören model ile hızlandırıcı (MTP) aynı anda çalışmıyor (llama.cpp #30307): resim gerekince hızlandırıcısız, gözle açılır;
+        10 dakika resim gelmezse sonraki işte hızlı hâline döner."""
+        self.goz_t = time.time()
+
+    def _goz_gerek(self, hangisi):
+        a = ayar.oku()["model"]
+        return hangisi == "ana" and bool(a.get("mmproj")) and "draft-mtp" in (a.get("bayraklar") or []) and time.time() - self.goz_t < 600
 
     def adres(self):
         return ayar.oku()["model"]["adres"].rstrip("/")
@@ -127,6 +154,8 @@ class Sunucu:
         k = [a["sunucu"], "-m", dosya, "--host", "127.0.0.1", "--port", str(port), "-c", str(baglam),
              "-t", str(fiziksel_cekirdek()), "--alias", a.get("ad") if ana else (a.get("ikinci_ad") or "ikinci")]
         bay = list(bayraklar if bayraklar is not None else ((a.get("bayraklar") if ana else a.get("ikinci_bayraklar")) or []))
+        if ana and bayraklar is None and self._goz_gerek("ana"):
+            bay = _mtpsiz(bay)
         k += _temizle(bay)
         if ana and a.get("mmproj") and "draft-mtp" not in bay:      # #30307: göz dosyası + MTP resimli istekte sunucuyu düşürür
             k += ["--mmproj", a["mmproj"]]
@@ -137,10 +166,12 @@ class Sunucu:
         """bayraklar: yalnız ölçüm için geçici bayrak listesi (ayar.json'a dokunmaz)."""
         hangisi = (hangisi or "ana").rstrip("*")
         with self._kilit:
-            if self.surec and self.surec.poll() is None and self.hangisi == hangisi and ek is None and bayraklar is None and self.calisiyor_mu():
+            if self.surec and self.surec.poll() is None and self.hangisi == hangisi and ek is None and bayraklar is None and self.goz_acik == self._goz_gerek(hangisi) and self.calisiyor_mu():
                 return True
             self.durdur()
+            goz = self._goz_gerek(hangisi)
             k = self.komut(hangisi, ek, bayraklar)
+            self.goz_acik = goz
             log.info("model başlatılıyor: %s", " ".join(k))
             ayar.GUNLUK.mkdir(parents=True, exist_ok=True)
             f = open(self.cikti_dosya, "ab")
@@ -221,7 +252,7 @@ class Sunucu:
     def hazirla(self, hangisi="ana"):
         """İş başlamadan: model açık değilse aç (açıksa hemen döner)."""
         self.son_kullanim = time.time()
-        if self.hangisi == hangisi and self.calisiyor_mu():
+        if self.hangisi == hangisi and self.goz_acik == self._goz_gerek(hangisi) and self.calisiyor_mu():
             return True
         return self.baslat(hangisi)
 

@@ -32,6 +32,15 @@ def goz_var():
     return bool(ayar.oku()["model"].get("mmproj"))
 
 
+def gozu_hazirla():
+    """2.4: hızlandırıcı (MTP) açıkken model resmi göremiyordu; resim gerekince gözle yeniden açılır. Döner: hata ya da ''."""
+    from . import model as M
+    if M.SON is None or M.SON.surec is None:
+        return ""
+    M.SON.goz_iste()
+    return "" if M.SON.hazirla("ana") else M.SON.son_hata[-150:] or "bilinmeyen hata"
+
+
 # ------------------------------------------------------------------ resim
 def resim_veri(yol_, en_uzun=1536):
     """Resmi küçültüp (model hızlı görsün) JPEG data-URI yapar. HEIC vb. açılamazsa hata verir."""
@@ -93,6 +102,9 @@ def resme_bak(b, model, yol, soru=""):
     except Exception as e:      # noqa: BLE001
         return "Resim açılamadı (%s): %s" % (p.name, e)
     ipucu = ("\nOtomatik yazı okuyucu bu resimde şunları okudu (doğruluğu yüksek; yazıları buna göre aktar):\n" + "\n".join(yazilar)) if yazilar else ""
+    h = gozu_hazirla()
+    if h:
+        return "Gören model açılamadı: %s%s" % (h, ocr_yazi)
     c = model.sohbet([{"role": "user", "content": [
         {"type": "text", "text": (soru or "Bu resimde ne var? Yazı varsa olduğu gibi aktar; tablo varsa satır satır yaz.") + ipucu +
          "\nTürkçe cevap ver. Gördüğünden emin olmadığın yeri «okunmuyor» diye belirt; uydurma."}, parca]}], dusunme="low", en_cok=4000)
@@ -287,6 +299,13 @@ def video_ozetle(b, model, yol, soru=""):
                 onceki_ocr = y_ or onceki_ocr
             ocr_yazi = ("Ekrandaki yazılar (OCR): " + " | ".join(ocr_satir)) if ocr_satir else ""
             if not goz:
+                if ocr_yazi:
+                    notlar.append("### %s\n%s" % (an, ocr_yazi))
+                continue
+            h_ = gozu_hazirla()
+            if h_:
+                b.olay("⚠ Gören model açılamadı (%s); yalnız yazılar alınıyor." % h_)
+                goz = False
                 if ocr_yazi:
                     notlar.append("### %s\n%s" % (an, ocr_yazi))
                 continue

@@ -12,6 +12,7 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -243,12 +244,19 @@ class Isci:
         sistem = y.get("sistem") or "Türkçe, kısa ve net cevap ver."
         try:
             from . import hafiza
-            h = hafiza.bul(y.get("soru") or "", n=3)
+            h = [] if y.get("ekran") else hafiza.bul(y.get("soru") or "", n=3)
             if h:
                 sistem += "\n\nGeçmiş işlerden notlar (yalnız bağlam):\n" + "\n".join("- [%s] %s" % (t, m.replace("\n", " | ")[:300]) for t, m in h)
         except Exception:      # noqa: BLE001
             pass
-        if not self.model_ac():
+        try:
+            resimler = self._ekran_resimleri(is_)
+        except (DepoHata, OSError, ValueError) as h:
+            resimler = []
+            sistem += " (Ekranın resmi açılamadı: %s)" % str(h)[:100]
+        if resimler:      # 2.4: ekranın resmi gören modele; olduğu gibi son soruya eklenir
+            gecmis[-1] = {"role": "user", "content": [{"type": "text", "text": gecmis[-1]["content"]}] + resimler}
+        if not (self.goz_ac() if resimler else self.model_ac()):
             durum, cevap = "basarisiz", "Yerel model açılamadı: %s" % self.model_durum
         else:
             try:
@@ -262,6 +270,24 @@ class Isci:
         except DepoHata as h:
             log.error("sohbet cevabı gönderilemedi: %s", h)
         log.info("sohbet %s: %s (%.1f sn)", iid, durum, time.time() - t0)
+
+    def goz_ac(self):
+        """Resim gerektiren iş: gören model açık değilse o ayarla yeniden açılır (~yarım dakika)."""
+        if self.model_yonet:
+            self.sunucu.goz_iste()
+        return self.model_ac()
+
+    def _ekran_resimleri(self, is_):
+        from . import medya
+        if not is_.get("ekler") or not medya.goz_var():
+            return []
+        l = []
+        with tempfile.TemporaryDirectory() as t:      # ekranın resmi bilgisayarda kalmaz
+            for i, e in enumerate(is_["ekler"][:3]):
+                p = os.path.join(t, "%d.jpg" % i)
+                self.depo.ek_indir(is_["id"], e["ad"], p)
+                l.append(medya.resim_parcasi(p))
+        return l
 
     def _asil_is(self, is_, b):
         from . import kodcu

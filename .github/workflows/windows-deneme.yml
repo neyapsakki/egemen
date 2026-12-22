@@ -5,17 +5,19 @@ on:
 permissions:
   contents: read
 jobs:
-  kurulum:
+  studyo:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix: { paket: [bilim, animasyon, robotik, mekanik, elektronik, gomulu, oyun, android, masaustu, guvenlik] }
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
-      - name: dene
-        shell: powershell
+      - shell: powershell
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\apple_dene.ps1
-          python -X utf8 sistem\testler\windows\depo_dene.py
-          exit $LASTEXITCODE
+          $env:PYTHONPATH="$PWD\sistem\bilgin-ekip\program"; $env:BILGIN_EKIP_KOK="C:\ek"; $env:PYTHONUTF8="1"; $env:JAVA_HOME=""; $env:ANDROID_HOME=""; $env:ANDROID_SDK_ROOT=""; New-Item -ItemType Directory C:\ek | Out-Null
+          $t=Get-Date; python -X utf8 -m bilgin_ekip.uzman.studyo kur ${{ matrix.paket }} | % { "SNC $_" }; $k=$LASTEXITCODE
+          "SNC ${{ matrix.paket }} kod $k sure $([int]((Get-Date)-$t).TotalSeconds) sn, boyut $([math]::Round((Get-ChildItem C:\ek\studyo -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum/1GB,2)) GB"
+          exit $k
