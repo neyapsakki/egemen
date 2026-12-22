@@ -83,5 +83,5 @@ Bu kurallar Furkan Bey'in sohbetlerde açıkça söyledikleridir. Yeni bir yapay
 
 ## Sürekli hatırlatma
 
-- **Bilgin Kaydet** (Firefox eklentisi) işi her sohbette Furkan Bey'e hatırlatılır. 22.12'de iptal edilip edilmeyeceği sorusu açık (bkz. `05-DURUM-VE-YAPILACAKLAR.md`).
+- **Bilgin Kaydet** (Firefox eklentisi) iptal edildi (K25); artık hatırlatılmaz.
 - Hatırlatmalarda yalnız Furkan Bey'in yapması gerekenler hatırlatılır.
