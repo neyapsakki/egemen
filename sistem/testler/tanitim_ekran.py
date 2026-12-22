@@ -19,7 +19,7 @@ async def main():
         await pg.click("text=Tanıtımı aç"); await pg.wait_for_timeout(1800)
         await pg.screenshot(path=sys.argv[1]+"/2-tanitim-ust.png")
         sw=await pg.evaluate("document.documentElement.scrollWidth"); print("scrollWidth",sw); sw<=390 or hata.append("taşma %s"%sw)
-        n=await pg.evaluate("document.querySelectorAll('.tanitim-satir').length"); print("satır",n); n==22 or hata.append("satır %s"%n)
+        n=await pg.evaluate("document.querySelectorAll('.tanitim-satir').length"); print("satır",n); n==31 or hata.append("satır %s"%n)
         r=await pg.evaluate("[...document.querySelectorAll('.tanitim-satir')].map(x=>x.querySelector('b').textContent+': '+x.querySelector('.rozet').textContent)")
         print("\n".join(r))
         "Claude'a / Gemini'ye sorar: hazır" in r or hata.append("claude durumu")

@@ -21,8 +21,8 @@ Saatler yaklaşıktır. Deneme ortamı: Claude'un Linux çalışma alanı.
 - Üye ayrımı ve kendiliğinden tarama: iki veritabanında 5 / 5. İlk denemede testteki adres yanlıştı.
 - `resim yap` komutu gerçek modelle: «TAZE SİMİT» doğru çıktı.
 - Depo işçi bağlantı testi iki veritabanında hatasız. İlk denemede klasör yanlış verilmişti.
-- `jarvis/api_test.py` tamamlanamadı: SQLite'ta süre sınırında kesildi, PostgreSQL'de yanlış klasör verildiği için durdu. Yeniden koşulmadı; bu turda onun baktığı kod değişmedi.
-- `tanitim_ekran.py` klasör verilmediği için başlamadı; yeniden koşulmadı.
+- Egemen bağlantı testi (`jarvis/api_test.py`): ilk denemelerde klasör ve veritabanı ayarı yanlış verilmişti; doğru ayarla iki veritabanında 33 / 33.
+- Tanıtım sayfası ekran testi: sayfa, video ve taslak doğru; tek uyarı, testin eski satır sayısını beklemesiydi (yeni özellikler eklendi).
 - Çelişki kuralı değişince derin testte 1 beklenti eskidi («tl» → «TL»); test düzeltildi, 43 / 43.
 
 ## Kurulum
