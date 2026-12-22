@@ -212,6 +212,10 @@ def niyet(metin, simdi=None):
     t = kucuk(ham).strip(" .!?")
     if not t:
         return {"tur": "bos"}
+    m = re.search(r"https?://\S+", ham)      # 2.1: «şunun fiyatını takip et https://… (900 liraya inince haber ver)»
+    if m and re.search(r"takip|takibe|fiyat.*(haber|izle|düş|in)|haber ver", t):
+        h_ = re.search(r"(\d[\d.,]*)\s*(?:tl|lira|₺)?['’]?\w*\s*(?:altına|inince|düşünce|inerse|düşerse)", kucuk(ham.replace(m.group(0), " ")))
+        return {"tur": "takip", "adres": m.group(0).rstrip(").,;»\"'"), "hedef": h_.group(1) if h_ else None, "degistirir": False}
     if _HSIL.search(t):
         return {"tur": "hatirlatma_sil", "degistirir": True}
     if _NSIL.search(t) and not _HATIRLAT.search(t):
@@ -452,6 +456,16 @@ def yap(n, oturum, kim, sesli=False):
         with vt.Islem() as c:
             vt.ayar_yaz(c, "jarvis_son_satir", sid)
         return _cevap(oturum, "Not aldım: «%s» (%s)." % (n["metin"][:200], NOT_BASLIGI), "komut", sesli, yapilan={"tur": "not", "not_id": nid, "satir_id": sid})
+    if t == "takip":
+        from . import takip as TK
+        try:
+            tid = TK.ekle(kim, n["adres"], hedef=n.get("hedef"))
+        except TK.Hata as h:
+            return _cevap(oturum, "Takibe alamadım: %s" % h, "komut", sesli)
+        x = next(q for q in TK.liste() if q["id"] == tid)
+        ek = " Sayfa fiyatını açıkça belirtmiyor, bu sayı tahmin; yanlışsa Araçlar → Takip'ten silin." if x["yontem"] == "yazi" else ""
+        return _cevap(oturum, "Takibe aldım: «%s», şu an %s. %s%s" % (x["ad"], x["yazi"], ("%s fiyatına inince haber vereceğim." % x["hedef_yazi"]) if x["hedef"] else "Değişince haber vereceğim.", ek), "komut", sesli,
+                      yapilan={"tur": "takip", "id": tid})
     if t == "uyandir":
         try:
             u = EP.uyandir()

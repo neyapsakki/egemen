@@ -1,6 +1,6 @@
 {
  "ok": true,
- "surum": 2,
+ "surum": 3,
  "videolar": [
   {
    "ad": "1-genel",
@@ -160,6 +160,33 @@
    "video": "6-kod",
    "aciklama": "Python, C#, C++… Yazar, çalıştırır, test eder; hata varsa düzeltir. Büyük işlerde kod ajanını (OpenCode) kullanır; git geçmişine bakar.",
    "ornek": "Bu klasördeki programın hatasını bul ve düzelt"
+  },
+  {
+   "id": "excelprog",
+   "ikon": "📊",
+   "baslik": "Excel'den program",
+   "durum": "her_zaman",
+   "video": "6-kod",
+   "aciklama": "Excel dosyanızı verin, ne istediğinizi yazın: düğmeli Excel programı ya da telefonda da açılan tarayıcı programı yapar. Formülleri yeniden hesaplar, makroyu gerçekten çalıştırıp dener; hatalıysa teslim etmez.",
+   "ornek": "Bu Excel'den stok programı yap: giriş, çıkış, kalan; telefonda da açılsın"
+  },
+  {
+   "id": "linux",
+   "ikon": "🐧",
+   "baslik": "Linux ve sanal bilgisayar",
+   "durum": "her_zaman",
+   "video": "6-kod",
+   "aciklama": "Linux'un komutlarını, yapısını, kaynak kodunu bilir (internetsiz belgeleriyle). VirtualBox, Hyper-V ya da WSL'e kurulum için tek tıklık dosya hazırlar. Denemek için: Araçlar → Linux.",
+   "ornek": "Hyper-V'ye Debian kur; adım adım anlat"
+  },
+  {
+   "id": "uc",
+   "ikon": "📐",
+   "baslik": "3 boyutlu parça ve model",
+   "durum": "her_zaman",
+   "video": "6-kod",
+   "aciklama": "Yazarak ölçülü parça (3 boyutlu yazıcı için), fotoğraftan döndürülebilen model. Ölçüsünü ve basılabilirliğini denetler. Dosyaya dokununca telefonda döner.",
+   "ornek": "70x45x30 mm kapaklı kutu yap, köşeleri yuvarlak, kapakta KORGUN yazsın"
   },
   {
    "id": "context7",

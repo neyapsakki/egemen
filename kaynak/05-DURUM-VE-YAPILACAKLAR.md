@@ -1,6 +1,6 @@
 # 5 · Durum ve yapılacaklar
 
-**Durum anı:** 22.12.2026 · 03:00
+**Durum anı:** 22.12.2026 · 09:40
 
 ---
 
@@ -19,13 +19,19 @@
 
 ---
 
+- **Hazır, kurulmayı bekliyor (22.12 09:40):** Bilgin Ekip 2.2.0 + Depo 2.1.0, tek paket (`sistem/kurulum/GUNCELLE-EGEMEN.cmd`). Aynı dosya iki bilgisayarda da çalışır.
+
+---
+
 ## Furkan Bey'in yapacakları
+
+0. **Yeni paket:** `GUNCELLE-EGEMEN.cmd` önce Sunucu'da, ilk kurulum bitince Asıl'da çift tıklanır. (Aşağıdaki GUNCELLE-2.0.2 artık GEREKMEZ; yeni paket onun işini de yapar.)
 
 1. **Kurulum bitince:**
    - Telefonda Depo → Asistan → ⋯ → «Asıl bilgisayarı bağla»; çıkan 8 haneli kodu `E:\BilginEkip\BAGLA.cmd` ile bir kez girmek (sorusuz kurulumda atlandı).
    - `E:\BilginEkip\ILK-GUN.cmd` çalıştırmak; raporu Claude okur, kararı tek satırla verir.
    - Bir gece `OLC.cmd` çalıştırmak (yeni motor ile eski zinciri 8 zor görevde yarıştırır).
-2. **Sunucu'da:** `C:\BilginDepo\sunucu-denetim\GUNCELLE-2.0.2.cmd` (Depo 2.0.2: ayrı PostgreSQL, Egemen ekranı, kabul listesi). Kurulum düğmesine Furkan Bey basar.
+2. ~~Sunucu'da GUNCELLE-2.0.2.cmd~~ → 0. maddedeki yeni paket.
 3. **Bilgin Kaydet:** Mozilla hesabı açma ve eklentiyi imzalatma, ya da iptal kararı (aşağıda).
 4. **Cloudflare:** EgemenAI'den kalan eski adres kaydını silmek (acele değil).
 5. **İsteğe bağlı:** Asıl bilgisayardaki `.cloudflared` klasöründe EgemenAI'nin eski tünel anahtarı var; istenirse silinir.

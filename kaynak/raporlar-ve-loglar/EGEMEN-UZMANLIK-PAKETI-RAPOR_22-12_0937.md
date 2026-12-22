@@ -1,0 +1,156 @@
+# Egemen uzmanlık paketi — açıklamalı rapor
+
+**Teslim:** 22.12.2026 09:37 · **Sürümler:** Bilgin Ekip 2.2.0 (Asıl bilgisayar) + Depo 2.1.0 (Sunucu)
+**Paket:** `EGEMEN-UZMANLIK-PAKETI_22-12_0937.zip`
+
+**Canlıda hiçbir şey değişmedi.** Buradaki her şey deneme ortamında yapıldı. Canlıya geçmesi için paketteki dosyaya Furkan Bey'in basması gerekir.
+
+---
+
+## 1. Ne istendi?
+
+22.12 08:07'de onaylanan yedi iş:
+
+1. Fiyat / sayfa takibi
+2. Yazarak 3 boyut
+3. Ölçülü parça
+4. Fotoğraftan 3 boyut
+5. Notlarda anlamıyla arama
+6. Daha derin araştırma
+7. Hatalarından ders çıkarma
+
+Ek istek: Yerel yapay zekâ Excel'i, tarayıcı programı yapmayı, tarayıcıda işletim sistemi çalıştırmayı, Linux'u ve sanal bilgisayar kurmayı çok iyi bilsin; örneklerle sınırlı kalmasın. Hepsi tek pakette olsun.
+
+---
+
+## 2. Önce bulunan ve düzeltilen hatalar
+
+Eski kod incelenirken çıkanlar:
+
+- **Beceriler hiç kullanılmıyordu.** Kurulu Word / Excel becerileri yalnız eski düzende okunuyordu; 2.0'dan beri yeni motor onları görmüyordu.
+- **Doğru iş «kaldı» görünebiliyordu.** Denetim, gerekli parçaları olmayan başka bir Python'u kullanıyordu.
+- **Uzun işte bilgi kayboluyordu.** Model belleği dolunca kabul listesi ve talimat yeni oturuma geçmiyordu.
+- **Çok uzun istek Windows'ta çökebilirdi.** Komut satırı 32 bin harfle sınırlı; uzun istek artık başka yoldan gidiyor.
+- **Excel denetimi kördü.** Yeni üretilen dosyada formül hatasını hiç göremiyordu.
+
+---
+
+## 3. Yeni neler var?
+
+### Excel
+- Formüllü tablo, pano, rapor; var olan dosyayı inceleyip düzeltme.
+- Düğmeli, makrolu Excel programı. Bilgisayarda Microsoft Excel olması gerekmez.
+- Teslimden önce her formül yeniden hesaplanır, makro gerçekten çalıştırılır. Hata varsa iş teslim edilmez.
+
+### Tarayıcı programı
+- Çift tıklayınca açılan, telefonda da çalışan, internet istemeyen tek dosya.
+- Excel'den veri alır, Excel'e verir.
+- Teslimden önce telefon ve bilgisayar boyunda açılır, düğmelerine basılır, taşma aranır.
+
+### Tarayıcıda Linux
+- Depo → **Araçlar → Linux**. Telefonun içinde çalışan gerçek Linux (Alpine).
+- **Sade** sürüm hızlı açılır; **Tam** sürümde Python, C derleyici, git ve kılavuz sayfaları var.
+- Kaldığı yerden sürer. Bozulursa «Sıfırla» ilk hâline döndürür. `yardım` yazınca dokuz konuluk Türkçe öğretici çıkar.
+- İnternete, eve ya da bilgisayara erişemez; yalnız sayfanın içinde yaşar.
+
+### Linux ve sanal bilgisayar bilgisi
+- Yapı, dağıtımlar, paketler, servisler, disk, ağ, çekirdek, kaynak kodun yeri ve derlenmesi, kendi Linux'unu yapma, sorun çözme.
+- Arch Wiki, komut örnekleri ve VirtualBox kılavuzu bilgisayara iner; internetsiz aranır. Model ezberden değil belgeden konuşur.
+- Hyper-V, VirtualBox ve WSL için tek tıklık kurulum dosyası hazırlar.
+- Kurulum kalıbını resmî yerinden indirir, bozuk olup olmadığını denetler (10 dağıtım kalıbı).
+
+### 3 boyut
+- **Ölçülü parça:** kutu, kapak, vida deliği, flanş, Türkçe kabartma yazı. Ölçüsü ve basılabilirliği denetlenir.
+- **Fotoğraftan:** tek fotoğraftan renkli model; bilgisayarda yaklaşık 1 dakika. Ekran kartına dokunmaz.
+- Dosyaya dokununca telefonda döner.
+
+### Fiyat ve sayfa takibi
+- Depo → **Araçlar → Fiyat ve sayfa takibi**, ya da Egemen'e: «şunun fiyatını takip et https://…».
+- Değişince ya da hedef fiyata inince telefona bildirim gelir. Yanlış alarm olmasın diye iki kez bakar.
+
+### Anlamıyla arama
+- Üstteki arama kutusu, kelimesi geçmeyen ama anlamı yakın notları da bulur.
+- Örnek: «ekmek ücretini ne zaman artırmıştık» → içinde «zam yaptık» yazan not.
+- Yazılarınız dışarı çıkmaz.
+
+### Derin araştırma
+- En çok üç tur; sonunda kendi sonucunun tersini de arar.
+- Her önemli iddianın kaynağındaki cümle yeniden aranır. Orada yoksa rapora giremez.
+
+### Ders defteri
+- Kesin denetimde kalan işten ders çıkarır, benzer işte hatırlar. İşe yaramayan ders kendiliğinden emekli olur.
+
+---
+
+## 4. Testler ve sonuçları
+
+- Motor: **72** denetim, hatasız
+- Gerçek ajan programıyla (OpenCode) bağlantı: **6**, hatasız
+- Beceriler: **26**, hatasız
+- Uzmanlık seçimi ve örneklerin çalışması: **47**, hatasız
+- Takip, güvenlik ve anlamıyla arama: **60**, hatasız
+- Telefon boyunda ekranlar, PostgreSQL ile: **16**, hatasız
+- Egemen, eklenti, asistan ve işçi eski testleri: hatasız
+- **Veri kaybı / çakışma:** 50 eşzamanlı kullanıcı, 600 not + 1.800 satır → **tam**, kayıp yok
+- **Tepki süresi:** tek kullanıcıda arama 7–11 ms. 50 kişi aynı anda yüklenince orta 1,4 sn, en kötü 2,9 sn
+- **Kurulum denemesi:** eski sürümün üstüne kurma, ikinci kez çalıştırma, bozuk paket, açılınca çöken sürüm. Son ikisinde eski sürüm yerinde kaldı ya da kendiliğinden geri geldi
+
+**Testte yakalanıp düzeltilen kurulum hataları:**
+- Bozuk paketi «sağlam» sanıyordu.
+- Program yeniden açılırken eski kopyanın cevabını yenisi sanabiliyordu.
+
+---
+
+## 5. Doğrulanamayanlar (açıkça)
+
+- **Windows'ta denenmedi.** Kurulum dosyası Windows komutlarının taklidiyle denendi. PostgreSQL kurma adımı hiç denenemedi; olmazsa Depo şimdiki veritabanıyla çalışmaya devam eder.
+- **Gerçek Microsoft Excel'de denenmedi.** Makrolar LibreOffice'te çalıştı, dosya biçimi ayrı bir okuyucuyla doğrulandı.
+- **Ana modelin (Qwen) ne kadar iyileştiği ölçülmedi.** Burada RTX 4090 yok. Uzmanlık metni modele ulaşıyor ve denetçiler çalışıyor; başarı artışını asıl bilgisayardaki sınav gösterecek.
+- **Hyper-V / VirtualBox / WSL dosyaları** yalnız yazım denetiminden geçti, çalıştırılmadı.
+- **iPhone'da Linux sayfası** denenmedi; Chrome ile telefon boyunda denendi.
+- **Eski motor testinde 8 farklı beklenti** var (2.0'dan kalma). Bu paketten önce de böyleydi; 2.1'in kendi testi hatasız.
+
+### Bilinen sınırlar
+- **Bazı mağazalar takibe izin vermiyor.** Denediğimiz 9 siteden yalnız Hepsiburada'da fiyat okunabildi. Trendyol, n11, MediaMarkt, Vatan, Teknosa, Amazon ve Koçtaş buradan geri çevirdi; IKEA'da denenecek ürün sayfası bulunamadı. Ev internetinden sonuç farklı olabilir. Program engeli dolanmaz, «izin vermiyor» der.
+- Fotoğraftan modelde görünmeyen arka taraf tahmindir. Ölçülü parça için uygun değildir.
+- Tarayıcıdaki Linux gerçek bilgisayardan çok daha yavaştır; masaüstü (pencereli) Linux için sanal bilgisayar gerekir.
+- Excel'de açılır form penceresi (UserForm) üretilmez; yerine giriş sayfası + düğme yapılır.
+
+---
+
+## 6. Değişen yerler
+
+- **Asıl:** `program\bilgin_ekip` → `motor, beceri, dersler, araclar, kontrol, kodcu, bilgin_mcp`; yeni `uzman\` ve `yetenekler\`; yeni `FOTO-3B-KUR.cmd`
+- **Sunucu:** `depo` → yeni `takip, anlam, linuxs, tarayici_linux, linux.html, uc.js`; değişen `web, jarvis, vt, dosya, uygulama.js / css`
+- Görünüm ayarları, düğme yerleri ve adları korunur. Menüye yalnız **Araçlar** eklendi (Ayarlar → Görünüm'den gizlenebilir). Dokuzuncu düğme sığsın diye telefonda alt menü yazıları bir punto küçüldü.
+
+---
+
+## 7. Kurulum
+
+1. Sunucu'da: ZIP'i açın, **GUNCELLE-EGEMEN.cmd**'ye çift tıklayın.
+2. Asıl bilgisayarda: şu an süren ilk kurulum «KURULUM BİTTİ» deyince **aynı dosyaya** orada da çift tıklayın. Erken basılırsa hiçbir şeyi değiştirmez, «bekleyin» der.
+
+Soru sorulmaz. Yedeği kendisi alır. Geri dönüş düğmesini bırakır:
+- Sunucu: `C:\BilginDepo\sunucu-denetim\GERI-AL-…`
+- Asıl: `E:\BilginEkip\GERI-AL-…`
+
+İndirilecek: Sunucu'da en çok 0,6 GB, Asıl'da yaklaşık 3 GB.
+
+**Eski GUNCELLE-2.0.2.cmd'ye basmayın;** bu paket onun işini de yapar ve o düğmeyi kenara kaldırır.
+
+---
+
+## Tamamlananlar
+- Yedi işin yedisi ve ek uzmanlıklar kodlandı, denendi, tek pakete kondu.
+- GitHub ve karar kaydı güncellendi (K22, K23).
+
+## Açık kalanlar
+- Canlıya kurulum (iki bilgisayar) ve orada ilk deneme.
+- Asıl'da ILK-GUN raporu; model başarısının ölçülmesi.
+- Daha kaliteli fotoğraftan 3 boyut modeli (TRELLIS.2): ekran kartı belleği ana modelle paylaşılamadığı için ertelendi.
+
+## Benden beklenen karar
+1. Kurulum düğmesine basmak (yukarıdaki 7. bölüm).
+2. **Soru:** GitHub'dan kaldırılan güvenlik bilgileri, sitenin eski sürüm geçmişinde hâlâ duruyor. Geçmişten de silinsin mi? Bu işlem geri alınamaz.
+3. **Soru:** Bilgin Kaydet (Firefox eklentisi) sürsün mü, iptal mi?

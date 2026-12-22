@@ -200,6 +200,17 @@ def beceriler_kur(yaz=print):
     return sorunlu
 
 
+def belgeler_kur(yaz=print):
+    """2.2: çevrimdışı Linux / sanal bilgisayar belgeleri (Arch Wiki, tldr, VirtualBox kılavuzu; ~25 MB iner)."""
+    from .uzman import belge
+    if belge.var():
+        yaz("  ✔ Linux belgeleri zaten kurulu")
+        return "zaten"
+    r = belge.kur()
+    yaz("  ✔ Linux belgeleri: %s%s" % (", ".join("%s %d parça" % x for x in r["parca"].items()), (" (inmeyen: %s)" % "; ".join(r["olmayan"])) if r["olmayan"] else ""))
+    return r
+
+
 def hepsi(taban_python=None, py314=None, yaz=print):
     sonuc = {}
     for ad, f in (("kod_ajani", lambda: opencode_kur(yaz)),
@@ -208,6 +219,7 @@ def hepsi(taban_python=None, py314=None, yaz=print):
                   ("mcp_context7", lambda: mcp_kur("context7", taban_python, yaz)),
                   ("mcp_masaustu", lambda: mcp_kur("masaustu", py314 or taban_python, yaz) if ayar.WINDOWS else None),
                   ("beceriler", lambda: beceriler_kur(yaz)),
+                  ("belgeler", lambda: belgeler_kur(yaz)),
                   ("mcp_deneme", lambda: mcp_dene(yaz))):
         try:
             sonuc[ad] = ("tamam", f())

@@ -776,6 +776,7 @@
         (x.dosyalar || []).forEach(function (d) {      /* işin ürettiği dosyalar: dokununca telefona iner */
           var a = el('<a class="ekip-dosya">' + ikon('indir', ' width="16" height="16"') + '<span></span><span class="soluk kucuk"></span></a>');
           a.href = '/api/ekip/is/' + iid + '/dosya/' + encodeURIComponent(d.ad);
+          if (/\.(glb|stl)$/i.test(d.ad)) a.onclick = function (e) { e.preventDefault(); izle3({ ad: d.ad, yol: d.ad }, a.href + '?a=1'); };      /* 2.1: 3 boyutlu dosya telefonda döner */
           a.querySelectorAll('span')[0].textContent = d.ad; a.querySelectorAll('span')[1].textContent = boyutYaz(d.boyut);
           dk.appendChild(a);
         });

@@ -7,6 +7,19 @@ Model bu bilgisayarda çalışır (RTX 4090). İnternetteki ücretli bir hizmete
 
 ---
 
+## 2.2 ile gelenler: uzmanlıklar
+
+İşi yazmanız yeter, doğru uzmanlığı kendisi seçer. İş kartında «📘 Uzmanlık: …» yazar.
+
+- **Excel:** «Bu Excel'den stok programı yap», «şu tablodaki hataları düzelt». Formülü yeniden hesaplar, makroyu çalıştırıp dener.
+- **Tarayıcı programı:** telefonda da açılan, internetsiz çalışan tek dosya; Excel alır, Excel verir.
+- **Linux ve sanal bilgisayar:** komut, yapı, kaynak kod; Hyper-V / VirtualBox / WSL kurulumu için tek tıklık dosya hazırlar.
+- **3 boyut:** ölçülü parça (.stl), yazıyla ya da fotoğraftan model (.glb). Fotoğraftan bölümü kurulmadıysa: `FOTO-3B-KUR.cmd`.
+- **Derin araştırma:** «… için derin araştırma yap». Kaynağında bulunamayan iddia rapora girmez.
+- **Ders defteri:** kesin denetimde kalan işlerden ders çıkarır, benzer işte hatırlar.
+
+---
+
 ## Kurulum (bir kez)
 
 1. Bu ZIP'i açın (sağ tık → Tümünü ayıkla). Nereye açtığınız fark etmez.

@@ -267,3 +267,19 @@ Egemen'e «telefonu kullanma + ekranı görme» kararı (22.12)
   - Egemen telefon ekranına işin gerektirdiği her an kendiliğinden bakabilir. «Ekrana bak» denmesi gerekmez. (K19'daki «yalnız komut gelince baksın» önerisinin yerine.)
   - Bilgisayarların oturum, kilit, güncelleme ve ağ adresi ayrıntıları GitHub'dan kaldırıldı; yalnız Asıl bilgisayarda durur.
   - Yarım bırakılmış ya da işe yaramaz sonuç kabul edilmez. «Teslim» hiçbir zaman «yarım iş» anlamına gelmez.
+
+## K22 · Uzmanlık paketi: Bilgin Ekip 2.2 + Depo 2.1
+- **Tarih:** 22.12.2026 08:07 («başla») · **Kim:** Furkan Bey
+- **Karar:** Yedi iş (fiyat takibi, yazarak 3 boyut, ölçülü parça, fotoğraftan 3 boyut, anlamıyla arama, derin araştırma, ders defteri) ile Excel, tarayıcı programı, tarayıcıda Linux, Linux ve sanal bilgisayar uzmanlıkları **tek pakette** verilecek.
+- **Dayanak:** `raporlar-ve-loglar/EGEMEN-UZMANLIK-PAKETI-RAPOR_22-12_0937.md` raporu; iki araştırma (22.12). Ölçüm: elle yazılmış, işe göre seçilen 2–3 kısa beceri başarıyı artırıyor; modelin kendi yazdığı denetimsiz talimat düşürüyor.
+- **Uygulama kararları (Claude):**
+  - Beceri seçimi modele bırakılmadı; her becerinin kendi sözcük kalıbıyla kesin seçilir, en çok 2 beceri verilir.
+  - Uzmanlık metni komut satırıyla değil sistem mesajıyla gider (Windows'un 32 bin harf sınırı; bağlam dolunca kaybolmaması için).
+  - Her uzmanlığın kesin denetçisi vardır: Excel yeniden hesaplanır ve makrosu çalıştırılır, sayfa tarayıcıda açılır, parça su geçirmezlikten geçer, betik sözdizimine bakılır, araştırmada alıntı kaynağında aranır.
+  - Tarayıcıdaki Linux: Alpine + v86; internet kapalı, yalnız kullanıcının cihazında çalışır.
+  - Fotoğraftan 3 boyut: TripoSR (MIT), işlemcide. TRELLIS.2 daha iyi ama 24 GB ekran belleği ana modelle paylaşılamaz; ertelendi.
+  - Fiyat takibi izin vermeyen siteyi dolanmaz.
+
+## K23 · Kendi kendine durmadan gelişen döngü kurulmadı
+- **Tarih:** 22.12.2026 07:44 · **Kim:** Claude önerdi, Furkan Bey 07:49'da «sen araştır, kendin kodla» yolunu seçti
+- **Karar:** Onaysız ve yönetici yetkili sonsuz döngü başlatılmadı. Yerine ders defteri: ders yalnız kesin kontrol sonucundan doğar, işe yaramazsa emekli olur.

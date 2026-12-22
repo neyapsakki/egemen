@@ -25,6 +25,12 @@ BOS = """() => { const b = document.body; if (!b) return true; if ((b.innerText 
   return !b.querySelector('canvas,svg,img,video,input,button,iframe,textarea'); }"""
 
 
+if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ:      # ekibin kendi tarayıcısı
+    from .. import ayar as _ayar
+    if (_ayar.KOK / "tarayici").is_dir() and any((_ayar.KOK / "tarayici").iterdir()):
+        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(_ayar.KOK / "tarayici")
+
+
 def _chromium(pw):
     try:
         return pw.chromium.launch(headless=True, args=["--enable-unsafe-swiftshader"])
