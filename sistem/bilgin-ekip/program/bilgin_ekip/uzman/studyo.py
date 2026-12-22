@@ -435,6 +435,7 @@ if __name__ == "__main__":
             for x_ in liste():
                 print("%s %-11s %-28s %4.1f GB  %s" % ("✔" if x_["hazir"] else "–", x_["paket"], x_["ad"], x_["gb"], x_["ne"]))
         elif a_[0] == "kur":
+            ayar.pencere_donmasin()
             kotu = 0
             for p_ in (list(PAKET) if a_[1:] in ([], ["hepsi"]) else a_[1:]):
                 try:

@@ -334,6 +334,14 @@ function EkipEksikler($K, $PY) {      # ilk kurulumda olmayan parçalar; tamam o
       ModelKapat $K
       if ($gorev) { Start-ScheduledTask -InputObject $gorev }
     }
+    $sun = Get-ChildItem (Join-Path $K 'llama') -Recurse -Filter 'llama-server.exe' -ErrorAction SilentlyContinue | Select-Object -First 1      # ekran kartı dosyaları her kurulumda denetlenir
+    if ($sun -and (Test-Path (Join-Path $sun.DirectoryName 'ggml-cuda.dll')) -and -not (Get-ChildItem $sun.DirectoryName -Filter 'cudart64*.dll')) {
+      Yaz '• Modelin ekran kartı dosyaları eksik; indiriliyor…'
+      $etiket = $sun.FullName.Substring((Join-Path $K 'llama').Length).Trim('\', '/').Split([char[]]'\/')[0]; $cuda = $(if (Get-ChildItem (Join-Path $K 'llama') -Filter 'llama-*cuda-12*.zip') { '12' } else { '13' })
+      $z = Join-Path $K 'llama\cudart.zip'
+      $d = UcKez { try { $v = (Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'BilginEkip' } "https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/$etiket").assets | Where-Object { $_.name -match "^cudart-llama-bin-win-cuda-$cuda\.[0-9.]+-x64\.zip$" } | Select-Object -First 1; Invoke-WebRequest -UseBasicParsing $v.browser_download_url -OutFile $z; Expand-Archive $z -DestinationPath $sun.DirectoryName -Force; [bool](Get-ChildItem $sun.DirectoryName -Filter 'cudart64*.dll') } catch { $false } }
+      if ($d) { Yaz '✔ Ekran kartı dosyaları tamamlandı' 'Green'; [void]$sonuc.Add('Eksik ekran kartı dosyaları tamamlandı') } else { Yaz '– Ekran kartı dosyaları inemedi; model işlemcide yavaş çalışır. Bu dosyaya yeniden çift tıklayın.' 'Yellow'; [void]$sonuc.Add('Ekran kartı dosyaları EKSİK') }
+    }
     $m = $a.mcp.sunucular.masaustu
     if (-not ($m -and $m.etkin -and ($m.komut -contains 'serve'))) {
       Yaz '• Ekranı kullanma aracı kuruluyor (Python 3.14; 2-3 dakika)…'

@@ -261,3 +261,18 @@ def windows_surum():
         return sys.platform
     import platform
     return "Windows %s (%s)" % (platform.release(), platform.version())
+
+
+def pencere_donmasin():
+    """Windows penceresine yanlışlıkla tıklayınca program duruyordu (hızlı düzenleme kipi); saatler süren işlerde kapatılır."""
+    if not WINDOWS:
+        return
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.GetStdHandle.restype = ctypes.c_void_p
+        h, m = ctypes.c_void_p(k.GetStdHandle(-10)), ctypes.c_uint32()
+        if k.GetConsoleMode(h, ctypes.byref(m)):
+            k.SetConsoleMode(h, (m.value & ~0x0040) | 0x0080)
+    except (OSError, AttributeError):
+        pass

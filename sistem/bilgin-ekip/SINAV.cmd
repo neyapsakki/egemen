@@ -15,4 +15,4 @@ cd /d "%~dp0program"
 set PLAYWRIGHT_BROWSERS_PATH=%~dp0tarayici
 "%~dp0venv\Scripts\python.exe" -m bilgin_ekip sinav
 schtasks /Run /TN "\Bilgin\BilginEkip" >nul 2>&1
-pause
+if /i not "%~1"=="/sessiz" pause

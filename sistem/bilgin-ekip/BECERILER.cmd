@@ -10,4 +10,4 @@ echo === Degisen / bozulan beceri denetimi ===
 echo.
 echo === Hazir araclar ve durum ===
 "%~dp0venv\Scripts\python.exe" -m bilgin_ekip durum
-pause
+if /i not "%~1"=="/sessiz" pause

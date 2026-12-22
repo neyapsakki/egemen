@@ -5,4 +5,4 @@ cd /d "%~dp0program"
 echo Anahtari Google AI Studio'dan ucretsiz alin: aistudio.google.com/apikey  ("Create API key")
 echo.
 "%~dp0venv\Scripts\python.exe" -m bilgin_ekip gemini
-pause
+if /i not "%~1"=="/sessiz" pause
