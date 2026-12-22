@@ -21,7 +21,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: egemen-apk-deneme
+  group: egemen-apk-deneme-deneme
   cancel-in-progress: true
 
 jobs:
