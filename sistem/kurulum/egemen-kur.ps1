@@ -55,7 +55,7 @@ function DepoGuncelle {
 
   Yaz '• Yeni sürüm yerine konmadan deneniyor…'
   $env:PYTHONPATH = $PKT; $env:DEPO_KOK = Join-Path $env:TEMP 'depo-deneme-yok'
-  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, dugme, fis, sozler, uygulamacik, telefon, guncelle, ekran, kisi_sesi, ayar; web.uygulama()')
+  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, dugme, fis, sozler, uygulamacik, telefon, guncelle, ekran, kisi_sesi, kesin, ogren, ayar; web.uygulama()')
   Remove-Item Env:PYTHONPATH, Env:DEPO_KOK -ErrorAction SilentlyContinue
   if ($script:KOD -ne 0) { throw "Yeni sürüm bu bilgisayarda açılamadı; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }
 
@@ -93,6 +93,13 @@ function DepoGuncelle {
   Pop-Location
   if ($o -match 'LINUX True') { Yaz '✔ Linux sayfası hazır (telefonda: Araçlar → Linux)' 'Green'; [void]$sonuc.Add('Tarayıcıda Linux hazır') } else { Yaz '– Linux inemedi; telefonda Araçlar → Linux → Kur ile yeniden denenir.' 'Yellow' }
   if ($o -match 'ANLAM True') { Yaz '✔ Anlamıyla arama hazır' 'Green'; [void]$sonuc.Add('Anlamıyla arama hazır') } else { Yaz '– Anlam modeli inemedi; telefonda Araçlar → Kur ile yeniden denenir.' 'Yellow' }
+
+  # Kişisel Üniversite: kesin hesap (SymPy) + aralıklı tekrar (FSRS)
+  [void](Kos $PY @('-m', 'pip', 'install', 'sympy==1.14.0', 'fsrs==6.3.4', '--quiet', '--disable-pip-version-check'))
+  Push-Location $K
+  $o = Kos $PY @('-c', 'from depo import kesin as K; import fsrs; r = K.calis({''islem'': ''hesapla'', ''ifade'': ''integrate(sin(x)^2,(x,0,pi))''}, 60); print(''KESIN'', r[''yazi''])')
+  Pop-Location
+  if ($o -match 'KESIN pi/2') { Yaz '✔ Kişisel Üniversite hazır (telefonda: Araçlar → Öğren)' 'Green'; [void]$sonuc.Add('Kişisel Üniversite hazır') } else { Yaz '– Kişisel Üniversite parçası kurulamadı; bu dosya yeniden çalıştırılınca yeniden denenir.' 'Yellow'; [void]$sonuc.Add('Kişisel Üniversite kurulamadı') }
 
   # Fiş okuma (RapidOCR; işlemcide, internetsiz). Olmazsa Depo yine çalışır; fişler fotoğraf olarak saklanır.
   Yaz '• Fiş okuma parçası kuruluyor (yaklaşık 90 MB)…'
@@ -138,19 +145,7 @@ function TelefonKur($K, $PY) {
   if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue) -and -not (AppleKapisi) -and $Yonetici) {
     Yaz '• Apple''ın telefon sürücüsü (iTunes) kuruluyor (yaklaşık 200 MB)…'
     foreach ($id in 'Apple.iTunes', 'Apple.AppleMobileDeviceSupport') { [void](Kos 'winget' @('install', '-e', '--id', $id, '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')) }
-    if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue)) {      # winget yoksa Apple'ın kendi adresinden: iki kurucu paketin içinden çıkarılır, imzaları denetlenir
-      $e = Join-Path $env:TEMP 'iTunes64Setup.exe'; $g = Join-Path $env:TEMP ('it-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $g | Out-Null
-      try {
-        Invoke-WebRequest -UseBasicParsing -Uri 'https://www.apple.com/itunes/download/win64' -OutFile $e
-        [void](Kos "$env:SystemRoot\System32\tar.exe" @('-xf', $e, '-C', $g))
-        foreach ($m in 'AppleMobileDeviceSupport64.msi', 'iTunes64.msi') {
-          $im = Get-AuthenticodeSignature (Join-Path $g $m)
-          if ($im.Status -ne 'Valid' -or $im.SignerCertificate.Subject -notmatch 'O=Apple Inc') { throw "inen $m dosyasının imzası Apple'a ait değil; kurulmadı." }
-          $p = Start-Process msiexec -ArgumentList '/i', ('"' + (Join-Path $g $m) + '"'), '/qn', '/norestart' -Wait -PassThru
-          if ($p.ExitCode -notin 0, 3010, 1641) { throw "$m kurulamadı (kod $($p.ExitCode))." }
-        }
-      } finally { Remove-Item $e -Force -ErrorAction SilentlyContinue; Remove-Item $g -Recurse -Force -ErrorAction SilentlyContinue }
-    }
+    if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue)) { Yaz '– Apple sürücüsü kendiliğinden kurulamadı. Microsoft Store''dan «Apple Aygıtları» (Apple Devices) uygulamasını kurup bir kez açın.' 'Yellow' }
   }
   $sv = Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue
   if ($sv -and $sv.Status -ne 'Running' -and $Yonetici) { Set-Service $sv.Name -StartupType Automatic; Start-Service $sv.Name }
@@ -233,6 +228,7 @@ function EkipGuncelle {
     EkipEksikler $K $PY
     EkipYardimcilar $K $PY
     ResimKur $K $PY
+    StudyoKur $K $PY
     if (-not (Anayasa $K $PY)) { $script:hata = $true; Yaz 'OLMADI: dokuz kabiliyetin hepsi geçmedi.' 'Red' }
     return
   }
@@ -245,7 +241,7 @@ function EkipGuncelle {
   if ($script:KOD -ne 0) { throw 'Python paketleri kurulamadı (internet?). Eski sürüm çalışmaya devam ediyor.' }
   Yaz '• Yeni sürüm yerine konmadan deneniyor…'
   $env:BILGIN_EKIP_KOK = $K; $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $K 'tarayici'; $env:PYTHONPATH = Join-Path $PKT 'ekip\program'
-  $o = Kos $PY @('-c', 'from bilgin_ekip import motor, isci, bilgin_mcp, beceri, dersler, uzman; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, foto3b, harita, tablo, video, resim, planlayici, sema; from bilgin_ekip import karsi, toplanti, ozet, okunus, soztarih, uyku; assert planlayici.calis(''siparis'', {''ihtiyac'': [5, 5, 5], ''stok'': 10})[''durum''] == ''en_iyi''; n=len([a for a,x in beceri.katalog().items() if x.get(''tetik'')]); assert n>=17, n; parca.kutu(10,10,10)')
+  $o = Kos $PY @('-c', 'from bilgin_ekip import motor, isci, bilgin_mcp, beceri, dersler, uzman; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, foto3b, harita, tablo, video, resim, planlayici, sema; from bilgin_ekip import karsi, toplanti, ozet, okunus, soztarih, uyku; assert planlayici.calis(''siparis'', {''ihtiyac'': [5, 5, 5], ''stok'': 10})[''durum''] == ''en_iyi''; n=len([a for a,x in beceri.katalog().items() if x.get(''tetik'')]); assert n>=26, n; parca.kutu(10,10,10)')
   if ($script:KOD -eq 0) { $o = Kos $PY @('-m', 'bilgin_ekip', 'anayasa') }      # dokuz kabiliyet: biri eksikse bu sürüm yerine KONMAZ
   Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue
   if ($script:KOD -ne 0) { throw "Yeni sürüm denemeden geçmedi; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }
@@ -277,6 +273,7 @@ function EkipGuncelle {
   }
   EkipYardimcilar $K $PY
   ResimKur $K $PY
+  StudyoKur $K $PY
 }
 
 function OtekiPencere { return [bool](Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'kurulum[\\/]kur\.ps1|egemen-kur\.ps1' }) }
@@ -384,6 +381,20 @@ function EkipYardimcilar($K, $PY) {      # biri olmazsa ötekiler sürer
         if ($LASTEXITCODE -eq 0) { Yaz '✔ Fotoğraftan 3 boyut hazır' 'Green'; [void]$sonuc.Add('Fotoğraftan 3 boyut hazır') } else { Yaz '– Fotoğraftan 3 boyut kurulamadı; sonra FOTO-3B-KUR.cmd ile yeniden denenir.' 'Yellow'; [void]$sonuc.Add('Fotoğraftan 3 boyut kurulamadı') }
       } else { Yaz '– Fotoğraftan 3 boyut atlandı (diskte yer az).' 'Yellow' }
     }
+  } finally { Pop-Location }
+}
+
+function StudyoKur($K, $PY) {      # 10 alanın araçları (bilim, elektronik, makine, oyun, android…): biri olmazsa ötekiler sürer; hazır olan atlanır
+  $env:BILGIN_EKIP_KOK = $K
+  if ((Get-PSDrive $K.Substring(0, 1)).Free / 1GB -lt 40) { Yaz '– Üretim stüdyosu atlandı (diskte 40 GB boş yer gerekli). Yer açınca STUDYO-KUR.cmd''ye çift tıklayın.' 'Yellow'; [void]$sonuc.Add('Üretim stüdyosu atlandı (disk)'); return }
+  Yaz '• Üretim stüdyosu kuruluyor: bilim, ders animasyonu, robotik, makine, elektronik, gömülü yazılım, oyun, Android, C/C++, güvenlik (toplam yaklaşık 14 GB, 20-60 dakika). Asistan bu sırada çalışır.'
+  Push-Location (Join-Path $K 'program')
+  try {
+    & $PY -m bilgin_ekip.uzman.studyo kur hepsi | ForEach-Object { $x = "$_" -replace '[✔•✘]', '-'; Write-Host ('  ' + $x); Add-Content -LiteralPath $script:LOG -Value ('  ' + $x) -Encoding UTF8 }
+    $l = (Kos $PY @('-m', 'bilgin_ekip.uzman.studyo', 'liste')) -split "`n"
+    $var = @($l | Where-Object { $_ -match '^✔' }).Count; $yok = @($l | Where-Object { $_ -match '^– ' } | ForEach-Object { ($_ -split '\s+')[1] })
+    if ($var -and -not $yok.Count) { Yaz "✔ Üretim stüdyosu hazır: $var alanın hepsi kuruldu ve denendi" 'Green'; [void]$sonuc.Add("Üretim stüdyosu hazır ($var alan denendi)") }
+    else { Yaz ("– Üretim stüdyosu: $var alan hazır, kurulamayan: " + ($yok -join ', ') + ". Yeniden denemek için STUDYO-KUR.cmd'ye çift tıklayın.") 'Yellow'; [void]$sonuc.Add("Üretim stüdyosu: $var alan hazır, kurulamayan: " + ($yok -join ', ')) }
   } finally { Pop-Location }
 }
 

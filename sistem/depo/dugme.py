@@ -8,6 +8,7 @@ LISTE = {
     "fis": ("Fiş hafızası", "Fiş fotoğrafını okur, «una bu ay ne verdim?» sorusunu cevaplar", "sunucu"),
     "soz": ("Söz takibi", "Notlarda ve toplantıda verilen sözleri bulur, «takip edeyim mi?» diye sorar", "sunucu"),
     "uygulama": ("Uygulamalarım", "Asistanın yaptığı küçük programlar telefonda açılır", "sunucu"),
+    "ogren": ("Kişisel Üniversite", "İstediğiniz konuyu öğretir; cevabı kesin hesapla notlar, unutmadan tekrar ettirir", "sunucu"),
     "ekran": ("Telefon ekranını görme", "Seçtiğiniz yazı nota gider; hangi uygulamadaysanız ekrana bakıp cevap verir", "sunucu"),
     "telefon": ("Telefonu yedekle", "Kabloyla takılan iPhone ya da Android'i 10 TB diske yedekler", "sunucu"),
     "yedek_denetim": ("Yedek denemesi", "Haftada bir yedeği gerçekten açar, sayar; eksik varsa haber verir", "sunucu"),
@@ -15,6 +16,7 @@ LISTE = {
     "uyku": ("Boşta uyku", "Asıl bilgisayar boş kalınca uyur; iş, indirme ya da Moonlight varken uyumaz", "asil"),
     "planlayici": ("Kesin planlayıcı", "Vardiya, dağıtım sırası, üretim ve sipariş planı", "asil"),
     "sema": ("Şema çizme", "Anlattığınız işi şemaya çevirir", "asil"),
+    "studyo": ("Üretim stüdyosu", "Elektronik, makine, oyun, Android, bilim araçları ve denetimleri", "asil"),
     "ses": ("Seslendirme dosyası", "Yazıdan ses dosyası yapar", "asil"),
     "sesli_ozet": ("Sesli özet", "Biten işin sonucunu üç cümleyle okur", "asil"),
 }

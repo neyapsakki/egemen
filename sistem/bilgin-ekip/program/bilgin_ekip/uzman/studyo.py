@@ -1,4 +1,4 @@
-"""2.4 — Üretim stüdyosu: her alanın araçları ayrı klasörde, ayrı ortamda (biri bozulursa ötekiler sürer). İstenmeden hiçbir şey kurulmaz; kurulum sonunda paket GERÇEKTEN denenir.
+"""2.4 — Üretim stüdyosu: her alanın araçları ayrı klasörde, ayrı ortamda (biri bozulursa ötekiler sürer). Kurulum sonunda paket GERÇEKTEN denenir; denemeden geçmeyen «hazır» sayılmaz.
 
   python -m bilgin_ekip.uzman.studyo liste | kur <paket|hepsi> | dene <paket> | calistir <paket> <dosya> [ek…] | denetle <dosya>
 

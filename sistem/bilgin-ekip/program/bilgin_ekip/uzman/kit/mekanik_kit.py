@@ -41,7 +41,7 @@ def kiris(L, b, h, E, F, n=(40, 3, 4)):
     from skfem.models.elasticity import lame_parameters, linear_elasticity
     m = MeshHex.init_tensor(np.linspace(0, L, n[0] + 1), np.linspace(0, b, n[1] + 1), np.linspace(0, h, n[2] + 1)).with_boundaries({"kok": lambda x: x[0] == 0, "uc": lambda x: x[0] == L})
     e = ElementVector(ElementHex2())
-    B, U = Basis(m, e, intorder=3), FacetBasis(m, e, facets="uc", intorder=3)
+    B, U = Basis(m, e, intorder=5), FacetBasis(m, e, facets="uc", intorder=5)
     K = linear_elasticity(*lame_parameters(E, .3)).assemble(B)
     f = LinearForm(lambda v, w: -F / (b * h) * v[2]).assemble(U)
     u = solve(*condense(K, f, D=B.get_dofs("kok")))

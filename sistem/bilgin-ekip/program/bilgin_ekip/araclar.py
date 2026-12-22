@@ -739,6 +739,11 @@ def _sema_ciz(b, kutular, oklar, baslik="", yon="asagi", dosya_adi="sema"):
     return sema.arac(b, kutular, oklar, baslik, yon, dosya_adi)
 
 
+def _studyo(b, islem, paket="", dosya="", ek=None):
+    from .uzman import studyo
+    return studyo.arac(b, islem, paket, dosya, ek)
+
+
 def _celiski_bul(b, konu="", metin=""):
     """Notlarda (Depo) ve geçmiş iş hafızasında çelişen bilgi. metin verilirse o da karşılaştırılır (yeni yazılacak not gibi)."""
     from . import celiski, hafiza
@@ -828,6 +833,9 @@ ARACLAR = {
                  _s({"baslik": S, "yon": {"type": "string", "enum": ["asagi", "saga"]}, "dosya_adi": S,
                      "kutular": {"type": "array", "items": _s({"id": S, "ad": S, "not": S, "tur": {"type": "string", "enum": ["basla", "is", "karar", "bitir", "uyari", "depo"]}}, ["id", "ad"])},
                      "oklar": {"type": "array", "description": "[[\"a\",\"b\",\"evet\"]]: başlangıç id, bitiş id, isteğe bağlı yazı", "items": {"type": "array", "items": S}}}, ["kutular", "oklar"]), _sema_ciz),
+    "studyo": ("Üretim ve bilim stüdyosu: her alanın gerçek aracı ve KESİN denetimi. islem: liste (hangi paketler kurulu) · calistir (paket=bilim|mekanik|elektronik|robotik|animasyon, dosya=.py: o paketin ortamında koşar) · "
+               "denetle (dosya: .cir .kicad_sch .kicad_pcb .step project.godot platformio.ini settings.gradle .c .cpp) · android_iskelet (dosya=klasör, ek=[uygulama adı]) · guvenlik (dosya ya da klasör). Önce ilgili beceriyi aç.",
+               _s({"islem": {"type": "string", "enum": ["liste", "calistir", "denetle", "android_iskelet", "guvenlik"]}, "paket": S, "dosya": S, "ek": {"type": "array", "items": S}}, ["islem"]), _studyo),
     "resim_uret": ("Yazıdan resim üretir (bu bilgisayarda, ücretsiz). istem'i AYRINTILI ve İNGİLİZCE yaz: konu, ortam, ışık, bakış açısı, tarz. Resimde yazı isteniyorsa harfi harfine tek tırnakta ver "
                    "('SICAK EKMEK'). boyut: kare, yatay, dikey, genis, hikaye, a4 ya da 1024x768.",
                    _s({"istem": S, "dosya_adi": S, "boyut": S, "adet": I, "tohum": I}, ["istem"]), _resim_uret),
