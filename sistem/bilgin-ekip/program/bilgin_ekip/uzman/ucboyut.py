@@ -167,29 +167,30 @@ def resim(p, hedef=None, en=560):
     from PIL import Image, ImageDraw
     m = yukle(p)
     f, v = m.faces, m.vertices - m.bounds.mean(axis=0)
-    if len(f) > 120000:
-        f = f[np.linspace(0, len(f) - 1, 120000).astype(int)]
+    if len(f) > 400000:
+        f = f[np.linspace(0, len(f) - 1, 400000).astype(int)]
     v = v / (np.linalg.norm(m.extents) or 1) * en * 0.92
     tuval = Image.new("RGB", (en * 2, en * 2), "#f3f5f7")
     c = ImageDraw.Draw(tuval)
+    kapali = bool(m.is_watertight)
+    t = v[f]
+    nr = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    u = np.linalg.norm(nr, axis=1)
+    nr = nr / np.where(u == 0, 1, u)[:, None]
     for i, (ad, az, yk) in enumerate((("izometrik", 45, 30), ("on", 0, 0), ("sag", 90, 0), ("ust", 0, 90))):
         a, e = math.radians(az), math.radians(yk)
         sag = np.array([math.cos(a), math.sin(a), 0])
         ileri = np.array([-math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), -math.sin(e)])
         yukari = np.cross(sag, ileri)
         ox, oy = (i % 2) * en + en / 2, (i // 2) * en + en / 2
-        x, y, d = v @ sag, v @ yukari, v @ ileri
-        t = v[f]
-        nr = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
-        u = np.linalg.norm(nr, axis=1)
-        nr = nr / np.where(u == 0, 1, u)[:, None]
-        on = nr @ -ileri
+        kose = np.stack([ox + t @ sag, oy - t @ yukari], axis=-1)
+        sira = np.argsort(-(t @ ileri).mean(axis=1))
+        if kapali:
+            sira = sira[(nr @ -ileri)[sira] > 0]
         isik = np.clip(0.35 + 0.65 * np.abs(nr @ ((-ileri + yukari * 0.6 - sag * 0.4) / np.linalg.norm(-ileri + yukari * 0.6 - sag * 0.4))), 0, 1)
-        for k in np.argsort(-d[f].mean(axis=1)):
-            if on[k] <= 0 and m.is_watertight:
-                continue
-            r = tuple(int(q * isik[k]) for q in (96, 150, 205))
-            c.polygon([(ox + x[j], oy - y[j]) for j in f[k]], fill=r)
+        renk = (np.array([96, 150, 205]) * isik[:, None]).astype(int)
+        for p3, r in zip(kose[sira].reshape(-1, 6).tolist(), map(tuple, renk[sira].tolist())):
+            c.polygon(p3, fill=r)
         c.text(((i % 2) * en + 10, (i // 2) * en + 8), ad, fill="#333")
     b = m.extents
     c.text((10, en * 2 - 18), "%.1f x %.1f x %.1f" % tuple(b), fill="#333")

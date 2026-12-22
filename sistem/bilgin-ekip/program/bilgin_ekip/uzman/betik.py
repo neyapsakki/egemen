@@ -49,7 +49,7 @@ def sh(p):
 def ps1(p):
     ps = shutil.which("pwsh") or shutil.which("powershell")
     if not ps:
-        return []
+        return None      # denenemedi
     k = ("$h=$null;$t=$null;[void][System.Management.Automation.Language.Parser]::ParseFile($env:BILGIN_BETIK,[ref]$t,[ref]$h);"
          "$h|Select-Object -First 5|ForEach-Object{'satır '+$_.Extent.StartLineNumber+': '+$_.Message}")
     r = _kos([ps, "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + k], env=dict(os.environ, BILGIN_BETIK=str(Path(p).resolve())))
@@ -112,6 +112,9 @@ def main(a):
         print(__doc__)
         return 2
     s = denetle(a[1])
+    if s is None:
+        print("— DENENEMEDİ (PowerShell yok)")
+        return 0
     print("\n".join("✘ " + x for x in s) or "✔ SORUN YOK")
     return 1 if s else 0
 

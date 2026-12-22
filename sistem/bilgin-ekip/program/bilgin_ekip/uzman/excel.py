@@ -158,7 +158,8 @@ def denetle(p, sure=180):
         if _adlar(h["formul"]) & DENENEMEZ:
             atlanan += 1
             continue
-        sorun.append("%s!%s %s ← %s" % (h["sayfa"], h["hucre"], h["hata"], h["formul"][:100]))
+        ipucu = " — dosyada tablo başvurusu tam yazılmalı: Tablo[[#This Row],[Sütun]]" if re.search(r"#this row", h["formul"], re.I) and "507" in str(h["hata"]) else ""
+        sorun.append("%s!%s %s ← %s" % (h["sayfa"], h["hucre"], h["hata"], h["formul"][:100]) + ipucu)
     bilgi.append("%d formül yeniden hesaplandı" % t["formul"])
     if atlanan:
         bilgi.append("%d formül yalnız yeni Excel'de çalışır (365 / 2021+); burada denenemedi" % atlanan)
