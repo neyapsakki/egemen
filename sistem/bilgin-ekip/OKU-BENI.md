@@ -15,6 +15,7 @@ Model bu bilgisayarda çalışır (RTX 4090). İnternetteki ücretli bir hizmete
 - **Karşı görüş:** kararınızı yazıp «Karşı görüş» düğmesine basın.
 - **Geceye bırak:** iş 22.00'den sonra yapılır.
 - **Telefon uygulaması:** «Telefonda ekmek maliyeti hesaplayan küçük uygulama yap» → iş bitince «Uygulama olarak ekle».
+- **Üretim stüdyosu:** on alan (bilim, ders animasyonu, robotik, makine, elektronik, gömülü, oyun, Android, C/C++, güvenlik). Kurulum kendisi kurar; eksik kalırsa `STUDYO-KUR.cmd`. Örnek: «Arduino için fırın zamanlayıcısı yaz ve derle».
 - **Boşta uyku:** 30 dakika boş kalınca uyur; iş, indirme ya da Moonlight varken uyumaz. Kapatmak: telefonda Ayarlar → Egemen özellikleri.
 - **Excel makro denemesi:** ekran kartı sürücüsünden etkilenmeyen açılışla yeniden yazıldı; LibreOffice kapanırsa kendisi yeniden dener.
 

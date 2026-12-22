@@ -72,9 +72,9 @@ def ozellikler():
         return _OZ["v"]
     import importlib.util as iu
     from . import beceri, dis_akil, kodcu
-    from .uzman import resim
+    from .uzman import resim, studyo
     a = ayar.oku()
-    v = {"resim": resim.kurulu(), "goz": bool(a["model"].get("mmproj")), "ocr": bool(iu.find_spec("rapidocr")), "ses": bool(iu.find_spec("faster_whisper")),
+    v = {"resim": resim.kurulu(), "studyo": ", ".join(x["paket"] for x in studyo.liste() if x["hazir"]), "goz": bool(a["model"].get("mmproj")), "ocr": bool(iu.find_spec("rapidocr")), "ses": bool(iu.find_spec("faster_whisper")),
          "seslendirme": bool(iu.find_spec("piper")), "kod_ajani": bool(kodcu.yol()), "beceri": len(beceri.katalog()),
          "claude": bool(dis_akil._yol("claude")), "gemini": bool(dis_akil._yol("gemini")),
          "youtube": bool((a.get("gemini") or {}).get("etkin")),

@@ -5,12 +5,17 @@ on:
 permissions:
   contents: read
 jobs:
-  hepsi:
+  kurulum:
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
-      - shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\studyo_kur_dene.ps1; exit $LASTEXITCODE
+      - name: dene
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\apple_dene.ps1
+          python -X utf8 sistem\testler\windows\depo_dene.py
+          exit $LASTEXITCODE
