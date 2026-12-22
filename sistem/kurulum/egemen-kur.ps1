@@ -386,7 +386,7 @@ function EkipYardimcilar($K, $PY) {      # biri olmazsa ötekiler sürer
 
 function StudyoKur($K, $PY) {      # 10 alanın araçları (bilim, elektronik, makine, oyun, android…): biri olmazsa ötekiler sürer; hazır olan atlanır
   $env:BILGIN_EKIP_KOK = $K
-  if ((Get-PSDrive $K.Substring(0, 1)).Free / 1GB -lt 40) { Yaz '– Üretim stüdyosu atlandı (diskte 40 GB boş yer gerekli). Yer açınca STUDYO-KUR.cmd''ye çift tıklayın.' 'Yellow'; [void]$sonuc.Add('Üretim stüdyosu atlandı (disk)'); return }
+  if ((Get-PSDrive $K.Substring(0, 1)).Free / 1GB -lt 25) { Yaz '– Üretim stüdyosu atlandı (diskte 25 GB boş yer gerekli). Yer açınca STUDYO-KUR.cmd''ye çift tıklayın.' 'Yellow'; [void]$sonuc.Add('Üretim stüdyosu atlandı (disk)'); return }
   Yaz '• Üretim stüdyosu kuruluyor: bilim, ders animasyonu, robotik, makine, elektronik, gömülü yazılım, oyun, Android, C/C++, güvenlik (toplam yaklaşık 14 GB, 20-60 dakika). Asistan bu sırada çalışır.'
   Push-Location (Join-Path $K 'program')
   try {
