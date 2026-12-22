@@ -1,6 +1,6 @@
 {
  "ok": true,
- "surum": 3,
+ "surum": 4,
  "videolar": [
   {
    "ad": "1-genel",
@@ -40,6 +40,52 @@
    "video": "1-genel",
    "aciklama": "Yazın ya da mikrofonla söyleyin. Yönetici planlar, uzman yapar, denetçi kanıtla kontrol eder. Sonuç telefonunuza gelir.",
    "ornek": "İndirilenler'deki PDF'leri aylara göre klasörle"
+  },
+  {
+   "id": "resim",
+   "ikon": "🎨",
+   "baslik": "Resim çizer",
+   "durum": "resim",
+   "aciklama": "Afiş, tabela, ürün görseli. Bilgisayarınızda üretilir; ücretsizdir, dışarı bir şey gitmez.",
+   "ornek": "Fırın için sabah ışığında, tabelasında «SICAK EKMEK» yazan bir afiş hazırla"
+  },
+  {
+   "id": "video-kes",
+   "ikon": "✂",
+   "baslik": "Video keser, birleştirir",
+   "durum": "her_zaman",
+   "aciklama": "Keser, birleştirir, sessiz yerleri atar, altyazı ekler, telefona göre dikey yapar, küçültür. Özgün videoya dokunmaz.",
+   "ornek": "Eklediğim videonun 0:10 ile 0:45 arasını kes, telefon için dikey yap"
+  },
+  {
+   "id": "tablo",
+   "ikon": "🧮",
+   "baslik": "Büyük tabloda kesin hesap",
+   "durum": "her_zaman",
+   "aciklama": "Binlerce satırlık Excel ve CSV'de toplamı tahmin etmez, kuruşu kuruşuna hesaplar. Okuyamadığı hücreyi söyler.",
+   "ornek": "Eklediğim satış listesinde ay ay toplamı çıkar, Excel olarak ver"
+  },
+  {
+   "id": "basari",
+   "ikon": "🎓",
+   "baslik": "Başardığından öğrenir",
+   "durum": "her_zaman",
+   "aciklama": "Kontrolden geçen işin yolunu beceri olarak saklar, benzer işte kullanır. İkinci kez işe yararsa kalıcı olur, yaramazsa atılır."
+  },
+  {
+   "id": "celiski",
+   "ikon": "⚖",
+   "baslik": "Çelişen notları yakalar",
+   "durum": "her_zaman",
+   "aciklama": "Bir notta 12, ötekinde 14 yazıyorsa haber verir. Araçlar → Çelişen notlar. Notlarınızı kendisi değiştirmez.",
+   "ornek": "Notlarımda birbirini tutmayan bilgi var mı?"
+  },
+  {
+   "id": "saglam",
+   "ikon": "🧷",
+   "baslik": "Şaşırmaz, takılıp kalmaz",
+   "durum": "her_zaman",
+   "aciklama": "Dosyada yanlış satırı değiştirmez, uzun çıktıyı unutmaz, kendini tekrar etmeye başlarsa durur. Kodda bir yeri değiştirmeden önce nereyi etkileyeceğine bakar."
   },
   {
    "id": "telegram",

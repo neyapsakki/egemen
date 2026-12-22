@@ -17,7 +17,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, ayar, bildirim as BL, linuxs as LX, takip as TK, jarvis as J, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, linuxs as LX, takip as TK, jarvis as J, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -800,7 +800,24 @@ async def api_arac(r):
         threading.Thread(target=f, daemon=True, name="arac-kur").start()
         await asyncio.sleep(0.2)
     return JSONResponse({"ok": True, "linux": await asyncio.to_thread(LX.durum), "anlam": {"hazir": AN.kurulu(), "is": dict(AN.KUR)},
-                         "takip": await asyncio.to_thread(lambda: len(TK.liste()))}, headers={"Cache-Control": "no-store"})
+                         "takip": await asyncio.to_thread(lambda: len(TK.liste())), "celiski": await asyncio.to_thread(CL.say)}, headers={"Cache-Control": "no-store"})
+
+
+@girisli
+async def api_celiski(r):
+    """2.2: çelişen notlar. Notlara dokunulmaz; yalnız gösterilir ya da «sorun değil» denir."""
+    if r.method == "POST":
+        g = await govde(r)
+        i = g.get("islem")
+        if i == "yoksay":
+            await asyncio.to_thread(CL.yoksay, int(g.get("id") or 0))
+        elif i == "bildirim":
+            await asyncio.to_thread(CL.bildirim_yaz, bool(g.get("acik")))
+        elif i == "bak":
+            await asyncio.to_thread(CL.tara)
+        else:
+            raise ValueError("Bilinmeyen işlem.")
+    return JSONResponse({"ok": True, "liste": await asyncio.to_thread(CL.liste), "bildirim": await asyncio.to_thread(CL.bildirim_acik)}, headers={"Cache-Control": "no-store"})
 
 
 @girisli
@@ -1693,6 +1710,15 @@ async def api_isci_onay(r):
 
 
 @isci_gerekli
+async def api_isci_celiski(r):
+    def _oku():
+        with vt.ana():
+            CL.tara()
+            return CL.liste()[:60]
+    return JSONResponse({"ok": True, "liste": await asyncio.to_thread(_oku)})
+
+
+@isci_gerekli
 async def api_isci_notlar(r):
     """Not uzmanı: yöneticinin notlarında arama (yalnız okuma). Yazma ise onaylı «nota ekle» ile."""
     q = (r.query_params.get("q") or "").strip()
@@ -1749,7 +1775,7 @@ def uygulama():
         Route("/api/ekip/isci/onay/{oid:int}", api_isci_onay), Route("/api/ekip/isci/is/{iid:int}/dosya", api_isci_dosya, methods=["POST"]),
         Route("/api/ekip/is/{iid:int}/dosya/{ad}", api_ekip_dosya),
         Route("/api/ekip/is/{iid:int}/ek", api_ekip_ek_yukle, methods=["POST"]), Route("/api/ekip/is/{iid:int}/ek/{ad}", api_ekip_ek_al),
-        Route("/api/ekip/isci/is/{iid:int}/ek/{ad}", api_isci_ek), Route("/api/ekip/isci/notlar", api_isci_notlar),
+        Route("/api/ekip/isci/is/{iid:int}/ek/{ad}", api_isci_ek), Route("/api/ekip/isci/notlar", api_isci_notlar), Route("/api/ekip/isci/celiski", api_isci_celiski),
         Route("/api/ekip/isci/nota-ekle", api_isci_nota_ekle, methods=["POST"]),
         Route("/api/ekip/isci/is-ekle", api_isci_is_ekle, methods=["POST"]),
         Route("/api/not/{nid:int}", api_not, methods=["GET", "PATCH", "DELETE"]),
@@ -1781,7 +1807,7 @@ def uygulama():
         Route("/api/video/coz", api_video_coz), Route("/api/video/bilgi", api_video_bilgi), Route("/api/video/kanal", api_video_kanal), Route("/video/akis", video_akis),
         WebSocketRoute("/ws/ses", ws_ses),
         Route("/linux", lambda r: RedirectResponse("/linux/linux.html", 303)), Route("/linux/{ad}", linux_dosya),
-        Route("/api/arac", api_arac, methods=["GET", "POST"]), Route("/api/takip", api_takip, methods=["GET", "POST"]), Route("/api/takip/{tid:int}", api_takip_bir, methods=["GET", "POST"]),
+        Route("/api/arac", api_arac, methods=["GET", "POST"]), Route("/api/celiski", api_celiski, methods=["GET", "POST"]), Route("/api/takip", api_takip, methods=["GET", "POST"]), Route("/api/takip/{tid:int}", api_takip_bir, methods=["GET", "POST"]),
         Route("/api/jarvis/durum", api_jarvis_durum), Route("/api/jarvis/sor", api_jarvis_sor, methods=["POST"]),
         Route("/api/jarvis/onay/{oid:int}", api_jarvis_onay, methods=["POST"]), Route("/api/jarvis/ayar", api_jarvis_ayar, methods=["GET", "POST"]),
         Route("/api/jarvis/defter", api_jarvis_defter), Route("/api/egemen/cihaz", api_egemen_cihaz, methods=["GET", "POST"]),

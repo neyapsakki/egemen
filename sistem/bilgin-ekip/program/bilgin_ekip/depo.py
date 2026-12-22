@@ -175,6 +175,10 @@ class Depo:
     def notlarda_ara(self, q):
         return self.istek("GET", "/api/ekip/isci/notlar?q=" + urllib.parse.quote(q)).get("notlar", [])
 
+    def celiskiler(self):
+        """2.3: Depo'nun bulduğu çelişen notlar (Depo 2.2+)."""
+        return self.istek("GET", "/api/ekip/isci/celiski").get("liste", [])
+
     def not_oku(self, nid):
         return self.istek("GET", "/api/ekip/isci/notlar?not=%d" % int(nid)).get("not")
 

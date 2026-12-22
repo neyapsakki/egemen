@@ -1,13 +1,13 @@
 # 5 · Durum ve yapılacaklar
 
-**Durum anı:** 22.12.2026 · 09:49
+**Durum anı:** 22.12.2026 · 13:40
 
 ---
 
 ## Şu an ne oluyor
 
-- **Asıl'da Bilgin Ekip 2.2.1 kurulu (22.12 11:49), ana model RTX 4090'da çalışıyor: 190 yazma / 9.278 okuma (parça/sn)**; denetçi modeli iniyor. 2.2.2 (12:30 paketi) ekranı kullanma aracını düzeltir, kurulmayı bekliyor. Sonra BAGLA.cmd.
-- **Hazır, kurulmayı bekliyor (22.12 09:40):** Bilgin Ekip 2.2.2 + Depo 2.1.0, tek paket (`sistem/kurulum/EGEMEN-KUR.cmd`). Aynı dosya iki bilgisayarda da çalışır.
+- **Asıl'da Bilgin Ekip 2.2.1 kurulu (22.12 11:49), ana model RTX 4090'da çalışıyor: 190 yazma / 9.278 okuma (parça/sn)**; denetçi modeli iniyor. 2.3.0 paketi kurulmayı bekliyor. Sonra BAGLA.cmd.
+- **Hazır, kurulmayı bekliyor (22.12 13:40):** Bilgin Ekip 2.3.0 (Anayasa'nın dokuz kabiliyeti) + Depo 2.2.0 (çelişen notlar), tek paket; 2.2.2'nin yerine geçer (`sistem/kurulum/EGEMEN-KUR.cmd`). Aynı dosya iki bilgisayarda da çalışır.
 
 ---
 
@@ -43,7 +43,7 @@
    - kurulumda ekran kartı dosyalarının (cudart) her seferinde kontrolü,
    - ILK-GUN.cmd ve OLC.cmd pencerelerinde de «tıklayınca durma» kapalı olsun,
    - sorusuz kip seçeneği bütün .cmd'lerde.
-0. **HER SOHBETTE HATIRLATILACAK — Mikro-Uzmanlık planı (Faz 1-2-3):** `talimatlar/5-Mikro-Uzmanlik-ve-Harness-Plani_22-12.md`; bizde olan / eksik karşılaştırması `incelemeler/MIKRO-UZMANLIK-PLANI-KARSILASTIRMA_22-12_*.md`. Furkan Bey: «bunları yaparız, unutma, unutturma.» «başla» henüz denmedi.
+0. **HER SOHBETTE HATIRLATILACAK — Mikro-Uzmanlık planı (Faz 1-2-3):** `talimatlar/5-Mikro-Uzmanlik-ve-Harness-Plani_22-12.md`; bizde olan / eksik karşılaştırması `incelemeler/MIKRO-UZMANLIK-PLANI-KARSILASTIRMA_22-12_*.md`. Furkan Bey: «bunları yaparız, unutma, unutturma.» Eksik çıkan dokuz kabiliyet 22.12'de kodlandı (`ANAYASA.md`). Kalan: Asıl'da gerçek işlerle ölçmek; plandaki hazır projelerden (Crawl4AI gibi) bizdekinden iyi olan var mı, yan yana ölçmek; planın kalan maddelerini tek tek kapatmak.
 4. **Onarım flaşındaki ONAR.cmd düzeltmesi:** Disk türü tespiti WinPE'de olmayan `findstr`'a dayanıyordu.
 
 ## Ertelenenler

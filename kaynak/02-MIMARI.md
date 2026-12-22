@@ -55,7 +55,7 @@
 
 **Üzerinde çalışanlar:**
 - **Apollo** — uzaktan ekran. Bağlanınca monitör kararır, sanal ekran açılır.
-- **Bilgin Ekip 2.1.0** — 22.12.2026'da **kuruluyor** (`E:\BilginEkip`). Modeller iniyor.
+- **Bilgin Ekip 2.2.1** kurulu (`E:\BilginEkip`); 2.3.0 paketi hazır (22.12.2026 13:40).
 - EgemenAI (eski deneme sistemi) 21.12'de kaldırıldı (bkz. karar kaydı K14).
 
 ### Bilgin Ekip nasıl çalışır (sade anlatım)

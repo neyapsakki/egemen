@@ -23,6 +23,12 @@ METIN_UZANTI = {".txt", ".md", ".py", ".cs", ".cpp", ".c", ".h", ".hpp", ".js", 
                 ".php", ".rb", ".sh", ".gitignore", ".env.example", ".tsx", ".jsx", ".vue", ".kt", ".swift", ".lua", ".r", ".m"}
 
 
+def sakla_kisalt(b, m, n):
+    """2.3: kısaltırken tamamını işin çıktı klasörüne yazar (cikti_oku ile okunur)."""
+    from . import cikti
+    return cikti.kisalt(str(m or ""), cikti.klasor(b.calisma), n)
+
+
 def kisalt(m, n=8000):
     m = str(m or "")
     if len(m) <= n:
@@ -222,7 +228,7 @@ def dosya_oku(b, yol, bas=1, adet=400):
     except Exception as e:      # noqa: BLE001
         return "Belge okunamadı (%s): %s" % (p.name, e)
     if m is not None:
-        return kisalt("%s (%s):\n%s" % (p, _boyut(p.stat().st_size), m), 30000)
+        return sakla_kisalt(b, "%s (%s):\n%s" % (p, _boyut(p.stat().st_size), m), 30000)
     ham = p.read_bytes()[:4_000_000]
     if b"\x00" in ham[:8000] and p.suffix.lower() not in METIN_UZANTI:
         return "%s ikili (metin olmayan) bir dosya, %s." % (p, _boyut(p.stat().st_size))
@@ -508,7 +514,7 @@ def web_oku(b, adres):
     if linkler is None:
         return kisalt(m, 30000)
     b.kanitlar.append({"web": son, "baslik": baslik[:200]})
-    return kisalt("Başlık: %s\nAdres: %s\n\n%s\n\nBağlantılar:\n%s" % (baslik, son, m, "\n".join("- %s → %s" % l for l in linkler[:30])), 24000)
+    return sakla_kisalt(b, "Başlık: %s\nAdres: %s\n\n%s\n\nBağlantılar:\n%s" % (baslik, son, m, "\n".join("- %s → %s" % l for l in linkler[:30])), 24000)
 
 
 def web_ara(b, sorgu, adet=8):
@@ -571,7 +577,7 @@ def not_oku(b, not_id):
     if not b.depo:
         return "Depo bağlantısı yok (deneme kipi)."
     n = b.depo.not_oku(int(not_id))
-    return kisalt("Not %d: %s\n\n%s" % (n["id"], n["baslik"], n["metin"]), 30000)
+    return sakla_kisalt(b, "Not %d: %s\n\n%s" % (n["id"], n["baslik"], n["metin"]), 30000)
 
 
 def nota_ekle(b, baslik, metin, not_id=None):
@@ -687,6 +693,69 @@ def _denetle(b, yol):
     return y if ok is not None else "Denenemedi: %s" % y
 
 
+# ------------------------------------------------------------------ 2.3 anayasal kabiliyetler (gövdeleri ayrı dosyalarda; burada yalnız kapı)
+def _satir_oku(b, yol, bas=1, adet=300):
+    from . import satir
+    return satir.satir_oku(b, yol, bas, adet)
+
+
+def _satir_duzenle(b, yol, islemler, yine_de=False):
+    from . import satir
+    return satir.satir_duzenle(b, yol, islemler, yine_de)
+
+
+def _cikti_oku(b, no, bas=0, adet=120, ara=""):
+    from . import cikti
+    return cikti.cikti_oku(b, no, bas, adet, ara)
+
+
+def _kod_haritasi(b, klasor=".", ad="", derinlik=3):
+    from .uzman import harita
+    return harita.arac(b, klasor, ad, derinlik)
+
+
+def _tablo_hesapla(b, dosyalar, sorgu="", kaydet=""):
+    from .uzman import tablo
+    return tablo.arac(b, dosyalar, sorgu, kaydet)
+
+
+def _video_isle(b, yol="", islem="bilgi", cikti="", bas=None, son=None, araliklar=None, dosyalar=None, deger=None):
+    from .uzman import video
+    return video.arac(b, yol, islem, cikti, bas, son, araliklar, dosyalar, deger)
+
+
+def _resim_uret(b, istem, dosya_adi="", boyut="kare", adet=1, tohum=None):
+    from .uzman import resim
+    return resim.arac(b, istem, dosya_adi, boyut, adet, tohum)
+
+
+def _celiski_bul(b, konu="", metin=""):
+    """Notlarda (Depo) ve geçmiş iş hafızasında çelişen bilgi. metin verilirse o da karşılaştırılır (yeni yazılacak not gibi)."""
+    from . import celiski, hafiza
+    k, hata = [], ""
+    if b.depo:
+        try:
+            if not konu and not metin:
+                l = b.depo.celiskiler()
+                return "Notlarda çelişki bulunmadı." if not l else "Notlarda çelişen %d yer:\n%s" % (len(l), celiski.yazi(l))
+            gor = set()
+            for q in ([konu] if konu else []) + [w for w in sorted(set(re.findall(r"[a-zçğıöşüA-ZÇĞİÖŞÜ]{4,}", metin or "")), key=len, reverse=True)[:5]]:
+                for n in b.depo.notlarda_ara(q)[:10]:
+                    if n["id"] not in gor and len(gor) < 25:
+                        gor.add(n["id"])
+                        t = b.depo.not_oku(n["id"])
+                        k.append({"id": "not %s" % n["id"], "baslik": "%s [not %s]" % (t["baslik"], n["id"]), "tarih": n.get("guncelleme") or "", "metin": t["metin"]})
+        except Exception as e:      # noqa: BLE001
+            hata = " (Depo'ya ulaşılamadı: %s)" % str(e)[:120]
+    for i, (t, m) in enumerate(hafiza.bul(konu or metin, 8)):
+        k.append({"id": "iş %d" % i, "baslik": "geçmiş iş %s" % t, "tarih": "-".join(reversed(t.split("."))), "metin": hafiza.sade(m)})
+    if metin:
+        k.append({"id": "yeni", "baslik": "yeni yazılan", "tarih": "9999", "metin": metin})
+    l = celiski.bul(k)
+    return ("Çelişen %d yer (hangisinin doğru olduğuna sen karar verme; kullanıcıya iki kaynağı da göster):\n%s" % (len(l), celiski.yazi(l)) if l else
+            "Bakılan %d kayıtta çelişki bulunmadı." % len(k)) + hata
+
+
 def _kod_ajani(b, gorev, klasor="", sure_sn=1800):
     from . import kodcu
     return kodcu.calistir(b, gorev, klasor, sure_sn)
@@ -720,6 +789,31 @@ ARACLAR = {
     "denetle": ("Ürettiğin dosyayı KESİN denetler; iş bittiğinde de AYNI denetim yapılır, o yüzden bitirmeden önce çağır ve çıkan her sorunu düzelt. "
                 "Excel: yeniden hesaplar, hata hücresi ve makro denemesi. HTML: tarayıcıda açar, düğmelere basar, BILGIN_TEST'i çalıştırır. "
                 "STL / 3MF / GLB: su geçirmezlik, ölçü. .sh / .ps1 / .cmd / .json / .service: sözdizimi.", _s({"yol": S}, ["yol"]), _denetle),
+    "satir_oku": ("Metin / kod dosyasını SATIR İŞARETLERİYLE okur (42:k7f│ …). Var olan bir dosyayı düzeltmeden önce bununla oku; işaretler satir_duzenle'de kullanılır.",
+                  _s({"yol": S, "bas": dict(I, description="başlangıç satırı"), "adet": dict(I, description="satır sayısı (en çok 1500)")}, ["yol"]), _satir_oku),
+    "satir_duzenle": ("Var olan dosyayı ŞAŞIRMADAN düzeltir: satırı satir_oku'daki işaretle gösterirsin. İşaret tutmuyorsa hiçbir şey yazılmaz ve güncel satırlar döner. "
+                      "Bir çağrıda birden çok işlem verilebilir (hepsi birlikte uygulanır). islem: degistir (bas–son arası, son isteğe bağlı) · sil · ekle (bas'tan sonra) · once (bas'tan önce) · basa · sona. "
+                      "yeni: yalnız yeni satırlar, işaretsiz, girintisiyle.",
+                      _s({"yol": S, "islemler": {"type": "array", "items": _s({"islem": {"type": "string", "enum": ["degistir", "sil", "ekle", "once", "basa", "sona"]},
+                                                                                "bas": dict(S, description="ör. 42:k7f"), "son": dict(S, description="ör. 45:p2a"), "yeni": S}, ["islem"])},
+                          "yine_de": dict(B_, description="dosyanın sözdizimi geçici bozulacaksa true")}, ["yol", "islemler"]), _satir_duzenle),
+    "cikti_oku": ("«ÇIKTI UZUN … no: …» diye kaydedilmiş uzun çıktının tamamında arar ya da istenen satırlarını okur (bas eksi ise sondan).",
+                  _s({"no": S, "ara": dict(S, description="aranacak söz ya da düzenli ifade"), "bas": I, "adet": I}, ["no"]), _cikti_oku),
+    "kod_haritasi": ("Projenin haritası. ad boşsa: dosyalar ve tanımları. ad verilirse (işlev, sınıf ya da dosya): onu KİM KULLANIYOR, değişirse zincirleme nereler etkilenir, "
+                     "hangi testler koşulmalı. Var olan bir işlevi / dosyayı değiştirmeden ÖNCE çağır; dosyaları tek tek okumaktan ucuzdur.",
+                     _s({"klasor": S, "ad": dict(S, description="ör. fiyat_hesapla, Sepet.toplam, kasa.py"), "derinlik": I}, []), _kod_haritasi),
+    "tablo_hesapla": ("CSV / Excel / JSON tablolarında KESİN hesap: toplam, ortalama, gruplama, eşleştirme, eksik / yinelenen bulma. Toplamı kendin yapma, tahmin etme. "
+                      "Önce sorgu vermeden çağır (tablo ve sütun adları, uyarılar gelir), sonra DuckDB SQL ile sor. kaydet: sonuc.xlsx / sonuc.csv.",
+                      _s({"dosyalar": {"type": "array", "items": S}, "sorgu": dict(S, description="tek bir SELECT"), "kaydet": S}, ["dosyalar"]), _tablo_hesapla),
+    "celiski_bul": ("Kullanıcının notlarında birbirini tutmayan bilgi arar (bir notta 12, ötekinde 14). konu: hangi konuda; metin: notlarla karşılaştırılacak yeni yazı; ikisi de boşsa bütün notlar.",
+                    _s({"konu": S, "metin": S}, []), _celiski_bul),
+    "video_isle": ("Video / ses keser ve düzenler, sonucu doğrular. islem: bilgi · kes (bas, son) · parcalar (araliklar: sırayla birleştirir) · sil (araliklar çıkar) · birlestir (dosyalar) · "
+                   "sessiz_at · ses_cikar · sustur · ses_duzelt · dikey (deger=kirp isteğe bağlı) · boyut (deger=yükseklik) · kucult (deger=MB) · hiz (deger=kat) · altyazi (deger=dosya.srt) · kare (bas=an).",
+                   _s({"yol": S, "islem": S, "cikti": S, "bas": dict(S, description="ör. 1:20"), "son": S, "araliklar": {"type": "array", "items": dict(S, description="ör. 0:10-0:25")},
+                       "dosyalar": {"type": "array", "items": S}, "deger": S}, ["islem"]), _video_isle),
+    "resim_uret": ("Yazıdan resim üretir (bu bilgisayarda, ücretsiz). istem'i AYRINTILI ve İNGİLİZCE yaz: konu, ortam, ışık, bakış açısı, tarz. Resimde yazı isteniyorsa harfi harfine tek tırnakta ver "
+                   "('SICAK EKMEK'). boyut: kare, yatay, dikey, genis, hikaye, a4 ya da 1024x768.",
+                   _s({"istem": S, "dosya_adi": S, "boyut": S, "adet": I, "tohum": I}, ["istem"]), _resim_uret),
     "notlarda_ara": ("Kullanıcının Bilgin Depo notlarında arar.", _s({"sorgu": S}, ["sorgu"]), notlarda_ara),
     "not_oku": ("Bilgin Depo'daki bir notun tamamını okur.", _s({"not_id": I}, ["not_id"]), not_oku),
     "nota_ekle": ("Kullanıcının Bilgin Depo notuna yazı ekler (telefondan onay ister). not_id yoksa yeni not açılır.",

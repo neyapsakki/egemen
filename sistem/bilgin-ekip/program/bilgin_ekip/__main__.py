@@ -58,6 +58,7 @@ def main(argv=None):
     ay = a.add_parser("ayar-yaz")      # kurulum: ayarı dosyadan alır (boru ve tırnak sorunu olmasın)
     ay.add_argument("dosya")
     a.add_parser("bagli-mi")
+    a.add_parser("anayasa")      # 2.3: olmazsa olmaz dokuz kabiliyeti gerçekten çalıştırarak dener
     g = p.parse_args(argv)
     if g.komut == "mcp-sunucu":      # stdout MCP konuşmasına ayrılmış: günlük kurulmadan doğrudan
         from .bilgin_mcp import calistir as mcp_calistir
@@ -75,6 +76,9 @@ def main(argv=None):
         json.loads(ayar.AYAR_DOSYA.read_text(encoding="utf-8"))      # yazılan gerçekten okunabiliyor mu
         print("ayar yazıldı: %s" % ayar.AYAR_DOSYA)
         return 0
+    if g.komut == "anayasa":
+        from . import anayasa
+        return 1 if anayasa.yaz(lambda m: print(m, flush=True)) else 0
     if g.komut == "bagli-mi":
         return 0 if ayar.gizli_oku("isci.anahtar") else 1
     ayar.klasorleri_hazirla()
@@ -127,7 +131,7 @@ def main(argv=None):
                           "model_sunucu_acik": Sunucu().calisiyor_mu(), "model_cevap": Model().hazir_mi(),
                           "kod_ajani": kodcu.yol() or "kurulu değil",
                           "hazir_araclar": {ad: ("açık" if t.get("etkin") else "kapalı") for ad, t in (a_.get("mcp", {}).get("sunucular") or {}).items()},
-                          "beceri_sayisi": len(beceri.katalog())},
+                          "beceri_sayisi": len(beceri.katalog()), "anayasa": ["%s: %s" % (b, h) for _, b, h in __import__("bilgin_ekip.anayasa", fromlist=["x"]).denetle() if h] or "9/9"},
                          ensure_ascii=False, indent=2))
         return 0
 

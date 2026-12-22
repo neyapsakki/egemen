@@ -71,8 +71,9 @@ def ozellikler():
         return _OZ["v"]
     import importlib.util as iu
     from . import beceri, dis_akil, kodcu
+    from .uzman import resim
     a = ayar.oku()
-    v = {"goz": bool(a["model"].get("mmproj")), "ocr": bool(iu.find_spec("rapidocr")), "ses": bool(iu.find_spec("faster_whisper")),
+    v = {"resim": resim.kurulu(), "goz": bool(a["model"].get("mmproj")), "ocr": bool(iu.find_spec("rapidocr")), "ses": bool(iu.find_spec("faster_whisper")),
          "seslendirme": bool(iu.find_spec("piper")), "kod_ajani": bool(kodcu.yol()), "beceri": len(beceri.katalog()),
          "claude": bool(dis_akil._yol("claude")), "gemini": bool(dis_akil._yol("gemini")),
          "youtube": bool((a.get("gemini") or {}).get("etkin")),
@@ -160,7 +161,7 @@ class Isci:
         g = M.nvidia() or {}
         a = ayar.oku()["model"]
         return dict(self.ag, model=a.get("ad"), model_durum=self.model_durum, ekran_karti=g.get("ad"), vram_bos_mb=g.get("bos_mb"),
-                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, ozellik=ozellikler())
+                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, ozellik=dict(ozellikler(), anayasa_eksik=_OZ.get("anayasa") or []))
 
     def model_ac(self):
         if not self.model_yonet:
@@ -323,6 +324,7 @@ class Isci:
             return 3
         threading.Thread(target=self.model_ac, daemon=True).start()
         threading.Thread(target=self._nabiz_dongusu, daemon=True).start()
+        threading.Thread(target=self._anayasa, daemon=True).start()
         from . import telegram, zamanli
         kanal = telegram.Kanal(self.depo, lambda: "Asıl bilgisayar çalışıyor. Model: %s. Çalışan iş: %s" % (self.model_durum, self.calisan or "yok"))
         kanal_acik = False
@@ -358,6 +360,17 @@ class Isci:
                 bekle = 15
             self._dur.wait(bekle)
         return 0
+
+    def _anayasa(self):
+        """2.3: açılışta dokuz temel kabiliyet denenir; eksik varsa günlüğe ve telefondaki bilgisayar durumuna yazılır. Eski çıktı kayıtları temizlenir."""
+        try:
+            from . import anayasa, cikti
+            e = ["%s (%s)" % (b, h) for _, b, h in anayasa.denetle() if h]
+            _OZ["anayasa"] = e
+            log.error("ANAYASA: eksik ya da bozuk kabiliyet: %s", "; ".join(e)) if e else log.info("ANAYASA: 9/9 kabiliyet yerinde")
+            cikti.temizle(ayar.ISLER)
+        except Exception:      # noqa: BLE001
+            log.warning("anayasa denetimi", exc_info=True)
 
     def dur(self):
         self._dur.set()

@@ -26,3 +26,4 @@ scipy>=1.15
 rtree>=1.4
 fonttools>=4.60
 zstandard>=0.25
+duckdb>=1.4,<3

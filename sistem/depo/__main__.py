@@ -203,9 +203,10 @@ async def calis():
     gorevler.append(asyncio.create_task(ses.ssd_kopya()))      # 1.3.1
     gorevler.append(asyncio.create_task(ses.ofispc_izle()))    # 1.5.1: OfisPC açıkken büyük model kapalı
     gorevler.append(asyncio.create_task(aktar.gelen_dongusu()))
-    from . import anlam, takip      # 2.1: fiyat / sayfa takibi, anlamıyla arama
+    from . import anlam, celiskiler, takip      # 2.1: fiyat / sayfa takibi, anlamıyla arama
     gorevler.append(asyncio.create_task(takip.zamanlayici()))
     gorevler.append(asyncio.create_task(anlam.zamanlayici()))
+    gorevler.append(asyncio.create_task(celiskiler.zamanlayici()))
     from . import video      # 1.7: canlı TV listesi her gece kendiliğinden denenir (ilk açılışta liste yoksa 3 dk sonra)
     gorevler.append(asyncio.create_task(video.tv_zamanlayici()))
     gorevler.append(asyncio.create_task(video.havuz_isit()))      # 1.8.2: Keşfet / Kısa açılışta bekletmesin

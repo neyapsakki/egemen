@@ -283,3 +283,13 @@ Egemen'e «telefonu kullanma + ekranı görme» kararı (22.12)
 ## K23 · Kendi kendine durmadan gelişen döngü kurulmadı
 - **Tarih:** 22.12.2026 07:44 · **Kim:** Claude önerdi, Furkan Bey 07:49'da «sen araştır, kendin kodla» yolunu seçti
 - **Karar:** Onaysız ve yönetici yetkili sonsuz döngü başlatılmadı. Yerine ders defteri: ders yalnız kesin kontrol sonucundan doğar, işe yaramazsa emekli olur.
+
+## K24 · Anayasa: dokuz temel kabiliyet
+- **Tarih:** 22.12.2026 12:53 · **Kim:** Furkan Bey
+- **Karar:** Mikro-Uzmanlık planı karşılaştırmasında eksik çıkan dokuz kabiliyetin hepsi kodlanacak ve anayasal madde olacak: `ANAYASA.md`.
+- **Uygulama kararları (Claude):**
+  - Hepsi kendi kodumuz ya da serbest lisanslı küçük parça; ağır çerçeve, Docker ve ücretli hizmet yok (planın kuralı).
+  - Resim için ComfyUI yerine stable-diffusion.cpp + Z-Image-Turbo seçildi: tek program, ticari kullanım serbest, ana modelle kartı sırayla kullanabiliyor.
+  - Çelişki yakalama modelsiz, kesin kuralla çalışır; notlar dışarı çıkmaz.
+  - Beceri yalnız kesin kontrolden geçmiş işten doğar; K23'teki sonsuz döngü kararı değişmedi.
+  - Kurulum, dokuz kabiliyet denemesinden geçmeyen sürümü yerine koymaz.

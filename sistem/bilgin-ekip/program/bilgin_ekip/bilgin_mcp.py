@@ -17,14 +17,15 @@ log = logging.getLogger("ekip.mcp_sunucu")
 
 # 2.1: claude_sor / gemini_sor ajanın listesinden çıktı — danışmayı (günlük sınırlı abonelik) yalnız motor Kademe 5'te yapar.
 ARACLAR = ["dosya_oku", "resme_bak", "video_ozetle", "seslendir", "youtube_ozetle", "web_ara", "web_oku", "notlarda_ara", "not_oku",
-           "nota_ekle", "hafizada_ara", "metin_isle", "tarayici", "belge_ara", "belge_oku", "beceri_ac", "denetle"]
+           "nota_ekle", "hafizada_ara", "metin_isle", "tarayici", "belge_ara", "belge_oku", "beceri_ac", "denetle",
+           "satir_oku", "satir_duzenle", "cikti_oku", "kod_haritasi", "tablo_hesapla", "celiski_bul", "video_isle", "resim_uret"]      # 2.3
 # 2.1: işin türüne göre araç alt kümesi (az araç = daha az yanlış araç seçimi). Yanlış profilde ajan «arac_grubu_iste» der;
 # motor bir sonraki denemeyi geniş profille açar.
 PROFILLER = {
-    "kod": ["dosya_oku", "denetle", "beceri_ac", "belge_ara", "belge_oku", "web_ara", "web_oku", "resme_bak", "notlarda_ara", "not_oku", "hafizada_ara"],
-    "belge": ["dosya_oku", "metin_isle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "resme_bak", "beceri_ac", "denetle"],
-    "arastirma": ["web_ara", "web_oku", "youtube_ozetle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "dosya_oku", "tarayici", "belge_ara", "belge_oku", "beceri_ac", "denetle"],
-    "medya": ["resme_bak", "video_ozetle", "seslendir", "youtube_ozetle", "dosya_oku", "notlarda_ara", "beceri_ac", "denetle"],
+    "kod": ["satir_oku", "satir_duzenle", "kod_haritasi", "cikti_oku", "tablo_hesapla", "dosya_oku", "denetle", "beceri_ac", "belge_ara", "belge_oku", "web_ara", "web_oku", "resme_bak", "notlarda_ara", "not_oku", "hafizada_ara"],
+    "belge": ["tablo_hesapla", "celiski_bul", "satir_oku", "satir_duzenle", "cikti_oku", "resim_uret", "dosya_oku", "metin_isle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "resme_bak", "beceri_ac", "denetle"],
+    "arastirma": ["cikti_oku", "celiski_bul", "tablo_hesapla", "web_ara", "web_oku", "youtube_ozetle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "dosya_oku", "tarayici", "belge_ara", "belge_oku", "beceri_ac", "denetle"],
+    "medya": ["video_isle", "resim_uret", "cikti_oku", "resme_bak", "video_ozetle", "seslendir", "youtube_ozetle", "dosya_oku", "notlarda_ara", "beceri_ac", "denetle"],
     "genis": list(ARACLAR),
 }
 ACIKLAMA_EK = {"dosya_oku": " OpenCode'un kendi okuma aracı PDF / Word / Excel / taranmış belgeyi açamaz; bunlar için bunu kullan."}
@@ -115,11 +116,12 @@ def calistir(is_id, klasor, profil="genis"):
     asyncio.run(ana())
 
 
-def tarif(is_id, klasor, profil="genis"):
+def tarif(is_id, klasor, profil="genis", kart=None):
     """OpenCode yapılandırmasındaki «mcp» girdisi. 2.1: -u + UTF-8 ortamı (Windows'ta tamponlanan / bozulan Türkçe çıktıya karşı);
     günlük yalnız stderr'e (stdout MCP konuşmasına ayrılmış). Tek araç çağrısı en çok 10 dk."""
     return {"type": "local", "enabled": True, "timeout": 600000,
             "command": [sys.executable, "-u", "-m", "bilgin_ekip", "mcp-sunucu", "--is", str(is_id), "--klasor", str(klasor), "--profil", profil],
             "environment": {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1",
+                            **({"BILGIN_KART": kart} if kart else {}),      # resim üretirken ana modeli karttan indirme kapısı
                             "PYTHONPATH": os.pathsep.join(p for p in sys.path if p),
                             **({"BILGIN_MCP_SAYAC": os.environ["BILGIN_MCP_SAYAC"]} if os.environ.get("BILGIN_MCP_SAYAC") else {})}}

@@ -7,6 +7,18 @@ Model bu bilgisayarda çalışır (RTX 4090). İnternetteki ücretli bir hizmete
 
 ---
 
+## 2.3 ile gelenler: Anayasa'nın dokuz kabiliyeti
+
+Hepsi kendiliğinden devrededir; ayar istemez. Ayrıntı: `kaynak/ANAYASA.md`.
+
+- **Resim üretme:** «… için afiş resmi yap». İlk kullanımdan önce model inmeli (EGEMEN-KUR.cmd indirir, 8,5 GB).
+- **Video kesme:** videoyu işe ekleyin, «ilk 10 saniyesini kes, dikey yap» yazın.
+- **Büyük tablo:** Excel'i ekleyin, «şube şube toplam ciroyu çıkar» yazın. Tahmin etmez, hesaplar.
+- **Çelişen notlar:** telefonda Araçlar → Çelişen notlar.
+- **Kendiliğinden çalışanlar:** satırı şaşırmadan düzeltme, uzun çıktıyı saklama, tekrara girince durma, kod haritası, başarılı işten beceri çıkarma (`BECERILER.cmd` ile görülür).
+
+---
+
 ## 2.2 ile gelenler: uzmanlıklar
 
 İşi yazmanız yeter, doğru uzmanlığı kendisi seçer. İş kartında «📘 Uzmanlık: …» yazar.

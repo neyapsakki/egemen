@@ -4,6 +4,11 @@ Bu kurallar Furkan Bey'in sohbetlerde açıkça söyledikleridir. Yeni bir yapay
 
 ---
 
+## Anayasa
+
+- `ANAYASA.md`'deki dokuz kabiliyet hiçbir sürümde çıkarılmaz ya da gevşetilmez. Değiştirme yetkisi yalnız Furkan Bey'dedir.
+- Bilgin Ekip'te değişiklik yapan, teslimden önce `python -m bilgin_ekip anayasa` ile dokuzunu denemelidir.
+
 ## İletişim
 
 - **Her zaman Türkçe.** İngilizce cevabı anlamıyor.

@@ -1,6 +1,6 @@
 # Egemen · kaynak klasörü — buradan başlayın
 
-**Son güncelleme:** 22.12.2026 · 09:37
+**Son güncelleme:** 22.12.2026 · 13:40
 **Sahibi:** Furkan Bilgin
 **Proje:** Egemen — kendi bilgisayarlarında çalışan, hiçbir şirkete bağımlı olmayan kişisel yapay zekâ ve otomasyon sistemi.
 
@@ -45,6 +45,10 @@ Bu klasörün aynısı iki yerde durur:
 - GitHub herkese açıktır; buraya konan her şeyi herkes görebilir.
 
 ---
+
+## Önce bunu bilin: Anayasa
+
+`ANAYASA.md` — sistemin **her zaman** sahip olacağı dokuz kabiliyet. Hiçbir sürüm bunları çıkaramaz ya da gevşetemez; yalnız Furkan Bey değiştirir.
 
 ## Okuma sırası
 

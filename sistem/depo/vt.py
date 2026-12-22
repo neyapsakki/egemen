@@ -307,7 +307,7 @@ def tum_semalar():
     """SQLite yedeğinde tabloların kurulacağı SEMA'lar (Depo'nun bütün modülleri)."""
     l = [SEMA]
     import importlib
-    for m in ("bildirim", "ekip", "jarvis", "eklenti", "video", "kimlik", "yedek", "takip", "anlam"):
+    for m in ("bildirim", "ekip", "jarvis", "eklenti", "video", "kimlik", "yedek", "takip", "anlam", "celiskiler"):
         try:
             x = importlib.import_module("." + m, __package__)
         except Exception:      # noqa: BLE001

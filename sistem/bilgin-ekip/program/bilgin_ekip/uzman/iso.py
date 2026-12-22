@@ -4,6 +4,7 @@
   python -m bilgin_ekip.uzman.iso bul alpine-virt
   python -m bilgin_ekip.uzman.iso indir debian E:\\kaliplar"""
 import hashlib
+import http.client
 import re
 import sys
 import time
@@ -96,16 +97,23 @@ def indir_dogrula(adres, sha256, hedef, yaz=print):
     if hedef.is_file() and _ozet(hedef) == sha256:
         return "zaten var, doğrulandı"
     y = hedef.with_name(hedef.name + ".yarim")
-    for deneme in range(6):
+    bos, tamam = 0, False      # 2.3: sınır «art arda ilerlemeyen» denemede (saatler süren indirmede 6 kopma normaldir)
+    while bos < 8 and not tamam:
         bas = y.stat().st_size if y.exists() else 0
         try:
             r = urllib.request.urlopen(urllib.request.Request(adres, headers=dict(UA, **({"Range": "bytes=%d-" % bas} if bas else {}))), timeout=90)
         except urllib.error.HTTPError as e:
             if e.code == 416:      # tamamı inmiş
+                tamam = True
                 break
-            raise
+            if e.code < 500 and e.code != 429:
+                raise
+            bos += 1
+            time.sleep(3 * bos)
+            continue
         except OSError:
-            time.sleep(3 * (deneme + 1))
+            bos += 1
+            time.sleep(3 * bos)
             continue
         try:
             with r, open(y, "ab" if r.status == 206 else "wb") as f:
@@ -117,11 +125,13 @@ def indir_dogrula(adres, sha256, hedef, yaz=print):
                     if time.time() - son > 10:
                         son = time.time()
                         yaz("%d / %d MB" % (n >> 20, top >> 20))
-            if n >= top:
-                break
-        except OSError as e:
+            tamam = n >= top
+        except (OSError, http.client.HTTPException) as e:
             yaz("bağlantı koptu (%s), kaldığı yerden sürüyor" % e)
             time.sleep(3)
+        bos = 0 if (y.stat().st_size if y.exists() else 0) > bas else bos + 1
+    if not tamam:
+        raise RuntimeError("indirme tamamlanamadı (internet?). İnen %d MB duruyor; yeniden çalıştırınca kaldığı yerden sürer." % ((y.stat().st_size if y.exists() else 0) >> 20))
     o = _ozet(y)
     if o != sha256:
         y.unlink()

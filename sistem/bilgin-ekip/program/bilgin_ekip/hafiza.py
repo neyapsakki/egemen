@@ -51,6 +51,18 @@ def bul(metin, n=5):
     return [(time.strftime("%d.%m.%Y", time.localtime(t)), m) for m, t in r]
 
 
+def sade(m):
+    """Kayıt kalıbındaki «İş: / Sonuç (…):» başlıkları karşılaştırmada konu sayılmasın."""
+    return re.sub(r"(?m)^(İş|Sonuç \([^)\n]*\)|Dosyalar): ", "", m or "")
+
+
+def celiski_notu(l):
+    """2.3: hatırlanan notlar birbirini tutmuyorsa modele açıkça söylenir (eskisi doğruymuş gibi kullanılmasın)."""
+    from . import celiski
+    c = celiski.bul([{"id": i, "baslik": t, "tarih": "-".join(reversed(t.split("."))), "metin": sade(m)} for i, (t, m) in enumerate(l)])
+    return "\n⚠ Bu notlar birbirini tutmuyor (yeni tarihli olan geçerli sayılır, sonuçta kullanıcıya söyle):\n" + celiski.yazi(c[:3]) if c else ""
+
+
 def unut(metin):
     """Eşleşen notları siler; silinen sayısını döner."""
     q = _sorgu(metin)

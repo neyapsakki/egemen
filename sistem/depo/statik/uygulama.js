@@ -235,7 +235,7 @@
   function yonlendir() {
     SAYFA_NO++; menuKapat(); egKapat();
     var hs = decodeURIComponent(location.hash.slice(1) || 'notlar'), p = hs.split('/'), s = p[0];
-    var gezS = { not: 'notlar', yazi: 'blog', ara: 'notlar', hatirlatmalar: 'notlar', cikti: 'notlar', tanitim: 'ayarlar', takip: 'araclar' }[s] || s;
+    var gezS = { not: 'notlar', yazi: 'blog', ara: 'notlar', hatirlatmalar: 'notlar', cikti: 'notlar', tanitim: 'ayarlar', takip: 'araclar', celiski: 'araclar' }[s] || s;
     if (ROL === 'uye' && (gezS === 'blog' || gezS === 'yedek' || gezS === 'video' || gezS === 'ekip' || gezS === 'egemen')) { location.hash = '#notlar'; return; }
     gezCiz(gezS);
     yazmaKapat();
@@ -254,6 +254,7 @@
     if (s === 'ayarlar') return ayarlarCiz();
     if (s === 'araclar') return araclarCiz();
     if (s === 'takip') return takipCiz();
+    if (s === 'celiski') return celiskiCiz();
     if (s === 'tanitim') return tanitimCiz();
     if (s === 'gecmis') return gecmisCiz(p.slice(1).join('/'));
     if (s === 'ara') return araCiz(p.slice(1).join('/'));
@@ -2870,10 +2871,33 @@
       if (L.hazir || yon) satir('linux', 'Linux', L.is.hata ? 'Kurulamadı: ' + L.is.hata : L.hazir ? 'Bu sayfanın içinde çalışan gerçek Linux. Bozulursa sıfırlanır, bilgisayara dokunmaz.' : 'Tarayıcıda gerçek Linux. Bir kez Sunucu\'ya indirilir.',
         L.hazir ? null : kurD('linux', L.is, 80), L.hazir ? function () { location.href = '/linux/linux.html'; } : null);
       satir('etiket', 'Fiyat ve sayfa takibi', j.takip ? j.takip + ' sayfa takipte. Değişince telefona haber gelir.' : 'Bir ürünün fiyatı düşünce ya da sayfada beklediğiniz yazı çıkınca haber verir.', null, function () { location.hash = '#takip'; });
+      satir('not', 'Çelişen notlar', j.celiski ? 'Notlarınız ' + j.celiski + ' yerde birbirini tutmuyor. Dokunup bakın.' : 'Bir notta 12, ötekinde 14 yazıyorsa haber verir. Şu an çelişki yok.', j.celiski ? el('<span class="rozet sari">' + j.celiski + '</span>') : null, function () { location.hash = '#celiski'; });
       if (yon || A.hazir) satir('ara', 'Anlamıyla arama', A.is.hata ? 'Kurulamadı: ' + A.is.hata : A.hazir ? 'Açık. Üstteki arama, kelimesi geçmese de anlamı yakın notları bulur.' : 'Notlarda kelimesi kelimesine geçmeyeni de bulur. Yazılarınız dışarı çıkmaz.', A.hazir ? el('<span class="rozet yesil">açık</span>') : kurD('anlam', A.is, 130));
       satir('kopya', '3 boyutlu dosyalar', 'Dosyalar\'da .glb ya da .stl dosyasına dokunun: döndürerek bakılır, ölçüsü yazar.', null, function () { location.hash = '#dosyalar'; });
       if (L.hazir && yon) { var yn = el('<button class="dugme kucuk">' + (L.is.suruyor ? h(L.is.satir) : 'Linux\'u güncelle') + '</button>'); yn.disabled = L.is.suruyor; yn.onclick = function () { yn.disabled = true; api('POST', '/api/arac', { kur: 'linux' }).then(araclarCiz).catch(hataGoster); }; var ay = el('<div class="arac-alt soluk kucuk"></div>'); ay.textContent = 'Linux kalıbı: ' + String(L.tarih || '').slice(0, 10).split('-').reverse().join('.') + ' '; ay.appendChild(yn); icerik.appendChild(ay); }
       if (L.is.suruyor || A.is.suruyor) ARAC_Z = setTimeout(function () { if (sn_ === SAYFA_NO) araclarCiz(); }, 1500);
+    }).catch(hataGoster);
+  }
+  /* 2.2 Çelişen notlar: iki not alt alta (eski / yeni), dokununca not açılır. Hangisinin doğru olduğuna kullanıcı karar verir; program notlara dokunmaz. */
+  function celiskiCiz() {
+    ustBaslik('Çelişen notlar', function () { location.hash = '#araclar'; });
+    var sn_ = SAYFA_NO;
+    api('GET', '/api/celiski').then(function (j) {
+      if (sn_ !== SAYFA_NO) return;
+      icerik.innerHTML = '<div class="baslik-satir"><h2>' + (j.liste.length ? j.liste.length + ' çelişki' : 'Çelişki yok') + '</h2><span style="flex:1"></span><button class="dugme kucuk" id="clBil">Bildirim: ' + (j.bildirim ? 'açık' : 'kapalı') + '</button></div>';
+      $('#clBil').onclick = function () { api('POST', '/api/celiski', { islem: 'bildirim', acik: !j.bildirim }).then(celiskiCiz).catch(hataGoster); };
+      if (!j.liste.length) { icerik.appendChild(el('<div class="bos">' + ikon('not') + '<p>Notlarınız birbirini tutuyor. Birbirine uymayan bilgi yazarsanız burada görünür.</p></div>')); return; }
+      j.liste.forEach(function (x) {
+        var k = el('<div class="kart cl-kart"></div>');
+        [['Eski', x.eski], ['Yeni', x.yeni]].forEach(function (p) {
+          var r = el('<div class="cl-sat"><span class="cl-et">' + p[0] + '</span><span class="ad"><b>' + h(p[1].deger) + '</b> <span class="soluk kucuk">' + h(p[1].baslik) + ' · ' + zamanYaz(p[1].tarih) + '</span><div class="kucuk">' + h(p[1].cumle) + '</div></span></div>');
+          r.onclick = function () { location.hash = '#not/' + p[1].id; }; k.appendChild(r);
+        });
+        var d = el('<button class="dugme kucuk">Sorun değil</button>'), a = el('<div class="cl-alt"></div>');
+        ikiDokun(d, function () { api('POST', '/api/celiski', { islem: 'yoksay', id: x.id }).then(celiskiCiz).catch(function (e) { hataGoster(e); celiskiCiz(); }); });
+        a.appendChild(d); k.appendChild(a); icerik.appendChild(k);
+      });
+      icerik.appendChild(el('<p class="soluk kucuk">Düzeltmek için doğru olmayan nota dokunun. Düzeltince buradan kendiliğinden düşer.</p>'));
     }).catch(hataGoster);
   }
   function takipCiz() {
@@ -3019,11 +3043,12 @@
     ustBaslik('Asistan: neler yapabilir?');
     var sn_ = SAYFA_NO;
     icerik.innerHTML = '<div class="soluk kucuk" style="padding:16px">Okunuyor…</div>';
-    Promise.all([api('GET', '/statik/tanitim/ozellikler.json?v=3'), api('GET', '/api/ekip/durum').catch(function () { return {}; })]).then(function (r) {
+    Promise.all([api('GET', '/statik/tanitim/ozellikler.json?v=4'), api('GET', '/api/ekip/durum').catch(function () { return {}; })]).then(function (r) {
       if (sn_ !== SAYFA_NO) return;
       var t = r[0], is = (r[1].isciler || []).slice().sort(function (a, b) { return (b.son || 0) - (a.son || 0); })[0];
       var oz = is && is.bilgi && is.bilgi.ozellik, acik = is && is.cevrimici;
       icerik.innerHTML = '';
+      if (oz && (oz.anayasa_eksik || []).length) icerik.appendChild(el('<div class="kart ic"><b>Temel kabiliyet eksik</b><div class="kucuk">' + h(oz.anayasa_eksik.join('; ')) + '</div></div>'));
       icerik.appendChild(el('<div class="kart ic"><p style="margin:0">Telefondan <b>Asistan</b> sayfasına yazdığınız işi Asıl bilgisayar yapar. Aşağıda yapabildikleri, örnek cümleleri ' +
         've kısa tanıtım videoları var. «Asistana yaz» örneği iş kutusuna koyar.</p><div class="anahtar"><span>Asıl bilgisayar</span><span class="rozet ' + (acik ? 'yesil">çevrimiçi' : '">kapalı / uykuda') +
         '</span></div>' + (oz ? '' : '<p class="soluk kucuk">Durumlar, Asıl bilgisayar açılınca görünür.</p>') + '</div>'));

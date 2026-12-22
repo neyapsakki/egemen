@@ -1,6 +1,6 @@
 ﻿# Egemen kurulumu — TEK dosya, iki bilgisayarda da çalışır; hangisinde olduğunu kendisi anlar.
-#   Sunucu (C:\BilginDepo)  : Depo 2.1.0  → Araçlar (Linux, fiyat takibi, anlamıyla arama), 3 boyutlu dosya
-#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.2.2 → Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları, ders defteri
+#   Sunucu (C:\BilginDepo)  : Depo 2.2.0  → çelişen notlar, Araçlar (Linux, fiyat takibi, anlamıyla arama), 3 boyutlu dosya
+#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.3.0 → Anayasa'nın dokuz kabiliyeti (kaynak/ANAYASA.md), Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları
 # Önce yedek alınır, yeni sürüm yerine konmadan DENENİR, açılmazsa eski sürüm kendiliğinden geri gelir. Soru sorulmaz. Yeniden çalıştırmak zararsızdır.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -52,7 +52,7 @@ function DepoGuncelle {
 
   Yaz '• Yeni sürüm yerine konmadan deneniyor…'
   $env:PYTHONPATH = $PKT; $env:DEPO_KOK = Join-Path $env:TEMP 'depo-deneme-yok'
-  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, ayar; web.uygulama()')
+  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, ayar; web.uygulama()')
   Remove-Item Env:PYTHONPATH, Env:DEPO_KOK -ErrorAction SilentlyContinue
   if ($script:KOD -ne 0) { throw "Yeni sürüm bu bilgisayarda açılamadı; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }
 
@@ -166,6 +166,8 @@ function EkipGuncelle {
     Yaz '✔ İlk kurulum tamamlandı' 'Green'; [void]$sonuc.Add("Bilgin Ekip $yeni kuruldu")
     EkipEksikler $K $PY
     EkipYardimcilar $K $PY
+    ResimKur $K $PY
+    if (-not (Anayasa $K $PY)) { $script:hata = $true; Yaz 'OLMADI: dokuz kabiliyetin hepsi geçmedi.' 'Red' }
     return
   }
   # süren iş varsa bitmesini bekle (en çok 40 dk)
@@ -177,9 +179,10 @@ function EkipGuncelle {
   if ($script:KOD -ne 0) { throw 'Python paketleri kurulamadı (internet?). Eski sürüm çalışmaya devam ediyor.' }
   Yaz '• Yeni sürüm yerine konmadan deneniyor…'
   $env:BILGIN_EKIP_KOK = $K; $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $K 'tarayici'; $env:PYTHONPATH = Join-Path $PKT 'ekip\program'
-  $o = Kos $PY @('-c', 'from bilgin_ekip import motor, isci, bilgin_mcp, beceri, dersler, uzman; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, foto3b; n=len([a for a,x in beceri.katalog().items() if x.get(''tetik'')]); assert n>=9, n; parca.kutu(10,10,10)')
+  $o = Kos $PY @('-c', 'from bilgin_ekip import motor, isci, bilgin_mcp, beceri, dersler, uzman; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, foto3b, harita, tablo, video, resim; n=len([a for a,x in beceri.katalog().items() if x.get(''tetik'')]); assert n>=14, n; parca.kutu(10,10,10)')
+  if ($script:KOD -eq 0) { $o = Kos $PY @('-m', 'bilgin_ekip', 'anayasa') }      # dokuz kabiliyet: biri eksikse bu sürüm yerine KONMAZ
   Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue
-  if ($script:KOD -ne 0) { throw "Yeni sürüm açılamadı; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }
+  if ($script:KOD -ne 0) { throw "Yeni sürüm denemeden geçmedi; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }
 
   $gorev = Get-ScheduledTask -TaskName 'BilginEkip' -TaskPath '\Bilgin\' -ErrorAction SilentlyContinue
   if ($gorev) { Stop-ScheduledTask -InputObject $gorev -ErrorAction SilentlyContinue }
@@ -192,6 +195,7 @@ function EkipGuncelle {
     Get-ChildItem (Join-Path $PKT 'ekip') -File | Copy-Item -Destination $K -Force
     Push-Location (Join-Path $K 'program'); $o = Kos $PY @('-c', 'import bilgin_ekip; from bilgin_ekip import motor, isci; print(bilgin_ekip.SURUM)'); Pop-Location
     if ($script:KOD -ne 0 -or $o.Trim() -ne $yeni) { throw 'yerinde açılamadı' }
+    if (-not (Anayasa $K $PY)) { throw 'Anayasa denetiminden geçmedi' }
   } catch { Kopyala $yed (Join-Path $K 'program'); if ($gorev) { Start-ScheduledTask -InputObject $gorev }; throw "Yeni sürüm açılmadı, eskisi geri kondu. ($($_.Exception.Message))" }
   if ($gorev) { Start-ScheduledTask -InputObject $gorev }
   if ($eski -notin @($yeni, '2.2.0')) {      # 2.2.0'da model açılamıyordu; ona dönüş düğmesi konmaz
@@ -201,8 +205,47 @@ function EkipGuncelle {
   Yaz "✔ Bilgin Ekip $yeni kuruldu" 'Green'; [void]$sonuc.Add("Bilgin Ekip $yeni kuruldu (önceki: $eski)")
 
   EkipEksikler $K $PY
-  if ($paralel) { Yaz '• Kalanları (Excel denemesi, fotoğraftan 3 boyut) öteki pencere indirme bitince kendisi yapar.'; return }
+  if ($paralel) {      # öteki pencerenin indirmesi yavaşlamasın: önce o bitsin
+    Yaz '• Program şimdiden kullanılabilir. Resim modeli, öteki penceredeki indirme bitince kendiliğinden inecek; iki pencere de açık kalsın.' 'Yellow'
+    for ($i = 0; $i -lt 2880 -and (OtekiPencere); $i++) { Start-Sleep 30 }
+  }
   EkipYardimcilar $K $PY
+  ResimKur $K $PY
+}
+
+function OtekiPencere { return [bool](Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'kurulum[\\/]kur\.ps1|egemen-kur\.ps1' }) }
+function Anayasa($K, $PY) {      # kaynak/ANAYASA.md: dokuz kabiliyet gerçekten çalıştırılarak denenir
+  $env:BILGIN_EKIP_KOK = $K
+  Push-Location (Join-Path $K 'program'); try { $o = Kos $PY @('-m', 'bilgin_ekip', 'anayasa') } finally { Pop-Location }
+  if ($script:KOD -eq 0) { Yaz '✔ Dokuz kabiliyetin hepsi denendi, çalışıyor' 'Green'; if (-not ($sonuc -match 'Dokuz kabiliyet')) { [void]$sonuc.Add('Dokuz kabiliyet denendi: hepsi çalışıyor') }; return $true }
+  Yaz $o 'Yellow'; return $false
+}
+function ResimKur($K, $PY) {      # 9. kabiliyetin modeli (8,5 GB). İnmese de asistan çalışır; yeniden basınca kaldığı yerden sürer.
+  $env:BILGIN_EKIP_KOK = $K
+  $hz = Join-Path $K 'resim\hazir.json'; $dn = Join-Path $K 'resim\denendi.txt'
+  if ((Test-Path $hz) -and (Test-Path $dn)) { return }
+  Push-Location (Join-Path $K 'program')
+  try {
+    if (-not (Test-Path $hz)) {
+      Yaz '• Resim üretme modeli iniyor (8,5 GB; bu internetle yaklaşık 2-3 saat). Asistan bu sırada kullanılabilir…'
+      for ($j = 1; $j -le 6; $j++) {      # gece internet kesilirse beklenir, kaldığı yerden sürer
+      if ($j -gt 1) { Yaz '  internet kesilmiş olabilir; 2 dakika sonra kaldığı yerden sürecek…' 'Yellow'; Start-Sleep 120 }
+      & $PY -m bilgin_ekip.uzman.resim kur | ForEach-Object { Write-Host ('  ' + ("$_" -replace '[✔•✘]', '-')) }
+      if ($LASTEXITCODE -eq 0) { break } }
+      if ($LASTEXITCODE -ne 0) { Yaz '– Resim modeli bu sefer inemedi; EGEMEN-KUR.cmd yeniden çalıştırılınca kaldığı yerden sürer.' 'Yellow'; [void]$sonuc.Add('Resim modeli tam inmedi (yeniden basınca kaldığı yerden sürer)'); return }
+    }
+    for ($i = 0; $i -lt 360 -and (Get-Process -Name 'opencode' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$K*" }); $i++) { if ($i -eq 0) { Yaz '• Süren iş bitince resim denenecek…' }; Start-Sleep 10 }
+    Yaz '• Resim üretme bu bilgisayarın ekran kartında deneniyor (1-2 dakika)…'
+    $gorev = Get-ScheduledTask -TaskName 'BilginEkip' -TaskPath '\Bilgin\' -ErrorAction SilentlyContinue
+    if ($gorev) { Stop-ScheduledTask -InputObject $gorev -ErrorAction SilentlyContinue }
+    Start-Sleep 2; ModelKapat $K
+    $p = Join-Path $K 'resim\DENEME-RESMI.png'; $t = Get-Date
+    try { $o = Kos $PY @('-m', 'bilgin_ekip.uzman.resim', 'yap', 'Freshly baked round bread loaves on a wooden bakery counter, warm morning light, photo', '--cikti', $p, '--boyut', '768x768') } finally { if ($gorev) { Start-ScheduledTask -InputObject $gorev } }
+    $s = [int]((Get-Date) - $t).TotalSeconds
+    if ($script:KOD -eq 0 -and $s -le 120) { Set-Content -LiteralPath $dn -Value "$s sn" -Encoding ASCII; Yaz "✔ Resim üretme hazır; deneme resmi $s saniyede çıktı: $p" 'Green'; [void]$sonuc.Add("Resim üretme hazır (deneme $s sn)") }
+    elseif ($script:KOD -eq 0) { $script:hata = $true; Yaz "OLMADI: resim çıktı ama $s saniye sürdü (ekran kartı kullanılmamış)." 'Red'; [void]$sonuc.Add('Resim üretme çok yavaş') }
+    else { $script:hata = $true; Yaz ('OLMADI: resim denemesi geçmedi. ' + $o.Substring([Math]::Max(0, $o.Length - 300))) 'Red'; [void]$sonuc.Add('Resim denemesi GEÇMEDİ') }
+  } finally { Pop-Location }
 }
 
 function ModelKapat($K) { Get-Process -Name 'llama-server' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$K*" } | Stop-Process -Force -ErrorAction SilentlyContinue }

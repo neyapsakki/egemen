@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import ayar, guvenlik
+from . import ayar, cikti, guvenlik, tekrar
 
 YASAK_KOMUT = ["format *", "diskpart*", "reg add*", "reg delete*", "bcdedit*", "shutdown*", "Restart-Computer*", "Stop-Computer*",
                "rm -rf /*", "rm -rf ~*", "Remove-Item * -Recurse*C:\\*", "del /s*", "rd /s*", "rmdir /s*", "cipher /w*",
@@ -37,11 +37,13 @@ class Vekil:
     * akıştan istem / üretim sayısını ve bitiş nedenini okur (bağlam devri ve kesilme denetimi için);
     * ajan iş klasörü DIŞINDA bir dosyaya yazacak / onu silecekse, araç çağrısı OpenCode'a ulaşmadan önce 20 MB'tan küçük dosyanın
       kopyasını alır (geri almak mümkün olsun);
+    * 2.3: uzun araç çıktısının tamamını dosyaya yazar, modele özünü verir (cikti.py); model aynı parçayı dönüp dönüp yazarsa üretimi keser,
+      aynı adımı tekrarlıyorsa uyarır (tekrar.py); resim üretimi için ekran kartını sırayla kullandırır (/_bilgin/kart);
     * süre: ilk cevap 180 sn, akış 180 sn sessiz kalırsa ya da tek çağrı «sure»yi aşarsa keser.
     Yalnız kod ajanı çalışırken açıktır; iş bitince kapanır."""
 
     def __init__(self, hedef, dusunme=None, sure=900, seviye=None, butce=None, en_cok=None, hedef_kilidi="", is_klasoru=None,
-                 yedek_klasor=None):
+                 yedek_klasor=None, cikti_klasor=None, kart=None, tekrar_serbest=False):
         """dusunme: (eski) True/False → high/off. seviye: off|low|high|xhigh (önceliklidir). None ikisi de: gövdeye dokunma."""
         import http.server
         import socketserver
@@ -53,7 +55,10 @@ class Vekil:
         vekil = self
         self.seviye = seviye
         self.ist = {"istek": 0, "son_istem": 0, "en_buyuk_istem": 0, "uretim": 0, "dusunme_karakter": 0, "hata": 0, "baslik_supheli": 0,
-                    "bozuk_arguman": 0, "son_bitis": "", "kesik": 0, "dis_etki": [], "ayar_hatasi": 0}
+                    "bozuk_arguman": 0, "son_bitis": "", "kesik": 0, "dis_etki": [], "ayar_hatasi": 0,
+                    "uzun_cikti": 0, "tekrar_kesildi": 0, "tekrar_parca": "", "tekrar_adim": 0}
+        self._kart, self._kart_bos, self._kart_zaman = kart, threading.Event(), None
+        self._kart_bos.set()      # set: model kullanılabilir
         self._kilit = threading.Lock()
         kok = str(Path(is_klasoru).resolve()).lower() if is_klasoru else None
 
@@ -75,6 +80,8 @@ class Vekil:
                                 with vekil._kilit:
                                     vekil.ist["baslik_supheli"] += 1
                             Vekil.duzelt(j)
+                            uz = cikti.mesajlari_kisalt(j, cikti_klasor) if ayar.duzenek("uzun_cikti") else 0
+                            tk = tekrar.arac_uyarisi(j) if ayar.duzenek("tekrar_durdur") else 0
                             n = G.arguman_onar(j)
                             if seviye is not None:
                                 sv, bt, ec = seviye, butce, en_cok
@@ -86,12 +93,15 @@ class Vekil:
                             tahmin = G.tahmini_token(j)
                             with vekil._kilit:
                                 vekil.ist["istek"] += 1
+                                vekil.ist["uzun_cikti"] = max(vekil.ist["uzun_cikti"], uz)
+                                vekil.ist["tekrar_adim"] = max(vekil.ist["tekrar_adim"], tk)
                                 vekil.ist["bozuk_arguman"] += n
                         govde = json.dumps(j, ensure_ascii=False).encode("utf-8")
                         if KAYIT:
                             Path(KAYIT).write_bytes(govde)
                     except ValueError:
                         pass
+                vekil._kart_bos.wait(900)      # resim üretilirken model ekran kartında değildir; geri gelince sürer
                 bas = {k: v for k, v in self.headers.items() if k.lower() in ("content-type", "accept", "authorization")}
                 r = urllib.request.Request(hedef + self.path, data=govde, method=yontem, headers=bas)
                 son = time.time() + max(30, int(sure))
@@ -120,7 +130,7 @@ class Vekil:
                 self.send_header("Transfer-Encoding", "chunked")
                 self.send_header("Cache-Control", "no-cache")
                 self.end_headers()
-                izle = _AkisIzleyici(vekil, kok, yedek_klasor, tahmin)
+                izle = _AkisIzleyici(vekil, kok, yedek_klasor, tahmin, tekrar_serbest)
                 try:
                     while True:
                         if time.time() > son:
@@ -131,8 +141,14 @@ class Vekil:
                         if not parca:
                             break
                         izle.besle(parca)      # bitiş parçasından ÖNCE dış dosya yedeği alınır
+                        if izle.dongu:      # üretimi burada kes: OpenCode'a düzgün bir bitiş ver, sunucuya giden bağlantıyı kapat
+                            parca = parca[: parca.rfind(b"\n") + 1] + (
+                                b'\n\ndata: {"id":"bilgin-kes","object":"chat.completion.chunk","created":0,"model":"yerel","choices":[{"index":0,"delta":{},'
+                                b'"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
                         self.wfile.write(b"%x\r\n%s\r\n" % (len(parca), parca))
                         self.wfile.flush()
+                        if izle.dongu:
+                            break
                     izle.bitir()
                     self.wfile.write(b"0\r\n\r\n")
                 except (BrokenPipeError, ConnectionResetError, TimeoutError, OSError):
@@ -149,6 +165,20 @@ class Vekil:
                 self.wfile.write(v)
 
             def do_POST(self):      # noqa: N802
+                if self.path == "/_bilgin/kart":
+                    n = int(self.headers.get("Content-Length") or 0)
+                    try:
+                        i = json.loads(self.rfile.read(n) or b"{}").get("islem")
+                    except ValueError:
+                        i = ""
+                    ok, neden = vekil.kart_islemi(i)
+                    v = json.dumps({"ok": ok, "neden": neden}, ensure_ascii=False).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(v)))
+                    self.end_headers()
+                    self.wfile.write(v)
+                    return
                 self._ilet("POST")
 
             def do_GET(self):      # noqa: N802
@@ -168,6 +198,29 @@ class Vekil:
         self.adres = "http://127.0.0.1:%d" % self.sunucu.server_address[1]
         threading.Thread(target=self.sunucu.serve_forever, daemon=True, name="kod-vekil").start()
 
+    # ---------------------------------------------------------------- ekran kartı sırası (resim üretimi)
+    def kart_islemi(self, islem):
+        """birak: ana modeli ekran kartından indirir; al: geri yükler. Resim aracı çökerse 10 dk sonra kendiliğinden geri yüklenir."""
+        if self._kart is None:
+            return True, "bu çalışmada model yönetilmiyor"
+        if islem == "birak":
+            self._kart_bos.clear()
+            self._kart("birak")
+            self._kart_zaman = threading.Timer(600, lambda: self.kart_islemi("al"))
+            self._kart_zaman.daemon = True
+            self._kart_zaman.start()
+            return True, ""
+        if islem == "al":
+            z, self._kart_zaman = self._kart_zaman, None
+            if z:
+                z.cancel()
+            try:
+                ok = True if self._kart_bos.is_set() else bool(self._kart("al"))
+            finally:
+                self._kart_bos.set()
+            return ok, "" if ok else "model geri yüklenemedi"
+        return False, "bilinmeyen işlem"
+
     @staticmethod
     def duzelt(j):
         for m in j.get("messages") or []:
@@ -177,6 +230,8 @@ class Vekil:
                 m["content"] = ""
             elif isinstance(m["content"], list) and not m["content"]:
                 m["content"] = ""
+            elif m.get("role") == "assistant" and isinstance(m["content"], str):
+                m["content"] = tekrar.sadelestir(m["content"])
             for k in ("reasoning_content", "reasoning"):
                 # Araç çağıran asistan mesajındaki düşünce geri yollanınca 21.12'de 500 alındı; 2.1'de de atılır (kararlılık).
                 # Geri göndermenin kaliteye etkisi ilk gün A/B ile ölçülecek (2. faz).
@@ -189,6 +244,8 @@ class Vekil:
         return j
 
     def kapat(self):
+        if not self._kart_bos.is_set():      # iş, resim üretilirken durdurulduysa model kartta kalmamış olmasın
+            self.kart_islemi("al")
         self.sunucu.shutdown()
         self.sunucu.server_close()
 
@@ -200,7 +257,9 @@ _SILEN_RX = re.compile(r"(?i)\b(rm|del|erase|rd|rmdir|move|mv|Remove-Item|Move-I
 class _AkisIzleyici:
     """Model cevabının akışını (SSE) satır satır okur: bitiş nedeni, sayılar, araç çağrıları. Akışı DEĞİŞTİRMEZ."""
 
-    def __init__(self, vekil, kok, yedek_klasor, tahmin):
+    def __init__(self, vekil, kok, yedek_klasor, tahmin, tekrar_serbest=False):
+        self.dongu = None
+        self.bekci = tekrar.Bekci() if ayar.duzenek("tekrar_durdur") and not tekrar_serbest else None
         self.v, self.kok, self.yedek, self.tahmin = vekil, kok, yedek_klasor, tahmin
         self.tampon = b""
         self.araclar = {}
@@ -226,6 +285,13 @@ class _AkisIzleyici:
         for ch in o.get("choices") or []:
             d = ch.get("delta") or ch.get("message") or {}
             r = d.get("reasoning_content") or d.get("reasoning") or ""
+            if self.bekci and not self.dongu:
+                arg = "".join(str((tc.get("function") or {}).get("arguments") or "") for tc in d.get("tool_calls") or [])
+                self.dongu = self.bekci.besle("dusunce", r) or self.bekci.besle("icerik", d.get("content") or "") or self.bekci.besle("arac", arg)
+                if self.dongu:
+                    with self.v._kilit:
+                        self.v.ist["tekrar_kesildi"] += 1
+                        self.v.ist["tekrar_parca"] = self.dongu["parca"]
             if r:
                 with self.v._kilit:
                     self.v.ist["dusunme_karakter"] += len(r)
@@ -266,8 +332,8 @@ class _AkisIzleyici:
                 continue
             ad = (a["ad"] or "").lower()
             yollar = []
-            if ad in ("write", "edit", "patch", "multiedit"):
-                yollar = [arg.get("filePath") or arg.get("path") or ""]
+            if ad in ("write", "edit", "patch", "multiedit", "bilgin_satir_duzenle"):
+                yollar = [arg.get("filePath") or arg.get("path") or arg.get("yol") or ""]
             elif ad in ("bash", "shell") and _SILEN_RX.search(str(arg.get("command") or "")):
                 yollar = _YOL_RX.findall(str(arg.get("command") or ""))
             for y in yollar:

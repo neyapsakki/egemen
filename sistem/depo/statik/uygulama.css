@@ -50,6 +50,7 @@ a { color: var(--vurgu); text-decoration: none; }
   display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-bottom: 1px solid var(--cizgi); }
 .ust h1 { font-size: 19px; margin: 0; font-weight: 700; letter-spacing: -.01em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ust .bosluk { flex: 1; }
+.ust:has(#geriD) .bosluk { flex: 0; }      /* geri düğmeli sayfada başlık bütün boşluğu alır, kısalmaz */
 .ara { display: flex; align-items: center; gap: 8px; background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: 999px; padding: 6px 14px;
   width: min(360px, 40vw); }
 .ara input { border: 0; outline: 0; background: none; width: 100%; }
@@ -644,6 +645,7 @@ body.v-acik .bildirim { z-index: 280; }
 .arac-sat { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 10px; min-height: 64px; }
 .arac-sat .ad { flex: 1; min-width: 0; overflow-wrap: anywhere; } .arac-sat .k-ikon { flex: none; display: flex; } .arac-sat .dugme { flex: none; }
 .arac-sat.tikla { cursor: pointer; } .arac-alt { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+.cl-kart { padding: 6px 16px 12px; margin-bottom: 10px; } .cl-sat { display: flex; gap: 12px; padding: 10px 0; cursor: pointer; border-bottom: 1px solid var(--cizgi); min-height: 48px; } .cl-sat .ad { flex: 1; min-width: 0; overflow-wrap: anywhere; } .cl-et { flex: none; width: 38px; font-size: 13px; color: var(--soluk); padding-top: 2px; } .cl-alt { display: flex; justify-content: flex-end; padding-top: 10px; }
 .tk-deger { flex: none; text-align: right; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; font-variant-numeric: tabular-nums; }
 .tk-buyuk { font-size: 22px; font-weight: 600; margin: 4px 0 10px; } .tk-gec { max-height: 30vh; overflow: auto; margin-bottom: 12px; }
 .tk-gec div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 14px; font-variant-numeric: tabular-nums; } .tk-dug { flex-wrap: wrap; } .hata-yazi { color: var(--tehlike); }

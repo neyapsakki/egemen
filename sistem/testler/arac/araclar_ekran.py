@@ -22,7 +22,7 @@ with sync_playwright() as p:
     s = b.new_page(); h = []; s.on("pageerror", lambda e: h.append(str(e))); s.on("console", lambda m: h.append(m.text) if m.type == "error" else None)
     s.goto(U + "/giris"); s.evaluate("""async()=>{await fetch('/api/giris',{method:'POST',headers:{'Content-Type':'application/json','X-Depo':'1'},body:JSON.stringify({ad:'furkan',parola:'deneme.parola1'})})}""")
     tas = lambda: s.evaluate("document.documentElement.scrollWidth - innerWidth")
-    s.goto(U + "/#araclar"); s.wait_for_selector(".arac-sat"); s.screenshot(path=K + "/1-araclar.png"); d("Araçlar açıldı, taşma yok", s.locator(".arac-sat").count() == 4 and tas() <= 0, tas())
+    s.goto(U + "/#araclar"); s.wait_for_selector(".arac-sat"); s.screenshot(path=K + "/1-araclar.png"); d("Araçlar açıldı, taşma yok", s.locator(".arac-sat").count() == 5 and tas() <= 0, tas())
     for ad in ("Linux", "Anlamıyla"): s.locator(".arac-sat", has_text=ad).locator("button").click(); s.wait_for_timeout(700)
     s.screenshot(path=K + "/2-kurulurken.png"); t0 = time.time()
     s.wait_for_function("document.querySelectorAll('.arac-sat .dugme').length===0", timeout=240000); d("Linux ve anlam modeli ekrandan kuruldu (%.0f sn)" % (time.time() - t0), True); s.screenshot(path=K + "/3-kuruldu.png")
