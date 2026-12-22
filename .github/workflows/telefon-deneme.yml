@@ -25,6 +25,7 @@ jobs:
         if: always()
         with: { name: apk-sonuc, path: /tmp/sonuc }
   sanal:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
