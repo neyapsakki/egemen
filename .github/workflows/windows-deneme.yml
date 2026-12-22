@@ -1,0 +1,28 @@
+name: Windows deneme
+on:
+  push:
+    branches: [windows-deneme]
+permissions:
+  contents: write
+jobs:
+  kurulum:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - name: dene
+        shell: cmd
+        run: |
+          winget install -e --id TheDocumentFoundation.LibreOffice --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if not exist "C:\Program Files\LibreOffice\program\soffice.exe" choco install libreoffice-fresh -y --no-progress
+          python -m pip install -q xlsxwriter openpyxl pypdfium2 olefile
+          python -X utf8 sistem\testler\windows\lo_dene.py
+      - name: sonuc
+        if: always()
+        shell: bash
+        run: |
+          git config user.name deneme; git config user.email noreply@anthropic.com
+          git checkout -q --orphan windows-sonuc; git rm -rfq --cached . ; mkdir -p sonuc; cp -r /c/sonuc/. sonuc/ || true
+          git add -f sonuc; git commit -qm "sonuc ${{ github.sha }}"; git push -qf origin windows-sonuc
