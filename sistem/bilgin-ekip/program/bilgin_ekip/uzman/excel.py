@@ -48,7 +48,20 @@ def soffice():
 
 
 def calistir(dosya, adimlar, makro=False, sure=180):
-    """Dosyayı gizli LibreOffice'te açıp adımları yapar (asıl dosya DEĞİŞMEZ; kopyasıyla çalışılır). LibreOffice yoksa None."""
+    """Dosyayı gizli LibreOffice'te açıp adımları yapar (asıl dosya DEĞİŞMEZ; kopyasıyla çalışılır). LibreOffice yoksa None.
+    2.4: LibreOffice kendiliğinden kapanırsa (ekran kartı sürücüsü vb.) başka açılış biçimleriyle yeniden dener."""
+    r, h = None, []
+    for bicim in ("kartsiz", "gorunmez", "eski"):
+        r = _calistir(dosya, adimlar, makro, sure, bicim)
+        if not (r and r.get("coktu")):
+            break
+        h.append(r["hata"])
+    if r and r.get("coktu"):
+        r["hata"] = "; ".join(h)
+    return r
+
+
+def _calistir(dosya, adimlar, makro, sure, bicim):
     s, py = soffice()
     if not s or not Path(py).is_file():
         return None
@@ -59,7 +72,7 @@ def calistir(dosya, adimlar, makro=False, sure=180):
         env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
         try:
             r = subprocess.run([py, str(Path(__file__).with_name("_lo.py"))], input=json.dumps({"soffice": s, "dosya": str(k), "adimlar": adimlar,
-                               "makro_izni": makro}).encode(), capture_output=True, timeout=sure, env=env, creationflags=PENCERESIZ)
+                               "makro_izni": makro, "bicim": bicim}).encode(), capture_output=True, timeout=sure, env=env, creationflags=PENCERESIZ)
         except subprocess.TimeoutExpired:
             return {"tamam": False, "hata": "hesaplama %d saniyede bitmedi (sonsuz döngü ya da MsgBox / InputBox bekliyor olabilir)" % sure, "adimlar": []}
         satir = [x for x in r.stdout.decode("utf-8", "replace").splitlines() if x.startswith("{")]
