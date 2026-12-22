@@ -115,7 +115,7 @@
   - **Planlanan (22.12 kararı):** telefonu kullanma ve ekranı görme — yazı seçip «notuma aktar», «şu uygulamada şunu yap». Uyandırma sözü («Hey Egemen») **olmayacak** (pil).
 - **Depo web sayfası** — telefondan tarayıcıyla; Asistan ve Egemen ekranları.
 - **Moonlight** — Sunucu'ya ve Asıl bilgisayara uzaktan ekran bağlantısı.
-- **Bilgin Kaydet** — Firefox (Android) eklentisi: sayfanın seçilen kısmını Depo'daki nota kaydeder. Kodlandı; Mozilla imzası bekliyor. Egemen ekranı görebilir olunca **iptal edilip edilmeyeceği Furkan Bey'in kararını bekliyor.**
+- **Bilgin Kaydet** — Firefox eklentisi. **İptal (K25):** işini Egemen'in ekranı görme özelliği yapacak. Kodu depoda duruyor, kurulmayacak.
 
 ---
 

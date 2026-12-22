@@ -1,5 +1,5 @@
 # Sunucu: Depo ESKI → yeni güncellemesi; notlar korunur, açılmazsa eskisi döner
-. /tmp/o.sh; export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1; unset BILGIN_EKIP_KOK PYTHONPATH; export S=/tmp/sim ESKI=${ESKI:-0708e40}
+. /tmp/o.sh; export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1; unset BILGIN_EKIP_KOK PYTHONPATH; export S=/tmp/sim ESKI=${ESKI:-37f3fb6}
 kill $(cat /tmp/dt/pid) 2>/dev/null; bash "$(dirname "$0")/_benzetim_ortami.sh"; mv $S/BilginEkip $S/yokekip; export PATH=$S/bin:$PATH
 rm -f $S/dur; (cd $S/BilginDepo && DEPO_KOK=$S/v/BilginDepo DEPO_DENEME=1 DEPO_GIZLI_DOSYA=$S/BilginDepo/gizli/depo-gizli.json python -c "from depo import kimlik as K, vt; vt.ac(); K.kullanici_ekle('furkan','deneme.parola1')"); (setsid bash $S/BilginDepo/dongu.sh >/dev/null 2>&1 &)
 for i in $(seq 40); do curl -s 127.0.0.1:5800/saglik && break; sleep 1; done; echo

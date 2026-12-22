@@ -20,7 +20,7 @@
    - `E:\BilginEkip\ILK-GUN.cmd` çalıştırmak; raporu Claude okur, kararı tek satırla verir.
    - Bir gece `OLC.cmd` çalıştırmak (yeni motor ile eski zinciri 8 zor görevde yarıştırır).
 2. ~~Sunucu'da GUNCELLE-2.0.2.cmd~~ → 0. maddedeki yeni paket.
-3. **Bilgin Kaydet:** Mozilla hesabı açma ve eklentiyi imzalatma, ya da iptal kararı (aşağıda).
+3. ~~Bilgin Kaydet~~ → iptal (K25); Mozilla hesabı gerekmez.
 4. **Cloudflare:** EgemenAI'den kalan eski adres kaydını silmek (acele değil).
 5. **İsteğe bağlı:** Asıl bilgisayardaki `.cloudflared` klasöründe EgemenAI'nin eski tünel anahtarı var; istenirse silinir.
 
@@ -28,7 +28,8 @@
 
 ## Furkan Bey'in kararını bekleyen sorular
 
-1. **Bilgin Kaydet iptal mi?** Egemen ekranı görebilir olunca Firefox eklentisine gerek kalmayabilir. İptal olursa Mozilla işi de kalkar.
+- Şu an bekleyen soru yok.
+
 **22.12 03:11'de karara bağlananlar:**
 - Egemen ekrana gerektiğinde kendisi bakar (K21).
 - Sunucu'nun oturum düzeni: değişiklik istenmedi, olduğu gibi kalıyor.
@@ -38,7 +39,7 @@
 ## Sıradaki işler (Furkan Bey «başla» deyince)
 
 1. **ILK-GUN raporunu okumak**, gerekirse ayarları düzeltmek.
-2. **Egemen'e telefonu kullanma + ekranı görme** (Android Erişilebilirlik): yazı seç → «notuma aktar», «şu uygulamada şunu yap». Uyandırma sözü yok. Riskli işler iki dokunuşla onaylı.
+2. **Egemen'e telefonu kullanma + ekranı görme** (Android Erişilebilirlik) — ayrıntı K25. Karşılıklı konuşurken ekranı görür; ekrana bakmadan da sözle verilen işi yapar («şunu aç, şunu yaz, notuma aktar»). Uyandırma sözü yok. Riskli işler iki dokunuşla onaylı. **Telefon uygulamasında henüz kodu yok.**
 3. **Bilgin Ekip küçük düzeltmeleri** (bir sonraki pakette):
    - kurulumda ekran kartı dosyalarının (cudart) her seferinde kontrolü,
    - ILK-GUN.cmd ve OLC.cmd pencerelerinde de «tıklayınca durma» kapalı olsun,

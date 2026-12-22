@@ -293,3 +293,15 @@ Egemen'e «telefonu kullanma + ekranı görme» kararı (22.12)
   - Çelişki yakalama modelsiz, kesin kuralla çalışır; notlar dışarı çıkmaz.
   - Beceri yalnız kesin kontrolden geçmiş işten doğar; K23'teki sonsuz döngü kararı değişmedi.
   - Kurulum, dokuz kabiliyet denemesinden geçmeyen sürümü yerine koymaz.
+
+## K25 · Firefox eklentisi iptal; Egemen ekranı görüp telefonu yönetecek
+- **Tarih:** 22.12.2026 13:42 · **Kim:** Furkan Bey
+- **Karar:**
+  - Bilgin Kaydet (Firefox eklentisi) gerekmiyor. Yazıyı ve resmi nota aktarma işini Egemen yapacak.
+  - Egemen karşılıklı konuşurken ekranda ne olduğunu görecek (Claude ve Gemini'nin ekran görme özelliği gibi).
+  - Ekrana bakmadan da sözle verilen işi yapacak: «şunu yap, bunu yap» denince telefonu yönetecek.
+- **Durum:** Karar verildi, kodu henüz yazılmadı. Önce nasıl olacağı konuşulacak, «başla» denince kodlanacak.
+
+## K26 · Güvenlik bilgisi GitHub geçmişinden de silindi
+- **Tarih:** 22.12.2026 13:42 · **Kim:** Furkan Bey
+- **Karar:** Oturum, kilit ve ağ ayrıntıları yalnız güncel sürümden değil, eski sürüm geçmişinden de kaldırıldı. Asılları yalnız Asıl bilgisayarda durur.

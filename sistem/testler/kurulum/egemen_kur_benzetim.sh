@@ -1,4 +1,4 @@
-. /tmp/o.sh; export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1; unset BILGIN_EKIP_KOK PYTHONPATH; export S=/tmp/sim ESKI=${ESKI:-0708e40}
+. /tmp/o.sh; export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1; unset BILGIN_EKIP_KOK PYTHONPATH; export S=/tmp/sim ESKI=${ESKI:-37f3fb6}
 bash "$(dirname "$0")/_benzetim_ortami.sh"; mv $S/BilginDepo /tmp/sim/yok; export PATH=/tmp/sim/bin:$PATH
 E=$S/BilginEkip; mkdir -p $E/foto3b; echo '{}' > $E/foto3b/hazir.json
 cat > $E/ayar.json <<'J'

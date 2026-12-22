@@ -1,6 +1,6 @@
 # Kurulum betiğinin Linux'taki benzetimi: gerçek Depo + gerçek Ekip kodu, Windows'a özgü komutlar taklit
 set -e; export S=/tmp/sim; pkill -f "sim/BilginDepo" 2>/dev/null || true; rm -rf $S; mkdir -p $S/bin $S/pkt $S/BilginDepo/{gizli,venv/Scripts,sunucu-denetim} $S/BilginEkip/{venv/Scripts,program,gunluk} $S/temp
-R=/home/claude/egemen-repo/sistem; ESKI=${ESKI:-75cc8ce}
+R=/home/claude/egemen-repo/sistem; ESKI=${ESKI:-37f3fb6}
 cp -r $R/depo $S/pkt/depo; mkdir -p $S/pkt/ekip; cp -r $R/bilgin-ekip/. $S/pkt/ekip/; cp $R/kurulum/egemen-kur.ps1 $S/pkt/
 git -C /home/claude/egemen-repo archive $ESKI sistem/depo sistem/bilgin-ekip | tar x -C $S/temp; cp -r $S/temp/sistem/depo $S/BilginDepo/depo; cp -r $S/temp/sistem/bilgin-ekip/program/. $S/BilginEkip/program/
 touch $S/BilginDepo/sunucu-denetim/GUNCELLE-2.0.2.cmd
