@@ -4,6 +4,7 @@
   // ------------------------------------------------------------ yardımcılar
   var $ = function (s, k) { return (k || document).querySelector(s); };
   var IK = {
+    okul: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V17c3.5 2.6 8.500 2.600 12 0v-5.500M22 9v6"/>',
     telefon: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
     not: '<path d="M6 3h9l5 5v13H6z"/><path d="M15 3v5h5M9 12h8M9 16h6"/>',
     dosya: '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -236,7 +237,7 @@
   function yonlendir() {
     SAYFA_NO++; menuKapat(); egKapat();
     var hs = decodeURIComponent(location.hash.slice(1) || 'notlar'), p = hs.split('/'), s = p[0];
-    var gezS = { not: 'notlar', yazi: 'blog', ara: 'notlar', hatirlatmalar: 'notlar', cikti: 'notlar', tanitim: 'ayarlar', takip: 'araclar', celiski: 'araclar', fisler: 'araclar', fis: 'araclar', uygulamalar: 'araclar', uygulama: 'araclar', sozler: 'araclar', telefon: 'araclar' }[s] || s;
+    var gezS = { not: 'notlar', yazi: 'blog', ara: 'notlar', hatirlatmalar: 'notlar', cikti: 'notlar', tanitim: 'ayarlar', takip: 'araclar', celiski: 'araclar', fisler: 'araclar', fis: 'araclar', uygulamalar: 'araclar', uygulama: 'araclar', sozler: 'araclar', telefon: 'araclar', ogren: 'araclar' }[s] || s;
     if (ROL === 'uye' && (gezS === 'blog' || gezS === 'yedek' || gezS === 'video' || gezS === 'ekip' || gezS === 'egemen')) { location.hash = '#notlar'; return; }
     gezCiz(gezS);
     yazmaKapat();
@@ -262,6 +263,7 @@
     if (s === 'uygulama') return uygulamaCiz(+p[1]);
     if (s === 'sozler') return sozlerCiz();
     if (s === 'telefon') return telefonCiz();
+    if (s === 'ogren') return p[1] === 'kavram' ? kavramCiz(+p[2]) : p[1] ? dersCiz(+p[1]) : ogrenCiz();
     if (s === 'tanitim') return tanitimCiz();
     if (s === 'gecmis') return gecmisCiz(p.slice(1).join('/'));
     if (s === 'ara') return araCiz(p.slice(1).join('/'));
@@ -2911,6 +2913,7 @@
       function satir(ik, ad, ac, sag, f) { var r = el('<div class="kart arac-sat"><span class="k-ikon">' + ikon(ik, ' width="24" height="24"') + '</span><span class="ad"><b>' + h(ad) + '</b><div class="soluk kucuk">' + h(ac) + '</div></span></div>'); if (sag) r.appendChild(sag); if (f) { r.classList.add('tikla'); r.onclick = f; } icerik.appendChild(r); return r; }
       function kurD(ne, i, mb) { var b = el('<button class="dugme ana-d">' + (i.suruyor ? h(i.satir) : i.hata ? 'Yeniden dene' : 'Kur (' + mb + ' MB)') + '</button>'); b.disabled = i.suruyor; b.onclick = function (e) { e.stopPropagation(); b.disabled = true; api('POST', '/api/arac', { kur: ne }).then(araclarCiz).catch(function (h_) { hataGoster(h_); b.disabled = false; }); }; return b; }
       var L = j.linux, A = j.anlam, yon = ROL !== 'uye';
+      satir('okul', 'Öğren', 'Kişisel üniversiteniz: konuyu söyleyin, hoca anlatsın, sorsun, unutmadan tekrar ettirsin.', null, function () { location.hash = '#ogren'; });
       satir('telefon', 'Telefonu yedekle', 'iPhone ya da Android: kişiler, mesajlar, WhatsApp, fotoğraflar. Telefon Sunucu\'ya kabloyla takılır.', null, function () { location.hash = '#telefon'; });
       satir('resim', 'Fişler', 'Fişi çekin, tutarını okuyup saklasın. Sonra sorun: «una bu ay ne verdim?»', null, function () { location.hash = '#fisler'; });
       satir('zil', 'Sözler', j.soz ? j.soz + ' söz bulundu. Takip edeyim mi?' : 'Notlarda verilen sözleri bulur, günü gelince hatırlatır.', j.soz ? el('<span class="rozet sari">' + j.soz + '</span>') : null, function () { location.hash = '#sozler'; });
@@ -3103,6 +3106,114 @@
       bolum('Takip edeyim mi?', j.aday, function (x, k) { dg(k, 'Geç', '', is(x, 'gec')); dg(k, 'Takip et', ' ana-d', is(x, 'takip')); });
       bolum('Takipte', j.takip, function (x, k) { dg(k, 'Bırak', '', is(x, 'gec')); dg(k, 'Oldu', ' ana-d', is(x, 'bitti')); });
     }).catch(hataGoster);
+  }
+  // ------------------------------------------------------------ 2.3 ÖĞREN (Kişisel Üniversite)
+  var OGR_Z = null;
+  function ogrKapali(j) { if (j.acik !== false) return false; icerik.innerHTML = '<div class="bos"><p>Kişisel Üniversite kapalı. Ayarlar → Egemen özellikleri\'nden açılır.</p></div>'; return true; }
+  function cubuk(y) { return '<div class="disk-cubuk"><i style="width:' + y + '%"></i></div>'; }
+  function ogrenCiz() {
+    ustBaslik('Öğren', function () { location.hash = '#araclar'; }); clearTimeout(OGR_Z);
+    var sn_ = SAYFA_NO;
+    api('GET', '/api/ogren').then(function (j) {
+      if (sn_ !== SAYFA_NO || ogrKapali(j)) return;
+      icerik.innerHTML = '';
+      var y = el('<div class="kart ic ogr-yeni"><h2 style="font-size:17px;margin:0 0 8px">Ne öğrenmek istersiniz?</h2><input class="girdi" id="ogK" maxlength="200" placeholder="Örnek: türev, kuantum fiziği, devre tasarımı, bağışıklık sistemi"><div class="ogr-alt"><select class="girdi" id="ogS" aria-label="Düzey">' + Object.keys(j.seviyeler).map(function (a) { return '<option value="' + a + '">' + h(j.seviyeler[a]) + '</option>'; }).join('') + '</select><button class="dugme ana-d" id="ogB">Başla</button></div></div>');
+      icerik.appendChild(y);
+      try { $('#ogS').value = localStorage.getItem('ogr_seviye') || 'baslangic'; } catch (e) {}
+      $('#ogB').onclick = function () { var b = this, k = $('#ogK').value.trim(); if (!k) return $('#ogK').focus(); b.disabled = true; try { localStorage.setItem('ogr_seviye', $('#ogS').value); } catch (e) {} api('POST', '/api/ogren', { islem: 'yeni', konu: k, seviye: $('#ogS').value }).then(function (r) { location.hash = '#ogren/' + r.id; }).catch(function (e) { b.disabled = false; hataGoster(e); }); };
+      $('#ogK').onkeydown = function (e) { if (e.key === 'Enter') $('#ogB').click(); };
+      if (j.tekrar) api('GET', '/api/ogren?tekrar=1').then(function (t) {
+        if (sn_ !== SAYFA_NO || !t.tekrarlar.length) return;
+        var k = el('<div class="kart ic tel-kart"><h2 style="font-size:16px;margin:0 0 4px">Bugünkü tekrar</h2><p class="soluk kucuk">Unutmaya başlamadan birer soru.</p></div>');
+        t.tekrarlar.slice(0, 8).forEach(function (x) { var s = el('<button class="ogr-sat"><span class="ad"><b>' + h(x.ad) + '</b><br><span class="soluk kucuk">' + h(x.ders) + '</span></span><span>›</span></button>'); s.onclick = function () { location.hash = '#ogren/kavram/' + x.id; }; k.appendChild(s); });
+        y.after(k);
+      }).catch(function () {});
+      j.dersler.forEach(function (d) {
+        var k = el('<div class="kart ic tel-kart tikla"><div class="baslik-satir"><span class="ad" style="min-width:0"><b>' + h(d.ad) + '</b><div class="soluk kucuk">' + h(d.alan) + (d.kavram ? ' · ' + d.ogrenilen + ' / ' + d.kavram + ' kavram öğrenildi' : '') + '</div></span><span style="flex:1"></span>' + (d.durum === 'hazirlaniyor' ? '<span class="rozet mavi">hazırlanıyor</span>' : d.durum === 'hata' ? '<span class="rozet kirmizi">olmadı</span>' : d.tekrar ? '<span class="rozet sari">' + d.tekrar + ' tekrar</span>' : '') + '</div>' + cubuk(d.ilerleme) + '</div>');
+        k.onclick = function () { location.hash = '#ogren/' + d.id; }; icerik.appendChild(k);
+      });
+      if (!j.dersler.length) icerik.appendChild(el('<div class="bos">' + ikon('okul') + '<p>Konuyu yazıp «Başla» deyin. Hoca yol haritasını çıkarır; cevaplarınızı tahminle değil hesapla notlar.</p></div>'));
+      if (j.dersler.some(function (d) { return d.durum === 'hazirlaniyor'; })) OGR_Z = setTimeout(function () { if (sn_ === SAYFA_NO && !($('#ogK') && $('#ogK').value)) ogrenCiz(); }, 4000);
+    }).catch(hataGoster);
+  }
+  function dersCiz(did) {
+    ustBaslik('Ders', function () { location.hash = '#ogren'; }); clearTimeout(OGR_Z);
+    var sn_ = SAYFA_NO;
+    api('GET', '/api/ogren?ders=' + did).then(function (j) {
+      if (sn_ !== SAYFA_NO || ogrKapali(j)) return;
+      icerik.innerHTML = ''; var d = j.ders; ustBaslik(d.ad, function () { location.hash = '#ogren'; });
+      if (d.durum === 'hazirlaniyor') { icerik.appendChild(el('<div class="kart ic"><p style="margin:0"><span class="rozet mavi">⏳ Hoca yol haritasını çıkarıyor…</span></p><p class="soluk kucuk">Bir iki dakika sürebilir. Sayfadan çıkabilirsiniz.</p></div>')); OGR_Z = setTimeout(function () { if (sn_ === SAYFA_NO) dersCiz(did); }, 3000); return; }
+      if (d.durum === 'hata') { var hk = el('<div class="kart ic"><p><b>Hazırlanamadı.</b> ' + h(d.hata) + '</p><div class="dugmeler"><button class="dugme ana-d">Yeniden dene</button></div></div>'); hk.querySelector('button').onclick = function () { this.disabled = true; api('POST', '/api/ogren', { islem: 'yeniden', ders: did }).then(function () { dersCiz(did); }).catch(hataGoster); }; icerik.appendChild(hk); }
+      j.kavramlar.forEach(function (k, i) {
+        var s = el('<div class="kart ic ogr-kav tikla' + (k.id === j.siradaki ? ' simdi' : '') + '"><span class="ogr-no' + (k.ustalik >= 100 ? ' tamam' : '') + '">' + (k.ustalik >= 100 ? '✓' : i + 1) + '</span><span class="ad" style="min-width:0;flex:1"><b>' + h(k.ad) + '</b>' + (k.tekrar ? ' <span class="rozet sari">tekrar</span>' : k.id === j.siradaki ? ' <span class="rozet mavi">sıradaki</span>' : '') + '<div class="soluk kucuk">' + h(k.ozet) + '</div>' + (k.once.length ? '<div class="soluk kucuk">Önce: ' + h(k.once.join(', ')) + '</div>' : '') + (k.ustalik ? cubuk(k.ustalik) : '') + '</span></div>');
+        s.onclick = function () { location.hash = '#ogren/kavram/' + k.id; }; icerik.appendChild(s);
+      });
+      var sl = el('<div class="dugmeler" style="margin-top:14px"><button class="dugme tehlike">Dersi sil</button></div>'); ikiDokun(sl.querySelector('button'), function () { api('POST', '/api/ogren', { islem: 'sil', ders: did }).then(function () { location.hash = '#ogren'; }).catch(hataGoster); }); icerik.appendChild(sl);
+    }).catch(hataGoster);
+  }
+  function grafikKutu(kid, g) {
+    var k = el('<div class="kart ic tel-kart"><h2 style="font-size:16px;margin:0 0 4px">Elle deneyin</h2>' + (g.aciklama ? '<p class="soluk kucuk">' + h(g.aciklama) + '</p>' : '') + '<div class="ogr-graf"></div><p class="kucuk ogr-form"></p><div class="ogr-kay"></div></div>'), d = {}, z = null, no = 0;
+    function cizG(p) {
+      var v = p.map(function (q) { return q[1]; }).filter(function (q) { return q !== null; }).sort(function (a, b) { return a - b; }), n = v.length, a = v[Math.floor(n * .02)], b = v[Math.ceil(n * .98) - 1]; if (a === b) { a -= 1; b += 1; } var pay = (b - a) * .12; a -= pay; b += pay;
+      var X = function (x) { return (x - g.bas) / (g.bit - g.bas) * 340 + 30; }, Y = function (y) { return 190 - (y - a) / (b - a) * 180; }, yol = '', acik = false;
+      p.forEach(function (q) { if (q[1] === null || q[1] < a - (b - a) || q[1] > b + (b - a)) { acik = false; return; } yol += (acik ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1); acik = true; });
+      var iz = '', adim = function (u) { var t = Math.pow(10, Math.floor(Math.log10(u / 5))), m = u / 5 / t; return (m > 5 ? 10 : m > 2 ? 5 : m > 1 ? 2 : 1) * t; }, sx = adim(g.bit - g.bas), sy = adim(b - a), yz = function (t) { return String(Math.round(t * 1e6) / 1e6).replace('.', ','); };
+      for (var t = Math.ceil(g.bas / sx) * sx; t <= g.bit + 1e-9; t += sx) iz += '<line x1="' + X(t) + '" x2="' + X(t) + '" y1="10" y2="190" class="iz"/><text x="' + X(t) + '" y="204" text-anchor="middle">' + yz(t) + '</text>';
+      for (t = Math.ceil(a / sy) * sy; t <= b; t += sy) iz += '<line x1="30" x2="370" y1="' + Y(t) + '" y2="' + Y(t) + '" class="iz"/><text x="26" y="' + (Y(t) + 3) + '" text-anchor="end">' + yz(t) + '</text>';
+      k.querySelector('.ogr-graf').innerHTML = '<svg viewBox="-6 0 382 212" role="img" aria-label="Grafik">' + iz + (a < 0 && b > 0 ? '<line x1="30" x2="370" y1="' + Y(0) + '" y2="' + Y(0) + '" class="ek"/>' : '') + (g.bas < 0 && g.bit > 0 ? '<line x1="' + X(0) + '" x2="' + X(0) + '" y1="10" y2="190" class="ek"/>' : '') + '<path d="' + yol + '" class="eg"/></svg>';
+    }
+    function iste() { var n = ++no; api('POST', '/api/ogren', { islem: 'ciz', kavram: kid, deger: d }).then(function (j) { if (n === no) cizG(j.nokta); }).catch(function (e) { k.querySelector('.ogr-form').textContent = e.message; }); }
+    k.querySelector('.ogr-form').textContent = 'y = ' + g.ifade.replace(/\*\*/g, '^').replace(/\*/g, '·');
+    Object.keys(g.kaydirak || {}).forEach(function (a) {
+      var v = g.kaydirak[a]; d[a] = v[2]; var s = el('<label class="ogr-kayd"><b>' + h(a) + '</b><input type="range" min="' + v[0] + '" max="' + v[1] + '" step="' + (v[1] - v[0]) / 100 + '" value="' + v[2] + '" aria-label="' + h(a) + ' değeri"><span>' + String(v[2]).replace('.', ',') + '</span></label>');
+      s.querySelector('input').oninput = function () { d[a] = +this.value; s.querySelector('span').textContent = (+(+this.value).toFixed(2)).toString().replace('.', ','); clearTimeout(z); z = setTimeout(iste, 120); }; k.querySelector('.ogr-kay').appendChild(s);
+    });
+    iste(); return k;
+  }
+  function kavramCiz(kid) {
+    ustBaslik('Kavram', function () { history.back(); }); clearTimeout(OGR_Z);
+    var sn_ = SAYFA_NO;
+    api('GET', '/api/ogren?kavram=' + kid).then(function (j) {
+      if (sn_ !== SAYFA_NO || ogrKapali(j)) return;
+      var k = j.kavram; ustBaslik(k.ad, function () { location.hash = '#ogren/' + j.ders.id; }); icerik.innerHTML = '';
+      if (!k.anlatim) {
+        var b = el('<div class="kart ic">' + (k.hata ? '<p><b>Hazırlanamadı.</b> ' + h(k.hata) + '</p><div class="dugmeler"><button class="dugme ana-d">Yeniden dene</button></div>' : '<p style="margin:0"><span class="rozet mavi">⏳ Hoca dersi ve soruları hazırlıyor…</span></p><p class="soluk kucuk">Her sorunun cevabı önce hesapla denetlenir. Bir iki dakika sürebilir.</p>') + '</div>');
+        if (k.hata) b.querySelector('button').onclick = function () { this.disabled = true; api('POST', '/api/ogren', { islem: 'yeniden', kavram: kid }).then(function () { kavramCiz(kid); }).catch(hataGoster); };
+        icerik.appendChild(b); if (!k.hata) OGR_Z = setTimeout(function () { if (sn_ === SAYFA_NO) kavramCiz(kid); }, 3000); return;
+      }
+      var tekrar = k.vade && j.cevaplar.n > 0;
+      var an = el('<details class="kart ic tel-kart ogr-an"' + (tekrar ? '' : ' open') + '><summary>Ders</summary><div class="ekip-metin ekip-md">' + mdYaz(k.anlatim) + '</div></details>'); icerik.appendChild(an);
+      if (k.grafik) icerik.appendChild(grafikKutu(kid, k.grafik));
+      var sK = el('<div></div>'); icerik.appendChild(sK); soruKutu(sK, j.soru, k);
+      var hc = el('<div class="kart ic tel-kart"><h2 style="font-size:16px;margin:0 0 6px">Hocaya sorun</h2><div class="ogr-sohbet"></div><div class="ogr-alt"><textarea class="girdi" rows="2" placeholder="Anlamadığınızı yazın. Hoca cevabı söylemez, buldurur."></textarea><button class="dugme ana-d">Sor</button></div></div>');
+      var sh = hc.querySelector('.ogr-sohbet'), ta = hc.querySelector('textarea'), sb = hc.querySelector('button');
+      function soz(r, m) { var x = el('<div class="ogr-soz ' + r + '"></div>'); if (r === 'hoca') x.innerHTML = '<div class="ekip-md">' + mdYaz(m) + '</div>'; else x.textContent = m; sh.appendChild(x); return x; }
+      j.sohbet.forEach(function (x) { soz(x.rol, x.metin); });
+      sb.onclick = function () { var m = ta.value.trim(); if (!m) return; ta.value = ''; soz('ogrenci', m); var b_ = soz('hoca', 'Düşünüyor…'); sb.disabled = true; api('POST', '/api/ogren', { islem: 'hoca', kavram: kid, metin: m }).then(function (r) { b_.remove(); soz('hoca', r.cevap); }).catch(function (e) { b_.remove(); ta.value = m; hataGoster(e); }).then(function () { sb.disabled = false; }); };
+      icerik.appendChild(hc);
+      var ky = el('<details class="kart ic tel-kart"><summary style="font-weight:600;cursor:pointer">Kaynaklar (açık üniversite dersleri)</summary><div></div></details>'); k.kaynak.forEach(function (x) { ky.lastElementChild.appendChild(el('<div class="anahtar"><a href="' + h(x.adres) + '" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">' + h(x.ad) + '</a><span class="rozet">' + (x.dil === 'tr' ? 'Türkçe' : 'İngilizce') + '</span></div>')); }); icerik.appendChild(ky);
+    }).catch(hataGoster);
+  }
+  function soruKutu(yer, s, k) {
+    yer.innerHTML = '';
+    if (!s) { var b0 = el('<div class="kart ic tel-kart"><p style="margin:0">' + (k.durum === 'hazirlaniyor' ? '⏳ Sorular hazırlanıyor…' : k.hata ? h(k.hata) : 'Henüz soru yok.') + '</p></div>'); if (k.durum !== 'hazirlaniyor') { var yb = el('<div class="dugmeler"><button class="dugme">Soru hazırla</button></div>'); yb.firstChild.onclick = function () { this.disabled = true; api('POST', '/api/ogren', { islem: 'yeniden', kavram: k.id }).then(function () { kavramCiz(k.id); }).catch(hataGoster); }; b0.appendChild(yb); } yer.appendChild(b0); if (k.durum === 'hazirlaniyor') { var sn_ = SAYFA_NO; OGR_Z = setTimeout(function () { if (sn_ === SAYFA_NO) kavramCiz(k.id); }, 4000); } return; }
+    var ip = 0, q = el('<div class="kart ic tel-kart ogr-soru"><div class="baslik-satir"><h2 style="font-size:16px">Soru</h2><span style="flex:1"></span><span class="soluk kucuk">%' + k.ustalik + '</span></div>' + cubuk(k.ustalik) + '<div class="ekip-md">' + mdYaz(s.metin) + '</div><div class="ogr-cev"></div><div class="ogr-ip"></div><div class="ogr-son"></div></div>'), cv = q.querySelector('.ogr-cev'), so = q.querySelector('.ogr-son');
+    function gonder(c, b) {
+      if (b) b.disabled = true;
+      api('POST', '/api/ogren', { islem: 'cevap', soru: s.id, cevap: c, ipucu: ip }).then(function (r) {
+        k.ustalik = r.ustalik; so.innerHTML = '';
+        so.appendChild(el('<p><span class="rozet ' + (r.dogru ? 'yesil">✔ Doğru' : 'kirmizi">Olmadı') + '</span> ' + h(r.neden) + (r.birim_yok && r.dogru ? ' Birimi de yazın: ' + h(s.birim) + '.' : '') + (r.kesin ? '' : ' <span class="soluk kucuk">(kavram sorusu)</span>') + '</p>'));
+        if (r.dogru) { if (r.cozum) so.appendChild(el('<details class="tel-not" style="margin:0 0 8px"><summary>Çözüm</summary><div class="ekip-md">' + mdYaz(r.cozum) + '</div></details>')); cv.querySelectorAll('button,input').forEach(function (x) { x.disabled = true; }); sonraki(r.ustalik >= 100 ? 'Bu kavram öğrenildi. Bir soru daha' : 'Sıradaki soru'); if (r.ustalik >= 100) so.insertBefore(el('<p class="kucuk">Bir sonraki tekrar: ' + zamanYaz(r.vade) + '</p>'), so.lastChild); }
+        else if (b) b.disabled = false;
+      }).catch(function (e) { if (b) b.disabled = false; so.innerHTML = ''; so.appendChild(el('<p class="kucuk" style="color:var(--tehlike)">' + h(e.message) + '</p>')); });
+    }
+    function sonraki(ad) { var d = el('<div class="dugmeler"><button class="dugme ana-d">' + ad + '</button></div>'); d.firstChild.onclick = function () { api('GET', '/api/ogren?kavram=' + k.id).then(function (j) { soruKutu(yer, j.soru, j.kavram); }).catch(hataGoster); }; so.appendChild(d); }
+    if (s.tur === 'secim') s.secenekler.forEach(function (m, i) { var b = el('<button class="dugme ogr-sec">' + h(m) + '</button>'); b.onclick = function () { cv.querySelectorAll('button').forEach(function (x) { x.classList.remove('ana-d'); }); b.classList.add('ana-d'); gonder(String(i), null); }; cv.appendChild(b); });
+    else { var g = el('<div class="ogr-alt"><input class="girdi" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="' + (s.tur === 'sayi' ? 'Örnek: 12,5' + (s.birim ? ' ' + h(s.birim) : '') : 'Örnek: 3x² + 2x') + '"><button class="dugme ana-d">Cevapla</button></div>'); g.lastChild.onclick = function () { if (g.firstChild.value.trim()) gonder(g.firstChild.value, g.lastChild); }; g.firstChild.onkeydown = function (e) { if (e.key === 'Enter') g.lastChild.click(); }; cv.appendChild(g); }
+    var dg = el('<div class="dugmeler"></div>'), ib = el('<button class="dugme">İpucu</button>'), cb = el('<button class="dugme">Çözümü göster</button>');
+    ib.onclick = function () { api('POST', '/api/ogren', { islem: 'ipucu', soru: s.id, sira: ip }).then(function (r) { ip++; q.querySelector('.ogr-ip').appendChild(el('<p class="kucuk">💡 ' + h(r.ipucu) + '</p>')); if (ip >= s.ipucu_sayisi) ib.hidden = true; }).catch(hataGoster); };
+    ikiDokun(cb, function () { api('POST', '/api/ogren', { islem: 'cozum', soru: s.id }).then(function (r) { dg.remove(); so.innerHTML = ''; so.appendChild(el('<div><p><b>Cevap: ' + h(r.cevap) + '</b></p><div class="ekip-md">' + mdYaz(r.cozum || '') + '</div></div>')); sonraki('Sıradaki soru'); }).catch(hataGoster); });
+    if (s.ipucu_sayisi) dg.appendChild(ib); dg.appendChild(cb); q.insertBefore(dg, so); yer.appendChild(q);
   }
   // ------------------------------------------------------------ 2.3 TELEFONU YEDEKLE
   var TEL_Z = null;

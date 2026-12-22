@@ -141,10 +141,10 @@ def sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=24
     if J.niyet(soru)["tur"] not in ("soru", "bos"):      # «yarın 9'da hatırlat», «bilgisayarı uyandır»: ekranla ilgisi yok
         c, b = J.telefon_cevap(cihaz, [{"role": "user", "content": soru}], durdur=durdur)
         return {"cevap": c, "beyin": b}
-    gor = bool(resim) and (bool(GOR.search(soru)) or len(ek) < 40)
     if resim and len(ek) < 40 and not sec:
         durum("Ekrandaki yazı okunuyor…")
         ek = _resimden_yazi(resim) or ek
+    gor = bool(resim) and (bool(GOR.search(soru)) or len(ek) < 15 and not sec)
     if not ek and not sec and not resim:
         raise Hata("Ekranda okunacak bir şey bulamadım. Bu uygulama ekranını gizliyor olabilir.")
     ozel = J.kisisel_mi(" ".join((soru, ek, sec))) or (OZEL.search(_yazi(g.get("paket"), 120) + " " + uyg) and "özel uygulama")

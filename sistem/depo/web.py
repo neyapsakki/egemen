@@ -18,7 +18,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, guncelle as GU, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, guncelle as GU, kesin as KE, ogren as OG, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -80,7 +80,7 @@ def girisli(f):
         jeton = vt.AKTIF.set(k if k.get("rol") == "uye" else None)      # 1.6: istek, giren kişinin kendi alanında çalışır
         try:
             return await f(r)
-        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, F.Hata, SZ.Hata, UY.Hata, TE.Hata, GU.Hata, KS.Hata, ValueError) as h:
+        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, F.Hata, SZ.Hata, UY.Hata, TE.Hata, GU.Hata, KS.Hata, OG.Hata, KE.Hata, ValueError) as h:
             return hata_json(h)
         finally:
             vt.AKTIF.reset(jeton)
@@ -1952,6 +1952,43 @@ async def api_dugme(r):
 
 
 @girisli
+async def api_ogren(r):
+    """2.3 Kişisel Üniversite. Uzun hazırlıklar arka planda; sayfa durumu sorar."""
+    if not await asyncio.to_thread(DG.acik, "ogren"):
+        return JSONResponse({"ok": True, "acik": False}, headers=_J0)
+    q, T = r.query_params, asyncio.to_thread
+    if r.method == "GET":
+        d = await T(OG.kavram_al, q["kavram"]) if q.get("kavram") else await T(OG.ders_al, q["ders"]) if q.get("ders") else {"tekrarlar": await T(OG.tekrarlar)} if q.get("tekrar") else await T(OG.liste)
+        return JSONResponse(dict(d, ok=True, acik=True), headers=_J0)
+    g = await govde(r)
+    i, kim = g.get("islem"), r.state.kul["ad"]
+    if i == "yeni":
+        return JSONResponse({"ok": True, "id": await T(OG.yeni_ders, g.get("konu"), g.get("seviye"), kim)})
+    if i == "cevap":
+        return JSONResponse(dict(await T(OG.cevapla, g.get("soru"), g.get("cevap"), g.get("ipucu")), ok=True))
+    if i == "ipucu":
+        return JSONResponse({"ok": True, "ipucu": await T(OG.ipucu, g.get("soru"), g.get("sira") or 0)})
+    if i == "cozum":
+        return JSONResponse(dict(await T(OG.cozum, g.get("soru")), ok=True))
+    if i == "hoca":
+        return JSONResponse(dict(await T(OG.hocaya_sor, g.get("kavram"), g.get("metin")), ok=True))
+    if i == "ciz":
+        k = (await T(OG.kavram_al, g.get("kavram"), False))["kavram"]
+        if not k["grafik"]:
+            raise OG.Hata("Bu kavramda grafik yok.")
+        return JSONResponse({"ok": True, "nokta": await T(OG.ciz, k["grafik"], g.get("deger") or {})})
+    if i == "hesap":
+        return JSONResponse(dict(await T(KE.calis, {"islem": "hesapla", "ifade": g.get("ifade")}), ok=True))
+    if i == "yeniden":
+        await T(OG._hazirlat, (await T(OG._kavram, g.get("kavram")))["id"]) if g.get("kavram") else await T(OG.yeniden, g.get("ders"))
+    elif i == "sil":
+        await T(OG.ders_sil, g.get("ders"), kim)
+    else:
+        raise OG.Hata("Bilinmeyen işlem.")
+    return JSONResponse({"ok": True})
+
+
+@girisli
 async def api_telefon(r):
     """2.3: kabloyla Sunucu'ya takılan telefonun yedeği. Şifre yalnız bu istekte geçer; saklanmaz, günlüğe yazılmaz."""
     if not await asyncio.to_thread(DG.acik, "telefon"):
@@ -2065,7 +2102,7 @@ def uygulama():
         Route("/api/uygulama", api_uygulamalar, methods=["GET", "POST"]), Route("/api/uygulama/{uid:int}", api_uygulama, methods=["POST"]),
         Route("/api/uygulama/{uid:int}/veri", api_uygulama_veri, methods=["POST"]), Route("/uygulama/{uid:int}/", uygulama_ic),
         Route("/api/sozler", api_sozler, methods=["GET", "POST"]), Route("/api/dugme", api_dugme, methods=["GET", "POST"]),
-        Route("/api/kisi", api_kisi, methods=["GET", "POST"]), Route("/api/telefon", api_telefon, methods=["GET", "POST"]), Route("/api/guncelle", api_guncelle, methods=["GET", "POST"]),
+        Route("/api/ogren", api_ogren, methods=["GET", "POST"]), Route("/api/kisi", api_kisi, methods=["GET", "POST"]), Route("/api/telefon", api_telefon, methods=["GET", "POST"]), Route("/api/guncelle", api_guncelle, methods=["GET", "POST"]),
         Route("/api/ekip/isci/nota-ekle", api_isci_nota_ekle, methods=["POST"]),
         Route("/api/ekip/isci/is-ekle", api_isci_is_ekle, methods=["POST"]),
         Route("/api/not/{nid:int}", api_not, methods=["GET", "PATCH", "DELETE"]),

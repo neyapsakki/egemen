@@ -164,7 +164,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         cipKapat()
         val s = cz.satir(cz.yazi(m, 14f).apply { maxWidth = cz.dp(230); setPadding(cz.dp(6), 0, cz.dp(6), 0) }).apply { background = cz.kutu(R_.ZEMIN, 24, 0x33FFFFFF); setPadding(cz.dp(10), cz.dp(5), cz.dp(6), cz.dp(5)); minimumHeight = cz.dp(48) }
         if (dugme != null) s.addView(cz.dugme(dugme, true) { cipKapat(); f() })
-        s.addView(cz.dugme("✕") { cipKapat() }.apply { background = null; contentDescription = "Kapat" })
+        s.addView(cz.dugme("✕") { cipKapat() }.apply { background = null; contentDescription = "Bildirimi kapat" })
         cip = s; koy(s, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { y = cz.dp(64) })
         ana.postAtTime({ cipKapat() }, "cip", android.os.SystemClock.uptimeMillis() + sure)
     }
@@ -265,8 +265,16 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             if (f == p.flags) return
             p.flags = f; try { wm.updateViewLayout(kok, p) } catch (_: Exception) {}
             val im = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-            if (v) { giris.requestFocus(); ana.postDelayed({ im.showSoftInput(giris, 0) }, 150) } else im.hideSoftInputFromWindow(giris.windowToken, 0)
+            if (v) { giris.requestFocus(); ana.postDelayed({ im.showSoftInput(giris, 0) }, 150); klavyeIzle() } else { im.hideSoftInputFromWindow(giris.windowToken, 0); yukselt(cz.dp(24)) }
         }
+        private fun yukselt(y: Int) { if (p.y != y) { p.y = y; try { wm.updateViewLayout(kok, p) } catch (_: Exception) {} } }
+        /** Klavye açıkken panel klavyenin üstünde durur. */
+        private fun klavyeIzle() { ana.postDelayed({
+            if (panel === this && p.flags and LP.FLAG_NOT_FOCUSABLE == 0) {
+                val r = Rect(); val k = try { windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD } } catch (e: Exception) { null }
+                val h = boy().second; k?.getBoundsInScreen(r); yukselt(if (k != null && r.top in h / 4 until h - cz.dp(60)) h - r.top + cz.dp(6) else cz.dp(24)); klavyeIzle()
+            }
+        }, 260) }
         fun kapat() { durdur(); at(kok); panel = null; halka?.visibility = View.VISIBLE }
         private fun durdur() { dur.set(true); dinle?.dur(); okuyucu?.sus(); mesgul = false; durD.visibility = View.GONE; durumY.text = "Durduruldu." }
         private fun yolla() { val m = giris.text.toString().trim(); if (m.isEmpty()) return; giris.setText(""); odak(false); kisi = null; gonder(m) }
