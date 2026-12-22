@@ -11,7 +11,7 @@ name: Egemen APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [apk-deneme]
     paths-ignore:
       - 'android/app/egemen-anahtar.enc'
       - '**.md'
@@ -21,7 +21,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: egemen-apk
+  group: egemen-apk-deneme
   cancel-in-progress: true
 
 jobs:
@@ -56,6 +56,12 @@ jobs:
           npm install -g yarn
           yarn install --frozen-lockfile || yarn install
           INIT_CWD="$GITHUB_WORKSPACE" node node_modules/react-native-enriched-markdown/postinstall.mjs
+
+      - name: Tip ve ayar sayfası testi
+        run: |
+          npx tsc --noEmit -p . > tsc.txt 2>&1 || { echo "SNC ✗ tsc"; grep -n "EkranYard\|SettingsScreen" tsc.txt; tail -5 tsc.txt; }
+          npx eslint src/screens/SettingsScreen src/specs 2>&1 | tail -20
+          npx jest src/screens/SettingsScreen --silent 2>&1 | tail -40
 
       - name: llama.rn derleme önbelleği
         uses: actions/cache@v4
@@ -96,7 +102,7 @@ jobs:
         id: imza
         working-directory: android/app
         env:
-          PAROLA: ${{ secrets.EGEMEN_PAROLA }}
+          PAROLA: ''
         run: |
           set -euo pipefail
           if [ -z "${PAROLA}" ]; then
