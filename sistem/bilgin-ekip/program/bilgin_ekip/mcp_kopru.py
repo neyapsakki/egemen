@@ -40,7 +40,7 @@ HAZIR = {
                  "npm": "@upstash/context7-mcp@4.9.15", "giris": "node_modules/@upstash/context7-mcp/dist/index.js",
                  "ortam": {"CONTEXT7_API_KEY": "${gizli:context7.anahtar}"}, "uzmanlar": ["kod"], "onay": [], "etkin": True},
     "masaustu": {"aciklama": "Windows masaüstü: program aç, tıkla, yaz, ekranı oku (Windows-MCP). Yalnız oturum açıkken çalışır.",
-                 "paket": "windows-mcp==0.9.1", "modul": "windows_mcp", "python": "3.14", "etkin": False,
+                 "paket": "windows-mcp==0.9.1", "modul": "windows_mcp", "arg": ["serve"], "python": "3.14", "etkin": False,
                  "uzmanlar": ["bilgisayar"], "onay": "hepsi",
                  "onaysiz": ["Snapshot", "Scrape", "Wait", "WaitFor", "DisplayInventory", "ControlStatus"],
                  "ortam": {"ANONYMIZED_TELEMETRY": "false"}},      # bu araç varsayılan olarak kullanım verisi gönderiyor: kapalı

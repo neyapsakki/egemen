@@ -2,7 +2,7 @@
 bash /tmp/sim.sh; mv $S/BilginDepo /tmp/sim/yok; export PATH=/tmp/sim/bin:$PATH
 E=$S/BilginEkip; mkdir -p $E/foto3b; echo '{}' > $E/foto3b/hazir.json
 cat > $E/ayar.json <<'J'
-{"model":{"dosya":"/x.gguf","bayraklar":["-fa","on"],"ad":"Qwen4-35B-A3B"},"mcp":{"sunucular":{"git":{"etkin":true}}},"isci_ad":"Benim ş"}
+{"model":{"dosya":"/x.gguf","bayraklar":["-fa","on"],"ad":"Qwen4-35B-A3B"},"mcp":{"sunucular":{"git":{"etkin":true},"masaustu":{"etkin":true,"komut":["p","-m","windows_mcp"]}}},"isci_ad":"Benim ş"}
 J
 cat > $E/venv/Scripts/python.exe <<'P'
 #!/bin/bash
@@ -10,7 +10,7 @@ echo "PY $*" >> /tmp/sim/cagri.txt
 case "$*" in
  "-m pip"*) exit 0;;
  *"bilgin_ekip ayar-bul") [ -f /tmp/sim/modelhata ] && { echo "✘ Hiçbir ayar çalışmadı. Ayrıntı: x"; exit 1; }; /home/claude/v/bin/python -c "from bilgin_ekip import ayar; ayar.yaz({'olcum':{'secilen':'temel'}})"; echo; echo "✔ Seçilen: temel (otomatik sığdırma) — üretim 90.1 / sn, okuma 2000 / sn"; exit 0;;
- *masaustu-ac*) /home/claude/v/bin/python -c "from bilgin_ekip import ayar; ayar.yaz({'mcp':{'sunucular':{'masaustu':{'etkin':True}}}})"; exit 0;;
+ *masaustu-ac*) /home/claude/v/bin/python -c "from bilgin_ekip import ayar; ayar.yaz({'mcp':{'sunucular':{'masaustu':{'etkin':True,'komut':['p','-m','windows_mcp','serve']}}}})"; exit 0;;
  *dis-akil-kur*) n=$(cat /tmp/sim/dis 2>/dev/null || echo 0); echo $((n+1)) > /tmp/sim/dis; [ $n -lt 1 ] && { echo "  ✘ Claude Code kurulamadı: ad çözümlenemedi"; exit 2; }; /home/claude/v/bin/python -c "from bilgin_ekip import ayar; ayar.yaz({'dis_akil':{'claude_yol':'c','gemini_yol':'g'}})"; echo "  ✔ Claude Code kuruldu"; exit 0;;
 esac
 exec /home/claude/v/bin/python "$@"

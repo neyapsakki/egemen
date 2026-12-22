@@ -1,6 +1,6 @@
 ﻿# Egemen kurulumu — TEK dosya, iki bilgisayarda da çalışır; hangisinde olduğunu kendisi anlar.
 #   Sunucu (C:\BilginDepo)  : Depo 2.1.0  → Araçlar (Linux, fiyat takibi, anlamıyla arama), 3 boyutlu dosya
-#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.2.1 → Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları, ders defteri
+#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.2.2 → Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları, ders defteri
 # Önce yedek alınır, yeni sürüm yerine konmadan DENENİR, açılmazsa eski sürüm kendiliğinden geri gelir. Soru sorulmaz. Yeniden çalıştırmak zararsızdır.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -15,7 +15,7 @@ $Depo = 'C:\BilginDepo'
 $Ekip = @('E:\BilginEkip', 'C:\BilginEkip') | Where-Object { Test-Path (Join-Path $_ 'venv\Scripts\python.exe') } | Select-Object -First 1
 $basla = Get-Date
 $script:LOG = Join-Path $env:TEMP 'egemen-guncelleme.txt'
-function Yaz($m, $renk = 'Gray') { Add-Content -LiteralPath $script:LOG -Value ((Get-Date).ToString('HH:mm:ss') + '  ' + $m) -Encoding UTF8; Write-Host $m -ForegroundColor $renk }
+function Yaz($m, $renk = 'Gray') { Add-Content -LiteralPath $script:LOG -Value ((Get-Date).ToString('HH:mm:ss') + '  ' + $m) -Encoding UTF8; Write-Host ("$m" -replace '✔', '[TAMAM]' -replace '…', '...') -ForegroundColor $renk }      # siyah pencere ✔ yerine ? gösteriyor
 function Kos($exe, [string[]]$a) {      # dış program: çıktısı günlüğe, kod $script:KOD'a
   $eski = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
   try { $o = & $exe @a 2>&1 | ForEach-Object { "$_" } } finally { $ErrorActionPreference = $eski }
@@ -228,7 +228,8 @@ function EkipEksikler($K, $PY) {      # ilk kurulumda olmayan parçalar; tamam o
       ModelKapat $K
       if ($gorev) { Start-ScheduledTask -InputObject $gorev }
     }
-    if (-not ($a.mcp.sunucular.masaustu -and $a.mcp.sunucular.masaustu.etkin)) {
+    $m = $a.mcp.sunucular.masaustu
+    if (-not ($m -and $m.etkin -and ($m.komut -contains 'serve'))) {
       Yaz '• Ekranı kullanma aracı kuruluyor (Python 3.14; 2-3 dakika)…'
       $p = Py314
       if (-not $p) { [void](UcKez { WingetKur 'Python.Python.3.14' }); $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User'); $p = Py314 }

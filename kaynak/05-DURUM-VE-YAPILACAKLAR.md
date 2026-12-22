@@ -6,8 +6,8 @@
 
 ## Şu an ne oluyor
 
-- **Asıl'da Bilgin Ekip 2.2.0 kuruldu (22.12 11:08)**; denetçi modeli iniyor. Ana modeli kendi ekran kartı denetimimiz yanlışlıkla kapatıyordu; 2.2.1 düzeltir (11:31 paketi, kurulmayı bekliyor). Bağlama (BAGLA.cmd) 2.2.1'den SONRA.
-- **Hazır, kurulmayı bekliyor (22.12 09:40):** Bilgin Ekip 2.2.1 + Depo 2.1.0, tek paket (`sistem/kurulum/EGEMEN-KUR.cmd`). Aynı dosya iki bilgisayarda da çalışır.
+- **Asıl'da Bilgin Ekip 2.2.1 kurulu (22.12 11:49), ana model RTX 4090'da çalışıyor: 190 yazma / 9.278 okuma (parça/sn)**; denetçi modeli iniyor. 2.2.2 (12:30 paketi) ekranı kullanma aracını düzeltir, kurulmayı bekliyor. Sonra BAGLA.cmd.
+- **Hazır, kurulmayı bekliyor (22.12 09:40):** Bilgin Ekip 2.2.2 + Depo 2.1.0, tek paket (`sistem/kurulum/EGEMEN-KUR.cmd`). Aynı dosya iki bilgisayarda da çalışır.
 
 ---
 

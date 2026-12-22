@@ -148,8 +148,8 @@ def mcp_kur(ad, taban_python=None, yaz=print):
     else:
         yaz("  ✔ Hazır araç zaten kurulu: %s" % ad)
     ham = (_ham_ayar().get("mcp") or {}).get("sunucular", {}).get(ad, {})
-    yeni = {k: v for k, v in t.items() if k not in ("paket", "modul", "python")}
-    yeni["komut"] = [str(py), "-m", t["modul"]]
+    yeni = {k: v for k, v in t.items() if k not in ("paket", "modul", "python", "arg")}
+    yeni["komut"] = [str(py), "-m", t["modul"]] + list(t.get("arg") or [])      # 2.2.2: windows-mcp 0.9 «serve» istiyor
     if "etkin" in ham:
         yeni["etkin"] = ham["etkin"]      # kullanıcının açıp kapattığı korunur
     for k in ("uzmanlar", "onay", "onaysiz"):
@@ -159,7 +159,8 @@ def mcp_kur(ad, taban_python=None, yaz=print):
     return yeni["komut"]
 
 
-def mcp_dene(yaz=print):
+def mcp_dene(yaz=print, yalniz=None):
+    """yalniz: sonuç bu araca göre verilir (başka bir araç açılmadı diye bu araç «kurulamadı» sayılmaz)."""
     k = mcp_kopru.Kopru()
     try:
         r = k.baslat()
@@ -167,7 +168,7 @@ def mcp_dene(yaz=print):
         k.kapat()
     for ad, (n, h) in r.items():
         yaz(("  ✔ %s açıldı: %d araç" % (ad, n)) if not h else ("  ✘ %s açılmadı: %s" % (ad, h)))
-    return all(not h for _, h in r.values())
+    return (yalniz in r and not r[yalniz][1]) if yalniz else all(not h for _, h in r.values())
 
 
 # ------------------------------------------------------------------ 3. beceriler
@@ -279,4 +280,7 @@ def masaustu_ac(py314, yaz=print):
     if not k:
         return False
     ayar.yaz({"mcp": {"sunucular": {"masaustu": {"etkin": True}}}})
-    return mcp_dene(yaz)
+    if mcp_dene(yaz, "masaustu"):
+        return True
+    ayar.yaz({"mcp": {"sunucular": {"masaustu": {"etkin": False}}}})      # açılmayan araç açık görünmesin; sonraki kurulum yeniden dener
+    return False
