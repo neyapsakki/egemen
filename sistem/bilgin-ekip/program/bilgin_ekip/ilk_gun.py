@@ -98,7 +98,7 @@ def t1_acilis(r, s):
         r.oner("Model açılmıyor: gunluk\\model-sunucu.log'a bakın.")
         return False
     g = M.nvidia() or {}
-    r.yaz("✔ Model açıldı; günlükte CUDA görüldü (işlemciye düşmedi).")
+    r.yaz("✔ Model açıldı; ekran kartına yerleşti (işlemciye düşmedi).")
     _istek(s.adres(), G.hazirla({"messages": [{"role": "user", "content": "Merhaba"}]}, "off", en_cok=16))
     g = M.nvidia() or g
     bos = g.get("bos_mb")

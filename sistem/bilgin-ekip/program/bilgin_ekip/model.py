@@ -33,6 +33,12 @@ def nvidia():
         return None
 
 
+def kart_dolu_mb():
+    """Ekran kartında şu an dolu bellek (MB); ölçülemiyorsa None."""
+    g = nvidia()
+    return g["toplam_mb"] - g["bos_mb"] if g else None
+
+
 def bellek_mb():
     try:
         if ayar.WINDOWS:
@@ -146,6 +152,7 @@ class Sunucu:
             self.surec = subprocess.Popen(k, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=bayrak)
             self.hangisi = hangisi if bayraklar is None and ek is None else hangisi + "*"      # geçici ayarla açıldı: sonraki hazirla yeniden açar
             son = time.time() + (bekle or ayar.oku()["model"].get("baslatma_sn", 600))
+            taban = kart_dolu_mb()      # model yerleşmeden önceki doluluk (önceki model geç boşalırsa en düşüğü alınır)
             while time.time() < son:
                 if self.surec.poll() is not None:
                     self.son_hata = self._son_satirlar()
@@ -154,21 +161,25 @@ class Sunucu:
                     return False
                 if self.calisiyor_mu():
                     self.son_kullanim = time.time()
-                    h = self.cuda_denetle()
+                    h = self.cuda_denetle(taban)
                     if h:
                         self.son_hata = h
                         log.error(h)
                         self.durdur()
                         return False
                     return True
+                if taban is not None:
+                    d = kart_dolu_mb()
+                    taban = min(taban, d) if d is not None else taban
                 time.sleep(1.0)
             self.son_hata = "Model %d sn içinde hazır olmadı." % (bekle or 600)
             self.durdur()
             return False
 
-    def cuda_denetle(self):
-        """2.1: CUDA 13 çalışma dosyaları eksikse llama-server SESSİZCE işlemciye düşer (aynı kartta ölçüldü). Ekran kartı varken
-        günlükte kart görünmüyorsa model açılmış sayılmaz; açık hata verilir. Döner: hata yazısı ya da ''."""
+    def cuda_denetle(self, taban=None):
+        """2.1: CUDA 13 çalışma dosyaları eksikse llama-server SESSİZCE işlemciye düşer (aynı kartta ölçüldü). Döner: hata yazısı ya da ''.
+        2.2.1 (22.12.2026, asıl bilgisayar): b13029 günlüğe ekran kartını hiç yazmıyor; yalnız günlüğe bakan denetim ÇALIŞAN modeli kapattı.
+        Asıl ölçü artık kartın kendisi: model açılınca kartta en az 2 GB doluyorsa model oradadır."""
         if not ayar.duzenek("cuda_denetimi") or not nvidia():
             return ""
         try:
@@ -178,8 +189,17 @@ class Sunucu:
         g = g[g.rfind("==== "):]
         if re.search(r"CUDA0|ggml_cuda_init: found [1-9]|using device CUDA|offloaded \d+/\d+ layers to GPU", g):
             return ""
-        return ("Model ekran kartını KULLANMIYOR (günlükte CUDA yok; işlemciye düşmüş, çok yavaş olur). Neden genelde: CUDA 13 çalışma "
-                "dosyaları (cudart, cublas) llama-server.exe ile aynı klasörde değil. KUR.cmd'yi yeniden çalıştırın.")
+        dolu = None
+        for i in range(5):
+            dolu = kart_dolu_mb()
+            if dolu is None or taban is None:
+                return ""      # ölçülemiyorsa çalışan model kapatılmaz
+            if dolu - taban >= 2000:
+                log.info("model ekran kartında: %d MB yerleşti", dolu - taban)
+                return ""
+            time.sleep(1.0)
+        return ("Model ekran kartını KULLANMIYOR (kartta yalnız %d MB arttı; işlemciye düşmüş, çok yavaş olur). Neden genelde: CUDA 13 çalışma "
+                "dosyaları (cudart, cublas) llama-server.exe ile aynı klasörde değil. KUR.cmd'yi yeniden çalıştırın." % (dolu - taban))
 
     def _son_satirlar(self, n=40):
         try:

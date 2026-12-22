@@ -405,15 +405,18 @@ public static class BilginLsa {
     Push-Location "$Kok\program"; & $vpy -m bilgin_ekip ayar-bul; Pop-Location
     $o = (Get-Content $ayarYol -Raw -Encoding UTF8 | ConvertFrom-Json).olcum
     if ($o) { Iyi ("Secilen: {0}" -f $o.secilen); foreach ($s in $o.sonuclar) { if ($s.uretim_tps) { Not_ ("{0}: uretim {1}/sn, okuma {2}/sn" -f $s.ad, $s.uretim_tps, $s.okuma_tps) } else { Not_ ("{0}: calismadi" -f $s.ad) } } }
+    else { Uyari 'Hiz olcumu yapilamadi: model acilamadi. Ayrinti: gunluk\isci.log' }
   } else { Not_ 'Hiz olcumu atlandi (varsayilan ayar kullanilacak).' }
 
   # ------------------------------------------------------------ 11. baslat ve dene
   Adim 11 'Baslatma ve son kontrol'
   Start-ScheduledTask -TaskName 'BilginEkip' -TaskPath '\Bilgin\'
+  if (-not (Test-Path "$Kok\gizli\isci.anahtar")) { Not_ "Ekip kuruldu. Model, BAGLA.cmd ile Depo'ya baglaninca kendiliginden acilir." } else {
   Not_ 'Ekip baslatildi; model 1-2 dakikada yuklenir.'
   $tamam = $false
   for ($i = 0; $i -lt 60; $i++) { Start-Sleep 5; try { if ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 'http://127.0.0.1:8090/health').StatusCode -eq 200) { $tamam = $true; break } } catch {} }
   if ($tamam) { Iyi 'Model cevap veriyor (127.0.0.1:8090, yalniz bu bilgisayarin icinden erisilebilir)' } else { Uyari "Model 5 dk icinde hazir olmadi. Ayrinti: $Kok\gunluk\model-sunucu.log" }
+  }
   RaporYaz
   # ------------------------------------------------------------ 12. ek denetci (en son: 17 GB)
   Adim 12 'Ek denetci modeli (asistan bu sirada calisir)'

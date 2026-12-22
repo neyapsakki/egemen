@@ -6,8 +6,8 @@
 
 ## Şu an ne oluyor
 
-- **Bilgin Ekip'in ilk kurulumu 22.12 09:40'ta hata verip durdu** (ana model indikten sonra; model sağlam). Hata düzeltildi; ikinci koşu 10:19'da ayar yazma adımında durdu (çift BOM), o da düzeltildi. Yeni kurulum dosyası (10:38) bekliyor.
-- **Hazır, kurulmayı bekliyor (22.12 09:40):** Bilgin Ekip 2.2.0 + Depo 2.1.0, tek paket (`sistem/kurulum/EGEMEN-KUR.cmd`). Aynı dosya iki bilgisayarda da çalışır.
+- **Asıl'da Bilgin Ekip 2.2.0 kuruldu (22.12 11:08)**; denetçi modeli iniyor. Ana modeli kendi ekran kartı denetimimiz yanlışlıkla kapatıyordu; 2.2.1 düzeltir (11:31 paketi, kurulmayı bekliyor). Bağlama (BAGLA.cmd) 2.2.1'den SONRA.
+- **Hazır, kurulmayı bekliyor (22.12 09:40):** Bilgin Ekip 2.2.1 + Depo 2.1.0, tek paket (`sistem/kurulum/EGEMEN-KUR.cmd`). Aynı dosya iki bilgisayarda da çalışır.
 
 ---
 

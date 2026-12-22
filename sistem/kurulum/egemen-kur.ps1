@@ -1,6 +1,6 @@
 ﻿# Egemen kurulumu — TEK dosya, iki bilgisayarda da çalışır; hangisinde olduğunu kendisi anlar.
 #   Sunucu (C:\BilginDepo)  : Depo 2.1.0  → Araçlar (Linux, fiyat takibi, anlamıyla arama), 3 boyutlu dosya
-#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.2.0 → Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları, ders defteri
+#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.2.1 → Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları, ders defteri
 # Önce yedek alınır, yeni sürüm yerine konmadan DENENİR, açılmazsa eski sürüm kendiliğinden geri gelir. Soru sorulmaz. Yeniden çalıştırmak zararsızdır.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -155,13 +155,16 @@ function EkipGuncelle {
   Yaz "== Asıl bilgisayar: Bilgin Ekip $eski → $yeni" 'Cyan'
   $yarim = -not (Test-Path (Join-Path $K 'ayar.json')) -or -not (Get-ScheduledTask -TaskName 'BilginEkip' -TaskPath '\Bilgin\' -ErrorAction SilentlyContinue)
   $kur = Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" | Where-Object { $_.CommandLine -match 'kurulum[\\/]kur\.ps1' }
-  if ($kur) { throw 'İlk kurulum penceresi hâlâ açık ve çalışıyor. O pencere bitince bu dosyaya yeniden çift tıklayın. Şimdi hiçbir şey değiştirilmedi.' }
+  $paralel = $kur -and -not $yarim      # öteki pencerede yalnız son büyük indirme kalmış: program şimdi yenilenir, indirmeye dokunulmaz
+  if ($paralel) { Yaz '• Öteki pencerede denetçi modeli inmeye devam ediyor; ona dokunulmuyor, o pencereyi kapatmayın.' 'Yellow' }
+  elseif ($kur) { throw 'İlk kurulum penceresi hâlâ açık ve çalışıyor. O pencere bitince bu dosyaya yeniden çift tıklayın. Şimdi hiçbir şey değiştirilmedi.' }
   if ((Get-PSDrive $K.Substring(0, 1)).Free / 1GB -lt 5) { throw "$($K.Substring(0, 2)) diskinde en az 5 GB boş yer gerekli." }
   if ($yarim) {      # ilk kurulum yarım kalmış: düzeltilmiş kurulum baştan sona koşar; inmiş model yeniden inmez
     Yaz '• Yarım kalan ilk kurulum tamamlanıyor. İnmiş model korunur. Asistan yaklaşık 2 saatte açılır; kalan indirmeler (yaklaşık 20 GB) arkadan 6-8 saat sürer. Pencereyi kapatmayın.' 'Yellow'
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PKT 'ekip\program\kurulum\kur.ps1') -Sessiz
     if ($LASTEXITCODE -ne 0) { throw "İlk kurulum yine durdu. Ayrıntı: $K\kurulum-raporu.md" }
     Yaz '✔ İlk kurulum tamamlandı' 'Green'; [void]$sonuc.Add("Bilgin Ekip $yeni kuruldu")
+    EkipEksikler $K $PY
     EkipYardimcilar $K $PY
     return
   }
@@ -181,6 +184,7 @@ function EkipGuncelle {
   $gorev = Get-ScheduledTask -TaskName 'BilginEkip' -TaskPath '\Bilgin\' -ErrorAction SilentlyContinue
   if ($gorev) { Stop-ScheduledTask -InputObject $gorev -ErrorAction SilentlyContinue }
   Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'bilgin_ekip\s+calis' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  ModelKapat $K
   $yed = Join-Path $K ('program-yedek-' + (Get-Date -Format 'yyyyMMdd-HHmm'))
   Kopyala (Join-Path $K 'program') $yed; Yaz "• Eski sürüm yedeklendi: $yed"
   try {
@@ -190,11 +194,60 @@ function EkipGuncelle {
     if ($script:KOD -ne 0 -or $o.Trim() -ne $yeni) { throw 'yerinde açılamadı' }
   } catch { Kopyala $yed (Join-Path $K 'program'); if ($gorev) { Start-ScheduledTask -InputObject $gorev }; throw "Yeni sürüm açılmadı, eskisi geri kondu. ($($_.Exception.Message))" }
   if ($gorev) { Start-ScheduledTask -InputObject $gorev }
+  if ($eski -notin @($yeni, '2.2.0')) {      # 2.2.0'da model açılamıyordu; ona dönüş düğmesi konmaz
   $geri = "@echo off`r`nchcp 65001 >nul`r`ntitle Bilgin Ekip - $eski sürümüne dön`r`nfltmc >nul 2>&1`r`nif errorlevel 1 ( powershell -NoProfile -Command `"Start-Process -FilePath '%~f0' -Verb RunAs`" & exit /b )`r`necho Bilgin Ekip $eski sürümüne dönecek. Devam için Enter, vazgeçmek için pencereyi kapatın.`r`npause >nul`r`nschtasks /End /TN `"\Bilgin\BilginEkip`" >nul 2>&1`r`nrobocopy `"$yed`" `"$K\program`" /E /NFL /NDL /NJH /NJS /NP >nul`r`nschtasks /Run /TN `"\Bilgin\BilginEkip`"`r`necho Tamam.`r`npause`r`n"
   [IO.File]::WriteAllText((Join-Path $K "GERI-AL-$eski-SURUMUNE.cmd"), $geri, (New-Object Text.UTF8Encoding $false))
-  Yaz "✔ Bilgin Ekip $yeni çalışıyor" 'Green'; [void]$sonuc.Add("Bilgin Ekip $yeni çalışıyor (önceki: $eski)")
+  }
+  Yaz "✔ Bilgin Ekip $yeni kuruldu" 'Green'; [void]$sonuc.Add("Bilgin Ekip $yeni kuruldu (önceki: $eski)")
 
+  EkipEksikler $K $PY
+  if ($paralel) { Yaz '• Kalanları (Excel denemesi, fotoğraftan 3 boyut) öteki pencere indirme bitince kendisi yapar.'; return }
   EkipYardimcilar $K $PY
+}
+
+function ModelKapat($K) { Get-Process -Name 'llama-server' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$K*" } | Stop-Process -Force -ErrorAction SilentlyContinue }
+function UcKez($is) { for ($i = 1; $i -le 3; $i++) { if (& $is) { return $true }; if ($i -lt 3) { Yaz '  olmadı (internet kesilmiş olabilir); 20 sn sonra yeniden…' 'Yellow'; Start-Sleep 20 } }; return $false }
+function WingetKur($id) { [void](Kos 'winget' @('install', '-e', '--id', $id, '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')); return ($script:KOD -eq 0) }
+function Py314 { $o = Kos 'py' @('-3.14', '-c', 'import sys;print(sys.executable)'); if ($script:KOD -eq 0 -and $o.Trim() -match '^[A-Za-z]:\\') { return $o.Trim() }; return '' }
+
+function EkipEksikler($K, $PY) {      # ilk kurulumda olmayan parçalar; tamam olan atlanır, biri olmazsa ötekiler sürer
+  $env:BILGIN_EKIP_KOK = $K; $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $K 'tarayici'
+  $ayarYol = Join-Path $K 'ayar.json'
+  $a = [IO.File]::ReadAllText($ayarYol) | ConvertFrom-Json
+  $gorev = Get-ScheduledTask -TaskName 'BilginEkip' -TaskPath '\Bilgin\' -ErrorAction SilentlyContinue
+  Push-Location (Join-Path $K 'program')
+  try {
+    if (-not $a.olcum) {
+      Yaz '• Model ekran kartında deneniyor ve en hızlı ayar seçiliyor (5-15 dakika)…'
+      if ($gorev) { Stop-ScheduledTask -InputObject $gorev -ErrorAction SilentlyContinue }
+      Start-Sleep 2; ModelKapat $K
+      $o = Kos $PY @('-m', 'bilgin_ekip', 'ayar-bul')
+      $s = ($o -split "`n" | Where-Object { $_ -match 'Seçilen' } | Select-Object -Last 1)
+      if ($script:KOD -eq 0) { Yaz ("✔ Model çalışıyor. " + ("$s" -replace '✔', '').Trim()) 'Green'; [void]$sonuc.Add('Model ekran kartında denendi, çalışıyor') }
+      else { $script:hata = $true; Yaz ("OLMADI: model denenemedi. " + $o.Substring([Math]::Max(0, $o.Length - 300))) 'Red'; [void]$sonuc.Add('Model denemesi GEÇMEDİ') }
+      ModelKapat $K
+      if ($gorev) { Start-ScheduledTask -InputObject $gorev }
+    }
+    if (-not ($a.mcp.sunucular.masaustu -and $a.mcp.sunucular.masaustu.etkin)) {
+      Yaz '• Ekranı kullanma aracı kuruluyor (Python 3.14; 2-3 dakika)…'
+      $p = Py314
+      if (-not $p) { [void](UcKez { WingetKur 'Python.Python.3.14' }); $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User'); $p = Py314 }
+      if ($p) { [void](Kos $PY @('-m', 'bilgin_ekip', 'masaustu-ac', '--python314', $p)) }
+      if ($p -and $script:KOD -eq 0) { Yaz '✔ Ekranı kullanma aracı hazır (her adımda telefona onay gelir)' 'Green'; [void]$sonuc.Add('Ekranı kullanma aracı hazır') } else { Yaz '– Ekranı kullanma aracı kurulamadı; bu dosya yeniden çalıştırılınca yeniden denenir.' 'Yellow'; [void]$sonuc.Add('Ekranı kullanma aracı kurulamadı') }
+    }
+    if (-not ($a.dis_akil.claude_yol -and $a.dis_akil.gemini_yol)) {
+      Yaz '• Claude ve Gemini bağlantı programları kuruluyor…'
+      $script:dis = ''
+      $d = UcKez { $script:dis = Kos $PY @('-m', 'bilgin_ekip', 'dis-akil-kur'); ($script:KOD -eq 0) -and ($script:dis -notmatch '✘') }
+      if ($d) { Yaz '✔ Kuruldu. Girişi bir kez siz yaparsınız: CLAUDE-GEMINI-BAGLA.cmd' 'Green'; [void]$sonuc.Add('Claude ve Gemini programları kuruldu') } else { Yaz ('– Tam kurulamadı: ' + $script:dis) 'Yellow'; [void]$sonuc.Add('Claude / Gemini programı tam kurulamadı') }
+    }
+    $f = Kos 'winget' @('list', '-e', '--id', 'TashfeenAhmed.FreeLLMAPI', '--disable-interactivity')
+    if ($f -notmatch 'FreeLLMAPI') {
+      Yaz '• Ücretsiz bulut havuzu kuruluyor (yalnız gizli olmayan işler için)…'
+      if (UcKez { WingetKur 'TashfeenAhmed.FreeLLMAPI' }) { Yaz '✔ Kuruldu (BULUT-AC.cmd ile açılana kadar kullanılmaz)' 'Green'; [void]$sonuc.Add('Ücretsiz bulut havuzu kuruldu (kapalı)') } else { Yaz '– Kurulamadı; asistan onsuz çalışır.' 'Yellow'; [void]$sonuc.Add('Ücretsiz bulut havuzu kurulamadı') }
+    }
+  } catch { Yaz ('– Eksik parçalarda hata: ' + $_.Exception.Message) 'Yellow'; [void]$sonuc.Add('Eksik parçaların bir kısmı kurulamadı') }
+  finally { Pop-Location }
 }
 
 function EkipYardimcilar($K, $PY) {      # biri olmazsa ötekiler sürer
