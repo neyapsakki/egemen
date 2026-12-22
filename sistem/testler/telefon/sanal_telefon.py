@@ -58,9 +58,14 @@ im = Image.new("RGB", (900, 420), "#f4e2c0"); q = ImageDraw.Draw(im); f = ImageF
 q.text((40, 60), "INDIRIMLI FIYAT", fill="#222", font=f); q.text((40, 220), "249 lira kampanya", fill="#a00", font=f); im.save(O + "/sayfa.png")
 try:
     sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put global hide_error_dialogs 1; pm grant com.android.chrome android.permission.POST_NOTIFICATIONS; settings put secure show_ime_with_hard_keyboard 1; input keyevent 82; wm dismiss-keyguard")
-    for _ in range(3):
-        if "isn't responding" in sh("dumpsys window | grep -i 'mCurrentFocus'") or "Not Responding" in sh("dumpsys window | grep mCurrentFocus"): sh("input keyevent 4")
-        time.sleep(4)
+    LN = "com.google.android.apps.nexuslauncher"      # sanal telefonun yavaş ana ekranı donup kutu çıkarıyor: yalnız o kapatılır, bizimki donarsa hata sayılır
+    def bekci():
+        while True:
+            try:
+                if "Not Responding: " + LN in sh("dumpsys window windows"): sh("am force-stop " + LN); print("not: sanal ana ekran donmuştu, kapatıldı", flush=True)
+            except Exception: pass
+            time.sleep(4)
+    threading.Thread(target=bekci, daemon=True).start(); time.sleep(12)
     sh("pm grant %s android.permission.RECORD_AUDIO" % PK); d("bağlantı yazısı kaydedildi; https olmayan başka adres reddedildi", "true" in yay("--es qr 'http://10.0.2.2:5800/v1#anahtar=%s'" % an) and "false" in yay("--es qr 'http://kotu.example/v1#anahtar=%s'" % an)); yay("--es ayar sesli --ez v false")
     sh("settings put secure enabled_accessibility_services %s/com.bilgin.egemen.ekran.EkranServisi; settings put secure accessibility_enabled 1" % PK); time.sleep(3)
     sh("am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % PK); time.sleep(2); 

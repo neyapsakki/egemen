@@ -1,5 +1,8 @@
 import com.bilgin.egemen.ekran.Komut
-import com.bilgin.egemen.ekran.Komut.*
+import com.bilgin.egemen.ekran.Komut.Kapat
+import com.bilgin.egemen.ekran.Komut.Soru
+import com.bilgin.egemen.ekran.Komut.Yerel
+import com.bilgin.egemen.ekran.Komut.Yonet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
