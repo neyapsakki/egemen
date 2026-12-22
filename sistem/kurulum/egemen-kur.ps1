@@ -1,4 +1,4 @@
-﻿# Egemen güncellemesi — TEK dosya, iki bilgisayarda da çalışır; hangisinde olduğunu kendisi anlar.
+﻿# Egemen kurulumu — TEK dosya, iki bilgisayarda da çalışır; hangisinde olduğunu kendisi anlar.
 #   Sunucu (C:\BilginDepo)  : Depo 2.1.0  → Araçlar (Linux, fiyat takibi, anlamıyla arama), 3 boyutlu dosya
 #   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.2.0 → Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları, ders defteri
 # Önce yedek alınır, yeni sürüm yerine konmadan DENENİR, açılmazsa eski sürüm kendiliğinden geri gelir. Soru sorulmaz. Yeniden çalıştırmak zararsızdır.
@@ -86,7 +86,7 @@ function DepoGuncelle {
   # Araçlar: Linux kalıbı + anlam modeli (olmazsa Depo yine çalışır; telefondan Araçlar → Kur)
   Yaz '• Tarayıcıda Linux ve anlamıyla arama hazırlanıyor (yaklaşık 210 MB, birkaç dakika)…'
   Push-Location $K
-  $o = Kos $PY @('-c', 'from depo import linuxs as L, anlam as A; L.kur() if not L.bilgi() else None; A.kur() if not A.kurulu() else None; print("LINUX", bool(L.bilgi()), L.IS["hata"]); print("ANLAM", A.kurulu(), A.KUR["hata"])')
+  $o = Kos $PY @('-c', 'from depo import linuxs as L, anlam as A; L.kur() if not L.bilgi() else None; A.kur() if not A.kurulu() else None; print(''LINUX'', bool(L.bilgi()), L.IS[''hata'']); print(''ANLAM'', A.kurulu(), A.KUR[''hata''])')
   Pop-Location
   if ($o -match 'LINUX True') { Yaz '✔ Linux sayfası hazır (telefonda: Araçlar → Linux)' 'Green'; [void]$sonuc.Add('Tarayıcıda Linux hazır') } else { Yaz '– Linux inemedi; telefonda Araçlar → Linux → Kur ile yeniden denenir.' 'Yellow' }
   if ($o -match 'ANLAM True') { Yaz '✔ Anlamıyla arama hazır' 'Green'; [void]$sonuc.Add('Anlamıyla arama hazır') } else { Yaz '– Anlam modeli inemedi; telefonda Araçlar → Kur ile yeniden denenir.' 'Yellow' }
@@ -150,12 +150,21 @@ function PostgreKur($K, $PY, $DEN, $yeni) {
 # ==================================================================== ASIL: Bilgin Ekip
 function EkipGuncelle {
   $K = $Ekip; $PY = Join-Path $K 'venv\Scripts\python.exe'
-  $script:LOG = Join-Path $K 'gunluk\guncelleme-2.2.txt'; New-Item -ItemType Directory -Force -Path (Join-Path $K 'gunluk') | Out-Null
+  $script:LOG = Join-Path $K 'gunluk\kurulum-2.2.txt'; New-Item -ItemType Directory -Force -Path (Join-Path $K 'gunluk') | Out-Null
   $yeni = Surum (Join-Path $PKT 'ekip\program\bilgin_ekip\__init__.py'); $eski = Surum (Join-Path $K 'program\bilgin_ekip\__init__.py')
   Yaz "== Asıl bilgisayar: Bilgin Ekip $eski → $yeni" 'Cyan'
+  $yarim = -not (Test-Path (Join-Path $K 'ayar.json')) -or -not (Get-ScheduledTask -TaskName 'BilginEkip' -TaskPath '\Bilgin\' -ErrorAction SilentlyContinue)
   $kur = Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" | Where-Object { $_.CommandLine -match 'kurulum[\\/]kur\.ps1' }
-  if ($kur) { throw 'İlk kurulum (model indirme) hâlâ sürüyor. O pencere «KURULUM BİTTİ» deyince bu dosyaya yeniden çift tıklayın. Şimdi hiçbir şey değiştirilmedi.' }
+  if ($kur) { throw 'İlk kurulum penceresi hâlâ açık ve çalışıyor. O pencere bitince bu dosyaya yeniden çift tıklayın. Şimdi hiçbir şey değiştirilmedi.' }
   if ((Get-PSDrive $K.Substring(0, 1)).Free / 1GB -lt 5) { throw "$($K.Substring(0, 2)) diskinde en az 5 GB boş yer gerekli." }
+  if ($yarim) {      # ilk kurulum yarım kalmış: düzeltilmiş kurulum baştan sona koşar; inmiş model yeniden inmez
+    Yaz '• Yarım kalan ilk kurulum tamamlanıyor. İnmiş model korunur. Asistan yaklaşık 2 saatte açılır; kalan indirmeler (yaklaşık 20 GB) arkadan 6-8 saat sürer. Pencereyi kapatmayın.' 'Yellow'
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PKT 'ekip\program\kurulum\kur.ps1') -Sessiz
+    if ($LASTEXITCODE -ne 0) { throw "İlk kurulum yine durdu. Ayrıntı: $K\kurulum-raporu.md" }
+    Yaz '✔ İlk kurulum tamamlandı' 'Green'; [void]$sonuc.Add("Bilgin Ekip $yeni kuruldu")
+    EkipYardimcilar $K $PY
+    return
+  }
   # süren iş varsa bitmesini bekle (en çok 40 dk)
   for ($i = 0; $i -lt 240; $i++) { $is = Get-Process -Name 'opencode' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$K*" }; if (-not $is) { break }; if ($i -eq 0) { Yaz '• Bilgin Ekip şu an bir iş yapıyor; bitmesi bekleniyor (pencereyi kapatmayın)…' 'Yellow' }; Start-Sleep 10 }
   if ($is) { throw 'Süren iş 40 dakikada bitmedi; bitince bu dosyaya yeniden çift tıklayın.' }
@@ -165,7 +174,7 @@ function EkipGuncelle {
   if ($script:KOD -ne 0) { throw 'Python paketleri kurulamadı (internet?). Eski sürüm çalışmaya devam ediyor.' }
   Yaz '• Yeni sürüm yerine konmadan deneniyor…'
   $env:BILGIN_EKIP_KOK = $K; $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $K 'tarayici'; $env:PYTHONPATH = Join-Path $PKT 'ekip\program'
-  $o = Kos $PY @('-c', 'from bilgin_ekip import motor, isci, bilgin_mcp, beceri, dersler, uzman; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, foto3b; n=len([a for a,x in beceri.katalog().items() if x.get("tetik")]); assert n>=9, n; parca.kutu(10,10,10)')
+  $o = Kos $PY @('-c', 'from bilgin_ekip import motor, isci, bilgin_mcp, beceri, dersler, uzman; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, foto3b; n=len([a for a,x in beceri.katalog().items() if x.get(''tetik'')]); assert n>=9, n; parca.kutu(10,10,10)')
   Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue
   if ($script:KOD -ne 0) { throw "Yeni sürüm açılamadı; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }
 
@@ -185,7 +194,11 @@ function EkipGuncelle {
   [IO.File]::WriteAllText((Join-Path $K "GERI-AL-$eski-SURUMUNE.cmd"), $geri, (New-Object Text.UTF8Encoding $false))
   Yaz "✔ Bilgin Ekip $yeni çalışıyor" 'Green'; [void]$sonuc.Add("Bilgin Ekip $yeni çalışıyor (önceki: $eski)")
 
-  # Yardımcılar: biri olmazsa ötekiler sürer
+  EkipYardimcilar $K $PY
+}
+
+function EkipYardimcilar($K, $PY) {      # biri olmazsa ötekiler sürer
+  $env:BILGIN_EKIP_KOK = $K; $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $K 'tarayici'
   Push-Location (Join-Path $K 'program')
   try {
     Yaz '• Çevrimdışı Linux belgeleri kuruluyor (25 MB)…'

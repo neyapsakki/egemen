@@ -196,7 +196,8 @@ try {
   }
   $ilk = Join-Path $md (Split-Path ($parcalar | Select-Object -First 1).path -Leaf)
   # goz: resim ve video karelerini okuyabilmesi icin (0,9 GB; her kurulumda denetlenir)
-  $mp = Invoke-RestMethod -UseBasicParsing "https://huggingface.co/api/models/$repo/tree/main" | Where-Object { $_.path -eq 'mmproj-BF16.gguf' }
+  # parantez sart: Windows PowerShell 5.1 indirilen listeyi tek nesne olarak verir, suzgec calismaz (22.12 09:40 kurulum burada durdu)
+  $mp = (Invoke-RestMethod -UseBasicParsing "https://huggingface.co/api/models/$repo/tree/main") | Where-Object { $_.path -eq 'mmproj-BF16.gguf' }
   $Mmproj = ''
   if ($mp) {
     $Mmproj = Join-Path $md 'mmproj-BF16.gguf'
@@ -206,42 +207,22 @@ try {
     Iyi 'Goz dosyasi hazir (resim / video okuma)'
   } else { Uyari 'Goz dosyasi (mmproj) bulunamadi; resim okuma kapali kalir.' }
   if (Sor 'Ikinci gorus modeli (Qwen3.8-27B, 16.6 GB; danisman icin, istege bagli) da indirilsin mi?' 'H') {
-    $a2 = Invoke-RestMethod -UseBasicParsing "https://huggingface.co/api/models/unsloth/Qwen3.8-27B-GGUF/tree/main" | Where-Object { $_.path -eq 'Qwen3.8-27B-UD-Q4_K_M.gguf' }
+    $a2 = (Invoke-RestMethod -UseBasicParsing "https://huggingface.co/api/models/unsloth/Qwen3.8-27B-GGUF/tree/main") | Where-Object { $_.path -eq 'Qwen3.8-27B-UD-Q4_K_M.gguf' }
     if ($a2) { $f2 = "$Kok\modeller\$($a2.path)"; Indir "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/$($a2.path)" $f2 $a2.size; $Ikinci = $f2; Iyi 'Ikinci model indi' }
   }
-  # 2.1 ek denetci: ana modelden FARKLI aile (Google Gemma 4), islemcide calisir. Bellek 60 GB ve ustuyse 26B-A4B (4B etkin, islemcide hizli), degilse 12B.
-  $RamGb = [math]::Round($os.TotalVisibleMemorySize / 1MB)
-  if ($RamGb -ge 60) { $drepo = 'unsloth/gemma-4-26B-A4B-it-GGUF'; $Dad = 'Gemma-4-26B-A4B' } else { $drepo = 'unsloth/gemma-4-12b-it-GGUF'; $Dad = 'Gemma-4-12B' }
-  $Denetci = ''
-  try {
-    $da = Invoke-RestMethod -UseBasicParsing "https://huggingface.co/api/models/$drepo/tree/main" | Where-Object { $_.path -match 'UD-Q4_K_XL\.gguf$' -and $_.path -notmatch 'mmproj' } | Select-Object -First 1
-    if ($da) {
-      $Denetci = "$Kok\modeller\denetci\$(Split-Path $da.path -Leaf)"
-      if ((Test-Path $Denetci) -and (Get-Item $Denetci).Length -eq $da.size) { Iyi "Ek denetci zaten inmis ($Dad)" }
-      else {
-        Yaz ("   Ek denetci modeli: {0} ({1:N1} GB; bellek {2} GB'a gore secildi)" -f $Dad, ($da.size / 1GB), $RamGb)
-        New-Item -ItemType Directory -Force -Path "$Kok\modeller\denetci" | Out-Null
-        Indir "https://huggingface.co/$drepo/resolve/main/$($da.path)" $Denetci $da.size
-        if ($da.lfs -and $da.lfs.oid) {
-          Yaz '   dogrulaniyor (SHA-256)...'
-          if ((Get-FileHash $Denetci -Algorithm SHA256).Hash.ToLower() -ne $da.lfs.oid.ToLower()) { Remove-Item $Denetci -Force; $Denetci = ''; Uyari 'Ek denetci bozuk indi (silindi); KUR.cmd yeniden calistirilinca tekrar iner.' }
-        }
-        if ($Denetci) { Iyi "Ek denetci indi ve dogrulandi ($Dad)" }
-      }
-    } else { Uyari "Ek denetci dosyasi bulunamadi ($drepo); denetim ana modelin iki temiz ornegiyle yapilir." }
-  } catch { Uyari ("Ek denetci indirilemedi: {0}. Denetim ana modelin iki temiz ornegiyle yapilir; KUR.cmd yeniden dener." -f $_.Exception.Message); $Denetci = '' }
+  # 2.2: ek denetci (17 GB) EN SONDA iner; asistan onu beklemeden calismaya baslar
   RaporYaz
 
   # ------------------------------------------------------------ 6. ayarlar (kullanicinin onceki ayarlari korunur)
   Adim 6 'Ayarlar'
   $ayarYol = "$Kok\ayar.json"
   $yeni = @{ model = @{ sunucu = $LlamaExe; dosya = $ilk; ad = 'Qwen4-35B-A3B'; bayraklar = $Bayrak; bayrak_surum = '2.1'; mmproj = $Mmproj } }
-  if ($Denetci) { $yeni.denetci = @{ dosya = $Denetci; ad = $Dad } }
   if ($Ikinci) { $yeni.model.ikinci_dosya = $Ikinci; $yeni.model.ikinci_ad = 'Qwen3.8-27B' }
   if ($Searx) { $yeni.arama = @{ searxng = $Searx } }
   $json = ($yeni | ConvertTo-Json -Depth 6)
   $env:BILGIN_EKIP_KOK = $Kok
-  $json | & $vpy -c "import sys,json; sys.path.insert(0, r'$Kok\program'); from bilgin_ekip import ayar; ayar.yaz(json.loads(sys.stdin.read()))"
+  $json | & $vpy -c "import sys,json; sys.path.insert(0, r'$Kok\program'); from bilgin_ekip import ayar; ayar.yaz(json.loads(sys.stdin.buffer.read().decode('utf-8-sig')))"
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ayarYol)) { throw 'ayar.json yazilamadi' }
   Iyi "ayar.json guncellendi (yalniz model / arama satirlari; sizin ayarlariniz korunur)"
 
   # ------------------------------------------------------------ 6b. medya (ses tanima, Turkce ses, ffmpeg)
@@ -418,6 +399,36 @@ public static class BilginLsa {
   $tamam = $false
   for ($i = 0; $i -lt 60; $i++) { Start-Sleep 5; try { if ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 'http://127.0.0.1:8090/health').StatusCode -eq 200) { $tamam = $true; break } } catch {} }
   if ($tamam) { Iyi 'Model cevap veriyor (127.0.0.1:8090, yalniz bu bilgisayarin icinden erisilebilir)' } else { Uyari "Model 5 dk icinde hazir olmadi. Ayrinti: $Kok\gunluk\model-sunucu.log" }
+  RaporYaz
+  # ------------------------------------------------------------ 12. ek denetci (en son: 17 GB)
+  Adim 12 'Ek denetci modeli (asistan bu sirada calisir)'
+  Yaz '   ASISTAN ARTIK KULLANILABILIR. Simdi ikinci goz (denetci) iniyor; bu saatler surebilir, pencereyi kapatmayin.' 'Green'
+  # 2.1 ek denetci: ana modelden FARKLI aile (Google Gemma 4), islemcide calisir. Bellek 60 GB ve ustuyse 26B-A4B (4B etkin, islemcide hizli), degilse 12B.
+  $RamGb = [math]::Round($os.TotalVisibleMemorySize / 1MB)
+  if ($RamGb -ge 60) { $drepo = 'unsloth/gemma-4-26B-A4B-it-GGUF'; $Dad = 'Gemma-4-26B-A4B' } else { $drepo = 'unsloth/gemma-4-12b-it-GGUF'; $Dad = 'Gemma-4-12B' }
+  $Denetci = ''
+  try {
+    $da = (Invoke-RestMethod -UseBasicParsing "https://huggingface.co/api/models/$drepo/tree/main") | Where-Object { $_.path -match 'UD-Q4_K_XL\.gguf$' -and $_.path -notmatch 'mmproj' } | Select-Object -First 1
+    if ($da) {
+      $Denetci = "$Kok\modeller\denetci\$(Split-Path $da.path -Leaf)"
+      if ((Test-Path $Denetci) -and (Get-Item $Denetci).Length -eq $da.size) { Iyi "Ek denetci zaten inmis ($Dad)" }
+      else {
+        Yaz ("   Ek denetci modeli: {0} ({1:N1} GB; bellek {2} GB'a gore secildi)" -f $Dad, ($da.size / 1GB), $RamGb)
+        New-Item -ItemType Directory -Force -Path "$Kok\modeller\denetci" | Out-Null
+        Indir "https://huggingface.co/$drepo/resolve/main/$($da.path)" $Denetci $da.size
+        if ($da.lfs -and $da.lfs.oid) {
+          Yaz '   dogrulaniyor (SHA-256)...'
+          if ((Get-FileHash $Denetci -Algorithm SHA256).Hash.ToLower() -ne $da.lfs.oid.ToLower()) { Remove-Item $Denetci -Force; $Denetci = ''; Uyari 'Ek denetci bozuk indi (silindi); KUR.cmd yeniden calistirilinca tekrar iner.' }
+        }
+        if ($Denetci) { Iyi "Ek denetci indi ve dogrulandi ($Dad)" }
+      }
+    } else { Uyari "Ek denetci dosyasi bulunamadi ($drepo); denetim ana modelin iki temiz ornegiyle yapilir." }
+  } catch { Uyari ("Ek denetci indirilemedi: {0}. Denetim ana modelin iki temiz ornegiyle yapilir; KUR.cmd yeniden dener." -f $_.Exception.Message); $Denetci = '' }
+  if ($Denetci) {
+    $env:BILGIN_EKIP_KOK = $Kok; $env:BILGIN_DENETCI = $Denetci; $env:BILGIN_DENETCI_AD = $Dad
+    & $vpy -c "import sys,os; sys.path.insert(0, r'$Kok\program'); from bilgin_ekip import ayar; ayar.yaz({'denetci': {'dosya': os.environ['BILGIN_DENETCI'], 'ad': os.environ['BILGIN_DENETCI_AD']}})"
+    if ($LASTEXITCODE -eq 0) { Iyi 'Ek denetci acildi' } else { Uyari 'Ek denetci ayara yazilamadi' }
+  }
   Push-Location "$Kok\program"; $d = (& $vpy -m bilgin_ekip durum) -join "`n"; Pop-Location
   [void]$Satirlar.Add(''); [void]$Satirlar.Add('```'); [void]$Satirlar.Add($d); [void]$Satirlar.Add('```')
   Yaz ''
@@ -426,8 +437,10 @@ public static class BilginLsa {
   Yaz 'Ekran karti zaman asimi ayarinin gecerli olmasi icin uygun bir anda bilgisayari bir kez yeniden baslatin.' 'Yellow'
 }
 catch {
+  $script:Durdu = $true
   Uyari ("KURULUM DURDU: {0}" -f $_.Exception.Message)
   [void]$Satirlar.Add(''); [void]$Satirlar.Add('```'); [void]$Satirlar.Add(($_ | Out-String)); [void]$Satirlar.Add('```')
   Yaz "Ne oldugu rapora yazildi: $Rapor  (KUR.cmd yeniden calistirilinca biten adimlari atlar.)" 'Yellow'
 }
 finally { RaporYaz }
+if ($script:Durdu) { exit 1 }

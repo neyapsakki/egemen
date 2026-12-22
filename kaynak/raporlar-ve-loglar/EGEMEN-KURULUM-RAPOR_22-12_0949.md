@@ -1,9 +1,21 @@
 # Egemen uzmanlık paketi — açıklamalı rapor
 
-**Teslim:** 22.12.2026 09:37 · **Sürümler:** Bilgin Ekip 2.2.0 (Asıl bilgisayar) + Depo 2.1.0 (Sunucu)
-**Paket:** `EGEMEN-UZMANLIK-PAKETI_22-12_0937.zip`
+**Teslim:** 22.12.2026 09:49 · **Sürümler:** Bilgin Ekip 2.2.0 (Asıl bilgisayar) + Depo 2.1.0 (Sunucu)
+**Paket:** `EGEMEN-KURULUM_22-12_0949.zip`
 
 **Canlıda hiçbir şey değişmedi.** Buradaki her şey deneme ortamında yapıldı. Canlıya geçmesi için paketteki dosyaya Furkan Bey'in basması gerekir.
+
+> **09:37 paketinin yerine geçer.** O paket kurulmamalı; nedeni 0. bölümde.
+
+---
+
+## 0. Asıl bilgisayardaki kurulum neden durdu?
+
+- 22.12 09:40'ta ana model tamamen indi ve doğrulandı (32 GB). Hemen sonraki adımda kurulum **hata verip durdu**. Şu an inen bir şey yok.
+- **Neden:** Kurulum dosyasındaki hata (Claude'un). Windows'un kendi PowerShell'i internetten gelen dosya listesini tek parça veriyor; satır bunu hesaba katmıyordu. Eski KUR.cmd'ye yeniden basılsa aynı yerde yine durur.
+- **Çözüm:** Düzeltildi. Aynı hata burada birebir taklit edildi: eski satır aynı iletiyle durdu, yeni satır geçti.
+- Aynı inceleme iki hata daha buldu: ayar dosyası boş yazılabilirdi; 09:37 paketi Asıl'da ve Sunucu'da Windows'un tırnak kuralı yüzünden kurulmadan «açılamadı» derdi. İkisi de düzeltildi.
+- **Yeni sıra:** 17 GB'lık denetçi modeli artık en sonda iner. Asistan yaklaşık 2 saatte açılır, gerisi arkadan sürer.
 
 ---
 
@@ -128,16 +140,11 @@ Eski kod incelenirken çıkanlar:
 
 ## 7. Kurulum
 
-1. Sunucu'da: ZIP'i açın, **GUNCELLE-EGEMEN.cmd**'ye çift tıklayın.
-2. Asıl bilgisayarda: şu an süren ilk kurulum «KURULUM BİTTİ» deyince **aynı dosyaya** orada da çift tıklayın. Erken basılırsa hiçbir şeyi değiştirmez, «bekleyin» der.
+1. **Asıl bilgisayarda:** `E:\EgemenAI-kaynak\EGEMEN-KURULUM` klasöründeki **EGEMEN-KUR.cmd**'ye çift tıklayın, izin sorusuna «Evet» deyin. Yarım kalan kurulumu tamamlar ve yenilikleri de kurar. İnmiş 32 GB yeniden inmez.
+2. **Sunucu'da:** ZIP'i açın, aynı **EGEMEN-KUR.cmd**'ye çift tıklayın.
 
-Soru sorulmaz. Yedeği kendisi alır. Geri dönüş düğmesini bırakır:
-- Sunucu: `C:\BilginDepo\sunucu-denetim\GERI-AL-…`
-- Asıl: `E:\BilginEkip\GERI-AL-…`
-
-İndirilecek: Sunucu'da en çok 0,6 GB, Asıl'da yaklaşık 3 GB.
-
-**Eski GUNCELLE-2.0.2.cmd'ye basmayın;** bu paket onun işini de yapar ve o düğmeyi kenara kaldırır.
+Soru sorulmaz. Açık kalan indirme Asıl'da yaklaşık 23 GB, Sunucu'da en çok 0,6 GB.
+Eski `KUR.cmd` ve `GUNCELLE-2.0.2.cmd` artık gerekmez.
 
 ---
 
@@ -146,7 +153,8 @@ Soru sorulmaz. Yedeği kendisi alır. Geri dönüş düğmesini bırakır:
 - GitHub ve karar kaydı güncellendi (K22, K23).
 
 ## Açık kalanlar
-- Canlıya kurulum (iki bilgisayar) ve orada ilk deneme.
+- Asıl'daki yarım kurulumun yeni dosyayla tamamlanması, Sunucu'ya kurulum, ilk deneme.
+- Kurulum bitince telefondan 8 haneli bağlantı kodu (`E:\BilginEkip\BAGLA.cmd`, bir kez).
 - Asıl'da ILK-GUN raporu; model başarısının ölçülmesi.
 - Daha kaliteli fotoğraftan 3 boyut modeli (TRELLIS.2): ekran kartı belleği ana modelle paylaşılamadığı için ertelendi.
 

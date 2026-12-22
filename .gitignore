@@ -114,3 +114,4 @@ android/android-build.log
 workflows/
 __pycache__/
 *.pyc
+/EGEMEN-KURULUM/

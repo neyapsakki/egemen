@@ -271,7 +271,7 @@ Egemen'e «telefonu kullanma + ekranı görme» kararı (22.12)
 ## K22 · Uzmanlık paketi: Bilgin Ekip 2.2 + Depo 2.1
 - **Tarih:** 22.12.2026 08:07 («başla») · **Kim:** Furkan Bey
 - **Karar:** Yedi iş (fiyat takibi, yazarak 3 boyut, ölçülü parça, fotoğraftan 3 boyut, anlamıyla arama, derin araştırma, ders defteri) ile Excel, tarayıcı programı, tarayıcıda Linux, Linux ve sanal bilgisayar uzmanlıkları **tek pakette** verilecek.
-- **Dayanak:** `raporlar-ve-loglar/EGEMEN-UZMANLIK-PAKETI-RAPOR_22-12_0937.md` raporu; iki araştırma (22.12). Ölçüm: elle yazılmış, işe göre seçilen 2–3 kısa beceri başarıyı artırıyor; modelin kendi yazdığı denetimsiz talimat düşürüyor.
+- **Dayanak:** `raporlar-ve-loglar/EGEMEN-KURULUM-RAPOR_22-12_0949.md` raporu; iki araştırma (22.12). Ölçüm: elle yazılmış, işe göre seçilen 2–3 kısa beceri başarıyı artırıyor; modelin kendi yazdığı denetimsiz talimat düşürüyor.
 - **Uygulama kararları (Claude):**
   - Beceri seçimi modele bırakılmadı; her becerinin kendi sözcük kalıbıyla kesin seçilir, en çok 2 beceri verilir.
   - Uzmanlık metni komut satırıyla değil sistem mesajıyla gider (Windows'un 32 bin harf sınırı; bağlam dolunca kaybolmaması için).

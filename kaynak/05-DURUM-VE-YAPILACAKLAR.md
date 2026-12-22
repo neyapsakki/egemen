@@ -1,31 +1,19 @@
 # 5 · Durum ve yapılacaklar
 
-**Durum anı:** 22.12.2026 · 09:40
+**Durum anı:** 22.12.2026 · 09:49
 
 ---
 
 ## Şu an ne oluyor
 
-- **Bilgin Ekip 2.1.0, Asıl bilgisayara kuruluyor** (`E:\BilginEkip`). 22.12 02:55 itibarıyla:
-  - Bitenler:
-    - program dosyaları,
-    - bilgisayar envanteri,
-    - Python ortamı ve tarayıcı,
-    - model sunucusu (llama.cpp b13029, ekran kartı dosyaları dahil).
-  - Sürmekte: ana model iniyor, 10,4 / yaklaşık 50 GB (ana model 32 GB + ek denetçi 17 GB).
-  - İndirme hızı saniyede 0,8–1 MB. Bitiş tahmini: 22.12 öğleden sonra 16:00–16:30.
-  - Kurulum sorusuz kipte. Bittikten sonra kendiliğinden ayarlar, belge araçları, hız ölçümü ve başlatma yapılır.
-  - Kurulum kaldığı yerden devam eder. Bilgisayar yeniden başlarsa `E:\BilginEkip\KUR.cmd` bir kez çalıştırılır.
-
----
-
-- **Hazır, kurulmayı bekliyor (22.12 09:40):** Bilgin Ekip 2.2.0 + Depo 2.1.0, tek paket (`sistem/kurulum/GUNCELLE-EGEMEN.cmd`). Aynı dosya iki bilgisayarda da çalışır.
+- **Bilgin Ekip'in ilk kurulumu 22.12 09:40'ta hata verip durdu** (ana model indikten sonra; model sağlam). Hata düzeltildi, yeni kurulum dosyası bekliyor.
+- **Hazır, kurulmayı bekliyor (22.12 09:40):** Bilgin Ekip 2.2.0 + Depo 2.1.0, tek paket (`sistem/kurulum/EGEMEN-KUR.cmd`). Aynı dosya iki bilgisayarda da çalışır.
 
 ---
 
 ## Furkan Bey'in yapacakları
 
-0. **Yeni paket:** `GUNCELLE-EGEMEN.cmd` önce Sunucu'da, ilk kurulum bitince Asıl'da çift tıklanır. (Aşağıdaki GUNCELLE-2.0.2 artık GEREKMEZ; yeni paket onun işini de yapar.)
+0. **Yeni paket:** `EGEMEN-KUR.cmd` Asıl'da (`E:\EgemenAI-kaynak\EGEMEN-KURULUM`) ve Sunucu'da çift tıklanır; yarım kalan ilk kurulumu da tamamlar. (Aşağıdaki GUNCELLE-2.0.2 artık GEREKMEZ; yeni paket onun işini de yapar.)
 
 1. **Kurulum bitince:**
    - Telefonda Depo → Asistan → ⋯ → «Asıl bilgisayarı bağla»; çıkan 8 haneli kodu `E:\BilginEkip\BAGLA.cmd` ile bir kez girmek (sorusuz kurulumda atlandı).

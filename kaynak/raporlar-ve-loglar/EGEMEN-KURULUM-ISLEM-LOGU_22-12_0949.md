@@ -1,4 +1,4 @@
-# İşlem logu — Egemen uzmanlık paketi (22.12.2026, 08:07–09:37)
+# İşlem logu — Egemen uzmanlık paketi (22.12.2026, 08:07–09:49)
 
 Saatler yaklaşıktır. Bütün işlemler deneme ortamında yapıldı; canlı bilgisayarlarda program değiştirilmedi.
 
@@ -26,3 +26,11 @@ Saatler yaklaşıktır. Bütün işlemler deneme ortamında yapıldı; canlı bi
 - **09:37** Paket, rapor ve log hazırlandı; GitHub'a gönderildi.
 
 **Dışarıdan indirilenler (deneme ortamına):** Alpine paketleri, v86, xterm, three.js, TripoSR, isnet, e5-small, Arch Wiki paketi, tldr, VirtualBox kılavuzu, PowerShell. Lisansları MIT / BSD / Apache / GPL / GFDL / CC BY; her biri raporda ve kodda anıldı.
+
+## 09:42 sonrası
+- **09:42** Asıl'daki kurulum raporu okundu: 09:40'ta «op_Division» hatasıyla durmuş. Ana model inmiş ve doğrulanmış.
+- **09:43** Neden bulundu, düzeltildi. Kurulumun henüz hiç çalışmamış adımları da okundu; ayar yazma hatası bulundu.
+- **09:45** Hata taklit edildi: eski satır aynı iletiyle durdu, yeni satır geçti.
+- **09:46** Kurulum, Windows PowerShell 5.1'in tırnak kuralı taklit edilerek denendi: yarım kurulum, yeniden durma, ikinci kez çalıştırma. Sonuç beklenen gibi.
+- Denetçi modelinin indirmesi en sona alındı.
+- **09:49** Yeni paket hazırlandı, `E:\EgemenAI-kaynak\EGEMEN-KURULUM` klasörüne kondu. Kurulum başlatılmadı.
