@@ -25,7 +25,7 @@ def _pw(*a):
 
 def _oku(ad):
     """Prizdeki süre (saniye). Çıktının dili ne olursa olsun: son iki onaltılık sayıdan ilki prizdeki değerdir."""
-    k, c = _pw("/query", "SCHEME_CURRENT", "SUB_SLEEP", ad)
+    k, c = _pw("/qh", "SCHEME_CURRENT", "SUB_SLEEP", ad)      # «gözetimsiz uyku» gizli ayardır; /query göstermez
     h = re.findall(r"0x([0-9a-fA-F]{8})", c)
     return int(h[-2], 16) if k == 0 and len(h) >= 2 else None
 
