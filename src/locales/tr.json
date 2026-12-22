@@ -1126,6 +1126,30 @@
       "importPals": "Pal'leri içe aktar",
       "importSuccess": "{{count}} Pal başarıyla içe aktarıldı.",
       "importError": "Pal'ler içe aktarılamadı. Lütfen dosya biçimini denetleyin."
+    },
+    "messageMenuButton": {
+      "accessibilityLabel": "Diğer işlemler",
+      "openMenuAction": "Mesaj menüsünü aç"
+    },
+    "markdownView": {
+      "selectionMenu": {
+        "copy": "Kopyala",
+        "copyAsMarkdown": "Markdown olarak kopyala",
+        "copyImageUrl": "Resim adresini kopyala",
+        "copyImageUrls": "{{count}} resim adresini kopyala"
+      },
+      "accessibility": {
+        "bulletPoint": "Madde",
+        "nestedBulletPoint": "İç madde",
+        "orderedItem": "Liste maddesi {{n}}",
+        "nestedOrderedItem": "İç liste maddesi {{n}}",
+        "quote": "Alıntı",
+        "nestedQuote": "İç alıntı",
+        "tableRow": "Satır {{n}}: {{content}}",
+        "rotorHeadings": "Başlıklar",
+        "rotorLinks": "Bağlantılar",
+        "rotorImages": "Resimler"
+      }
     }
   },
   "palsScreen": {
@@ -1243,7 +1267,8 @@
         "startChat": "Sohbete başla",
         "needsMemory": "Bu Pal'in en küçük modeli için en az {{size}} belleğe sahip bir cihaz gerekiyor.",
         "noModelFits": "Bu cihazın belleği bu Pal için yeterli değil."
-      }
+      },
+      "storeOnly": "Google Play / App Store sürümünde var"
     }
   },
   "validation": {
@@ -1531,7 +1556,8 @@
     "cameraErrorTitle": "Kamera Hatası",
     "cameraErrorMessage": "Fotoğraf çekilemedi",
     "galleryErrorTitle": "Galeri Hatası",
-    "galleryErrorMessage": "Görseller seçilemedi"
+    "galleryErrorMessage": "Görseller seçilemedi",
+    "downloadNotTheModel": "İnen dosya model değil. Bağlantınızı kontrol edip yeniden deneyin."
   },
   "simulator": {
     "cameraNotAvailable": "Simülatörde kamera kullanılamaz. Lütfen fiziksel bir cihaz kullanın."
@@ -1618,7 +1644,21 @@
     "engineRetryCta": "Tekrar dene",
     "voicesEmptyState": "Ses bulunamadı.",
     "kokoroDeviceNote": "Bazı sesler her cihazda çalışmayabilir.",
-    "insufficientStorage": "Yeterli yer yok — bu motoru kurmak için {{requiredMb}} MB boşaltın ({{freeMb}} MB kullanılabilir)."
+    "insufficientStorage": "Yeterli yer yok — bu motoru kurmak için {{requiredMb}} MB boşaltın ({{freeMb}} MB kullanılabilir).",
+    "speakingNotificationTitle": "Egemen konuşuyor",
+    "speakingNotificationStop": "Durdur",
+    "speakingNotificationChannel": "Seslendirme",
+    "systemNeedsInternet": "İnternet ister",
+    "systemVoiceNumber": "Ses {{number}}",
+    "systemQualityEnhanced": "Gelişmiş",
+    "systemOnDeviceSection": "Bu telefonda",
+    "systemLanguagesLabel": "Diller",
+    "systemGetMoreVoices": "Yeni ses indir",
+    "systemNoVoicesForLanguage": "Bu telefonda henüz {{language}} sesi yok.",
+    "systemIosSettingsHint": "Ses eklemek için: Ayarlar > Erişilebilirlik > Seslendirilen İçerik > Sesler.",
+    "systemIosReadAndSpeakHint": "Ses eklemek için: Ayarlar > Erişilebilirlik > Oku ve Konuş > Sesler.",
+    "systemLanguageSheetTitle": "Ses dili",
+    "systemLanguageSearchPlaceholder": "Dil ara"
   },
   "voiceInput": {
     "micLabel": "Dikte et",
@@ -1724,7 +1764,8 @@
     "teaserTitle": "Sesli konuşma bir Plus özelliğidir",
     "teaserBody": "Eller serbest konuşun. Sesli yanıt verir.",
     "teaserGetPlus": "Plus'ı edin",
-    "teaserKeepTyping": "Yazmaya devam et, ücretsiz"
+    "teaserKeepTyping": "Yazmaya devam et, ücretsiz",
+    "voiceRowChoose": "Sesli cevap için bir ses seçin."
   },
   "onboarding": {
     "back": "Geri",

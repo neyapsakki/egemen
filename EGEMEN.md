@@ -7,7 +7,7 @@ Temel: a-ghorbani/pocketpal-ai, v1.25.1 (2 Aralık 2026), MIT.
 | Uygulama adı «Egemen», paket kimliği `com.bilgin.egemen` (PocketPal ile yan yana kurulabilir) | android/app/build.gradle, res/values/strings.xml |
 | Sürüm numarası derlemeden gelir (1.0.<derleme no>) | android/app/build.gradle |
 | Yalnız arm64-v8a; llama.rn yalnız v8 / v8.2 / dotprod türleri (Dimensity 6300 için; Hexagon / i8mm yok) | android/gradle.properties, .github/workflows/egemen-apk.yml |
-| Koyu tema ve Türkçe varsayılan | src/store/UIStore.ts |
+| Koyu tema ve Türkçe varsayılan. 22.12'ye kadar Türkçe çevirisi bağlanmamıştı, uygulama İngilizce açılıyordu; bağlandı | src/store/UIStore.ts, src/locales/index.ts |
 | Egemen renkleri: kömür siyahı zemin, buz mavisi vurgu, kehribar ikinci renk | src/theme/tokens/colors.ts |
 | Titreşim tamamen kapalı (izin de kaldırıldı) | index.js, AndroidManifest.xml |
 | Depo QR'ı: `…/v1#anahtar=…` okununca anahtar kendiliğinden yazılır | src/components/RemoteModelSheet/RemoteModelSheet.tsx |

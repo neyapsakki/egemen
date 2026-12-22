@@ -24,6 +24,7 @@
 | Model hızlı kipteyken resme bakamıyordu, hata da görünmüyordu | Resim gerekince uygun kiple yeniden açılıyor |
 | Ekran yardımcısı eski ekranı görüyordu | Her bakışta tazeleniyor |
 | Arama kutusuna yazarken gereksiz onay soruyordu | Yalnız telefon / mesaj uygulamasındaki «Ara» onaylı |
+| Telefon uygulaması Türkçe ayarlı olduğu hâlde İngilizce açılıyordu (çeviri dosyası bağlanmamıştı) | Bağlandı; eksik 33 yazı çevrildi |
 | Makine hesabı kirişte yanlış sonuç veriyordu | Denetim kapısı yakaladı; hesap düzeltildi (2,2017 mm, formül 2,2046 mm) |
 
 ## Test sonuçları
@@ -45,6 +46,7 @@
 | Konuşanı tanıma (40 kişilik ses kümesi) | 2,5 saniyeden uzun temiz seste 30 / 30 doğru; yabancıyı aileden sanma yaklaşık %1–2 |
 | Kurulum benzetimleri (Asıl ve Sunucu) | bozuk paket kurulmuyor, eski sürüme dönüyor |
 
-## Çalıştırılmayanlar
+## Çalıştırılmayanlar ve bilinen kalanlar
 
+- Telefon uygulamasının ana testlerinde 39 beklenti geçmiyor. 34'ü önceden vardı (eski ad ve deneme ortamında uygulanmayan yamalar). 5'i Türkçe açılınca eskidi: İngilizce yazı ya da dil listesi bekliyorlar.
 - Dış sunucuya bağlanan iki eski araç testi (gerekli örnek dosyalar bu ortamda yoktu). İlgili kod değişmedi.
