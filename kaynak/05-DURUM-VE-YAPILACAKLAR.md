@@ -6,7 +6,7 @@
 
 ## Şu an ne oluyor
 
-- **Bilgin Ekip'in ilk kurulumu 22.12 09:40'ta hata verip durdu** (ana model indikten sonra; model sağlam). Hata düzeltildi, yeni kurulum dosyası bekliyor.
+- **Bilgin Ekip'in ilk kurulumu 22.12 09:40'ta hata verip durdu** (ana model indikten sonra; model sağlam). Hata düzeltildi; ikinci koşu 10:19'da ayar yazma adımında durdu (çift BOM), o da düzeltildi. Yeni kurulum dosyası (10:38) bekliyor.
 - **Hazır, kurulmayı bekliyor (22.12 09:40):** Bilgin Ekip 2.2.0 + Depo 2.1.0, tek paket (`sistem/kurulum/EGEMEN-KUR.cmd`). Aynı dosya iki bilgisayarda da çalışır.
 
 ---

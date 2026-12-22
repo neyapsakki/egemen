@@ -55,11 +55,28 @@ def main(argv=None):
     ig = a.add_parser("ilk-gun")      # 2.1: gerçek donanımda ilk gün ölçümü (ILK-GUN.cmd)
     ig.add_argument("--yalniz", nargs="*")
     a.add_parser("bagla-kaldir")
+    ay = a.add_parser("ayar-yaz")      # kurulum: ayarı dosyadan alır (boru ve tırnak sorunu olmasın)
+    ay.add_argument("dosya")
+    a.add_parser("bagli-mi")
     g = p.parse_args(argv)
     if g.komut == "mcp-sunucu":      # stdout MCP konuşmasına ayrılmış: günlük kurulmadan doğrudan
         from .bilgin_mcp import calistir as mcp_calistir
         mcp_calistir(g.is_id, g.klasor or ".", profil=g.profil)
         return 0
+    if g.komut == "ayar-yaz":
+        from pathlib import Path
+        yama = json.loads(Path(g.dosya).read_bytes().decode("utf-8").lstrip("\ufeff"))
+        if not isinstance(yama, dict) or not yama:
+            raise ValueError("ayar dosyası boş ya da bozuk")
+        m = yama.get("model") or {}
+        if "bayraklar" in m and not (isinstance(m["bayraklar"], list) and all(isinstance(x, str) for x in m["bayraklar"]) and isinstance(m.get("dosya"), str)):
+            raise ValueError("model ayarı beklenen biçimde değil: %r" % m)
+        ayar.yaz(yama)
+        json.loads(ayar.AYAR_DOSYA.read_text(encoding="utf-8"))      # yazılan gerçekten okunabiliyor mu
+        print("ayar yazıldı: %s" % ayar.AYAR_DOSYA)
+        return 0
+    if g.komut == "bagli-mi":
+        return 0 if ayar.gizli_oku("isci.anahtar") else 1
     ayar.klasorleri_hazirla()
     from .isci import gunluk_kur
     gunluk_kur()
@@ -309,5 +326,21 @@ def main(argv=None):
     return 0
 
 
+def _hatayi_birak():
+    """Durma nedeni ekranda kaybolmasın: kur.ps1 bunu kurulum raporuna ekler."""
+    import traceback
+    m = traceback.format_exc()
+    print(m, file=sys.stderr)
+    try:
+        ayar.GUNLUK.mkdir(parents=True, exist_ok=True)
+        (ayar.GUNLUK / "komut-hata.txt").write_text(m[-3000:], encoding="utf-8")
+    except OSError:
+        pass
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:      # noqa: BLE001
+        _hatayi_birak()
+        sys.exit(1)

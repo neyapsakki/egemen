@@ -17,6 +17,7 @@ if (Test-Path 'E:\') { $Kok = 'E:\BilginEkip' } else { $Kok = 'C:\BilginEkip' }
 New-Item -ItemType Directory -Force -Path $Kok, "$Kok\gunluk", "$Kok\modeller", "$Kok\llama", "$Kok\tarayici" | Out-Null
 $Rapor = "$Kok\kurulum-raporu.md"
 $Basla = Get-Date
+Remove-Item "$Kok\gunluk\komut-hata.txt" -Force -ErrorAction SilentlyContinue
 $Satirlar = New-Object System.Collections.ArrayList
 
 function Yaz($m, $renk = 'Gray') { Write-Host $m -ForegroundColor $renk }
@@ -34,6 +35,23 @@ function Calistir($exe, [string[]]$arglar) {
   $eski = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
   try { $o = & $exe @arglar 2>&1 | ForEach-Object { "$_" } } finally { $ErrorActionPreference = $eski }
   return ($o -join "`n")
+}
+function PyHata {
+  # Python komutu durursa asil nedeni rapora yazar (program\bilgin_ekip\__main__.py bu dosyaya birakir)
+  $f = "$Kok\gunluk\komut-hata.txt"
+  if (Test-Path $f) { $h = [IO.File]::ReadAllText($f); Remove-Item $f -Force -ErrorAction SilentlyContinue; [void]$Satirlar.Add('```'); [void]$Satirlar.Add($h.Trim()); [void]$Satirlar.Add('```'); RaporYaz }
+}
+function AyarYaz($nesne) {
+  # 22.12 10:19: PowerShell 5.1 boruyla gonderilen metnin basina gorunmez isareti (BOM) IKI kez koyuyordu, kurulum burada durdu.
+  # Artik boru yok: ayar once BOM'suz bir dosyaya yazilir, Python dosyadan okur.
+  $f = "$Kok\gunluk\ayar-gelen.json"
+  [IO.File]::WriteAllText($f, ($nesne | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
+  $env:BILGIN_EKIP_KOK = $Kok
+  Push-Location "$Kok\program"
+  try { $o = Calistir $vpy @('-m', 'bilgin_ekip', 'ayar-yaz', $f); $k = $LASTEXITCODE } finally { Pop-Location }
+  Remove-Item $f -Force -ErrorAction SilentlyContinue
+  if ($k -ne 0) { Yaz $o 'Red'; [void]$Satirlar.Add('```'); [void]$Satirlar.Add($o); [void]$Satirlar.Add('```') }
+  return ($k -eq 0)
 }
 function Sor($soru, $varsayilan = 'E') {
   if ($Sessiz) { return ($varsayilan -eq 'E') }
@@ -216,19 +234,16 @@ try {
   # ------------------------------------------------------------ 6. ayarlar (kullanicinin onceki ayarlari korunur)
   Adim 6 'Ayarlar'
   $ayarYol = "$Kok\ayar.json"
-  $yeni = @{ model = @{ sunucu = $LlamaExe; dosya = $ilk; ad = 'Qwen4-35B-A3B'; bayraklar = $Bayrak; bayrak_surum = '2.1'; mmproj = $Mmproj } }
+  $yeni = @{ model = @{ sunucu = $LlamaExe; dosya = [string]$ilk; ad = 'Qwen4-35B-A3B'; bayraklar = [string[]]$Bayrak; bayrak_surum = '2.1'; mmproj = [string]$Mmproj } }
   if ($Ikinci) { $yeni.model.ikinci_dosya = $Ikinci; $yeni.model.ikinci_ad = 'Qwen3.8-27B' }
   if ($Searx) { $yeni.arama = @{ searxng = $Searx } }
-  $json = ($yeni | ConvertTo-Json -Depth 6)
-  $env:BILGIN_EKIP_KOK = $Kok
-  $json | & $vpy -c "import sys,json; sys.path.insert(0, r'$Kok\program'); from bilgin_ekip import ayar; ayar.yaz(json.loads(sys.stdin.buffer.read().decode('utf-8-sig')))"
-  if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ayarYol)) { throw 'ayar.json yazilamadi' }
+  if (-not (AyarYaz $yeni) -or -not (Test-Path $ayarYol)) { throw 'ayar.json yazilamadi (nedeni raporda, bu satirin ustunde)' }
   Iyi "ayar.json guncellendi (yalniz model / arama satirlari; sizin ayarlariniz korunur)"
 
   # ------------------------------------------------------------ 6b. medya (ses tanima, Turkce ses, ffmpeg)
   Yaz '   Video ozeti ve seslendirme icin modeller hazirlaniyor (~1,7 GB, bir kez)...'
   Push-Location "$Kok\program"; & $vpy -m bilgin_ekip medya-hazirla; $s6 = $LASTEXITCODE; Pop-Location
-  if ($s6 -eq 0) { Iyi 'Video ozeti ve seslendirme hazir' } else { Uyari 'Medya modelleri inemedi; ilk video / ses isinde yeniden denenir.' }
+  if ($s6 -eq 0) { Iyi 'Video ozeti ve seslendirme hazir' } else { PyHata; Uyari 'Medya modelleri inemedi; ilk video / ses isinde yeniden denenir.' }
 
   $ofisVar = (Test-Path 'C:\Program Files\LibreOffice\program\soffice.exe') -and (Get-Command pandoc -ErrorAction SilentlyContinue) -and (Get-Command node -ErrorAction SilentlyContinue)
   if ($ofisVar) { Iyi 'Belge araclari (LibreOffice, Pandoc, Node.js) zaten kurulu' }
@@ -251,12 +266,12 @@ try {
   # ------------------------------------------------------------ 6c. platform: kod ajani, hazir araclar (MCP), beceriler
   Yaz '   Kod ajani (OpenCode), hazir araclar (git, web getir) ve Anthropic becerileri kuruluyor (bir kez, 2-5 dk)...'
   Push-Location "$Kok\program"; & $vpy -m bilgin_ekip platform-hazirla; $s6c = $LASTEXITCODE; Pop-Location
-  if ($s6c -eq 0) { Iyi 'Kod ajani, hazir araclar ve beceriler hazir' } else { Uyari 'Platformun bir parcasi kurulamadi (ayrinti yukarida); KUR.cmd yeniden calistirilinca tekrar dener.' }
+  if ($s6c -eq 0) { Iyi 'Kod ajani, hazir araclar ve beceriler hazir' } else { PyHata; Uyari 'Platformun bir parcasi kurulamadi (ayrinti yukarida); KUR.cmd yeniden calistirilinca tekrar dener.' }
 
   # ------------------------------------------------------------ 7. Depo'ya baglama
   Adim 7 "Depo'ya baglama"
-  & $vpy -c "import sys; sys.path.insert(0, r'$Kok\program'); from bilgin_ekip import ayar; sys.exit(0 if ayar.gizli_oku('isci.anahtar') else 1)"
-  if ($LASTEXITCODE -eq 0) { Iyi 'Zaten bagli' }
+  Push-Location "$Kok\program"; & $vpy -m bilgin_ekip bagli-mi; $sb = $LASTEXITCODE; Pop-Location
+  if ($sb -eq 0) { Iyi 'Zaten bagli' }
   else {
     Yaz "   Telefonda: Depo -> Asistan -> sag ustteki ... -> 'Asil bilgisayari bagla'. Cikan 8 haneli kodu yazin." 'Yellow'
     $s = 1
@@ -357,7 +372,7 @@ public static class BilginLsa {
     }
     if ($py314) {
       Push-Location "$Kok\program"; & $vpy -m bilgin_ekip masaustu-ac --python314 $py314; $sm = $LASTEXITCODE; Pop-Location
-      if ($sm -eq 0) { Iyi 'Masaustu araci acildi (tiklama / yazma gibi her adimda telefona onay gelir)' } else { Uyari 'Masaustu araci kurulamadi; asistan dosya / komut / tarayiciyla calismaya devam eder.' }
+      if ($sm -eq 0) { Iyi 'Masaustu araci acildi (tiklama / yazma gibi her adimda telefona onay gelir)' } else { PyHata; Uyari 'Masaustu araci kurulamadi; asistan dosya / komut / tarayiciyla calismaya devam eder.' }
     } else { Uyari 'Python 3.14 kurulamadi; masaustu araci kapali kaldi.' }
   } else {
     $eylem = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument ("/c `"{0}`"" -f $calis) -WorkingDirectory "$Kok\program"
@@ -381,7 +396,7 @@ public static class BilginLsa {
   # ------------------------------------------------------------ 9b. Claude ve Gemini (abonelik / Google hesabi; API yok)
   Adim '9b' "Claude'a ve Gemini'ye sorabilme (sizin hesabinizla; API yok)"
   Push-Location "$Kok\program"; & $vpy -m bilgin_ekip dis-akil-kur; $sd = $LASTEXITCODE; Pop-Location
-  if ($sd -eq 0) { Iyi 'Claude Code ve Gemini CLI kurulu. Giris icin: CLAUDE-GEMINI-BAGLA.cmd (bir kez)' } else { Uyari 'Claude Code / Gemini CLI kurulamadi; CLAUDE-GEMINI-BAGLA.cmd yeniden dener.' }
+  if ($sd -eq 0) { Iyi 'Claude Code ve Gemini CLI kurulu. Giris icin: CLAUDE-GEMINI-BAGLA.cmd (bir kez)' } else { PyHata; Uyari 'Claude Code / Gemini CLI kurulamadi; CLAUDE-GEMINI-BAGLA.cmd yeniden dener.' }
 
   # ------------------------------------------------------------ 10. hiz olcumu
   Adim 10 'Hiz olcumu (bu bilgisayarda en hizli ayar)'
@@ -425,9 +440,7 @@ public static class BilginLsa {
     } else { Uyari "Ek denetci dosyasi bulunamadi ($drepo); denetim ana modelin iki temiz ornegiyle yapilir." }
   } catch { Uyari ("Ek denetci indirilemedi: {0}. Denetim ana modelin iki temiz ornegiyle yapilir; KUR.cmd yeniden dener." -f $_.Exception.Message); $Denetci = '' }
   if ($Denetci) {
-    $env:BILGIN_EKIP_KOK = $Kok; $env:BILGIN_DENETCI = $Denetci; $env:BILGIN_DENETCI_AD = $Dad
-    & $vpy -c "import sys,os; sys.path.insert(0, r'$Kok\program'); from bilgin_ekip import ayar; ayar.yaz({'denetci': {'dosya': os.environ['BILGIN_DENETCI'], 'ad': os.environ['BILGIN_DENETCI_AD']}})"
-    if ($LASTEXITCODE -eq 0) { Iyi 'Ek denetci acildi' } else { Uyari 'Ek denetci ayara yazilamadi' }
+    if (AyarYaz @{ denetci = @{ dosya = $Denetci; ad = $Dad } }) { Iyi 'Ek denetci acildi' } else { Uyari 'Ek denetci ayara yazilamadi' }
   }
   Push-Location "$Kok\program"; $d = (& $vpy -m bilgin_ekip durum) -join "`n"; Pop-Location
   [void]$Satirlar.Add(''); [void]$Satirlar.Add('```'); [void]$Satirlar.Add($d); [void]$Satirlar.Add('```')
