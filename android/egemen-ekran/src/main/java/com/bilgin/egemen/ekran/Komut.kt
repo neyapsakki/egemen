@@ -45,8 +45,12 @@ object Komut {
     fun yasak(paket: String) = YASAK.containsMatchIn(paket)
 
     /** «youtube» → yüklü uygulamalardan en yakını. */
-    fun uygulama(ad: String, liste: List<Pair<String, String>>): Pair<String, String>? {
-        val a = sade(ad); if (a.length < 2) return null
+    fun uygulama(ad: String, liste: List<Pair<String, String>>): Pair<String, String>? = yakin(sade(ad), liste) ?: ES[sade(ad)]?.let { yakin(it, liste) }
+    /** Okunduğu gibi yazılan ya da telefonda İngilizce adıyla duran uygulamalar. */
+    private val ES = mapOf("yutub" to "youtube", "yutup" to "youtube", "vatsap" to "whatsapp", "vatsapp" to "whatsapp", "krom" to "chrome", "feysbuk" to "facebook", "cimeyil" to "gmail", "ayarlar" to "settings", "ayar" to "settings", "kamera" to "camera", "galeri" to "gallery",
+        "fotograflar" to "photos", "fotograf" to "photos", "mesajlar" to "messages", "mesaj" to "messages", "rehber" to "contacts", "kisiler" to "contacts", "takvim" to "calendar", "saat" to "clock", "telefon" to "phone", "haritalar" to "maps", "harita" to "maps", "hesapmakinesi" to "calculator", "dosyalar" to "files", "dosyalarim" to "files")
+    private fun yakin(a: String, liste: List<Pair<String, String>>): Pair<String, String>? {
+        if (a.length < 2) return null
         return liste.map { it to sade(it.first) }.filter { (_, b) -> b == a || b.startsWith(a) || a.startsWith(b) && b.length > 3 || b.contains(a) || mesafe(a, b) <= if (a.length > 5) 2 else 1 }
             .minByOrNull { (_, b) -> (if (b == a) 0 else if (b.startsWith(a)) 1 else 5) * 100 + mesafe(a, b) }?.first
     }
