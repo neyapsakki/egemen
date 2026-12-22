@@ -18,7 +18,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, guncelle as GU, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, guncelle as GU, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -80,7 +80,7 @@ def girisli(f):
         jeton = vt.AKTIF.set(k if k.get("rol") == "uye" else None)      # 1.6: istek, giren kişinin kendi alanında çalışır
         try:
             return await f(r)
-        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, F.Hata, SZ.Hata, UY.Hata, TE.Hata, GU.Hata, ValueError) as h:
+        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, F.Hata, SZ.Hata, UY.Hata, TE.Hata, GU.Hata, KS.Hata, ValueError) as h:
             return hata_json(h)
         finally:
             vt.AKTIF.reset(jeton)
@@ -1219,6 +1219,43 @@ def _v1_resim(g):
     return v
 
 
+def _pcm(b):
+    import numpy as np
+    if len(b) < 3200 or len(b) > 16000 * 2 * 180:
+        raise KS.Hata("Ses çok kısa ya da çok uzun (en çok 3 dakika).")
+    return np.frombuffer(b[:len(b) // 2 * 2], dtype="<i2").astype(np.float32) / 32768.0
+
+
+def _kim(x):
+    try:
+        return KS.kim(x)
+    except Exception:      # noqa: BLE001 — kim olduğu anlaşılamasa da konuşma yazıya çevrilir
+        return None
+
+
+@girisli
+@yonetici
+async def api_kisi(r):
+    """Kimin sesi: kaydet (tarayıcıdan webm / opus), adını değiştir, sil, dene."""
+    if r.method == "POST":
+        kim, i = r.state.kul["ad"], r.query_params.get("islem")
+        if i == "kur":
+            await asyncio.to_thread(KS.kur)
+        elif i in ("kaydet", "dene"):
+            b = await r.body()
+            if len(b) > 12 << 20:
+                raise KS.Hata("Kayıt çok uzun.")
+            x = (await asyncio.to_thread(S._webm_coz, b)).astype("float32") / 32768.0
+            if i == "dene":
+                return JSONResponse({"ok": True, "kim": await asyncio.to_thread(KS.kim, x)})
+            await asyncio.to_thread(KS.kaydet, r.query_params.get("ad"), x, kim, r.query_params.get("id"))
+        elif i in ("sil", "ad"):
+            await asyncio.to_thread(KS.sil, int(r.query_params.get("id") or 0), kim, r.query_params.get("ad") if i == "ad" else None)
+        else:
+            raise KS.Hata("Bilinmeyen işlem.")
+    return JSONResponse({"ok": True, "kurulu": KS.kurulu(), "kisiler": await asyncio.to_thread(KS.liste)}, headers=_J0)
+
+
 async def v1_egemen(r):
     """2.3: telefondaki Egemen'in ekran yardımcısı. GET notlar · POST not / geri / ekran (soru; cevap satır satır JSON gelir ki bağlantı kopmasın)."""
     c, h = await asyncio.to_thread(_v1_cihaz, r)
@@ -1232,22 +1269,31 @@ async def v1_egemen(r):
             return JSONResponse({"ok": True, "notlar": await asyncio.to_thread(ER.not_listesi)}, headers=_J0)
         if int(r.headers.get("content-length") or 0) > 14 << 20:
             raise ER.Hata("Gönderilen çok büyük.")
+        if r.method == "GET" and ne == "kisiler":
+            return JSONResponse({"ok": True, "kurulu": KS.kurulu(), "kisiler": await asyncio.to_thread(KS.liste)}, headers=_J0)
+        if r.method == "POST" and ne in ("ses", "kisi"):      # gövde: 16 kHz tek kanal 16 bit ham ses
+            x = _pcm(await r.body())
+            if ne == "kisi":
+                i = await asyncio.to_thread(KS.kaydet, urllib.parse.unquote(r.query_params.get("ad") or ""), x, kim, r.query_params.get("id"))
+                return JSONResponse({"ok": True, "id": i, "kisiler": await asyncio.to_thread(KS.liste)})
+            p, k = await asyncio.gather(S.cevir(x, kesin=True), asyncio.to_thread(_kim, x))
+            return JSONResponse({"ok": True, "metin": " ".join(t for _, _, t in p if t).strip(), "kim": k})
         g = await govde(r) if r.method == "POST" else {}
         g = g if isinstance(g, dict) else {}
         if r.method == "POST" and ne == "not":
             return JSONResponse(dict(await asyncio.to_thread(ER.not_ekle, g, _v1_resim(g), kim), ok=True))
         if r.method == "POST" and ne == "geri":
             return JSONResponse({"ok": True, "n": await asyncio.to_thread(ER.geri_al, g.get("satirlar"), kim)})
-        if r.method == "POST" and ne == "ekran":
+        if r.method == "POST" and ne in ("ekran", "adim"):
             resim = _v1_resim(g)
         else:
             return JSONResponse({"error": {"message": "Bulunamadı."}}, status_code=404)
-    except (ER.Hata, N.Hata, D.Hata, ValueError, TypeError) as e:
+    except (ER.Hata, KS.Hata, N.Hata, D.Hata, ValueError, TypeError) as e:
         return JSONResponse({"error": {"message": str(e)[:300]}}, status_code=400)
     dur, dm = threading.Event(), {"m": ""}
 
     async def uret():
-        gorev = asyncio.get_running_loop().run_in_executor(None, lambda: ER.sor(c, g, resim, lambda m: dm.update(m=m), dur.is_set))
+        gorev = asyncio.get_running_loop().run_in_executor(None, (lambda: ER.adim(c, g, lambda m: dm.update(m=m), dur.is_set)) if ne == "adim" else (lambda: ER.sor(c, g, resim, lambda m: dm.update(m=m), dur.is_set)))
         son, t = "", time.time()
         while not gorev.done():
             await asyncio.wait({gorev}, timeout=.25)
@@ -2019,7 +2065,7 @@ def uygulama():
         Route("/api/uygulama", api_uygulamalar, methods=["GET", "POST"]), Route("/api/uygulama/{uid:int}", api_uygulama, methods=["POST"]),
         Route("/api/uygulama/{uid:int}/veri", api_uygulama_veri, methods=["POST"]), Route("/uygulama/{uid:int}/", uygulama_ic),
         Route("/api/sozler", api_sozler, methods=["GET", "POST"]), Route("/api/dugme", api_dugme, methods=["GET", "POST"]),
-        Route("/api/telefon", api_telefon, methods=["GET", "POST"]), Route("/api/guncelle", api_guncelle, methods=["GET", "POST"]),
+        Route("/api/kisi", api_kisi, methods=["GET", "POST"]), Route("/api/telefon", api_telefon, methods=["GET", "POST"]), Route("/api/guncelle", api_guncelle, methods=["GET", "POST"]),
         Route("/api/ekip/isci/nota-ekle", api_isci_nota_ekle, methods=["POST"]),
         Route("/api/ekip/isci/is-ekle", api_isci_is_ekle, methods=["POST"]),
         Route("/api/not/{nid:int}", api_not, methods=["GET", "PATCH", "DELETE"]),

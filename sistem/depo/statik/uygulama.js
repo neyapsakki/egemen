@@ -183,7 +183,7 @@
   // ------------------------------------------------------------ görünüm (gizle / göster) ve tema
   var GORUNUM = { gizli: [] };
   var GIZLENEBILIR = [
-    ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['ayar-ozellik', 'Ayarlar: Egemen özellikleri kartı'], ['dosya-telefon', 'Dosyalar: Telefonu yedekle düğmesi'], ['ayar-telefon', 'Ayarlar: Telefonu yedekle kartı'], ['ekip-karsi', 'Asistan: Karşı görüş düğmesi'], ['ekip-gece', 'Asistan: Geceye bırak düğmesi'], ['ekip-dinle', 'Asistan: Dinle düğmesi'], ['ekip-uygulama', 'Asistan: Uygulama olarak ekle düğmesi'], ['gez-egemen', 'Menü: Egemen'], ['egemen-durum', 'Egemen: üstteki durum şeridi'], ['egemen-hizli', 'Egemen: hızlı düğmeler'], ['egemen-mik', 'Egemen: mikrofon düğmesi'], ['ayar-tanitim', 'Ayarlar: Asistan tanıtımı kartı'], ['ekip-tanitim', 'Asistan: «Neler yapabilir?» bağlantısı'], ['ekip-komut', 'Asistan menüsü: uyut / ekran kartını boşalt'], ['ekip-mikrofon', 'Asistan: mikrofon düğmesi'], ['ekip-ek', 'Asistan: dosya / fotoğraf ekleme düğmesi'], ['ekip-kritik', 'Asistan: «Kritik» düğmesi'], ['ekip-kabul', 'Asistan işi: kabul listesi kartı'], ['ekip-kabul-duzelt', 'Asistan işi: kabul listesini düzelt düğmesi'], ['ekip-sonuc-kabul', 'Asistan işi: «Kabul ediyorum» düğmesi'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-ekip', 'Menü: Asistan (yapay zekâ)'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
+    ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['ayar-ozellik', 'Ayarlar: Egemen özellikleri kartı'], ['dosya-telefon', 'Dosyalar: Telefonu yedekle düğmesi'], ['ayar-telefon', 'Ayarlar: Telefonu yedekle kartı'], ['ayar-kim', 'Ayarlar: Kimin sesi kartı'], ['ekip-karsi', 'Asistan: Karşı görüş düğmesi'], ['ekip-gece', 'Asistan: Geceye bırak düğmesi'], ['ekip-dinle', 'Asistan: Dinle düğmesi'], ['ekip-uygulama', 'Asistan: Uygulama olarak ekle düğmesi'], ['gez-egemen', 'Menü: Egemen'], ['egemen-durum', 'Egemen: üstteki durum şeridi'], ['egemen-hizli', 'Egemen: hızlı düğmeler'], ['egemen-mik', 'Egemen: mikrofon düğmesi'], ['ayar-tanitim', 'Ayarlar: Asistan tanıtımı kartı'], ['ekip-tanitim', 'Asistan: «Neler yapabilir?» bağlantısı'], ['ekip-komut', 'Asistan menüsü: uyut / ekran kartını boşalt'], ['ekip-mikrofon', 'Asistan: mikrofon düğmesi'], ['ekip-ek', 'Asistan: dosya / fotoğraf ekleme düğmesi'], ['ekip-kritik', 'Asistan: «Kritik» düğmesi'], ['ekip-kabul', 'Asistan işi: kabul listesi kartı'], ['ekip-kabul-duzelt', 'Asistan işi: kabul listesini düzelt düğmesi'], ['ekip-sonuc-kabul', 'Asistan işi: «Kabul ediyorum» düğmesi'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-ekip', 'Menü: Asistan (yapay zekâ)'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
     ['gez-araclar', 'Menü: Araçlar'], ['ara', 'Üstteki arama kutusu'], ['tema', 'Tema düğmesi'], ['yolrozet', 'Bağlantı yolu işareti (Ev ağı / İnternet)'],
     ['yazma-mikrofon', 'Yazma kutusu: mikrofon'], ['yazma-ek', 'Yazma kutusu: dosya ekle'], ['yazma-bicim', 'Yazma kutusu: «Aa» yazı biçimi'],
     ['satir-tasi', 'Satır menüsü: başka nota taşı'], ['satir-kopyala', 'Satır menüsü: kopyala'], ['satir-blog', 'Satır menüsü: blogda yayımla'],
@@ -531,12 +531,14 @@
         if (ad === null) return;
         return Promise.all([api('POST', '/api/egemen/cihaz', { ad: ad }), qrYukle()]).then(function (r) {
           var j = r[0]; cihazYaz(j.cihazlar);
-          pencere('<h3>Telefonu bağla</h3><p class="kucuk">Egemen uygulamasında: <b>Modeller → + → Uzak sunucu</b> → QR simgesine dokunun ve bu kodu okutun.</p>' +
+          pencere('<h3>Telefonu bağla</h3><p class="kucuk">Bu sayfa bağlayacağınız telefondaysa aşağıdaki düğmeye basın. Başka telefonsa Egemen uygulamasında <b>Modeller → + → Uzak sunucu</b> → QR simgesiyle bu kodu okutun.</p>' +
+            (/Android/i.test(navigator.userAgent) ? '<div class="dugmeler"><a class="dugme ana-d" data-bu>Bu telefonu bağla</a></div>' : '') +
             '<div class="eg-qr"></div><p class="soluk kucuk">Bu kod yalnız şimdi görünür. Telefon kaybolursa Ayarlar → Egemen\'den «Kaldır».</p>' +
             '<div class="dugmeler"><button class="dugme" data-k>Adresi kopyala</button><button class="dugme ana-d" data-t>Tamam</button></div>', function (p, kapat) {
             var q = qrcode(0, 'M'); q.addData(j.qr); q.make();
             p.querySelector('.eg-qr').innerHTML = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true });
             p.querySelector('[data-k]').onclick = function () { panoya(j.qr); };
+            var bu_ = p.querySelector('[data-bu]'); if (bu_) bu_.href = 'intent://bagla?q=' + encodeURIComponent(j.qr) + '#Intent;scheme=egemen;package=com.bilgin.egemen;end';
             p.querySelector('[data-t]').onclick = function () { kapat(null); };
           });
         });
@@ -2740,6 +2742,7 @@
       iz.appendChild(bildirimKarti());
       var tyk = el('<div class="kart ic" data-g="ayar-telefon"><h2 style="font-size:16px;margin:0 0 6px">Telefonu yedekle</h2><p class="soluk kucuk">iPhone\'un tamamı; Android\'in dosyaları, kişileri, mesajları 10 TB diske. Telefon Sunucu\'ya kabloyla takılır.</p><div class="dugmeler"><button class="dugme ana-d">Aç</button></div></div>'); tyk.querySelector('button').onclick = function () { location.hash = '#telefon'; }; tyk.hidden = gizli('ayar-telefon'); iz.appendChild(tyk);
       if (!uye) iz.appendChild(guncelleKarti());
+      if (!uye) iz.appendChild(sesKimKarti());
       if (!uye) iz.appendChild(egemenKarti());
       if (!uye) iz.appendChild(tanitimKarti());
       if (!uye) iz.appendChild(ozellikKarti());
@@ -3189,6 +3192,44 @@
       }).catch(function (e) { if (sn_ !== SAYFA_NO) return; if (!uArk++) hataGoster(e); TEL_Z = setTimeout(tazele, 8000); });
     }
     tazele();
+  }
+  // ------------------------------------------------------------ 2.3 KİMİN SESİ
+  function sesKaydet(sn, sayac) {      /* sn kadar dinler, webm verir */
+    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }).then(function (a) {
+      return new Promise(function (coz, red) {
+        var p = [], m; try { m = new MediaRecorder(a, { audioBitsPerSecond: 64000 }); } catch (e) { a.getTracks().forEach(function (t) { t.stop(); }); return red(e); }
+        m.ondataavailable = function (e) { if (e.data.size) p.push(e.data); };
+        var k = sn, z = setInterval(function () { k--; sayac(k); if (k <= 0) { clearInterval(z); m.stop(); } }, 1000);
+        m.onstop = function () { clearInterval(z); a.getTracks().forEach(function (t) { t.stop(); }); coz(new Blob(p, { type: 'audio/webm' })); };
+        m.start(1000); sayac(k);
+      });
+    });
+  }
+  function sesKimKarti() {
+    var k = el('<div class="kart ic" data-g="ayar-kim"><h2 style="font-size:16px;margin:0 0 6px">Kimin sesi?</h2><p class="soluk kucuk">Herkes bir kez kendi sesini kaydeder, Egemen konuşanı adıyla tanır. Sesin kendisi saklanmaz, dışarı gitmez. Parola yerine geçmez.</p><div id="kmL"></div><p class="kucuk" id="kmD" hidden></p><div class="dugmeler" id="kmB"></div></div>');
+    function yaz(t) { var d = k.querySelector('#kmD'); d.textContent = t || ''; d.hidden = !t; }
+    function gonder(ek, blob) { return fetch('/api/kisi?' + ek, { method: 'POST', body: blob || '', headers: { 'X-Depo': '1' }, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw new Error(j.hata || 'Olmadı.'); return j; }); }); }
+    function kayit(ad, id) {
+      k.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+      return sesKaydet(20, function (s) { yaz('🎤 ' + ad + ' konuşsun… ' + s + ' saniye. Gününüzü anlatın, bir yazı okuyun; normal sesinizle.'); }).then(function (b) { yaz('Bakılıyor…'); return gonder('islem=kaydet&ad=' + encodeURIComponent(ad) + (id ? '&id=' + id : ''), b); }).then(function (j) { ciz(j); yaz('✔ ' + ad + ' kaydedildi.'); }).catch(function (e) { yukle(); yaz(e.name === 'NotAllowedError' ? 'Mikrofon izni verilmedi.' : e.message); });
+    }
+    function ciz(j) {
+      var l = k.querySelector('#kmL'), b = k.querySelector('#kmB'); l.innerHTML = ''; b.innerHTML = '';
+      if (!j.kurulu) { var q = el('<button class="dugme ana-d">Kur (26 MB)</button>'); q.onclick = function () { q.disabled = true; q.textContent = 'İniyor…'; gonder('islem=kur').then(ciz).catch(function (e) { yaz(e.message); yukle(); }); }; b.appendChild(q); return; }
+      j.kisiler.forEach(function (x) {
+        var r = el('<div class="anahtar"><span style="min-width:0;overflow-wrap:anywhere"><b>' + h(x.ad) + '</b><br><span class="soluk kucuk">' + x.ornek + ' kayıt · ' + Math.round(x.sure) + ' sn</span></span><button class="ikon-d" aria-label="' + h(x.ad) + ' menüsü">' + ikon('uc') + '</button></div>');
+        r.querySelector('button').onclick = function () { menu(this, [
+          { ad: 'Bir kayıt daha ekle (daha iyi tanır)', f: function () { kayit(x.ad, x.id); } },
+          { ad: 'Adını değiştir', f: function () { sor('Adı', x.ad).then(function (a) { if (a) gonder('islem=ad&id=' + x.id + '&ad=' + encodeURIComponent(a)).then(ciz).catch(hataGoster); }); } },
+          { ad: 'Sil', f: function () { onayla('«' + x.ad + '» sesi silinsin mi?', true).then(function (e) { if (e) gonder('islem=sil&id=' + x.id).then(ciz).catch(hataGoster); }); } }]); };
+        l.appendChild(r);
+      });
+      var y = el('<button class="dugme ana-d">Kişi ekle</button>'); y.onclick = function () { sor('Kimin sesi?', '', 'Örnek: Kardeşim, Babam, Annem').then(function (a) { if (a) kayit(a); }); }; b.appendChild(y);
+      if (j.kisiler.length) { var d = el('<button class="dugme">Dene: kim konuşuyor?</button>'); d.onclick = function () { d.disabled = true; sesKaydet(5, function (s) { yaz('🎤 Konuşun… ' + s); }).then(function (x) { return gonder('islem=dene', x); }).then(function (x) { yaz(!x.kim ? 'Yeterince ses duyulmadı.' : x.kim.ad ? 'Konuşan: ' + x.kim.ad : 'Bu sesi tanımıyorum.'); }).catch(function (e) { yaz(e.message); }).then(function () { d.disabled = false; }); }; b.appendChild(d); }
+    }
+    function yukle() { api('GET', '/api/kisi').then(ciz).catch(function (e) { yaz(e.message); }); }
+    yukle(); k.hidden = gizli('ayar-kim');
+    return k;
   }
   // ------------------------------------------------------------ 2.3 DEPO'YU TELEFONDAN GÜNCELLE
   function guncelleKarti() {

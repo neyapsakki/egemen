@@ -55,7 +55,7 @@ function DepoGuncelle {
 
   Yaz '• Yeni sürüm yerine konmadan deneniyor…'
   $env:PYTHONPATH = $PKT; $env:DEPO_KOK = Join-Path $env:TEMP 'depo-deneme-yok'
-  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, dugme, fis, sozler, uygulamacik, telefon, guncelle, ayar; web.uygulama()')
+  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, dugme, fis, sozler, uygulamacik, telefon, guncelle, ekran, kisi_sesi, ayar; web.uygulama()')
   Remove-Item Env:PYTHONPATH, Env:DEPO_KOK -ErrorAction SilentlyContinue
   if ($script:KOD -ne 0) { throw "Yeni sürüm bu bilgisayarda açılamadı; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }
 
@@ -102,6 +102,11 @@ function DepoGuncelle {
   Pop-Location
   if ($o -match 'FIS True') { Yaz '✔ Fiş okuma denendi, çalışıyor (telefonda: Araçlar → Fişler)' 'Green'; [void]$sonuc.Add('Fiş okuma denendi: çalışıyor') } else { Yaz '– Fiş okuma kurulamadı; Depo çalışıyor. Bu dosya yeniden çalıştırılınca yeniden denenir.' 'Yellow'; [void]$sonuc.Add('Fiş okuma kurulamadı') }
 
+  Push-Location $K
+  $o = Kos $PY @('-c', 'from depo import kisi_sesi as K; K.kur(); import numpy as np; print(''KONUSAN'', len(K.ozet(np.random.default_rng(0).normal(0, .1, 32000).astype(''float32''))))')
+  Pop-Location
+  if ($o -match 'KONUSAN 256') { Yaz '✔ Konuşanı tanıma hazır (telefonda: Ayarlar → Kimin sesi?)' 'Green'; [void]$sonuc.Add('Konuşanı tanıma hazır') } else { Yaz '– Konuşanı tanıma inemedi; telefonda Ayarlar → Kimin sesi? → Kur ile yeniden denenir.' 'Yellow' }
+
   try { TelefonKur $K $PY } catch { Yaz ('– Telefon yedeği parçası kurulamadı: ' + $_.Exception.Message + ' Depo çalışıyor; bu dosya yeniden çalıştırılınca yeniden denenir.') 'Yellow'; [void]$sonuc.Add('Telefon yedeği parçası kurulamadı') }
 
   if (-not (Test-Path (Join-Path $K 'veritabani.json')) -and $Yonetici) {
@@ -132,15 +137,19 @@ function TelefonKur($K, $PY) {
   if (Test-Path $adb) { $o = Kos $adb @('version'); if ($script:KOD -eq 0) { Yaz '✔ Android yedeği hazır' 'Green'; [void]$sonuc.Add('Android yedeği hazır') } }
   if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue) -and -not (AppleKapisi) -and $Yonetici) {
     Yaz '• Apple''ın telefon sürücüsü (iTunes) kuruluyor (yaklaşık 200 MB)…'
-    [void](Kos 'winget' @('install', '-e', '--id', 'Apple.iTunes', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'))
-    if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue)) {      # winget yoksa Apple'ın kendi adresinden; imza denetlenir
-      $e = Join-Path $env:TEMP 'iTunes64Setup.exe'
-      Invoke-WebRequest -UseBasicParsing -Uri 'https://www.apple.com/itunes/download/win64' -OutFile $e
-      $im = Get-AuthenticodeSignature $e
-      if ($im.Status -ne 'Valid' -or $im.SignerCertificate.Subject -notmatch 'O=Apple Inc') { Remove-Item $e -Force; throw 'inen iTunes''un imzası Apple''a ait değil; kurulmadı.' }
-      $p = Start-Process -FilePath $e -ArgumentList '/quiet', '/norestart' -Wait -PassThru
-      Remove-Item $e -Force -ErrorAction SilentlyContinue
-      if ($p.ExitCode -notin 0, 3010, 1641) { throw "iTunes kurulamadı (kod $($p.ExitCode))." }
+    foreach ($id in 'Apple.iTunes', 'Apple.AppleMobileDeviceSupport') { [void](Kos 'winget' @('install', '-e', '--id', $id, '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')) }
+    if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue)) {      # winget yoksa Apple'ın kendi adresinden: iki kurucu paketin içinden çıkarılır, imzaları denetlenir
+      $e = Join-Path $env:TEMP 'iTunes64Setup.exe'; $g = Join-Path $env:TEMP ('it-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $g | Out-Null
+      try {
+        Invoke-WebRequest -UseBasicParsing -Uri 'https://www.apple.com/itunes/download/win64' -OutFile $e
+        [void](Kos "$env:SystemRoot\System32\tar.exe" @('-xf', $e, '-C', $g))
+        foreach ($m in 'AppleMobileDeviceSupport64.msi', 'iTunes64.msi') {
+          $im = Get-AuthenticodeSignature (Join-Path $g $m)
+          if ($im.Status -ne 'Valid' -or $im.SignerCertificate.Subject -notmatch 'O=Apple Inc') { throw "inen $m dosyasının imzası Apple'a ait değil; kurulmadı." }
+          $p = Start-Process msiexec -ArgumentList '/i', ('"' + (Join-Path $g $m) + '"'), '/qn', '/norestart' -Wait -PassThru
+          if ($p.ExitCode -notin 0, 3010, 1641) { throw "$m kurulamadı (kod $($p.ExitCode))." }
+        }
+      } finally { Remove-Item $e -Force -ErrorAction SilentlyContinue; Remove-Item $g -Recurse -Force -ErrorAction SilentlyContinue }
     }
   }
   $sv = Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue

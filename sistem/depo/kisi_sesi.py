@@ -21,7 +21,7 @@ MODEL_O = "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b"
 MODEL = os.path.join(ayar.PROGRAM, "modeller", "konusan.onnx") if not os.environ.get("DEPO_KONUSAN") else os.environ["DEPO_KONUSAN"]
 HIZ = 16000
 EN_AZ_SN = 1.2          # bundan kısa konuşmada kim olduğu söylenmez
-ESIK = 0.45             # altında «tanımıyorum»; üstünde en yakın kişi, ikinciden ARA kadar öndeyse
+ESIK = 0.50             # altında «tanımıyorum»; üstünde en yakın kişi, ikinciden ARA kadar öndeyse
 ARA = 0.06
 _M, _K, _TABLO = {}, threading.Lock(), set()
 
@@ -134,6 +134,19 @@ def liste():
     return vt.oku("SELECT id, ad, ornek, sure, guncelleme FROM kisi_sesi ORDER BY id")
 
 
+def _iki_kisi(E):
+    """En uzak iki parça çevresinde ikiye bölünür; iki yarının özeti benzemiyorsa kayıtta iki kişi vardır (40 kişiyle ölçüldü: tek kişi en az 0,70; karışık en çok 0,48)."""
+    if len(E) < 2:
+        return False
+    M = E @ E.T
+    i, j = np.unravel_index(M.argmin(), M.shape)
+    a = M[i] >= M[j]
+    if a.all() or not a.any():
+        return False
+    p, r = E[a].mean(0), E[~a].mean(0)
+    return float(p @ r / (np.linalg.norm(p) * np.linalg.norm(r))) < 0.58
+
+
 @J._ana
 def kaydet(ad, x, kim, kid=None):
     """Yeni kişi ya da var olana yeni örnek (sesi daha iyi tanınır). x: float32 16 kHz."""
@@ -146,7 +159,7 @@ def kaydet(ad, x, kim, kid=None):
     p = [ozet(k[i:i + 4 * HIZ]) for i in range(0, len(k) - 2 * HIZ, 4 * HIZ)]
     v = np.mean(p, axis=0)
     v /= np.linalg.norm(v)
-    if len(p) > 1 and min(float(q @ v) for q in p) < 0.42:
+    if _iki_kisi(np.array(p)):
         raise Hata("Kayıtta birden çok kişi konuşuyor gibi. Sessiz bir yerde yalnız bir kişi konuşsun.")
     r = vt.tek("SELECT * FROM kisi_sesi WHERE id = ?", int(kid)) if kid else vt.tek("SELECT * FROM kisi_sesi WHERE ad = ?", ad)
     if kid and not r:
@@ -199,7 +212,7 @@ def kim(x):
         return None
     v = ozet(k[:12 * HIZ])
     s = sorted(((float(_oku(r["ozet"]) @ v), r["id"], r["ad"]) for r in l), reverse=True)
-    es = ESIK if len(k) >= 3 * HIZ else ESIK - 0.05      # kısa konuşmada puan düşer
+    es = ESIK if len(k) >= 3 * HIZ else ESIK - 0.03      # kısa konuşmada puan düşer
     if s[0][0] >= es and (len(s) == 1 or s[0][0] - s[1][0] >= ARA):
         return {"id": s[0][1], "ad": s[0][2], "puan": round(s[0][0], 2)}
     return {"id": None, "ad": None, "puan": round(s[0][0], 2)}
