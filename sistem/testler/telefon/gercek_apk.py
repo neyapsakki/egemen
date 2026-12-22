@@ -27,6 +27,7 @@ sh("settings put global hide_error_dialogs 1; input keyevent 82; wm dismiss-keyg
 import zipfile; zipfile.ZipFile(sys.argv[1]).extractall("/tmp/ay", [x for x in zipfile.ZipFile(sys.argv[1]).namelist() if x.startswith("lib/arm64-v8a/")])
 subprocess.run(["adb", "root"]); time.sleep(4); subprocess.run(["adb", "wait-for-device"]); y = sh("pm path " + PK).strip().split(":", 1)[1].rsplit("/", 1)[0]; sh("mkdir -p %s/lib/arm64" % y)
 r = subprocess.run("adb push /tmp/ay/lib/arm64-v8a/* %s/lib/arm64/" % y, shell=True, capture_output=True, text=True); print("not:", r.stdout[-200:], r.stderr[-200:]); sh("chmod -R 755 %s/lib; chown -R system:system %s/lib; restorecon -R %s/lib" % (y, y, y))
+print("not:", y, sh("ls -laZ %s/lib/arm64 | head -5; ls -ldZ %s %s/lib; getenforce; id; grep -c . /proc/version" % (y, y, y)).replace("\n", " | "), flush=True); sh("setenforce 0")
 sh("logcat -c; am start -W -n %s/com.pocketpal.MainActivity" % PK); time.sleep(45); gor("acilis"); x = agac(); d("Egemen açıldı", PK in x and "FATAL" not in sh("logcat -d -b crash"), sh("logcat -d -b crash")[:1500] or yaz(x)); print("not:", yaz(x), flush=True)
 for a in ("Atla", "Geç", "Skip", "Başla", "Tamam"): 
     k = kutu(a)
