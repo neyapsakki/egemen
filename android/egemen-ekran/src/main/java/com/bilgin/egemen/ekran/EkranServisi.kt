@@ -354,7 +354,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
                     val b = if (oldu) 0 else bos + 1
                     if (b >= 3 || ne == son && yapilan.count { it == ne } >= 4) bitir("Olmadı: $ne. Buradan siz devam edin.", sesle, istek) else ana.postDelayed({ adim(istek, yapilan, sesle, b, ne) }, if (ey == "ac") 2200 else 1100)
                 }
-                if (y.optBoolean("onay") || (ey == "tikla" && Komut.riskli(o?.yazi ?: ""))) onaySor("$ne. Yapayım mı?", { yap() }, { bitir("Vazgeçtim, dokunmadım.", sesle, istek) }) else yap()
+                if (y.optBoolean("onay") || (ey == "tikla" && Komut.riskli(o?.yazi ?: "", e.paket))) onaySor("$ne. Yapayım mı?", { yap() }, { bitir("Vazgeçtim, dokunmadım.", sesle, istek) }) else yap()
             }, { h -> mesgul = false; durD.visibility = View.GONE; durumY.text = h })
         }
         private fun ozet(y: JSONObject, o: EkranOku.Oge?) = when (y.optString("eylem")) { "tikla" -> "«${(o?.yazi ?: "").ifEmpty { "adsız düğme" }.take(50)}» düğmesine basıyorum"; "yaz" -> "«${y.optString("metin").take(60)}» yazıyorum" + if (y.optBoolean("gir")) " ve gönderiyorum" else ""; "kaydir" -> "Kaydırıyorum (${y.optString("yon")})"; "ac" -> "${y.optString("uygulama")} açılıyor"; "geri" -> "Geri dönüyorum"; "ana" -> "Ana ekrana dönüyorum"; else -> "Bekliyorum" }

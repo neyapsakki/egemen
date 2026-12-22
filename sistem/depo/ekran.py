@@ -204,7 +204,8 @@ def sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=24
 
 # ------------------------------------------------------------------ telefonu kullanma («şunu aç», «aşağı in», «şuna bas»)
 EYLEM = ("tikla", "yaz", "kaydir", "geri", "ana", "ac", "bekle", "bitti", "sor")
-RISK = re.compile(r"(?i)\b(gönder|yolla|paylaş|yayınla|sil|kaldır|temizle|boşalt|öde|satın|sepet|sipariş|onayla|kabul|havale|eft|fast|transfer|para|ara|çağrı|arama|abone|engelle|şikayet|çıkış|oturumu|sıfırla|biçimlendir|yükle|kur|izin|send|share|post|delete|remove|pay|buy|order|confirm|accept|transfer|call|subscribe|block|log\s?out|reset|install|allow)\w*")
+RISK = re.compile(r"(?i)\b(gönder|yolla|paylaş|yayınla|sil|kaldır|temizle|boşalt|öde|satın|sepet|sipariş|onayla|kabul|havale|eft|fast|transfer|para|çağrı|abone|engelle|şikayet|çıkış|oturumu|sıfırla|biçimlendir|yükle|kur|izin|send|share|post|delete|remove|pay|buy|order|confirm|accept|transfer|call|subscribe|block|log\s?out|reset|install|allow)\w*")
+REHBER = re.compile(r"(?i)dialer|contacts|phone|whatsapp|telegram|messag")      # burada «Ara» telefon açar
 YASAK_UYG = re.compile(r"(?i)bank|garanti|ziraat|akbank|isbank|yapikredi|halkbank|vakif|enpara|papara|edevlet|enabiz|wallet|authenticator|keepass|bitwarden|1password|packageinstaller|permissioncontroller|com\.android\.settings")
 SISTEM_ADIM = """Sen Egemen'sin ve kullanıcının Android telefonunu onun adına kullanıyorsun. Ekrandaki öğeler numaralı verilir. Her cevabın YALNIZ tek bir JSON nesnesidir:
 {"eylem":"tikla","n":5} · {"eylem":"yaz","n":3,"metin":"…","gir":true} · {"eylem":"kaydir","yon":"asagi|yukari|sola|saga"} · {"eylem":"geri"} · {"eylem":"ana"} · {"eylem":"ac","uygulama":"YouTube"} · {"eylem":"bekle"} · {"eylem":"sor","metin":"kullanıcıya kısa soru"} · {"eylem":"bitti","metin":"ne yaptığını bir cümleyle söyle"}
@@ -244,9 +245,9 @@ def adim_denetle(e, ogeler, paket=""):
             y["metin"] = _yazi(e.get("metin"), 2000)
             if e.get("gir"):      # yazıp aratma / gönderme
                 y["gir"] = True
-                if OZEL.search(paket) or RISK.search(y["ad"]) or not re.search(r"(?i)ara|search|adres|url|bul", y["ad"]):
+                if OZEL.search(paket) or not re.search(r"(?i)ara|search|adres|url|bul", y["ad"]):
                     y["onay"] = True
-        elif RISK.search(y["ad"]) or not y["ad"]:
+        elif RISK.search(y["ad"]) or not y["ad"] or REHBER.search(paket) and re.search(r"(?i)\bara(ma)?\b", y["ad"]):
             y["onay"] = True
     elif y["eylem"] == "kaydir":
         y["yon"] = e.get("yon") if e.get("yon") in ("asagi", "yukari", "sola", "saga") else "asagi"
