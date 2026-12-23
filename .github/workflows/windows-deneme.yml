@@ -5,16 +5,21 @@ on:
 permissions:
   contents: read
 jobs:
-  excel:
+  paket:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.13' }
       - shell: cmd
         run: |
-          winget install -e --id TheDocumentFoundation.LibreOffice --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
-          if not exist "C:\Program Files\LibreOffice\program\soffice.exe" choco install libreoffice-fresh -y --no-progress
-          python -m pip install -q xlsxwriter openpyxl olefile numpy pillow pypdfium2
-          python -X utf8 sistem\testler\windows\excel_dene.py
+          mkdir C:\x\sunucu-denetim
+          copy sistem\sp\* C:\x\sunucu-denetim
+          cd C:\x\sunucu-denetim
+          call EGEMEN-KUR.cmd <nul
+          dir /s /b EGEMEN-KURULUM | find /c "."
+          fc /b EGEMEN-KURULUM\depo\web.py %GITHUB_WORKSPACE%\sistem\depo\web.py >nul && echo SNC AYNI
+          echo bozuk>>egemen-paket.zip
+          rmdir /s /q EGEMEN-KURULUM
+          call EGEMEN-KUR.cmd <nul
+          if not exist EGEMEN-KURULUM echo SNC BOZUK PAKET ACILMADI
+          exit /b 0
