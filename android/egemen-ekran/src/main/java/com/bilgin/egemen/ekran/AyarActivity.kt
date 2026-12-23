@@ -49,7 +49,7 @@ class AyarActivity : Activity() {
         s.removeAllViews(); s.addView(cz.yazi("Egemen ekran yardımcısı", 21f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(cz.dp(2), cz.dp(4), 0, cz.dp(14)) })
         val ac = EkranServisi.acik(this); val mk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         kart("1. Depo", if (a.bagli) (baglanti.ifEmpty { "Kayıtlı" }) + " · " + (Uri.parse(a.adres).host ?: "") else "Telefonda Depo'yu açın: Ayarlar → Egemen → Telefon bağla → «Bu telefonu bağla».",
-            cz.dugme(if (a.bagli) "Bağlantıyı değiştir" else "Bağlantı yazısını yapıştır") { val g = EditText(this).apply { hint = "https://…/v1#anahtar=…" }; AlertDialog.Builder(this).setTitle("Bağlantı yazısı").setView(g).setPositiveButton("Bağla") { _, _ -> bagla(g.text.toString()) }.setNegativeButton("Vazgeç", null).show() })
+            cz.dugme(if (a.bagli) "Bağlantıyı değiştir" else "Bağlantı yazısını yapıştır") { val g = EditText(this).apply { hint = "https://…/v1#anahtar=…" }; AlertDialog.Builder(this).setTitle("Bağlantı yazısı").setView(g).setPositiveButton("Bağla") { _, _ -> bagla(g.text.toString()) }.setNegativeButton("Vazgeç", null).show() }, *sohbet())
         if (ac) kart("2. Ekranı görme izni", "✓ Açık. Kapatmak isterseniz aynı yerden kapatılır.", cz.dugme("İzin sayfası") { izin() })
         else kart("2. Ekranı görme izni", "«İzin sayfası»na basın → «Yüklü uygulamalar» → «Egemen ekran yardımcısı» → açın → «İzin ver».\n\n«Kısıtlanmış ayar» diye uyarırsa: «Uygulama bilgisi»ne basın → sağ üstte ⋮ → «Kısıtlanmış ayarlara izin ver», sonra yeniden deneyin.", cz.dugme("İzin sayfası", true) { izin() }, cz.dugme("Uygulama bilgisi") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) })
         kart("3. Mikrofon izni", if (mk) "✓ Açık" else "Konuşarak kullanmak için.", *(if (mk) arrayOf() else arrayOf<View>(cz.dugme("Mikrofona izin ver", true) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })))
@@ -58,6 +58,8 @@ class AyarActivity : Activity() {
         kart("Notlar nereye gitsin?", "«" + a.notAd.ifEmpty { "Telefondan" } + "»", cz.dugme("Başka not seç") { notSec() })
         kart("Neyi görür?", "Yalnız siz çağırınca ekrana bakar. Şifre kutularını okumaz, banka ekranlarına dokunmaz. Mesajlaşma ve kişisel bilgi olan ekranlar internetteki yapay zekâya gitmez; yalnız sizin bilgisayarınız bakar.")
     }
+    /** 1.0.8: bağlantı sohbete de geçer; bağlandıktan sonra tek dokunuşla sohbete gidilir. */
+    private fun sohbet(): Array<View> { val i = packageManager.getLaunchIntentForPackage(packageName); return if (a.bagli && i != null) arrayOf(cz.dugme("Sohbeti aç", true) { startActivity(i) }) else arrayOf() }
     private fun izin() = startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     private fun notSec() = DepoAg(a).al("notlar", { j ->
         val l = j.getJSONArray("notlar"); val n = (0 until l.length()).map { l.getJSONObject(it) }; val ad = arrayOf("Telefondan (kendiliğinden)") + n.map { it.optString("baslik") }

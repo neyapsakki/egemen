@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
 
-from . import ayar, vt
+from . import gizli, ayar, vt
 
 SEMA = """
 CREATE TABLE IF NOT EXISTS jarvis_mesaj (id INTEGER PRIMARY KEY, oturum TEXT NOT NULL, zaman TEXT NOT NULL, rol TEXT NOT NULL,
@@ -320,7 +320,10 @@ SISTEM = ("Sen Egemen'sin: Furkan Bilgin'in kişisel asistanı. Her zaman Türk�
 
 def bulut_sor(gecmis, en_cok=700, sure=40, sistem=None):
     v = bulut_ayar()
-    m = [{"role": "system", "content": sistem or SISTEM % time.strftime("%d.%m.%Y")}] + gecmis
+    m = [{"role": "system", "content": sistem or SISTEM % time.strftime("%d.%m.%Y")}] + json.loads(json.dumps(gecmis))      # kopya: kayıtlı konuşma değişmesin
+    g = gizli.govde({"messages": m})      # 2.4: sayfadan / ekrandan gelen yazının içine saklanmış görünmez talimat beyne ulaşmaz
+    if g:
+        defter("ekran", "gizli_yazi", " · ".join(g)[:300])
     govde = json.dumps({"model": v["model"], "messages": m, "max_tokens": en_cok, "temperature": 0.4}).encode("utf-8")
     r = urllib.request.Request(v["adres"].rstrip("/") + "/chat/completions", data=govde, headers=_bas(v))
     with urllib.request.urlopen(r, timeout=sure) as c:

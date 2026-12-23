@@ -1,6 +1,6 @@
 {
  "ok": true,
- "surum": 5,
+ "surum": 6,
  "videolar": [
   {
    "ad": "0-telefonla-yonetim",
@@ -68,7 +68,7 @@
    "ikon": "🎓",
    "baslik": "Kişisel üniversite",
    "durum": "her_zaman",
-   "aciklama": "«Türev öğrenmek istiyorum» deyin: konuyu sırasıyla böler, anlatır, soru sorar, cevabı vermeden ipucuyla götürür. Hesapları model değil matematik programı denetler; unuttuklarınızı zamanı gelince yeniden sorar. Araçlar → Öğren."
+   "aciklama": "«Türev öğrenmek istiyorum» deyin: konuyu sırasıyla böler, anlatır, soru sorar. Cevabı size söylemez; ipucuyla götürür. Yanlışta hangi yanılgıya düştüğünüzü söyler, sonraki soruyu ona göre hazırlar. «Hepsini karışık çöz» bütün derslerin zamanı gelen sorularını karıştırır. Hesabı model değil matematik programı denetler. Araçlar → Öğren."
   },
   {
    "id": "kisisesi",
@@ -82,8 +82,23 @@
    "ikon": "🏗",
    "baslik": "Üretim stüdyosu",
    "durum": "studyo",
-   "aciklama": "Bilim hesabı, ders animasyonu, robot benzetimi, makine parçası, elektronik devre, Arduino programı, oyun, Android uygulaması, C/C++ programı, güvenlik denetimi. Her işin kendi deneyicisi var: devre çalıştırılır, oyun açılır, uygulama derlenir; geçmeyen iş «bitti» denmez.",
-   "ornek": "Arduino için 3 röleli fırın zamanlayıcısı programı yaz ve derle"
+   "aciklama": "Bilim hesabı, ders animasyonu, robot benzetimi, makine parçası ve dayanımı, elektronik devre, Arduino programı, oyun, Android uygulaması, Windows programı (.exe), C/C++, güvenlik denetimi, internetsiz Türkçe Vikipedi. Her işin kendi deneyicisi var: devre çalıştırılır, oyun oynatılır, program derlenir; geçmeyen iş «bitti» denmez.",
+   "ornek": "Pencereli bir fırın sayacı programı yap, .exe olarak ver"
+  },
+  {
+   "id": "firin",
+   "ikon": "🥖",
+   "baslik": "Reçete ve maliyet hesabı",
+   "durum": "studyo",
+   "aciklama": "Reçeteyi yüzdeye çevirir, 1.000 ekmeğe büyütür, ekmek başına maliyeti ve su sıcaklığını hesaplar. Tuzun on kat yazılması gibi hataları yakalar; fiyatı eksik malzemeyi söyler, tahmin etmez.",
+   "ornek": "50 kg un, 31 kg su, 900 g tuz, 1 kg maya; 1.000 ekmek için ne gerekir, tanesi kaça gelir?"
+  },
+  {
+   "id": "kaynak",
+   "ikon": "🔎",
+   "baslik": "Uydurma kaynağı yakalar",
+   "durum": "her_zaman",
+   "aciklama": "Raporda geçen her bilimsel makalenin gerçekten var olduğunu, başka makaleye ait olmadığını ve geri çekilmediğini tek tek sorar. Sayfaların içine saklanmış görünmez talimatları da temizler."
   },
   {
    "id": "guncelle",
@@ -91,6 +106,13 @@
    "baslik": "Depo kendini telefondan yeniler",
    "durum": "her_zaman",
    "aciklama": "Yeni sürüm çıkınca Ayarlar'da görünür; «Güncelle»ye bir kez basarsınız. Önce yedek alır, açılmazsa eskisine döner."
+  },
+  {
+   "id": "sicaklik",
+   "ikon": "🌡",
+   "baslik": "Sıcaklık kaydı",
+   "durum": "her_zaman",
+   "aciklama": "Soğuk odaya ya da mayalama dolabına küçük bir ölçer (ESP32 kart) koyun; dakikada bir kaydeder, sınır aşılınca ya da ölçer susunca telefona haber verir. Dökümü Excel'de açılır. Kapalı gelir: Ayarlar → Egemen özellikleri → Sıcaklık kaydı."
   },
   {
    "id": "fis",

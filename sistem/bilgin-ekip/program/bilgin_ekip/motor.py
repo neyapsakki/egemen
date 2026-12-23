@@ -159,9 +159,9 @@ def profil_sec(is_):
     return "genis"
 
 
-def mcp_tarifi(is_id, klasor, profil="genis", kart=None):
+def mcp_tarifi(is_id, klasor, profil="genis", kart=None, kisa=None):
     """OpenCode'a verilecek MCP sunucuları: Bilgin'in kendi araçları (profile göre) + ayarda açık hazır sunucular."""
-    m = {"bilgin": bilgin_mcp.tarif(is_id, klasor, profil, kart)}
+    m = {"bilgin": bilgin_mcp.tarif(is_id, klasor, profil, kart, kisa)}
     if profil in ("kod", "belge") and profil != "genis":
         izinli_hazir = {"git", "context7", "getir"} if profil == "kod" else {"getir"}
     else:
@@ -254,7 +254,8 @@ def opencode(b, mesaj, klasor, oturum=None, dusun=False, sure=900, sinav=False, 
     vekil = kodcu.Vekil(ayar.oku()["model"]["adres"], seviye=seviye, butce=butce, en_cok=en_cok, sure=min(FREN["cagri_sn"], max(60, int(sure))),
                         hedef_kilidi=kilit_blok, is_klasoru=kl, yedek_klasor=kilit / "yedek", cikti_klasor=cikti.klasor(b.calisma), kart=getattr(b, "kart", None),
                         tekrar_serbest=bool(TEKRAR_ISTENDI.search(mesaj[:12000])))
-    mcp = None if sinav and os.environ.get("BILGIN_MCP_KAPALI") else mcp_tarifi(b.is_id, kl, profil, vekil.adres + "/_bilgin/kart")
+    kisa = bilgin_mcp.kisa_liste(profil, mesaj + "\n" + kilit_blok) if adim == "ajan" and ayar.duzenek("arac_kisa") else None      # 2.5: ilk denemede işe en uygun araçlar önde
+    mcp = None if sinav and os.environ.get("BILGIN_MCP_KAPALI") else mcp_tarifi(b.is_id, kl, profil, vekil.adres + "/_bilgin/kart", kisa)
     t0 = time.time()
     p = None
     try:
@@ -442,8 +443,10 @@ class Motor:
         """Resim üretimi: ana modeli karttan indir / geri yükle (aktarıcı çağırır; o sırada modele istek gitmez)."""
         if islem == "birak":
             self._kart_hangisi = self.sunucu.hangisi or "ana"
+            self.sunucu.birakildi = True
             self.sunucu.durdur()
             return True
+        self.sunucu.birakildi = False
         return self.sunucu.hazirla((getattr(self, "_kart_hangisi", None) or "ana").rstrip("*"))
 
     # ---------------------------------------------------------------- kesin kapı
@@ -544,6 +547,19 @@ class Motor:
         istek = (is_.get("metin") or "") + " " + (is_.get("talimat") or "")
         for ad, ok, kanit in kontrol.hepsi(dosyalar, son_cevap, istek, girdiler, durum.get("son_bitis", ""), gezilen):
             ekle(ad, ok, kanit)
+        if ayar.duzenek("kaynak_kapisi"):      # 2.5: uydurma / geri çekilmiş makale «bitti» sayılmaz
+            from .uzman import kaynak
+            yazi = "\n".join([son_cevap or ""] + [(Path(p).read_text(encoding="utf-8", errors="replace")[:400000] if _metin_mi(p) else _belge_yazisi(p, 400000)) for p in dosyalar
+                                                  if Path(p).suffix.lower() in (".md", ".txt", ".html", ".htm", ".docx", ".pdf", ".pptx", ".csv", ".json") and Path(p).is_file()][:12])
+            ok, sr, bl = kaynak.denetle_yazi(yazi, istek + " " + girdiler)
+            sm = list(dict.fromkeys(re.findall(r"\bSMILES\W{1,6}((?=[^\s`|]*[A-Za-z])[A-Za-z0-9@+\-\[\]()=#$/\\%.]{2,200})", yazi)))[:20]
+            if sm:
+                from .uzman import studyo
+                bz = studyo.smiles_denetle(sm)
+                if bz is not None:
+                    ekle("moleküller", not bz, "kurulamayan SMILES: " + ", ".join(bz) if bz else "%d molekül geçerli" % len(sm))
+            if ok != "":
+                ekle("makale kaynakları", ok is not False, "; ".join(sr or bl) if ok is not None else "denenemedi: " + "; ".join(bl))
         # kabul maddeleri: kontrolü olanlar kesin karara bağlanır
         maddeler = maddeler if maddeler is not None else []
         imza = _ozet(_anlik(kok)) if kok else ""
@@ -1069,6 +1085,15 @@ class Motor:
                     kayit["vekil"][k] += c.vekil.get(k) or 0
             kayit["tikanma"] += c.tikanma
             kayit["dis_etki"] += c.vekil.get("dis_etki") or []
+            for gz in c.vekil.get("gizli_yazi") or []:
+                if gz not in kayit.setdefault("gizli_yazi", []):
+                    kayit["gizli_yazi"].append(gz)
+                    b.olay("🛡 Okunan bir sayfa ya da belgede gözle görülmeyen gizli yazı vardı; modele verilmedi: «%s»" % gz[:120])
+            if self.sunucu and hasattr(self.sunucu, "tasma"):
+                tm = self.sunucu.tasma(c.vekil.get("hiz") or [])
+                if tm:
+                    b.olay("🧯 " + tm)
+                    kayit.setdefault("tasma", []).append(tm)
             if durum is not None:
                 durum["gezilen"] |= c.gezilen
                 durum["son_bitis"] = c.vekil.get("son_bitis", "")

@@ -93,6 +93,73 @@ def _temizle(bay):
     return l
 
 
+def _mtpsiz(bay):
+    l, i = [], 0
+    while i < len(bay):
+        if str(bay[i]) in ("--spec-type", "--spec-draft-n-max"):
+            i += 2
+            continue
+        l.append(bay[i])
+        i += 1
+    return l
+
+
+GUVENLI_SURUM = "2.5.4"
+GUVENLI_ADAY = [(65536, 512), (65536, 256), (49152, 512), (49152, 256), (40960, 256), (32768, 256)]      # (okuma penceresi, bir seferde okunan)
+GUVENLI_BOS_MB = 600
+
+
+def _bayrak_deger(bay, ad):
+    return str(bay[bay.index(ad) + 1]) if ad in bay and bay.index(ad) + 1 < len(bay) else ""
+
+
+def _bayrak_yaz(bay, ad, deger):
+    l = list(bay)
+    if ad in l:
+        l[l.index(ad) + 1] = deger
+        return l
+    return l + [ad, deger]
+
+
+def paylasilan_mb(pid):
+    """Sürecin ekran kartından TAŞIP bilgisayar belleğine düşen payı (MB). Windows sayacı (WDDM); İngilizce adla sorulur, Türkçe Windows'ta da çalışır. Ölçülemezse None."""
+    if not ayar.WINDOWS or not pid:
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes as W
+        P = ctypes.windll.pdh
+
+        class D(ctypes.Structure):
+            _fields_ = [("s", W.DWORD), ("v", ctypes.c_longlong)]
+
+        class O(ctypes.Structure):
+            _fields_ = [("ad", ctypes.c_wchar_p), ("d", D)]
+        q, c = ctypes.c_void_p(), ctypes.c_void_p()
+        if P.PdhOpenQueryW(None, 0, ctypes.byref(q)):
+            return None
+        try:
+            if P.PdhAddEnglishCounterW(q, "\\GPU Process Memory(*)\\Shared Usage", 0, ctypes.byref(c)) or P.PdhCollectQueryData(q):
+                return None
+            b, n = W.DWORD(0), W.DWORD(0)
+            P.PdhGetFormattedCounterArrayW(c, 0x400, ctypes.byref(b), ctypes.byref(n), None)
+            if not b.value:
+                return None
+            t = ctypes.create_string_buffer(b.value)
+            if P.PdhGetFormattedCounterArrayW(c, 0x400, ctypes.byref(b), ctypes.byref(n), t):
+                return None
+            l = ctypes.cast(t, ctypes.POINTER(O))
+            v = [l[i].d.v for i in range(n.value) if ("pid_%d_" % pid) in (l[i].ad or "")]
+            return round(sum(v) / 1048576) if v else None
+        finally:
+            P.PdhCloseQuery(q)
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
+SON = None      # çalışan Sunucu (resme_bak gören modeli buradan ister)
+
+
 class Sunucu:
     """Tek llama-server süreci. ana / ikinci model arasında geçiş = yeniden başlatma (tek ekran kartı)."""
 
@@ -103,6 +170,24 @@ class Sunucu:
         self._kilit = threading.RLock()
         self.son_hata = ""
         self.cikti_dosya = ayar.GUNLUK / "model-sunucu.log"
+        self.goz_t = 0.0      # 2.4: gören model ne zaman istendi
+        self.goz_acik = False
+        self.goz_islemcide = False      # 2.5: göz dosyası karta sığmıyorsa işlemcide çalışır
+        self.paylasilan0 = None         # model açıldığında karttan taşmış olan pay (karşılaştırma tabanı)
+        self.tasma_n = 0
+        self.birakildi = False      # resim üretilirken kart bilerek boşaltıldı: kimse modeli geri yüklemesin
+        self.cokmeler = []          # 2.5.4: beklenmedik kapanmalar (zaman, CUDA mı)
+        global SON
+        SON = self
+
+    def goz_iste(self):
+        """Gören model ile hızlandırıcı (MTP) aynı anda çalışmıyor (llama.cpp #30307): resim gerekince hızlandırıcısız, gözle açılır;
+        10 dakika resim gelmezse sonraki işte hızlı hâline döner."""
+        self.goz_t = time.time()
+
+    def _goz_gerek(self, hangisi):
+        a = ayar.oku()["model"]
+        return hangisi == "ana" and bool(a.get("mmproj")) and "draft-mtp" in (a.get("bayraklar") or []) and time.time() - self.goz_t < 600
 
     def adres(self):
         return ayar.oku()["model"]["adres"].rstrip("/")
@@ -127,9 +212,11 @@ class Sunucu:
         k = [a["sunucu"], "-m", dosya, "--host", "127.0.0.1", "--port", str(port), "-c", str(baglam),
              "-t", str(fiziksel_cekirdek()), "--alias", a.get("ad") if ana else (a.get("ikinci_ad") or "ikinci")]
         bay = list(bayraklar if bayraklar is not None else ((a.get("bayraklar") if ana else a.get("ikinci_bayraklar")) or []))
+        if ana and bayraklar is None and self._goz_gerek("ana"):
+            bay = _mtpsiz(bay)
         k += _temizle(bay)
         if ana and a.get("mmproj") and "draft-mtp" not in bay:      # #30307: göz dosyası + MTP resimli istekte sunucuyu düşürür
-            k += ["--mmproj", a["mmproj"]]
+            k += ["--mmproj", a["mmproj"]] + (["--no-mmproj-offload"] if self.goz_islemcide else [])
         k += _temizle(list(ek if ek is not None else (a.get("ek_bayraklar") or [])))
         return k
 
@@ -137,10 +224,12 @@ class Sunucu:
         """bayraklar: yalnız ölçüm için geçici bayrak listesi (ayar.json'a dokunmaz)."""
         hangisi = (hangisi or "ana").rstrip("*")
         with self._kilit:
-            if self.surec and self.surec.poll() is None and self.hangisi == hangisi and ek is None and bayraklar is None and self.calisiyor_mu():
+            if self.surec and self.surec.poll() is None and self.hangisi == hangisi and ek is None and bayraklar is None and self.goz_acik == self._goz_gerek(hangisi) and self.calisiyor_mu():
                 return True
             self.durdur()
+            goz = self._goz_gerek(hangisi)
             k = self.komut(hangisi, ek, bayraklar)
+            self.goz_acik = goz
             log.info("model başlatılıyor: %s", " ".join(k))
             ayar.GUNLUK.mkdir(parents=True, exist_ok=True)
             f = open(self.cikti_dosya, "ab")
@@ -167,6 +256,13 @@ class Sunucu:
                         log.error(h)
                         self.durdur()
                         return False
+                    if goz and not self.goz_islemcide and bayraklar is None and ek is None:      # resim bakarken bellek taşarsa üretim onlarca kat yavaşlar: yer yoksa göz işlemciye alınır
+                        g = nvidia()
+                        if g and g["bos_mb"] < 350:
+                            log.info("göz dosyası karta sığmadı (%d MB boş kaldı); işlemcide açılıyor", g["bos_mb"])
+                            self.goz_islemcide = True
+                            return self.baslat(hangisi, ek, bekle, bayraklar)
+                    self.paylasilan0 = paylasilan_mb(self.surec.pid)
                     return True
                 if taban is not None:
                     d = kart_dolu_mb()
@@ -175,6 +271,108 @@ class Sunucu:
             self.son_hata = "Model %d sn içinde hazır olmadı." % (bekle or 600)
             self.durdur()
             return False
+
+    def bekci_bak(self):
+        """2.5.4: model sunucusu kendiliğinden kapandıysa HEMEN yeniden açar (önceden işin süresi dolana kadar 6-8 dakika beklenirdi, 23.12.2026).
+        Ekran kartı hatası tekrarlarsa önce güvenli ayara geçilir, o da yetmezse hızlandırıcı (MTP) kapatılır. Döner: yapıldıysa söz, yoksa ''."""
+        s = self.surec
+        if s is None or s.poll() is None or not self.hangisi or self.hangisi.endswith("*"):
+            return ""
+        with self._kilit:
+            if self.surec is not s or s.poll() is None or not self.hangisi or self.hangisi.endswith("*"):
+                return ""      # bu arada başkası kapattı ya da yeniden açtı
+            hangisi, son, simdi = self.hangisi, self._son_satirlar(25), time.time()
+            cuda = "CUDA error" in son
+            self.cokmeler = [x for x in self.cokmeler if simdi - x[0] < 1800] + [(simdi, cuda)]
+            n = len(self.cokmeler)
+            log.error("model sunucusu kendiliğinden kapandı (kod %s, son 30 dk'da %d. kez%s)", s.returncode, n, ", ekran kartı hatası" if cuda else "")
+            if n > 6:
+                self.son_hata = "Model yarım saatte %d kez kapandı; yeniden açılmıyor." % n
+                self.surec = None
+                log.error(self.son_hata)
+                return self.son_hata
+            self.surec = None
+            m = ayar.oku()["model"]
+            if cuda and hangisi == "ana":
+                if m.get("guvenli_surum") != GUVENLI_SURUM:
+                    if self.guvenli_kur():
+                        self.cokmeler = []
+                elif sum(1 for x in self.cokmeler if x[1]) >= 2 and "draft-mtp" in (m.get("bayraklar") or []):
+                    log.warning("güvenli ayarda da kart hatası oldu: hızlandırıcı (MTP) kapatılıyor")
+                    ayar.yaz({"model": {"bayraklar": _mtpsiz(m["bayraklar"])}})
+            ok = self.baslat(hangisi)
+            return "Model kendiliğinden kapanmıştı, yeniden açıldı." if ok else "Model kapandı, yeniden açılamadı: %s" % self.son_hata[-150:]
+
+    def guvenli_kur(self, bildir=None):
+        """2.5.4: llama.cpp'nin «flash attention» yolu bu modelde uzun metin okurken ekran kartını düşürüyor (github llama.cpp #33871, #33673; Asıl'da 23.12'de
+        22 dakikada 3 kez). Kapalıyken çökme bildirilmemiş ama kartta daha çok yer ister: karta sığan en geniş okuma penceresi DENENEREK bulunur ve yazılır.
+        Bulunamazsa eski ayar kalır (sonraki açılışta yeniden denenir). Döner: seçilen ya da None."""
+        bildir = bildir or log.info
+        a = ayar.oku()["model"]
+        bay = list(a.get("bayraklar") or [])
+        if a.get("guvenli_surum") == GUVENLI_SURUM or not a.get("dosya") or not nvidia() or _bayrak_deger(bay, "-fa") not in ("on", "auto"):
+            return None
+        with self._kilit:
+            denenen = []
+            for c, u in GUVENLI_ADAY:
+                if c > int(a.get("baglam") or 65536):
+                    continue
+                b = _bayrak_yaz(_bayrak_yaz(bay, "-fa", "off"), "-ub", str(u))
+                bildir("güvenli ayar deneniyor: pencere %d, okuma %d" % (c, u))
+                x = {"baglam": c, "ub": u}
+                denenen.append(x)
+                if not self.baslat("ana", bayraklar=b + ["-c", str(c)], bekle=240):
+                    x["hata"] = self.son_hata[-200:]
+                    continue
+                try:
+                    x["bos_mb"] = (nvidia() or {}).get("bos_mb", 0)
+                    if x["bos_mb"] < GUVENLI_BOS_MB:
+                        x["hata"] = "kartta yer kalmıyor"
+                        continue
+                    for i in range(3):      # çökme uzun okumada çıkıyordu: üç ayrı uzun metin
+                        x.update(_olc(self.adres(), 96, tekrar=1500, ek="%d. deneme %s. " % (i + 1, time.time())))
+                    if x["uretim_tps"] < 40:
+                        x["hata"] = "çok yavaş"
+                        continue
+                except Exception as h:      # noqa: BLE001
+                    x["hata"] = str(h)[:200]
+                    continue
+                bildir("güvenli ayar seçildi: pencere %d, okuma %d · üretim %.0f, okuma %.0f/sn · kartta %d MB boş" % (c, u, x["uretim_tps"], x.get("okuma_tps") or 0, x["bos_mb"]))
+                ayar.yaz({"model": {"bayraklar": b, "baglam": c, "guvenli_surum": GUVENLI_SURUM}, "olcum": {"guvenli": denenen}})
+                self.durdur()
+                return x
+            self.durdur()
+            log.warning("güvenli ayar bulunamadı, eski ayar sürüyor: %s", json.dumps(denenen, ensure_ascii=False)[:900])
+            ayar.yaz({"olcum": {"guvenli": denenen}})
+            return None
+
+    def tasma(self, hizlar):
+        """2.5 ekran kartı bekçisi: üretim, bu kartta ölçülen hızın %30'unun altına düştüyse VE model karttan taşmışsa (ya da kartta yer kalmadıysa) model tazelenir;
+        ikinci kez olursa okuma penceresi küçültülür. Yalnız yavaşlık yetmez: uzun metin de yavaşlatır. Döner: kullanıcıya söylenecek söz ya da ''."""
+        try:
+            en = max((x.get("uretim_tps") or 0) for x in (ayar.oku().get("olcum") or {}).get("sonuclar") or [{}])
+        except (ValueError, AttributeError, TypeError):
+            en = 0
+        if len(hizlar) < 3 or not en or not self.surec or self.hangisi != "ana":
+            return ""
+        h = sorted(hizlar[-7:])[len(hizlar[-7:]) // 2]
+        if h > en * .3:
+            return ""
+        p, g = paylasilan_mb(self.surec.pid), nvidia() or {}
+        artis = p - self.paylasilan0 if p is not None and self.paylasilan0 is not None else 0
+        if artis < 400 and g.get("bos_mb", 9999) > 200:
+            log.info("üretim yavaş (%.0f / ölçülen %.0f) ama kart taşmamış", h, en)
+            return ""
+        self.tasma_n += 1
+        a = ayar.oku()["model"]
+        ek = ""
+        if self.tasma_n >= 2 and int(a.get("baglam") or 65536) > 40960:
+            ayar.yaz({"model": {"baglam": 49152 if int(a.get("baglam") or 65536) > 49152 else 40960}})
+            ek = " İkinci kez olduğu için okuma penceresi bir kademe küçültüldü."
+        log.warning("kart taştı: hız %.0f / %.0f, paylaşılan +%s MB, boş %s MB", h, en, artis, g.get("bos_mb"))
+        self.durdur()
+        self.baslat("ana")
+        return "Ekran kartının belleği taşmış, model yavaşlamıştı (hız %.0f, olması gereken %.0f). Model yeniden açıldı.%s Aynı anda oyun ya da video programı açıksa kapatmak iyi olur." % (h, en, ek)
 
     def cuda_denetle(self, taban=None):
         """2.1: CUDA 13 çalışma dosyaları eksikse llama-server SESSİZCE işlemciye düşer (aynı kartta ölçüldü). Döner: hata yazısı ya da ''.
@@ -221,7 +419,7 @@ class Sunucu:
     def hazirla(self, hangisi="ana"):
         """İş başlamadan: model açık değilse aç (açıksa hemen döner)."""
         self.son_kullanim = time.time()
-        if self.hangisi == hangisi and self.calisiyor_mu():
+        if self.hangisi == hangisi and self.goz_acik == self._goz_gerek(hangisi) and self.calisiyor_mu():
             return True
         return self.baslat(hangisi)
 
@@ -240,10 +438,10 @@ OLCUM_ISTEMI = ("Python ile, verilen bir metin dosyasındaki kelimelerin kaç ke
 OKUMA_TEKRAR = 900      # uzun belge okuma ölçüsü (~10 bin kelime-parçası)
 
 
-def _olc(adres, n=384, okuma=True):
+def _olc(adres, n=384, okuma=True, tekrar=None, ek=""):
     from .govde import hazirla
     govde = hazirla({"messages": [{"role": "user", "content": OLCUM_ISTEMI}], "temperature": 0.0}, "off", en_cok=n, ornekleme=False)
-    uzun = "Aşağıdaki metni özetle.\n\n" + ("Bilgin Depo notları ve fırın kayıtları birlikte tutulur. " * OKUMA_TEKRAR)
+    uzun = ek + "Aşağıdaki metni özetle.\n\n" + ("Bilgin Depo notları ve fırın kayıtları birlikte tutulur. " * (tekrar or OKUMA_TEKRAR))
     sonuc = {}
     for ad, g in (("uretim", govde), ("okuma", hazirla({"messages": [{"role": "user", "content": uzun}]}, "off", en_cok=8))):
         if ad == "okuma" and not okuma:
@@ -309,6 +507,53 @@ def ayar_bul(yaz_=True, bildir=print):
         ayar.yaz({"model": {"ek_bayraklar": en["ek"]}, "olcum": {"tarih": time.strftime("%Y-%m-%d %H:%M"), "secilen": en["ad"],
                                                                    "sonuclar": sonuclar}})
     return {"ok": True, "secilen": en, "sonuclar": sonuclar}
+
+
+def mtp_dene(bildir=print):
+    """2.5: hızlandırıcının (MTP) bir ileri tahmini mi iki ileri tahmini mi bu kartta daha hızlı? İki kat değil, ÖLÇÜLEN fark %5'i geçerse 2 yazılır; yazılan metin değişirse yine 1'de kalınır."""
+    from .govde import hazirla
+    a = ayar.oku()["model"]
+    bay = list(a.get("bayraklar") or [])
+    if "--spec-draft-n-max" not in bay:
+        return {"ok": False, "neden": "hızlandırıcı kapalı"}
+    i = bay.index("--spec-draft-n-max") + 1
+    s, sonuc = Sunucu(), {}
+    ist = [OLCUM_ISTEMI, "Bir fırında gün sonunda kasa sayımının neden yapıldığını altı cümleyle anlat.", "1'den 30'a kadar sayıların karelerini, her satırda bir tane olacak şekilde yaz."]
+    for n in ("1", "2"):
+        b2 = list(bay)
+        b2[i] = n
+        bildir("Deneniyor: %s ileri tahmin…" % n)
+        if not s.baslat("ana", ek=a.get("ek_bayraklar") or [], bayraklar=b2, bekle=900):
+            sonuc[n] = {"hata": s.son_hata[-200:]}
+            continue
+        try:
+            _olc(s.adres(), 32, okuma=False)
+            hz, yz = [], []
+            for tur in range(3):
+                for m in ist:
+                    g = hazirla({"messages": [{"role": "user", "content": m}], "temperature": 0.0, "seed": 1}, "off", en_cok=320, ornekleme=False)
+                    with urllib.request.urlopen(urllib.request.Request(s.adres() + "/v1/chat/completions", data=json.dumps(g).encode(), headers={"Content-Type": "application/json"}), timeout=600) as r:
+                        j = json.loads(r.read())
+                    hz.append((j.get("timings") or {}).get("predicted_per_second") or 0)
+                    if not tur:
+                        yz.append(j["choices"][0]["message"].get("content") or "")
+            sonuc[n] = {"tps": round(sorted(hz)[len(hz) // 2], 1), "yazi": yz, "bos_mb": (nvidia() or {}).get("bos_mb")}
+            bildir("  %.1f kelime-parçası/sn" % sonuc[n]["tps"])
+        except Exception as e:      # noqa: BLE001
+            sonuc[n] = {"hata": str(e)[:200]}
+    s.durdur()
+    x, y = sonuc.get("1") or {}, sonuc.get("2") or {}
+    sec, neden = "1", "iki ileri tahmin çalışmadı"
+    if x.get("tps") and y.get("tps"):
+        import difflib
+        ben = min((difflib.SequenceMatcher(None, p[:600], q[:600]).ratio() for p, q in zip(x["yazi"], y["yazi"])), default=0)
+        iyi = y["tps"] > x["tps"] * 1.05 and ben > .6 and all(len(q) > 40 for q in y["yazi"]) and (y.get("bos_mb") or 9999) > 400
+        sec, neden = ("2", "%.0f → %.0f, yazı aynı kaldı" % (x["tps"], y["tps"])) if iyi else ("1", "%.0f ↔ %.0f; fark değmez ya da yazı bozuldu" % (x["tps"], y["tps"]))
+    bay[i] = sec
+    for v in sonuc.values():
+        v.pop("yazi", None)
+    ayar.yaz({"model": {"bayraklar": bay}, "olcum": {"mtp": {"tarih": time.strftime("%Y-%m-%d %H:%M"), "secilen": sec, "neden": neden, "sonuclar": sonuc}}})
+    return {"ok": True, "secilen": sec, "neden": neden}
 
 
 # ------------------------------------------------------------------ 2.1 ek denetçi (işlemcide, farklı aile)

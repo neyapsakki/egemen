@@ -1,6 +1,7 @@
 """Zamanlanmış görevler — ör. «her sabah 07:45 sabah bülteni». İşçi, saati gelince Depo'da kendisi iş açar (sonuç telefona / Telegram'a gelir).
 Görevler ayar.json → "zamanli" listesinde: {"ad", "saat": "07:45", "gunler": "her_gun" | "hafta_ici" | [0..6], "metin", "tur", "etkin"}.
-Bilgisayar o saatte kapalıysa açıldığında (aynı gün) bir kez çalışır. Komut değil, yalnız iş metni çalıştırılır (OpenClaw'daki zamanlanmış görev
+Bilgisayar o saatte kapalıysa açıldığında bir kez çalışır; saatinin üstünden 3 saatten çok geçtiyse o gün atlanır (2.5.4: gece
+23:00'te ilk bağlantıda sabah bülteni başlamış, sorular onun arkasında beklemişti). Komut değil, yalnız iş metni çalıştırılır (OpenClaw'daki zamanlanmış görev
 açığı bu sınırla oluşmaz)."""
 import json
 import logging
@@ -9,6 +10,7 @@ import time
 from . import ayar
 
 log = logging.getLogger("ekip.zamanli")
+GECIKME_DK = 180
 KAYIT = lambda: ayar.KOK / "zamanli-son.json"      # noqa: E731
 
 SABAH_BULTENI = {
@@ -52,7 +54,7 @@ def zamani_gelenler(simdi=None):
             sa, dk = [int(x) for x in str(g.get("saat", "")).split(":")]
         except ValueError:
             continue
-        if (t.tm_hour, t.tm_min) >= (sa, dk) and son.get(g["ad"]) != bugun:
+        if 0 <= (t.tm_hour * 60 + t.tm_min) - (sa * 60 + dk) <= GECIKME_DK and son.get(g["ad"]) != bugun:
             l.append(g)
     return l, son, bugun
 

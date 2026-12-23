@@ -94,8 +94,9 @@ class Depo:
     def nabiz(self, bilgi):
         return self.istek("POST", "/api/ekip/isci/nabiz", {"surum": SURUM, "bilgi": bilgi, "ip": bilgi.get("ip")}, sure=15, deneme=1)
 
-    def al(self):
-        return self.istek("POST", "/api/ekip/isci/al", {}).get("is")
+    def al(self, yalniz=None):
+        """yalniz: «sohbet» | «is» (Depo 2.4.3+; nabızda sohbet_ayri gelmişse)."""
+        return self.istek("POST", "/api/ekip/isci/al", {"yalniz": yalniz} if yalniz else {}).get("is")
 
     def is_durumu(self, iid):
         return self.istek("GET", "/api/ekip/isci/is/%d" % iid).get("is") or {}
@@ -178,6 +179,10 @@ class Depo:
     def celiskiler(self):
         """2.3: Depo'nun bulduğu çelişen notlar (Depo 2.2+)."""
         return self.istek("GET", "/api/ekip/isci/celiski").get("liste", [])
+
+    def soz_ekle(self, iid, sozler):
+        """2.4: toplantıda verilen sözler telefona ADAY olarak gider (Depo 2.3+); kullanıcı onaylamadan hatırlatma kurulmaz."""
+        return self.istek("POST", "/api/ekip/isci/soz", {"is_id": iid, "sozler": sozler[:30]})
 
     def not_oku(self, nid):
         return self.istek("GET", "/api/ekip/isci/notlar?not=%d" % int(nid)).get("not")

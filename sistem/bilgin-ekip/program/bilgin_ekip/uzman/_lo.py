@@ -18,6 +18,19 @@ HATA = {501: "#HATA!", 502: "#VALUE!", 503: "#NUM!", 504: "#REF!", 508: "#HATA! 
         525: "#NAME?", 532: "#DIV/0!", 32767: "#N/A", 533: "#HATA! (iç içe dizi)", 539: "#HATA! (desteklenmeyen dizi)"}
 
 
+# 2.4: 22.12'de Asıl bilgisayarda (RTX 4090) makro çalışırken LibreOffice kapanıyordu («bridge disposed»); ekran kartsız Windows'ta aynı
+# sürüm ve aynı dosya sorunsuz. Deneme kopyasının ekran kartına ihtiyacı yok: Skia / Vulkan çizimi ve OpenCL hesabı kapalı açılır.
+KARTSIZ = {"SAL_DISABLESKIA": "1", "SAL_DISABLE_OPENCL": "1", "SC_FORCE_CALCULATION": "core", "SAL_DISABLEGL": "1"}
+XCU = """<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="UseOpenCL" oor:op="fuse"><value>false</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="FirstRun" oor:op="fuse"><value>false</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/VCL"><prop oor:name="UseSkia" oor:op="fuse"><value>false</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/VCL"><prop oor:name="ForceSkiaRaster" oor:op="fuse"><value>true</value></prop></item>
+</oor:items>
+"""
+
+
 def ozellik(**k):
     l = []
     for a, d in k.items():
@@ -46,8 +59,15 @@ def main():
     g = json.load(sys.stdin)
     prof = tempfile.mkdtemp(prefix="bilgin_lo_")
     boru = "bilgin%d_%d" % (os.getpid(), int(time.time() * 1000) % 100000)
-    p = subprocess.Popen([g["soffice"], "--headless", "--norestore", "--nologo", "--nodefault", "--accept=pipe,name=%s;urp;" % boru,
-                          "-env:UserInstallation=" + uno.systemPathToFileUrl(prof)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    bicim = g.get("bicim") or "kartsiz"
+    ortam = dict(os.environ)
+    if bicim != "eski":
+        ortam.update(KARTSIZ)
+        os.makedirs(os.path.join(prof, "user"), exist_ok=True)
+        with open(os.path.join(prof, "user", "registrymodifications.xcu"), "w", encoding="utf-8") as f:
+            f.write(XCU)
+    p = subprocess.Popen([g["soffice"], "--invisible" if bicim == "gorunmez" else "--headless", "--norestore", "--nologo", "--nodefault", "--accept=pipe,name=%s;urp;" % boru,
+                          "-env:UserInstallation=" + uno.systemPathToFileUrl(prof)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=ortam)
     cik = {"tamam": False, "adimlar": []}
     masa = doc = None
     try:
@@ -64,9 +84,13 @@ def main():
                 time.sleep(0.3)
         masa = bag.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", bag)
         doc = masa.loadComponentFromURL(uno.systemPathToFileUrl(os.path.abspath(g["dosya"])), "_blank", 0,
-                                        ozellik(Hidden=not g.get("makro_izni"), MacroExecutionMode=4 if g.get("makro_izni") else 0))      # .End(xlUp) gibi komutlar görünüm ister; --headless olduğundan pencere çıkmaz
+                                        ozellik(Hidden=True, MacroExecutionMode=4 if g.get("makro_izni") else 0))
         if doc is None:
             raise RuntimeError("dosya açılamadı")
+        if g.get("makro_izni"):
+            # .End(xlUp) gibi komutlar görünüm ister; --headless olduğundan pencere çıkmaz. 23.12: dosya doğrudan görünür açılınca LibreOffice 26.8
+            # formül çubuğu hazır olmadan ona yazıp çöküyordu (Asıl'da 12/12). Önce gizli açıp yükleme bitince göstermek bunu önlüyor (24/24 geçti).
+            doc.CurrentController.Frame.ContainerWindow.setVisible(True)
         doc.calculateAll()
         for a in g["adimlar"]:
             if "yaz" in a:
@@ -91,6 +115,8 @@ def main():
                     cik["adimlar"].append({"makro": a["makro"], "sonuc": r if isinstance(r, (int, float, str, bool, type(None))) else str(r)})
                 except Exception as e:
                     m = str(getattr(e, "Message", "") or e)
+                    if "disposed" in m.lower():      # hata makroda değil: LibreOffice kapandı
+                        raise
                     cik["adimlar"].append({"makro": a["makro"], "hata": m[-600:]})
             elif "oku" in a:
                 cik["adimlar"].append({"oku": {ad: deger(hucre(doc, ad)) for ad in a["oku"]}})
@@ -123,6 +149,8 @@ def main():
         cik["tamam"] = True
     except Exception as e:
         cik["hata"] = str(getattr(e, "Message", "") or e)[-600:]
+        if "disposed" in cik["hata"].lower() or "Connector" in type(e).__name__:
+            cik["coktu"] = True
     finally:
         try:
             if doc is not None:
@@ -136,6 +164,8 @@ def main():
             pass
         try:
             p.wait(15)
+            if cik.get("coktu"):
+                cik["hata"] = "LibreOffice kendiliğinden kapandı (çıkış 0x%08X, açılış «%s»)" % ((p.returncode or 0) & 0xFFFFFFFF, bicim)
         except Exception:
             p.kill()
         shutil.rmtree(prof, ignore_errors=True)

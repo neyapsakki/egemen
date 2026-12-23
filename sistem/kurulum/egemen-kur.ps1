@@ -1,7 +1,8 @@
 ﻿# Egemen kurulumu — TEK dosya, iki bilgisayarda da çalışır; hangisinde olduğunu kendisi anlar.
-#   Sunucu (C:\BilginDepo)  : Depo 2.2.0  → çelişen notlar, Araçlar (Linux, fiyat takibi, anlamıyla arama), 3 boyutlu dosya
-#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.3.0 → Anayasa'nın dokuz kabiliyeti (kaynak/ANAYASA.md), Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları
+#   Sunucu (C:\BilginDepo)  : Depo 2.4.1  → cevabı kaçırmayan hoca, sıcaklık kaydı; telefonu yedekle (iPhone / Android), telefondan güncelleme, fiş hafızası, söz takibi, uygulamalarım, gece işi, yedek denemesi; çelişen notlar, Araçlar, 3 boyutlu dosya
+#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.5.3 → kaynak denetimi, Windows programı, internetsiz Vikipedi, ürün maliyeti; kesin planlayıcı, şema, toplantı özeti, karşı görüş, sesli özet, boşta uyku; Anayasa'nın dokuz kabiliyeti (kaynak/ANAYASA.md), Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları
 # Önce yedek alınır, yeni sürüm yerine konmadan DENENİR, açılmazsa eski sürüm kendiliğinden geri gelir. Soru sorulmaz. Yeniden çalıştırmak zararsızdır.
+param([string]$Uzaktan = '')      # telefondaki «Güncelle» düğmesi: sonuç bu dosyaya yazılır; yönetici izni isteyen parçalar atlanır
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -12,8 +13,10 @@ try { Add-Type -Name K -Namespace BilginKonsol2 -MemberDefinition '[DllImport("k
 
 $PKT = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Depo = 'C:\BilginDepo'
-$Ekip = @('E:\BilginEkip', 'C:\BilginEkip') | Where-Object { Test-Path (Join-Path $_ 'venv\Scripts\python.exe') } | Select-Object -First 1
+$Ekip = @('E:\BilginEkip', 'C:\BilginEkip') | Where-Object { Test-Path ($_ + '\venv\Scripts\python.exe') } | Select-Object -First 1
 $basla = Get-Date
+$Yonetici = $false
+try { $Yonetici = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { }
 $script:LOG = Join-Path $env:TEMP 'egemen-guncelleme.txt'
 function Yaz($m, $renk = 'Gray') { Add-Content -LiteralPath $script:LOG -Value ((Get-Date).ToString('HH:mm:ss') + '  ' + $m) -Encoding UTF8; Write-Host ("$m" -replace '✔', '[TAMAM]' -replace '…', '...') -ForegroundColor $renk }      # siyah pencere ✔ yerine ? gösteriyor
 function Kos($exe, [string[]]$a) {      # dış program: çıktısı günlüğe, kod $script:KOD'a
@@ -52,7 +55,7 @@ function DepoGuncelle {
 
   Yaz '• Yeni sürüm yerine konmadan deneniyor…'
   $env:PYTHONPATH = $PKT; $env:DEPO_KOK = Join-Path $env:TEMP 'depo-deneme-yok'
-  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, ayar; web.uygulama()')
+  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, dugme, fis, sozler, uygulamacik, telefon, guncelle, ekran, kisi_sesi, kesin, ogren, asildisk, ayar; web.uygulama()')
   Remove-Item Env:PYTHONPATH, Env:DEPO_KOK -ErrorAction SilentlyContinue
   if ($script:KOD -ne 0) { throw "Yeni sürüm bu bilgisayarda açılamadı; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }
 
@@ -91,10 +94,68 @@ function DepoGuncelle {
   if ($o -match 'LINUX True') { Yaz '✔ Linux sayfası hazır (telefonda: Araçlar → Linux)' 'Green'; [void]$sonuc.Add('Tarayıcıda Linux hazır') } else { Yaz '– Linux inemedi; telefonda Araçlar → Linux → Kur ile yeniden denenir.' 'Yellow' }
   if ($o -match 'ANLAM True') { Yaz '✔ Anlamıyla arama hazır' 'Green'; [void]$sonuc.Add('Anlamıyla arama hazır') } else { Yaz '– Anlam modeli inemedi; telefonda Araçlar → Kur ile yeniden denenir.' 'Yellow' }
 
-  if (-not (Test-Path (Join-Path $K 'veritabani.json'))) {
+  # Kişisel Üniversite: kesin hesap (SymPy) + aralıklı tekrar (FSRS)
+  [void](Kos $PY @('-m', 'pip', 'install', 'sympy==1.14.0', 'fsrs==6.3.4', '--quiet', '--disable-pip-version-check'))
+  Push-Location $K
+  $o = Kos $PY @('-c', 'from depo import kesin as K; import fsrs; r = K.calis({''islem'': ''hesapla'', ''ifade'': ''integrate(sin(x)^2,(x,0,pi))''}, 60); print(''KESIN'', r[''yazi''])')
+  Pop-Location
+  if ($o -match 'KESIN pi/2') { Yaz '✔ Kişisel Üniversite hazır (telefonda: Araçlar → Öğren)' 'Green'; [void]$sonuc.Add('Kişisel Üniversite hazır') } else { Yaz '– Kişisel Üniversite parçası kurulamadı; bu dosya yeniden çalıştırılınca yeniden denenir.' 'Yellow'; [void]$sonuc.Add('Kişisel Üniversite kurulamadı') }
+
+  # Fiş okuma (RapidOCR; işlemcide, internetsiz). Olmazsa Depo yine çalışır; fişler fotoğraf olarak saklanır.
+  Yaz '• Fiş okuma parçası kuruluyor (yaklaşık 90 MB)…'
+  [void](Kos $PY @('-m', 'pip', 'install', 'rapidocr>=3.4,<4', 'onnxruntime>=1.20', '--quiet', '--disable-pip-version-check'))
+  Push-Location $K
+  $o = Kos $PY @('-c', 'from depo import fis; r = fis.kendini_dene(); print(''FIS'', r)')
+  Pop-Location
+  if ($o -match 'FIS True') { Yaz '✔ Fiş okuma denendi, çalışıyor (telefonda: Araçlar → Fişler)' 'Green'; [void]$sonuc.Add('Fiş okuma denendi: çalışıyor') } else { Yaz '– Fiş okuma kurulamadı; Depo çalışıyor. Bu dosya yeniden çalıştırılınca yeniden denenir.' 'Yellow'; [void]$sonuc.Add('Fiş okuma kurulamadı') }
+
+  Push-Location $K
+  $o = Kos $PY @('-c', 'from depo import kisi_sesi as K; K.kur(); import numpy as np; print(''KONUSAN'', len(K.ozet(np.random.default_rng(0).normal(0, .1, 32000).astype(''float32''))))')
+  Pop-Location
+  if ($o -match 'KONUSAN 256') { Yaz '✔ Konuşanı tanıma hazır (telefonda: Ayarlar → Kimin sesi?)' 'Green'; [void]$sonuc.Add('Konuşanı tanıma hazır') } else { Yaz '– Konuşanı tanıma inemedi; telefonda Ayarlar → Kimin sesi? → Kur ile yeniden denenir.' 'Yellow' }
+
+  try { TelefonKur $K $PY } catch { Yaz ('– Telefon yedeği parçası kurulamadı: ' + $_.Exception.Message + ' Depo çalışıyor; bu dosya yeniden çalıştırılınca yeniden denenir.') 'Yellow'; [void]$sonuc.Add('Telefon yedeği parçası kurulamadı') }
+
+  if (-not (Test-Path (Join-Path $K 'veritabani.json')) -and $Yonetici) {
     try { PostgreKur $K $PY $DEN $yeni } catch { Yaz ("– PostgreSQL bu sefer kurulamadı: {0}  Depo şimdiki veritabanıyla sorunsuz çalışıyor; bu dosya yeniden çalıştırılınca yeniden denenir." -f $_.Exception.Message) 'Yellow'; Remove-Item (Join-Path $K 'pg-tasi.istek') -ErrorAction SilentlyContinue; [void]$sonuc.Add('PostgreSQL kurulamadı (Depo eski veritabanıyla çalışıyor)') }
   }
 }
+
+# «iPhone'u yedekle»: ayrı Python ortamı (Depo'nunkine karışmaz) + Apple'ın kendi sürücüsü (iTunes) + Google'ın Android bağlantı aracı
+function TelefonKur($K, $PY) {
+  $O = Join-Path $K 'telefon-ortami'; $OP = Join-Path $O 'Scripts\python.exe'
+  Yaz '• Telefon yedeği kuruluyor (iPhone ve Android; yaklaşık 350 MB)…'
+  if (-not (Test-Path $OP)) { [void](Kos $PY @('-m', 'venv', $O)); if ($script:KOD -ne 0) { throw 'ayrı ortam açılamadı.' } }
+  [void](Kos $OP @('-m', 'pip', 'install', 'pymobiledevice3==11.82.0', '--quiet', '--disable-pip-version-check')); if ($script:KOD -ne 0) { throw 'iPhone parçası inemedi.' }
+  $o = Kos $OP @('-X', 'utf8', '-c', 'from pymobiledevice3.services.mobilebackup2 import Mobilebackup2Service; from pymobiledevice3 import usbmux, lockdown; import pyiosbackup; print(''IPHONE HAZIR'')')
+  if ($o -notmatch 'IPHONE HAZIR') { throw 'iPhone parçası bu bilgisayarda açılmadı.' }
+  $adb = Join-Path $K 'platform-tools\adb.exe'
+  if (-not (Test-Path $adb)) {
+    $z = Join-Path $env:TEMP 'platform-tools.zip'; $g = Join-Path $env:TEMP ('pt-' + [guid]::NewGuid().ToString('N'))
+    try {
+      Invoke-WebRequest -UseBasicParsing -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $z
+      Expand-Archive -Path $z -DestinationPath $g -Force
+      $im = Get-AuthenticodeSignature (Join-Path $g 'platform-tools\adb.exe')
+      if ($im.Status -ne 'Valid' -or $im.SignerCertificate.Subject -notmatch 'O=Google LLC') { throw 'Android aracının imzası Google''a ait değil; kullanılmadı.' }
+      Move-Item (Join-Path $g 'platform-tools') (Join-Path $K 'platform-tools')
+    } catch { Yaz ('– Android aracı kurulamadı: ' + $_.Exception.Message) 'Yellow' }
+    finally { Remove-Item $z -Force -ErrorAction SilentlyContinue; Remove-Item $g -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+  if (Test-Path $adb) { $o = Kos $adb @('version'); if ($script:KOD -eq 0) { Yaz '✔ Android yedeği hazır' 'Green'; [void]$sonuc.Add('Android yedeği hazır') } }
+  if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue) -and -not (AppleKapisi) -and $Yonetici) {
+    Yaz '• Apple''ın telefon sürücüsü (iTunes) kuruluyor (yaklaşık 200 MB)…'
+    foreach ($id in 'Apple.iTunes', 'Apple.AppleMobileDeviceSupport') { [void](Kos 'winget' @('install', '-e', '--id', $id, '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')) }
+    if (-not (Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue)) { Yaz '– Apple sürücüsü kendiliğinden kurulamadı. Microsoft Store''dan «Apple Aygıtları» (Apple Devices) uygulamasını kurup bir kez açın.' 'Yellow' }
+  }
+  $sv = Get-Service 'Apple Mobile Device Service' -ErrorAction SilentlyContinue
+  if ($sv -and $sv.Status -ne 'Running' -and $Yonetici) { Set-Service $sv.Name -StartupType Automatic; Start-Service $sv.Name }
+  for ($i = 0; $i -lt 20 -and -not (AppleKapisi); $i++) { Start-Sleep 1 }
+  Push-Location $K
+  $o = Kos $PY @('-c', 'from depo import telefon as T; k = T.kurulu(); r = T._kos({''is'': ''liste''}, None, 60); print(''TELEFON'', k[''iphone''], k[''surucu''], k[''android''], ''LISTE'', r.get(''tamam''), r.get(''hata''))')
+  Pop-Location
+  if ($o -match 'TELEFON True True \w+ LISTE True') { Yaz '✔ iPhone yedeği hazır (telefonda: Araçlar → Telefonu yedekle)' 'Green'; [void]$sonuc.Add('iPhone yedeği hazır') } else { Yaz ('– iPhone yedeği: Apple sürücüsü henüz cevap vermiyor. Bilgisayarı bir kez yeniden başlatın. ' + $o) 'Yellow'; [void]$sonuc.Add('iPhone yedeği: bilgisayar bir kez yeniden başlatılmalı') }
+}
+function AppleKapisi { $t = New-Object Net.Sockets.TcpClient; try { $t.Connect('127.0.0.1', 27015); return $true } catch { return $false } finally { $t.Close() } }
 
 # 2.0'da kararlaştırılan veritabanı (Depo'nun KENDİ PostgreSQL'i; fırınınkine dokunulmaz). Depo çalıştıktan SONRA, ayrı adım.
 function PostgreKur($K, $PY, $DEN, $yeni) {
@@ -167,6 +228,7 @@ function EkipGuncelle {
     EkipEksikler $K $PY
     EkipYardimcilar $K $PY
     ResimKur $K $PY
+    StudyoKur $K $PY
     if (-not (Anayasa $K $PY)) { $script:hata = $true; Yaz 'OLMADI: dokuz kabiliyetin hepsi geçmedi.' 'Red' }
     return
   }
@@ -179,7 +241,7 @@ function EkipGuncelle {
   if ($script:KOD -ne 0) { throw 'Python paketleri kurulamadı (internet?). Eski sürüm çalışmaya devam ediyor.' }
   Yaz '• Yeni sürüm yerine konmadan deneniyor…'
   $env:BILGIN_EKIP_KOK = $K; $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $K 'tarayici'; $env:PYTHONPATH = Join-Path $PKT 'ekip\program'
-  $o = Kos $PY @('-c', 'from bilgin_ekip import motor, isci, bilgin_mcp, beceri, dersler, uzman; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, foto3b, harita, tablo, video, resim; n=len([a for a,x in beceri.katalog().items() if x.get(''tetik'')]); assert n>=14, n; parca.kutu(10,10,10)')
+  $o = Kos $PY @('-c', 'from bilgin_ekip import motor, isci, bilgin_mcp, beceri, dersler, uzman; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, foto3b, harita, tablo, video, resim, planlayici, sema; from bilgin_ekip import karsi, toplanti, ozet, okunus, soztarih, uyku; assert planlayici.calis(''siparis'', {''ihtiyac'': [5, 5, 5], ''stok'': 10})[''durum''] == ''en_iyi''; n=len([a for a,x in beceri.katalog().items() if x.get(''tetik'')]); assert n>=26, n; parca.kutu(10,10,10)')
   if ($script:KOD -eq 0) { $o = Kos $PY @('-m', 'bilgin_ekip', 'anayasa') }      # dokuz kabiliyet: biri eksikse bu sürüm yerine KONMAZ
   Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue
   if ($script:KOD -ne 0) { throw "Yeni sürüm denemeden geçmedi; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }
@@ -211,6 +273,7 @@ function EkipGuncelle {
   }
   EkipYardimcilar $K $PY
   ResimKur $K $PY
+  StudyoKur $K $PY
 }
 
 function OtekiPencere { return [bool](Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'kurulum[\\/]kur\.ps1|egemen-kur\.ps1' }) }
@@ -271,6 +334,25 @@ function EkipEksikler($K, $PY) {      # ilk kurulumda olmayan parçalar; tamam o
       ModelKapat $K
       if ($gorev) { Start-ScheduledTask -InputObject $gorev }
     }
+    $a = [IO.File]::ReadAllText($ayarYol) | ConvertFrom-Json
+    if ($a.olcum -and -not $a.olcum.mtp -and (@($a.model.bayraklar) -contains '--spec-draft-n-max')) {      # 2.5: bir kez ölçülür; daha hızlı değilse ayar aynı kalır
+      Yaz '• Modelin hızlandırıcı ayarı bu ekran kartında bir kez ölçülüyor (3-6 dakika)…'
+      if ($gorev) { Stop-ScheduledTask -InputObject $gorev -ErrorAction SilentlyContinue }
+      Start-Sleep 2; ModelKapat $K
+      $o = Kos $PY @('-m', 'bilgin_ekip', 'mtp-dene')
+      $s = ($o -split "`n" | Where-Object { $_ -match 'Seçilen' } | Select-Object -Last 1)
+      if ($script:KOD -eq 0) { Yaz ('✔ ' + ("$s" -replace '✔', '').Trim()) 'Green'; [void]$sonuc.Add('Model hızı ölçüldü: ' + ("$s" -replace '✔', '').Trim()) } else { Yaz '– Hız ölçülemedi; eski ayar aynen sürüyor.' 'Yellow' }
+      ModelKapat $K
+      if ($gorev) { Start-ScheduledTask -InputObject $gorev }
+    }
+    $sun = Get-ChildItem (Join-Path $K 'llama') -Recurse -Filter 'llama-server.exe' -ErrorAction SilentlyContinue | Select-Object -First 1      # ekran kartı dosyaları her kurulumda denetlenir
+    if ($sun -and (Test-Path (Join-Path $sun.DirectoryName 'ggml-cuda.dll')) -and -not (Get-ChildItem $sun.DirectoryName -Filter 'cudart64*.dll')) {
+      Yaz '• Modelin ekran kartı dosyaları eksik; indiriliyor…'
+      $etiket = $sun.FullName.Substring((Join-Path $K 'llama').Length).Trim('\', '/').Split([char[]]'\/')[0]; $cuda = $(if (Get-ChildItem (Join-Path $K 'llama') -Filter 'llama-*cuda-12*.zip') { '12' } else { '13' })
+      $z = Join-Path $K 'llama\cudart.zip'
+      $d = UcKez { try { $v = (Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'BilginEkip' } "https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/$etiket").assets | Where-Object { $_.name -match "^cudart-llama-bin-win-cuda-$cuda\.[0-9.]+-x64\.zip$" } | Select-Object -First 1; Invoke-WebRequest -UseBasicParsing $v.browser_download_url -OutFile $z; Expand-Archive $z -DestinationPath $sun.DirectoryName -Force; [bool](Get-ChildItem $sun.DirectoryName -Filter 'cudart64*.dll') } catch { $false } }
+      if ($d) { Yaz '✔ Ekran kartı dosyaları tamamlandı' 'Green'; [void]$sonuc.Add('Eksik ekran kartı dosyaları tamamlandı') } else { Yaz '– Ekran kartı dosyaları inemedi; model işlemcide yavaş çalışır. Bu dosyaya yeniden çift tıklayın.' 'Yellow'; [void]$sonuc.Add('Ekran kartı dosyaları EKSİK') }
+    }
     $m = $a.mcp.sunucular.masaustu
     if (-not ($m -and $m.etkin -and ($m.komut -contains 'serve'))) {
       Yaz '• Ekranı kullanma aracı kuruluyor (Python 3.14; 2-3 dakika)…'
@@ -321,11 +403,25 @@ function EkipYardimcilar($K, $PY) {      # biri olmazsa ötekiler sürer
   } finally { Pop-Location }
 }
 
+function StudyoKur($K, $PY) {      # 12 alanın araçları (bilim, elektronik, makine, oyun, android, Windows programı, Vikipedi…): biri olmazsa ötekiler sürer; hazır olan atlanır
+  $env:BILGIN_EKIP_KOK = $K
+  if ((Get-PSDrive $K.Substring(0, 1)).Free / 1GB -lt 35) { Yaz '– Üretim stüdyosu atlandı (diskte 35 GB boş yer gerekli). Yer açınca STUDYO-KUR.cmd''ye çift tıklayın.' 'Yellow'; [void]$sonuc.Add('Üretim stüdyosu atlandı (disk)'); return }
+  Yaz '• Üretim stüdyosu kuruluyor: bilim, ders animasyonu, robotik, makine, elektronik, gömülü yazılım, oyun, Android, C/C++, Windows programı, güvenlik, internetsiz Vikipedi (toplam yaklaşık 20 GB; bu internetle 2-4 saat). Asistan bu sırada çalışır, pencere açık kalsın. İnternet kesilirse yeniden basınca kalan yerden sürer.'
+  Push-Location (Join-Path $K 'program')
+  try {
+    & $PY -m bilgin_ekip.uzman.studyo kur hepsi | ForEach-Object { $x = "$_" -replace '[✔•✘]', '-'; Write-Host ('  ' + $x); Add-Content -LiteralPath $script:LOG -Value ('  ' + $x) -Encoding UTF8 }
+    $l = (Kos $PY @('-m', 'bilgin_ekip.uzman.studyo', 'liste')) -split "`n"
+    $var = @($l | Where-Object { $_ -match '^✔' }).Count; $yok = @($l | Where-Object { $_ -match '^– ' } | ForEach-Object { ($_ -split '\s+')[1] })
+    if ($var -and -not $yok.Count) { Yaz "✔ Üretim stüdyosu hazır: $var alanın hepsi kuruldu ve denendi" 'Green'; [void]$sonuc.Add("Üretim stüdyosu hazır ($var alan denendi)") }
+    else { Yaz ("– Üretim stüdyosu: $var alan hazır, kurulamayan: " + ($yok -join ', ') + ". Yeniden denemek için STUDYO-KUR.cmd'ye çift tıklayın.") 'Yellow'; [void]$sonuc.Add("Üretim stüdyosu: $var alan hazır, kurulamayan: " + ($yok -join ', ')) }
+  } finally { Pop-Location }
+}
+
 $hata = $false
 try {
   $birsey = $false
   if (Test-Path (Join-Path $Depo 'depo\ayar.py')) { $birsey = $true; try { DepoGuncelle } catch { $hata = $true; Yaz ("OLMADI (Sunucu): " + $_.Exception.Message) 'Red'; [void]$sonuc.Add('Depo güncellenemedi: ' + $_.Exception.Message) } }
-  if ($Ekip) { $birsey = $true; try { EkipGuncelle } catch { $hata = $true; Yaz ("OLMADI (Asıl bilgisayar): " + $_.Exception.Message) 'Red'; [void]$sonuc.Add('Bilgin Ekip güncellenemedi: ' + $_.Exception.Message) } }
+  if ($Ekip -and -not $Uzaktan) { $birsey = $true; try { EkipGuncelle } catch { $hata = $true; Yaz ("OLMADI (Asıl bilgisayar): " + $_.Exception.Message) 'Red'; [void]$sonuc.Add('Bilgin Ekip güncellenemedi: ' + $_.Exception.Message) } }
   if (-not $birsey) { $hata = $true; Yaz 'Bu bilgisayarda ne Bilgin Depo (C:\BilginDepo) ne Bilgin Ekip (E:\BilginEkip) bulundu.' 'Red' }
 } finally {
   $sn = [int]((Get-Date) - $basla).TotalSeconds
@@ -333,5 +429,6 @@ try {
   Yaz '==================== SONUÇ ====================' 'Cyan'
   foreach ($x in $sonuc) { Yaz (' - ' + $x) }
   Yaz (' Süre: {0} dk {1} sn · Günlük: {2}' -f [Math]::Floor($sn / 60), ($sn % 60), $script:LOG)
+  if ($Uzaktan) { [IO.File]::WriteAllText($Uzaktan, (ConvertTo-Json -Compress @{ tamam = -not $hata; hedef = (Surum (Join-Path $PKT 'depo\ayar.py')); sonuc = @($sonuc); t = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }), (New-Object Text.UTF8Encoding $false)) }
   if ($hata) { Yaz ' Bu pencerenin görüntüsünü Claude''a gönderin.' 'Yellow' }
 }

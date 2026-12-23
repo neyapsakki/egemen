@@ -154,7 +154,7 @@ def nabiz(isci, surum, bilgi, ip=None):
             komut = json.loads(k["deger"])
         except ValueError:
             komut = None
-    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "komut": komut, "ayarlar": _dugmeler()}
+    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "komut": komut, "ayarlar": _dugmeler(), "sohbet_ayri": True}
 
 
 def _dugmeler():
@@ -521,11 +521,17 @@ def yeniden(iid, kim):
 
 
 # ------------------------------------------------------------------ işçi tarafı
+def _sohbet_kolu(x):      # ekranın resmi olan soru gören modeli ister (modeli yeniden açar): ana kolda kalır
+    return x["tur"] == "sohbet" and not ekler(x["id"])
+
+
 @_ana
-def sonraki_is(isci):
+def sonraki_is(isci, yalniz=None):
+    """yalniz (Bilgin Ekip 2.5.4): «sohbet» = yalnız sohbet soruları, «is» = ötekiler. Verilmezse eski düzen: hepsi tek sırada."""
+    uyar = (lambda x: True) if yalniz not in ("sohbet", "is") else (lambda x: _sohbet_kolu(x) == (yalniz == "sohbet"))
     with vt.Islem() as c:
         # işçi yeniden başladıysa yarım kalan işini geri alır (iş kaybolmaz)
-        x = c.execute("SELECT * FROM ekip_is WHERE durum IN ('calisiyor', 'onay') AND isci_id = ? ORDER BY id LIMIT 1", (isci["id"],)).fetchone()
+        x = next((y for y in c.execute("SELECT * FROM ekip_is WHERE durum IN ('calisiyor', 'onay') AND isci_id = ? ORDER BY id LIMIT 500", (isci["id"],)).fetchall() if uyar(y)), None)
         if x is not None and x["iptal"]:
             c.execute("UPDATE ekip_is SET durum = 'iptal', guncelleme = ? WHERE id = ?", (vt.simdi(), x["id"]))
             x = None
@@ -533,7 +539,7 @@ def sonraki_is(isci):
             c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
                       (x["id"], vt.simdi(), "↻ %s işe kaldığı yerden devam ediyor." % isci["ad"]))
             return dict(x, ekler=ekler(x["id"]), secenek=json.loads(dict(x).get("secenek") or "{}"))
-        x = c.execute("SELECT * FROM ekip_is WHERE durum = 'bekliyor' AND iptal = 0 AND (zaman IS NULL OR zaman <= ?) ORDER BY (tur = 'sohbet') DESC, id LIMIT 1", (vt.simdi(),)).fetchone()      # 2.0: JARVIS soruları öne
+        x = next((y for y in c.execute("SELECT * FROM ekip_is WHERE durum = 'bekliyor' AND iptal = 0 AND (zaman IS NULL OR zaman <= ?) ORDER BY (tur = 'sohbet') DESC, id LIMIT 500", (vt.simdi(),)).fetchall() if uyar(y)), None)      # 2.0: JARVIS soruları öne
         if x is None:
             return None
         c.execute("UPDATE ekip_is SET durum = 'calisiyor', isci_id = ?, guncelleme = ? WHERE id = ?", (isci["id"], vt.simdi(), x["id"]))
