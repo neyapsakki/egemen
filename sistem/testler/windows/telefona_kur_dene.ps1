@@ -11,9 +11,9 @@ class A { static int Main(string[] a) { string d = AppDomain.CurrentDomain.BaseD
  if (k.Contains("dumpsys")) { Console.Write("    versionName=1.0.x\n"); return 0; } return 0; } }
 '@
 $env:EGEMEN_ADB = "$D\adb.exe"
-function Kos2($m, $bekle = 60) { $m | Set-Content "$D\durum.txt"; Remove-Item "$D\n.txt", "$D\cagri.txt" -ErrorAction SilentlyContinue; $env:EGEMEN_BEKLE = "$bekle"; $e = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; & powershell -NoProfile -ExecutionPolicy Bypass -File "$D\telefona-kur.ps1" 2>&1 | ForEach-Object { Write-Host "      $_" }; $script:kod = $LASTEXITCODE; $ErrorActionPreference = $e; return [IO.File]::ReadAllText("$D\telefona-kur-sonuc.txt") }
+function Kos2($m, $bekle = 60) { $m | Set-Content "$D\durum.txt"; Remove-Item "$D\n.txt", "$D\cagri.txt" -ErrorAction SilentlyContinue; $env:EGEMEN_BEKLE = "$bekle"; $e = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; & powershell -NoProfile -ExecutionPolicy Bypass -File "$D\telefona-kur.ps1" 2>&1 | ForEach-Object { Write-Host "      $_" }; $script:kod = $LASTEXITCODE; $ErrorActionPreference = $e; $m = [IO.File]::ReadAllText("$D\telefona-kur-sonuc.txt"); Write-Host "      [kod=$($script:kod) uzunluk=$($m.Length)]"; return $m }
 $t = Kos2 'iyi'; D 'indi, özeti tuttu, izin bekledi, kurdu' ($kod -eq 0 -and $t -match 'hazır, sağlam' -and $t -match 'izin verilsin' -and $t -match 'SONUÇ: TAMAM')
-D 'uygulama açıldı' ((Get-Content "$D\cagri.txt" -Raw) -match 'monkey -p com.bilgin.egemen'); $a = Get-Item "$D\Egemen-*.apk"; $z = $a.LastWriteTime
+D 'uygulama açıldı' ((Get-Content "$D\cagri.txt" -Raw) -match 'monkey\|-p\|com.bilgin.egemen'); $a = Get-Item "$D\Egemen-*.apk"; $z = $a.LastWriteTime
 $t = Kos2 'red'; D 'telefon reddedince sebep yazıldı' ($kod -eq 1 -and $t -match 'USB üzerinden yükleme' -and $t -match 'USER_RESTRICTED'); D 'ikinci kez indirmedi' ((Get-Item $a.FullName).LastWriteTime -eq $z)
 [IO.File]::WriteAllText($a.FullName, 'bozuk'); $t = Kos2 'yok' 4; D 'bozuk dosya yeniden indi' ((Get-Item $a.FullName).Length -gt 1e8); D 'telefon yoksa süre dolunca durur' ($kod -eq 1 -and $t -match 'Telefon görülmedi')
 Write-Host "SNC SONUÇ $(if ($script:hata) { "HATA $script:hata" } else { 'HATASIZ' })"; exit $script:hata
