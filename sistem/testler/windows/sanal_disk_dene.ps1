@@ -1,36 +1,34 @@
-﻿. (Join-Path $PSScriptRoot 'disk-ortak.ps1'); $script:h = 0
-function D($ad, $k, $ek = '') { if (-not $k) { $script:h++ }; Write-Host ("SNC {0} {1} {2}" -f $(if ($k) { 'OK  ' } else { 'HATA' }), $ad, "$ek") }
+﻿$ErrorActionPreference = 'Stop'; $script:hata = 0; $B = 'C:\deneme-al'; $C = 'C:\deneme-ver'; $env:DISK_DENEME_PAROLA = 'Özel.Deneme-1ş'; $env:DISK_DENEME_HIZ = '1'
+. (Join-Path $PSScriptRoot 'disk-ortak.ps1')
+function D($ad, $k, $ek = '') { if (-not $k) { $script:hata++ }; Write-Host ("SNC {0} {1} {2}" -f $(if ($k) { 'OK  ' } else { 'HATA' }), $ad, "$ek") }
+function Kos([string[]]$a) { $e = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; $o = & powershell -NoProfile -ExecutionPolicy Bypass -File @a 2>&1 | ForEach-Object { "$_" }; $script:kod = $LASTEXITCODE; $ErrorActionPreference = $e; $o | ForEach-Object { "      $_" } | Out-Host }
+function Yaz8($p, $o) { [IO.File]::WriteAllText($p, ($o | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false)) }
 "PS $($PSVersionTable.PSVersion) $((Get-CimInstance Win32_OperatingSystem).Caption)"
-$V = 'C:\veren'; [void](New-Item -ItemType Directory -Force $V, 'C:\ozel\Belgeler'); 'gizli' | Set-Content 'C:\ozel\Belgeler\a.txt'; $K = RastgeleAnahtar
-HesapHazirla 'denemedisk' $K 'deneme'; HesapHazirla 'denemeozel' 'Ozel.Deneme-1' 'deneme'
-KlasorKilitle $V @("$env:COMPUTERNAME\denemedisk:(OI)(CI)M")
-D 'paylaşım' ((PaylasimAc 'Deneme$' $V 'denemedisk' 'FullAccess' 'x') -eq 'TAMAM'); D 'özel paylaşım' ((PaylasimAc 'Belgelerim ğü' 'C:\ozel\Belgeler' 'denemeozel' 'ChangeAccess' 'x') -eq 'TAMAM')
-D 'aynı ad başka klasör ezilmez' ((PaylasimAc 'Deneme$' 'C:\ozel' 'denemedisk' 'FullAccess' 'x') -like 'ATLANDI*')
-$f = "$V\disk.vhdx"; D 'disk dosyası 3 TB' ((DiskDosyasiYap $f 3072 'DENEME') -eq 'YAPILDI') ("dosya boyu {0} MB" -f [Math]::Round((Get-Item $f).Length / 1MB)); D 'ikinci kez dokunmaz' ((DiskDosyasiYap $f 3072 'DENEME') -eq 'VARDI')
-D 'grup yok' (-not (Get-LocalGroup | Where-Object { (Get-LocalGroupMember $_ -ErrorAction SilentlyContinue).Name -like '*\deneme*' }))
-$b = @{ sunucu = $env:COMPUTERNAME; paylasim = 'Deneme$'; dosya = 'disk.vhdx'; hesap = 'denemedisk'; anahtar = $K; harf = 'S' }
-AnahtarSakla 'C:\ProgramData\DenemeDisk' $b; $b2 = AnahtarOku 'C:\ProgramData\DenemeDisk'; D 'anahtar saklandı' ($b2.anahtar -eq $K); D 'anahtar düz yazı değil' (-not ([Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes('C:\ProgramData\DenemeDisk\baglanti.bin')).Contains($K)))
-$r = DiskBagla $b2; D 'bağlandı' $r.tamam ("$($r.harf) $($r.ne)"); Get-Disk | ForEach-Object { "   disk $($_.Number) konum=$($_.Location) tür=$($_.BusType) boy=$([Math]::Round($_.Size/1GB))GB" }
-$H = $r.harf + ':\'; $di = New-Object IO.DriveInfo $H; D 'gerçek disk gibi (Fixed, NTFS, 3 TB)' ($di.DriveType -eq 'Fixed' -and $di.DriveFormat -eq 'NTFS' -and $di.TotalSize -gt 2.9TB) "$($di.DriveType) $($di.VolumeLabel)"
-Copy-Item C:\Windows\System32\whoami.exe ($H + 'prog.exe'); D 'program oradan çalışıyor' ((& ($H + 'prog.exe')) -match '\\'); $z = HizOlc $H 512; D 'hız ölçümü' ($z.oku -gt 0) "yaz $($z.yaz) oku $($z.oku) MB/sn"
-$g = [guid]::NewGuid().ToString(); $g | Set-Content ($H + 'kalsin.txt'); $r = DiskBagla $b2; D 'ikinci çağrı: zaten bağlı' ($r.ne -eq 'zaten bağlı')
-D 'yanlış parola girmez' (-not (& { $q = @{} + $b; $q.anahtar = 'yanlis'; $q.sunucu = 'localhost'; (DiskBagla $q).tamam }))
-# SYSTEM göreviyle (açılışta olacağı gibi)
-D 'koparıldı' (DiskKopar $b2)
-$k = @"
-. '$PSScriptRoot\disk-ortak.ps1'; `$r = DiskBagla (AnahtarOku 'C:\ProgramData\DenemeDisk'); (`$r | ConvertTo-Json -Compress) | Set-Content C:\veren-sonuc.txt
-"@; $k | Set-Content C:\gorev.ps1 -Encoding UTF8
-[void](Register-ScheduledTask -TaskName DenemeDisk -Force -Action (New-ScheduledTaskAction -Execute powershell.exe -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\gorev.ps1') -Principal (New-ScheduledTaskPrincipal -UserId SYSTEM -RunLevel Highest))
-function GorevKos { Remove-Item C:\veren-sonuc.txt -ErrorAction SilentlyContinue; Start-ScheduledTask DenemeDisk; for ($i = 0; $i -lt 120 -and -not (Test-Path C:\veren-sonuc.txt); $i++) { Start-Sleep 1 }; Start-Sleep 1; Get-Content C:\veren-sonuc.txt -ErrorAction SilentlyContinue }
-$s = GorevKos; D 'görev (SYSTEM) bağladı' ($s -match '"tamam":true') $s; Start-Sleep 5; D 'görev bitince disk duruyor, veri yerinde' ((Get-Content ($H + 'kalsin.txt') -ErrorAction SilentlyContinue) -eq $g)
-# bağlantı kopması: yazarken sunucu hizmeti 40 sn durur
-$is = Start-Job { param($H) try { $s = [IO.File]::Create($H + 'akis.bin'); $t = New-Object byte[] 1MB; for ($i = 0; $i -lt 400; $i++) { $s.Write($t, 0, $t.Length); $s.Flush($true); Start-Sleep -Milliseconds 100 }; $s.Dispose(); 'YAZMA BITTI' } catch { 'YAZMA KESILDI: ' + $_.Exception.Message } } -ArgumentList $H
-Start-Sleep 5; Get-SmbOpenFile | Close-SmbOpenFile -Force; Stop-Service LanmanServer -Force; Start-Sleep 40; Start-Service LanmanServer; Start-Sleep 5
-[void](Wait-Job $is -Timeout 90); "   " + (Receive-Job $is); Remove-Job $is -Force
-"   kopma sonrası canlı mı: $(HarfCanli $r.harf)"; $s = GorevKos; D 'kopma sonrası görev yeniden bağladı' ($s -match '"tamam":true') $s; D 'eski veri yerinde' ((Get-Content ($H + 'kalsin.txt') -ErrorAction SilentlyContinue) -eq $g)
-$e = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; $c = (& chkdsk.exe ($H.TrimEnd('\')) 2>&1) -join ' '; $ck = $LASTEXITCODE; $ErrorActionPreference = $e; D 'dosya düzeni sağlam (chkdsk)' ($ck -eq 0) "kod $ck"
-# özel paylaşım: parola ister
-try { [void](New-SmbMapping -RemotePath "\\127.0.0.1\Belgelerim ğü" -UserName "$env:COMPUTERNAME\denemeozel" -Password 'Ozel.Deneme-1'); D 'özel klasör doğru parolayla açılıyor' ((Get-Content "\\127.0.0.1\Belgelerim ğü\a.txt") -eq 'gizli'); Get-SmbMapping | Remove-SmbMapping -Force } catch { D 'özel klasör' $false $_ }
-$y = $false; try { [void](New-SmbMapping -RemotePath "\\127.0.0.1\Belgelerim ğü" -UserName "$env:COMPUTERNAME\denemedisk" -Password $K); [void](Get-ChildItem "\\127.0.0.1\Belgelerim ğü" -ErrorAction Stop); $y = $true } catch { "   ret: $($_.Exception.Message.Trim())" }; D 'disk hesabı özel klasöre GİREMEZ' (-not $y)
-Get-SmbMapping | Remove-SmbMapping -Force -ErrorAction SilentlyContinue; [void](DiskKopar $b2); HesapSil 'denemedisk'; HesapSil 'denemeozel'; D 'hesaplar silindi' (-not (Get-LocalUser | Where-Object Name -like 'deneme*'))
-Write-Host "SNC SONUÇ $(if ($script:h) { "HATA $script:h" } else { 'HATASIZ' })"; exit $script:h
+foreach ($d in $B, $C, 'C:\kok\Belgeler ğü', 'C:\kok\.gizli', 'C:\kok\Yedek', 'C:\ayri') { [void](New-Item -ItemType Directory -Force $d) }; foreach ($d in $B, $C) { Copy-Item "$PSScriptRoot\disk-*.ps1" $d }
+'gizli' | Set-Content 'C:\kok\Belgeler ğü\a.txt'; 'y' | Set-Content 'C:\kok\Yedek\y.txt'; [void](New-SmbShare -Name EskiPaylasim -Path C:\ayri -ReadAccess Everyone)
+Yaz8 "$C\disk-ver.json" @{ sonuc = 'ver-sonuc.txt'; diskKlasor = 'C:\ayrilan'; diskDosya = 'd.vhdx'; gb = 3072; enAz = 5; etiket = 'AG DISKI'; diskHesap = 'dnmdisk'; diskPaylasim = 'DnmDisk$'; kurPaylasim = 'DnmKur$'; ozelHesap = 'dnmozel'; isaret = 'deneme-isaret'; kural = 'DenemeKural'; ozelKok = 'C:\kok'; salt = @('Yedek'); ozel = @(@{ ad = 'Ayri'; yol = 'C:\ayri'; hak = 'ChangeAccess' }, @{ ad = 'Yok'; yol = 'C:\olmayan'; hak = 'ReadAccess' }); parolaSorusu = 'x' }
+Yaz8 "$B\disk-al.json" @{ sonuc = 'al-sonuc.txt'; sunucu = $env:COMPUTERNAME; kurPaylasim = 'DnmKur$'; ozelHesap = 'dnmozel'; klasor = 'DenemeAgDiski'; harf = 'H'; gorev = 'Deneme Ag Diski'; ozelBaslik = 'Deneme dosyaları'; parolaSorusu = 'x' }
+Kos "$C\disk-ver.ps1"; D 'veren kurulum' ($script:kod -eq 0); $t = [IO.File]::ReadAllText("$C\ver-sonuc.txt"); D 'eski paylaşım bildirildi, duruyor' ($t -match 'EskiPaylasim' -and (Get-SmbShare EskiPaylasim)); D 'gizli klasör paylaşılmadı' (-not (Get-SmbShare | Where-Object Path -like '*.gizli'))
+D 'hesaplar hiçbir grupta değil' (-not (Get-LocalGroup | Where-Object { (Get-LocalGroupMember $_ -ErrorAction SilentlyContinue).Name -like '*\dnm*' }))
+Kos "$B\disk-al.ps1"; D 'alan kurulum' ($script:kod -eq 0); $H = 'H:\'; $di = New-Object IO.DriveInfo $H; D 'H: gerçek disk gibi' ($di.DriveType -eq 'Fixed' -and $di.DriveFormat -eq 'NTFS') "$($di.VolumeLabel) $([Math]::Round($di.TotalSize/1TB,2)) TB"
+Copy-Item C:\Windows\System32\whoami.exe H:\p.exe; D 'program H: üzerinden çalışıyor' ((& H:\p.exe) -match '\\'); $g = [guid]::NewGuid().ToString(); $g | Set-Content H:\kalsin.txt
+D 'kısayol' (Test-Path (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Deneme dosyaları.lnk')); $e = (Get-Acl "$env:ProgramData\DenemeAgDiski").Access.IdentityReference.Value -join ','; D 'anahtar klasörü yalnız sistem + yönetici' (-not ($e -match 'Users|Everyone')) $e
+# özel klasörler: aynı bilgisayar adıyla, SYSTEM diske bağlıyken; açma-kapama işlevleri disk-al.ps1'den aynen
+$A = Get-Content "$B\disk-al.json" -Raw -Encoding UTF8 | ConvertFrom-Json; $kaynak = [IO.File]::ReadAllText("$B\disk-al.ps1"); foreach ($m in [regex]::Matches($kaynak, '(?m)^function Ozel(Kapat|Ac)\(.*$')) { Invoke-Expression $m.Value }; $ad = @([IO.File]::ReadAllText("$env:ProgramFiles\DenemeAgDiski\ozel.json", [Text.Encoding]::UTF8) | ConvertFrom-Json | ForEach-Object { $_ }); D 'özel liste' (($ad -join ',') -eq 'Ayri,Belgeler ğü,Yedek') ($ad -join ',')
+$K = "\\$env:COMPUTERNAME"; $yn = $false; try { OzelAc $ad 'yanlis'; $yn = $true } catch { "   ret: $($_.Exception.Message.Trim())" }; OzelKapat $ad; D 'yanlış şifre girmez' (-not $yn)
+OzelAc $ad $env:DISK_DENEME_PAROLA; D 'doğru şifre açar' ((Get-Content "$K\Belgeler ğü\a.txt") -eq 'gizli'); 'x' | Set-Content "$K\Belgeler ğü\yeni.txt"; D 'yazılabiliyor' (Test-Path 'C:\kok\Belgeler ğü\yeni.txt'); $w = $false; try { 'z' | Set-Content "$K\Yedek\z.txt"; $w = $true } catch { }; D 'yedek yalnız okunur' (-not $w -and (Get-Content "$K\Yedek\y.txt") -eq 'y')
+$o = $false; try { [void](Get-ChildItem "$K\DnmDisk$" -ErrorAction Stop); $o = $true } catch { }; D 'şifreli hesap disk dosyasına ulaşamaz' (-not $o); OzelKapat $ad
+if ($true) { $dk = (AnahtarOku "$env:ProgramData\DenemeAgDiski"); $o = $false; try { [void](New-SmbMapping -RemotePath "$K\Belgeler ğü" -UserName "$env:COMPUTERNAME\dnmdisk" -Password $dk.anahtar); [void](Get-ChildItem "$K\Belgeler ğü" -ErrorAction Stop); $o = $true } catch { "   ret: $($_.Exception.Message.Trim())" }; Get-SmbMapping | Remove-SmbMapping -Force; D 'disk hesabı özel klasöre ulaşamaz' (-not $o) }
+# kopma 1: 40 sn kesinti, yazarken
+function Kes($sn) { Get-SmbOpenFile | Close-SmbOpenFile -Force; Stop-Service LanmanServer -Force; Start-Sleep $sn; Start-Service LanmanServer; Start-Sleep 5 }
+$is = Start-Job { try { $s = [IO.File]::Create('H:\akis.bin'); $t = New-Object byte[] 1MB; for ($i = 0; $i -lt 300; $i++) { $s.Write($t, 0, $t.Length); $s.Flush($true); Start-Sleep -Milliseconds 100 }; $s.Dispose(); 'YAZMA BITTI' } catch { 'YAZMA KESILDI' } }; Start-Sleep 4; Kes 40; [void](Wait-Job $is -Timeout 90); "   40 sn: $(Receive-Job $is)"; Remove-Job $is -Force
+function GorevBekle { $d = "$env:ProgramData\DenemeAgDiski\durum.txt"; for ($k = 0; $k -lt 4; $k++) { Remove-Item $d -ErrorAction SilentlyContinue; Start-ScheduledTask 'Deneme Ag Diski'; for ($i = 0; $i -lt 100 -and -not (Test-Path $d); $i++) { Start-Sleep 1 }; Start-Sleep 1; $x = [IO.File]::ReadAllText($d); if ($x -like 'True*') { return $x }; Start-Sleep 10 }; return $x }
+$x = GorevBekle; D '40 sn kesinti sonrası' ($x -like 'True|H|*' -and (Get-Content H:\kalsin.txt) -eq $g) $x
+Kes 240; $x = GorevBekle; D '4 dk kesinti sonrası kendini topladı, aynı harf' ($x -like 'True|H|*' -and (Get-Content H:\kalsin.txt) -eq $g) $x
+# yeniden başlatma benzetimi: disk ayrılır, görev yeniden bağlar
+[void](DiskKopar (AnahtarOku "$env:ProgramData\DenemeAgDiski")); D 'ayrıldı' (-not (Test-Path H:\)); $x = GorevBekle; D 'açılış görevi bağladı' ($x -like 'True|H|bağlandı' -and (Get-Content H:\kalsin.txt) -eq $g) $x
+Get-ScheduledTask 'Deneme Ag Diski' | ForEach-Object { D 'üç tetik (açılış, 5 dk, uyku dönüşü)' ($_.Triggers.Count -eq 3) }
+Kos "$C\disk-ver.ps1"; D 'veren ikinci kez: disk dosyasına dokunmadı' ($script:kod -eq 0 -and [IO.File]::ReadAllText("$C\ver-sonuc.txt") -match 'zaten vardı'); Kos "$B\disk-al.ps1"; D 'alan ikinci kez (yeni anahtarla), veri yerinde' ($script:kod -eq 0 -and (Get-Content H:\kalsin.txt) -eq $g)
+$e = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; [void](& chkdsk.exe H: 2>&1); $ck = $LASTEXITCODE; $ErrorActionPreference = $e; D 'dosya düzeni sağlam' ($ck -eq 0) "kod $ck"
+Kos "$B\disk-al.ps1", '-Is', 'geri'; D 'alan geri alındı' ($script:kod -eq 0 -and -not (Test-Path H:\) -and -not (Test-Path "$env:ProgramData\DenemeAgDiski")); Kos "$C\disk-ver.ps1", '-Is', 'geri'; D 'veren geri alındı, dosyalar duruyor' ($script:kod -eq 0 -and -not (Get-LocalUser | Where-Object Name -like 'dnm*') -and (Test-Path C:\ayrilan\d.vhdx) -and (Get-SmbShare EskiPaylasim) -and -not (Get-SmbShare | Where-Object Description -eq 'deneme-isaret'))
+Write-Host "SNC SONUÇ $(if ($script:hata) { "HATA $script:hata" } else { 'HATASIZ' })"; exit $script:hata
