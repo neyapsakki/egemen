@@ -12,7 +12,7 @@ $KORU = 'Bilgin|Egemen|Apollo|Sunshine|cloudflared|Claude|SecurityHealth|Defende
 $OYUN = 'Steam|Epic ?Games|EpicOnline|EpicWeb|Ubisoft|Uplay|\bEA ?(App|Desktop|Launcher|Background)|EABackground|EALauncher|Origin|Battle\.?net|Blizzard|Riot ?Client|Rockstar|\bGOG|Galaxy ?(Client|Comm)|BlueStacks|BstHd|Discord|Overwolf|IObit|Driver ?Booster|Advanced ?SystemCare'
 $SA = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved'
 
-function Deger($yol, $ad) { $k = Get-Item -LiteralPath $yol -ErrorAction SilentlyContinue; if ($k) { return , $k.GetValue($ad, $null) } }
+function Deger($yol, $ad) { $k = Get-Item -LiteralPath $yol -ErrorAction SilentlyContinue; if ($k) { $v = $k.GetValue($ad, $null); if ($null -ne $v) { return , $v } } }
 function Yolla($yol, $ad, $deger, $tur) { if (-not (Test-Path -LiteralPath $yol)) { New-Item -Path $yol -Force | Out-Null }; New-ItemProperty -LiteralPath $yol -Name $ad -Value $deger -PropertyType $tur -Force | Out-Null }
 
 if ($Geri) {
