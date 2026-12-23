@@ -1,7 +1,8 @@
 {
-"depo": "2.4.1",
+"depo": "2.4.2",
 "ekip": "2.5.3",
 "yenilikler": [
+"Telefonu evdeki Wi-Fi'deyken bağlasanız da Egemen uygulaması dışarıda çalışır",
 "Asıl bilgisayarın disk alanı: ne kadar dolu, sınırı kaç; dolmaya yaklaşınca telefona «daha yer verilsin mi?» diye sorar"
 ],
 "dosyalar": {
@@ -11,7 +12,7 @@
 "depo/aktar.py": "8e2e19b6cf191621a3c7bf77534e19e126a2c309f30c53870941ee4aa54cd29d",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "9b1db037262f542bc49bd06fbfc2f43c98eb0f2839fef74edaf44f0d155f9118",
+"depo/ayar.py": "b76a94850a10e3bc768a129fc70ccc9ea9b395218d6d3f32a4262c32cdfb1a8d",
 "depo/bildirim.py": "ab8c868fde32e4211136c01b67702feaf26c9d06505a6415cb904e19796a3b08",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -83,7 +84,7 @@
 "depo/video.py": "a667d956bacb300f1a1add5b2fe8c10b32efb73f55971c827b015962e0c58b98",
 "depo/vt.py": "7753f91e3302c4cac20b58ea9630843f9f42a7b15f4abbc6246cf559f7d99092",
 "depo/vt_tasi.py": "84eb0c6e251d47fe447696d0f7fbf3649e410e99d0956e2760ca8605734dea30",
-"depo/web.py": "bd1c1e8435b11b46d37481efd743392816a9d3b9fb33169568ef66e8f2d17dbb",
+"depo/web.py": "513f10a8c44750c313ac0a4d9d061961415fbc5d565fcff2b6f0a3a5700aec20",
 "depo/yedek.py": "4509aa3334e7d8c56f9c9d961651c64911fb8bfc9e9df57b5884a6adb26d2880",
 "depo/yerel_ag.py": "7be4e27180104b6fd075fac10792b0a32b8065d3bcb3894d572c5627acfdd4d8"
 }

@@ -7,10 +7,11 @@
 ## Şu an ne oluyor
 
 - **Asıl'da kurulum tamam (23.12 17:47):** Bilgin Ekip 2.5.2, üretim stüdyosunun 12 alanının hepsi kurulup denendi, dokuz kabiliyet çalışıyor. 2.5.3 makrolu Excel denemesinin çökmesini giderir (K37).
-- **Sunucu'da Depo 2.4.0 kuruldu (23.12 20:54):** 1.8.4'ten geçti; 5 not, 41 satır, 3 kullanıcı kendi PostgreSQL'ine birebir taşındı. 2.4.1 (Asıl'ın disk alanı, K38) telefondaki «Güncelle» ile kurulacak.
+- **Sunucu'da Depo 2.4.0 kuruldu (23.12 20:54):** 1.8.4'ten geçti; 5 not, 41 satır, 3 kullanıcı kendi PostgreSQL'ine birebir taşındı. 2.4.2 telefondaki «Güncelle» ile kurulacak: Asıl'ın disk alanı (2.4.1, K38) ve ev Wi-Fi'sindeyken bağlanan telefona dışarıda da çalışan adresin verilmesi (2.4.2).
 - **Egemen telefon uygulaması** 1.0.7: ekran yardımcısı (K30) ve Türkçe. https://github.com/neyapsakki/egemen/releases/tag/v1.0.7
-- **Asıl, Depo'ya henüz bağlı değil.**
-- **Sırada:** Asıl'ı Depo'ya bağlamak (telefonda Depo → Asistan → ⋯ → «Asıl bilgisayarı bağla»).
+- **Asıl, Sunucu'daki diski kullanıyor (23.12 22:55):** H: diski, sınırı 500 GB. İlk ölçüm okuma 68, yazma 52 MB/sn; beklenen 110'du, nedeni bakılacak.
+- **Asıl, Depo'ya bağlandı (23.12 ~23:00).** İlk sorunun cevabı uzun sürdü; model yüklenmesi mi, başka bir şey mi, Asıl'daki günlükten bakılacak.
+- **Sırada:** Depo'yu 2.4.2'ye güncellemek, sonra telefona Egemen'i kurup bağlamak.
 
 ---
 
