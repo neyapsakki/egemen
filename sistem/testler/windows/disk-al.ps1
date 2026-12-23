@@ -9,7 +9,7 @@ function OzelKapat($adlar) { foreach ($n in $adlar) { Get-SmbMapping -ErrorActio
 function OzelAc($adlar, $parola) { foreach ($n in $adlar) { [void](New-SmbMapping -RemotePath "\\$($A.sunucu)\$n" -UserName "$($A.sunucu)\$($A.ozelHesap)" -Password $parola -Persistent $false) } }
 if ($Is -eq 'bagla') {      # zamanlanmış görev (SYSTEM)
   $m = New-Object Threading.Mutex($false, 'Global\AgDiskiBagla'); if (-not $m.WaitOne(0)) { exit 0 }
-  try { $r = DiskBagla (AnahtarOku $VERI) } catch { $r = @{ tamam = $false; ne = $_.Exception.Message } } finally { $m.ReleaseMutex() }
+  try { $b = AnahtarOku $VERI; $r = DiskBagla $b; if ($r.tamam) { try { SinirUygula $b $r.harf } catch { Add-Content -LiteralPath $SON -Value ((Get-Date).ToString('dd.MM HH:mm:ss') + ' sınır: ' + $_.Exception.Message) -Encoding UTF8 } } } catch { $r = @{ tamam = $false; ne = $_.Exception.Message } } finally { $m.ReleaseMutex() }
   $durum = Join-Path $VERI 'durum.txt'; $yeni = "$($r.tamam)|$($r.harf)|$($r.ne)"; $onceki = $(if (Test-Path $durum) { [IO.File]::ReadAllText($durum) } else { '' })
   [IO.File]::WriteAllText($durum, $yeni); if ($yeni -ne $onceki) { Add-Content -LiteralPath $SON -Value ((Get-Date).ToString('dd.MM HH:mm:ss') + ' ' + $yeni) -Encoding UTF8 }
   exit $(if ($r.tamam) { 0 } else { 1 })
@@ -48,7 +48,7 @@ try {
   [void](Register-ScheduledTask -TaskName $A.gorev -Force -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $kos) -Trigger $t -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -RunLevel Highest) -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)))
   $durum = Join-Path $VERI 'durum.txt'; Remove-Item $durum -ErrorAction SilentlyContinue; Start-ScheduledTask -TaskName $A.gorev; for ($i = 0; $i -lt 120 -and -not (Test-Path $durum); $i++) { Start-Sleep 1 }; Start-Sleep 1
   $s = $(if (Test-Path $durum) { [IO.File]::ReadAllText($durum) } else { 'False||görev cevap vermedi' }) -split '\|'; if ($s[0] -ne 'True') { throw "Disk bağlanamadı: $($s[2])" }
-  $H = $s[1] + ':\'; $di = New-Object IO.DriveInfo $H; Bildir ("Disk bağlandı: {0} «{1}», {2:N0} GB boş" -f $H, $di.VolumeLabel, ($di.AvailableFreeSpace / 1GB)) 'Green'
+  $H = $s[1] + ':\'; $di = New-Object IO.DriveInfo $H; Bildir ("Disk bağlandı: {0} «{1}», {2:N0} GB boş (sınır {3:N0} GB; artırmak Depo'dan)" -f $H, $di.VolumeLabel, ($di.AvailableFreeSpace / 1GB), ($di.TotalSize / 1GB)) 'Green'
   $w = New-Object -ComObject WScript.Shell; $gl = Join-Path $PROG 'kisayol.lnk'; $q = $w.CreateShortcut($gl); $q.TargetPath = 'powershell.exe'; $q.Arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}" -Is ozel' -f (Join-Path $PROG 'disk-al.ps1'); $q.IconLocation = 'imageres.dll,54'; $q.Save(); Move-Item -LiteralPath $gl -Destination (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) ($A.ozelBaslik + '.lnk')) -Force
   Bildir "Masaüstüne «$($A.ozelBaslik)» kısayolu kondu; her açılışta şifre sorar." 'Green'; $z = HizOlc $H $(if ($env:DISK_DENEME_PAROLA) { 256 } else { 2048 }); Bildir "Ağ üzerinden hız: okuma $($z.oku) MB/sn, yazma $($z.yaz) MB/sn"; Bildir 'SONUÇ: TAMAM' 'Green'; exit 0
 } catch { Bildir ('SONUÇ: YAPILAMADI — ' + $_.Exception.Message) 'Red'; exit 1 }

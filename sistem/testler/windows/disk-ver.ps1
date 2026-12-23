@@ -1,4 +1,4 @@
-﻿# Diski VEREN bilgisayar: ayrılan yerde büyüyen disk dosyası + parolalı özel klasörler. Ayarlar disk-ver.json'da. Yeniden çalıştırmak zararsızdır; var olan disk dosyasına dokunulmaz.
+﻿# Diski VEREN bilgisayar: var olan diskte, doldukça büyüyen disk dosyası (yer kapatmaz) + parolalı özel klasörler. Ayarlar disk-ver.json'da. Yeniden çalıştırmak zararsızdır; var olan disk dosyasına dokunulmaz.
 param([string]$Is = 'kur', [string]$Ayar = '')
 . (Join-Path $PSScriptRoot 'disk-ortak.ps1')
 if (-not $Ayar) { $Ayar = Join-Path $PSScriptRoot 'disk-ver.json' }
@@ -34,12 +34,14 @@ try {
   Bildir '== Disk hazırlanıyor' 'Cyan'
   $di = New-Object IO.DriveInfo $suruc; $bos = [Math]::Floor($di.AvailableFreeSpace / 1GB); Bildir ("{0} boş yer: {1:N0} GB / {2:N0} GB ({3})" -f $suruc, $bos, ($di.TotalSize / 1GB), $di.DriveFormat)
   if ($di.DriveFormat -ne 'NTFS') { throw 'Disk NTFS değil; bu düzen kurulamaz.' }
-  $gb = [int]$A.gb; $pay = [int]$A.pay; if ($bos -lt $gb + $pay) { $gb = [int][Math]::Floor(($bos - $pay) * 0.9); if ($gb -lt [int]$A.enAz) { throw "Yer yetmiyor: $bos GB boş." }; Bildir "Boş yer az olduğu için $gb GB ayrılıyor." 'Yellow' }
+  $ilk = [int]$A.ilk; if ($bos -lt $ilk + [int]$A.pay) { $ilk = [int][Math]::Floor(($bos - [int]$A.pay) * 0.9); if ($ilk -lt [int]$A.enAz) { throw "Yer yetmiyor: $bos GB boş." } }
   $parola = ParolaAl
   [void](New-Item -ItemType Directory -Force -Path $A.diskKlasor); $kur = Join-Path $A.diskKlasor 'kur'; [void](New-Item -ItemType Directory -Force -Path $kur)
   $anahtar = RastgeleAnahtar; HesapHazirla $A.diskHesap $anahtar 'Yalniz ag diski icin'; HesapHazirla $A.ozelHesap $parola 'Yalniz sifreli klasorler icin'
-  KlasorKilitle $A.diskKlasor @("$env:COMPUTERNAME\$($A.diskHesap):(OI)(CI)M"); KlasorKilitle $kur @("$env:COMPUTERNAME\$($A.ozelHesap):(OI)(CI)RX")
-  Bildir ("Disk dosyası: " + $(if ((DiskDosyasiYap (Join-Path $A.diskKlasor $A.diskDosya) $gb $A.etiket) -eq 'VARDI') { 'zaten vardı, içine dokunulmadı' } else { "hazır (en çok $gb GB, doldukça büyür)" })) 'Green'
+  KlasorKilitle $A.diskKlasor @("$env:COMPUTERNAME\$($A.diskHesap):(OI)(CI)M", "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):(OI)(CI)M"); KlasorKilitle $kur @("$env:COMPUTERNAME\$($A.ozelHesap):(OI)(CI)RX")
+  $yap = DiskDosyasiYap (Join-Path $A.diskKlasor $A.diskDosya) ([int]$A.tavan) $ilk $A.etiket; $sn = Join-Path $A.diskKlasor 'sinir.json'
+  if (-not (Test-Path -LiteralPath $sn)) { [IO.File]::WriteAllText($sn, (@{ gb = $ilk } | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding $false)) }
+  Bildir ("Asıl'ın alanı: " + $(if ($yap -eq 'VARDI') { 'zaten vardı, içine dokunulmadı' } else { "hazır. Yer kapatılmadı; doldukça büyür, sınırı $ilk GB. Dolarken Depo size sorar" })) 'Green'
   if ((PaylasimAc $A.diskPaylasim $A.diskKlasor $A.diskHesap 'FullAccess' $A.isaret) -ne 'TAMAM') { throw 'Disk paylaşımı açılamadı (aynı adla başka paylaşım var).' }
   if ((PaylasimAc $A.kurPaylasim $kur $A.ozelHesap 'ReadAccess' $A.isaret) -ne 'TAMAM') { throw 'Kurulum paylaşımı açılamadı.' }
   $adlar = New-Object Collections.ArrayList

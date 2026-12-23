@@ -28,9 +28,9 @@ function PaylasimAc($ad, $yol, $hesap, $hak, $aciklama) {      # $hak: FullAcces
   $p = @{ Name = $ad; Path = $yol; Description = $aciklama; CachingMode = 'None'; FolderEnumerationMode = 'AccessBased' }; $p[$hak] = "$env:COMPUTERNAME\$hesap"
   [void](New-SmbShare @p); return 'TAMAM'
 }
-function DiskDosyasiYap($dosya, $gb, $etiket) {      # var olan dosyaya ASLA dokunmaz
+function DiskDosyasiYap($dosya, $tavan, $ilk, $etiket) {      # doldukça büyür, baştan yer kaplamaz; $ilk = başlangıç sınırı. Var olan dosyaya ASLA dokunmaz
   if (Test-Path -LiteralPath $dosya) { return 'VARDI' }
-  $o = DiskpartKos @("create vdisk file=`"$dosya`" maximum=$($gb * 1024) type=expandable", 'attach vdisk', 'convert gpt', 'create partition primary', "format fs=ntfs quick label=`"$etiket`"", 'detach vdisk')
+  $o = DiskpartKos @("create vdisk file=`"$dosya`" maximum=$($tavan * 1024) type=expandable", 'attach vdisk', 'convert gpt', "create partition primary size=$($ilk * 1024)", "format fs=ntfs quick label=`"$etiket`"", 'detach vdisk')
   if ($script:DPKOD -ne 0 -or -not (Test-Path -LiteralPath $dosya)) { [void](DiskpartKos @("select vdisk file=`"$dosya`"", 'detach vdisk')); throw "Disk dosyası hazırlanamadı.`n$o" }
   return 'YAPILDI'
 }
@@ -67,6 +67,21 @@ function DiskBagla($b) {      # $b: sunucu, paylasim, dosya, hesap, anahtar, har
   }
   for ($i = 0; $i -lt 15; $i++) { $h = DiskHarfi $uzak; if ($h -and (Test-Path "${h}:\")) { break }; Start-Sleep 1 }
   if (HarfCanli $h) { return @{ tamam = $true; harf = $h; ne = 'bağlandı' } }; return @{ tamam = $false; harf = $h; ne = 'bağlandı ama okunamıyor' }
+}
+function SinirUygula($b, $harf) {      # Depo'nun istediği sınırı uygular (disk açıkken, programlar kapanmadan) ve doluluğu yazar
+  $kok = '\\' + $b.sunucu + '\' + $b.paylasim; $hata = $null; $y = Join-Path $kok 'durum.json'
+  try { $ist = [double]([IO.File]::ReadAllText((Join-Path $kok 'sinir.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json).gb } catch { $ist = 0 }
+  $p = Get-Partition -DriveLetter $harf; $degisti = $false
+  if ($ist -ge 1 -and [Math]::Abs($p.Size - $ist * 1GB) -gt 1GB) {
+    try {
+      $s = Get-PartitionSupportedSize -DriveLetter $harf; $yeni = [Math]::Min([double]$s.SizeMax, $ist * 1GB)
+      if ($yeni -lt $s.SizeMin) { $hata = 'Bu kadar küçültülemiyor; en az {0} GB olmalı.' -f [Math]::Ceiling($s.SizeMin / 1GB) } else { Resize-Partition -DriveLetter $harf -Size ([uint64]([Math]::Floor($yeni / 1MB) * 1MB)); $degisti = $true }
+    } catch { $hata = 'Sınır değiştirilemedi: ' + $_.Exception.Message.Trim() }
+  }
+  $v = Get-Volume -DriveLetter $harf; $d = [Math]::Round(($v.Size - $v.SizeRemaining) / 1GB, 1); $g = [Math]::Round($v.Size / 1GB, 1); $e = $null
+  try { $e = [IO.File]::ReadAllText($y, [Text.Encoding]::UTF8) | ConvertFrom-Json } catch { }
+  $simdi = [int64]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())      # diski boşuna uyandırmasın: yalnız değişince ya da günde bir yazılır
+  if ($degisti -or -not $e -or [Math]::Abs($e.dolu_gb - $d) -ge 1 -or $e.sinir_gb -ne $g -or "$($e.hata)" -ne "$hata" -or $simdi - $e.zaman -gt 86400) { [IO.File]::WriteAllText($y, (@{ dolu_gb = $d; sinir_gb = $g; zaman = $simdi; hata = $hata } | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding $false)) }
 }
 function DiskKopar($b) {
   $kok = '\\' + $b.sunucu + '\' + $b.paylasim; $uzak = $kok + '\' + $b.dosya; if (-not (BagliDisk $uzak)) { return $true }
