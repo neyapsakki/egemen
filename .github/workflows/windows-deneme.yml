@@ -5,11 +5,16 @@ on:
 permissions:
   contents: read
 jobs:
-  kendiliginden:
+  excel:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - shell: powershell
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - shell: cmd
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\kendiliginden_dene.ps1; exit $LASTEXITCODE
+          winget install -e --id TheDocumentFoundation.LibreOffice --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if not exist "C:\Program Files\LibreOffice\program\soffice.exe" choco install libreoffice-fresh -y --no-progress
+          python -m pip install -q xlsxwriter openpyxl olefile numpy pillow pypdfium2
+          python -X utf8 sistem\testler\windows\excel_dene.py

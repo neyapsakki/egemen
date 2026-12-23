@@ -84,9 +84,13 @@ def main():
                 time.sleep(0.3)
         masa = bag.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", bag)
         doc = masa.loadComponentFromURL(uno.systemPathToFileUrl(os.path.abspath(g["dosya"])), "_blank", 0,
-                                        ozellik(Hidden=not g.get("makro_izni"), MacroExecutionMode=4 if g.get("makro_izni") else 0))      # .End(xlUp) gibi komutlar görünüm ister; --headless olduğundan pencere çıkmaz
+                                        ozellik(Hidden=True, MacroExecutionMode=4 if g.get("makro_izni") else 0))
         if doc is None:
             raise RuntimeError("dosya açılamadı")
+        if g.get("makro_izni"):
+            # .End(xlUp) gibi komutlar görünüm ister; --headless olduğundan pencere çıkmaz. 23.12: dosya doğrudan görünür açılınca LibreOffice 26.8
+            # formül çubuğu hazır olmadan ona yazıp çöküyordu (Asıl'da 12/12). Önce gizli açıp yükleme bitince göstermek bunu önlüyor (24/24 geçti).
+            doc.CurrentController.Frame.ContainerWindow.setVisible(True)
         doc.calculateAll()
         for a in g["adimlar"]:
             if "yaz" in a:
