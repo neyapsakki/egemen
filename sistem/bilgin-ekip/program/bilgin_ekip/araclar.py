@@ -53,6 +53,7 @@ class Baglam:
         self.kanitlar = []          # denetçinin baktığı somut çıktılar
         self.degisiklik = []        # yapılan değişiklikler (yazılan / taşınan / silinen dosyalar, çalışan komutlar)
         self.iptal = False
+        self.gece_denemesi = os.environ.get("BILGIN_GECE") == "1"      # araç süreci bunu ortamdan öğrenir
         self.onay_kimlikleri = {}
         self.yapilanlar = []        # onaysız çalışmada kendiliğinden yapılan önemli adımlar (sonuçta kullanıcıya listelenir)
         self.model = None           # ekip verir (göz / video özeti aynı yerel modeli kullanır)
@@ -73,6 +74,9 @@ class Baglam:
         if ilk.get("durum") == "evet":
             self.yapilanlar.append(soru)
             return oid
+        if self.gece_denemesi:      # 2.5.5: gece kimse yok; onay isteyen adım yapılmaz, iş beklemez
+            self.olay("🔐 Gece denemesi: onay isteyen adım yapılmadı: %s" % soru)
+            return None
         self.olay("🔐 Onay bekleniyor: %s" % soru, "onay")
         son = time.time() + 60 * float(ayar.oku().get("onay_bekleme_dk") or 60)
         bekle = 2.0

@@ -416,6 +416,8 @@ class Isci:
                          % self.model_durum, "dogrulama": "", "dogrulama_gecti": False, "danisma": None}
             else:
                 b = Baglam(iid, ayar.ISLER / str(iid), olay=lambda m, t="adim": self.depo.olay(iid, m, t), depo=self.depo)
+                b.gece_denemesi = str(is_.get("kim") or "").startswith("Gece denemesi")
+                os.environ["BILGIN_GECE"] = "1" if b.gece_denemesi else "0"
                 threading.Thread(target=self._iptal_izle, args=(iid, b, bitti), daemon=True).start()
                 yollar = []
                 for e in is_.get("ekler") or []:      # kullanıcının telefondan eklediği dosyalar → işin «ekler» klasörü

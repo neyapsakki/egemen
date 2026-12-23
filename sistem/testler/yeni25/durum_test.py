@@ -60,5 +60,20 @@ Y = "Ben sadece şu an telefonunda açık olan uygulamaya bakabiliyorum. Bilgisa
 j, t = ek("ekran", soru="Bu sayfa kimin sayfası böyle? " + Y, gecmis=[{"role": "user", "content": "x"}, {"role": "assistant", "content": Y}], **E); q = son()[-1]["content"]; d("mikrofonun duyduğu kendi cevabı sorudan ayıklandı", "Bu sayfa kimin" in q and "imkanım yok" not in q.split("<ekran")[0], q)
 r = c.post("/v1/chat/completions", json={"model": "egemen", "messages": [{"role": "user", "content": "bilgisayarımdan YouTube'u aç, Kek Tarifi yaz"}]}, headers=H).json(); d("sohbetten de açılır", AC == ["https://www.youtube.com/results?search_query=kek+tarifi"], (r, AC)); AC.clear()
 d("başka adres açılmaz", IS._site_ac({"adres": "https://kotu.example/x"})[0] == "basarisiz" and IS._site_ac({"adres": "file:///C:/x"})[0] == "basarisiz" and not AC)
+# ---- 2.4.7: konuşmayı nota ekleme
+def notu(b="Egemen konuşmaları"):
+    n = [x for x in c.get("/api/notlar").json()["notlar"] if x["baslik"] == b]
+    if not n: return []
+    j = c.get("/api/not/%d" % n[0]["id"]).json(); return [s["metin"] for s in (j.get("satirlar") or j["not"]["satirlar"])]
+G = [{"role": "user", "content": "un kaç para"}, {"role": "assistant", "content": "Çuvalı 900 lira demiştiniz."}]
+j, t = ek("ekran", soru="Kendi konuştuklarımızı notlara ekle", gecmis=G, **E); y = notu(); d("panelden: konuşma nota eklendi", "eklendi" in j["cevap"] and j.get("not", {}).get("satirlar") and y and "Ben: un kaç para" in y[-1] and "Egemen: Çuvalı 900 lira" in y[-1] and "uzunca bir yazı" not in y[-1], (j, y))
+j, t = ek("geri", satirlar=j["not"]["satirlar"]); d("geri alınabiliyor", j.get("n") == 1 and not notu(), (j, notu()))
+j, t = ek("ekran", soru="son cevabını nota ekle", gecmis=G, **E); y = notu(); d("yalnız son cevap", y and "Çuvalı 900" in y[-1] and "un kaç para" not in y[-1], (j, y))
+j, t = ek("ekran", soru="konuşmamızı nota kaydet", **E); d("konuşma yokken anlaşılır söz", "Henüz" in j["cevap"], j)
+r = c.post("/v1/chat/completions", json={"model": "egemen", "messages": G * 8 + [{"role": "user", "content": "bu sohbeti notlarıma ekle"}]}, headers=H).json(); y = notu(); d("sohbet ekranından: bütün konuşma (16 söz)", "16 söz" in str(r) and y[-1].count("Ben: ") == 8, (r, y[-1:]))
+q = c.post("/api/jarvis/sor", json={"metin": "Beni dinliyor musun?", "oturum": "k1"}, headers=X).json(); bekle(lambda: c.get("/api/ekip/is/%d" % q["is_id"]).json()["is"]["durum"] == "cevap", 20); c.get("/api/jarvis/cevaplar?oturum=k1"); r = c.post("/api/jarvis/sor", json={"metin": "konuştuklarımızı nota ekle", "oturum": "k1"}, headers=X).json(); y = notu(); d("Depo'daki sohbetten", "eklendi" in str(r) and "Ben: Beni dinliyor musun?" in y[-1], (r, y[-1:]))
+n0 = len(notu()); j, t = ek("ekran", soru="bunu not al", **E); d("«bunu not al» eskisi gibi ekranı yazar", len(notu()) == n0 and "notuna ekledim" in j["cevap"], j)
+from bilgin_ekip import ayar as _a
+ek("ekran", soru="Bir soru burada nedir?", **E); a0 = len(notu()) == n0; c.post("/api/dugme", json={"ad": "konusma", "deger": True}, headers=X); ek("ekran", soru="Bir soru daha burada nedir?", **E); y = notu(); c.post("/api/dugme", json={"ad": "konusma", "deger": False}, headers=X); d("ayar kapalıyken yazmaz, açıkken her konuşmayı kendisi yazar", a0 and len(y) == n0 + 1 and "Bir soru daha" in y[-1], (a0, n0, len(y), y[-1:]))
 L = []; T_ = [threading.Thread(target=lambda n=n: L.append(ek("ekran", soru="Soru %d nedir burada?" % n, **E))) for n in range(20)]; t0 = time.time(); [x.start() for x in T_]; [x.join() for x in T_]; d("aynı anda 20 soru: hepsi cevaplandı (%.1f sn)" % (time.time() - t0), len(L) == 20 and all("dinliyorum" in x[0]["cevap"] for x in L), [x[0] for x in L][:3])
 i.dur(); time.sleep(1); print("SONUÇ", ok, "geçti", hata, "kaldı"); i.sunucu.durdur(); os._exit(bool(hata))

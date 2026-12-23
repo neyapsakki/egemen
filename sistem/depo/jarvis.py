@@ -209,6 +209,54 @@ def _temiz_metin(t):
     return t
 
 
+# 2.4.7 (24.12.2026: «kendi konuştuklarımızı notlara eklemiyor»)
+KONUSMA_BASLIGI = "Egemen konuşmaları"
+_K_NOT = re.compile(r"\b(not al|not et|kayde[td]\w*|not(?:a|lar|lara|uma|larıma|larımıza|umuza)?\s+(?:ekle|kayde[td]|yaz|at|gönder|aktar|geçir)\w*|not olarak (?:ekle|kaydet)\w*)\b")
+_K_NE = re.compile(r"\b(konuştu[kğ]\w*|konuşma\w*|sohbet\w*|yazıştı[kğ]\w*|yazışma\w*|(?:sana\s+)?söyledi[kğ]\w*|dedi[kğ]lerim\w*)\b")
+_K_SON = re.compile(r"\b(cevab\w*|cevap\w*|son söylediğin\w*|söylediğin\w*|yazdığın\w*|dediğin\w*)\b")
+
+
+# 2.4.7 (24.12.2026: «uygulama yap diyorum, bana kod veriyor»): bitmiş bir şey istenince anlatmak yok, iş ekibe verilir
+_YAPIM = re.compile(r"\b(uygulama|program|yazılım|(?:web |internet )?sitesi?|web sayfası|internet sayfası|oyun|bot|excel|hesap tablosu|sunum|slayt|pdf|word|devre|kicad|şema|rapor|afiş|logo|broşür|hesap makinesi|takip çizelgesi|3 boyutlu)\w*\b.{0,160}?\b(yap|hazırla|oluştur|tasarla|geliştir|çiz|üret|kodla)(?:sana|ıver|iver|ar mısın|r mısın|er misin|ır mısın|ur musun|ir misin|manı istiyorum|mak istiyorum|tırmak istiyorum)?\b"
+                    r"|\b(uygulama|program|yazılım|rapor|dilekçe|mektup)\w*\s+(?:\w+\s+){0,3}(yaz)(?:sana|ar mısın|manı istiyorum)?\b")
+_KOD_ISTER = re.compile(r"\bkod\w*\s+(göster|ver|örneği|parçası|yapıştır)|\bkodunu\b|\bnasıl\b|\bnedir\b|\bne demek\b|\bneden\b|\bniye\b|\bhangi\b|\bvar m[ıi]\b")
+
+
+def konusma_istegi(metin):
+    """«konuştuklarımızı nota ekle» → «hepsi»; «son cevabı nota ekle» → «son»; değilse None."""
+    t = kucuk(metin).strip(" .!?")
+    if len(t) > 160 or not _K_NOT.search(t) or re.match(r"^(not al|not et|nota ekle|nota yaz)\s*[:,]", t):
+        return None
+    if _K_SON.search(t) and not re.search(r"\bkonuş|sohbet", t):
+        return "son"
+    return "hepsi" if _K_NE.search(t) else None
+
+
+def konusma_yaz(gecmis, kapsam, kim):
+    """Konuşmayı «Egemen konuşmaları» notuna ekler. Döner: (söylenecek söz, satır no ya da None)."""
+    from . import notlar as N
+    l = [m for m in gecmis if (m.get("content") or "").strip() and m.get("role") in ("user", "assistant")]
+    if kapsam == "son":
+        l = [m for m in l if m["role"] == "assistant"][-1:]
+    if not l:
+        return "Henüz nota yazılacak bir konuşmamız yok.", None
+    y = "\n".join("%s: %s" % ("Ben" if m["role"] == "user" else "Egemen", m["content"].strip()) for m in l)[-18000:]
+    with vt.ana():
+        n = vt.tek("SELECT id FROM not_ WHERE baslik = ? AND silindi IS NULL ORDER BY id LIMIT 1", KONUSMA_BASLIGI)
+        sid = N.satir_ekle(n["id"] if n else N.not_olustur(KONUSMA_BASLIGI, kim), kim, "yazi", time.strftime("%d.%m.%Y %H:%M") + "\n" + y)
+    return ("Son cevabım" if kapsam == "son" else "Konuşmamız (%d söz)" % len(l)) + " «%s» notuna eklendi." % KONUSMA_BASLIGI, sid
+
+
+def konusma_kendiliginden(soru, cevap, kim):
+    """Ayarlar → Egemen özellikleri → «Konuşmaları nota yaz» açıksa her soru-cevap eklenir. Hata olursa sohbet bozulmaz."""
+    from . import dugme
+    try:
+        if soru and cevap and dugme.acik("konusma"):
+            konusma_yaz([{"role": "user", "content": soru}, {"role": "assistant", "content": cevap}], "hepsi", kim)
+    except Exception as h:      # noqa: BLE001
+        defter("jarvis", "konusma_not_hata", str(h)[:200])
+
+
 def niyet(metin, simdi=None):
     """Döner: {"tur": hatirlat|not|uyandir|uyut|hatirlatma_sil|not_sil|is|soru, ..., "degistirir": bool}"""
     ham = " ".join(str(metin or "").split())
@@ -233,6 +281,8 @@ def niyet(metin, simdi=None):
     if m:
         is_metin = ham[-len(m.group(1) or m.group(2)):].strip()
         return {"tur": "is", "metin": is_metin, "degistirir": True}
+    if not m and _YAPIM.search(t) and not _KOD_ISTER.search(t) and not _HATIRLAT.search(t) and not _K_NOT.search(t):
+        return {"tur": "pc_is", "metin": ham, "degistirir": False}
     if _HATIRLAT.search(t):
         z, kalan = zaman_coz(t, simdi)
         icerik = _temiz_metin(kalan)
@@ -358,6 +408,9 @@ def pc_isi(metin, oturum, kim, sesli=False):
     """Asıl bilgisayarda yapılacak iş. Yalnız bir site / arama açılacaksa ekip işine gerek yok: bilgisayar adresi hemen açar."""
     from . import ekip as EP
     t = kucuk(metin)
+    m = _YAPIM.search(t)
+    if m and len(re.findall(r"\w+", re.sub(r"\b(bana|bir|şu|bi|lütfen|hemen|diyorum|istiyorum|sen)\b", " ", t))) <= 2:
+        return _cevap(oturum, "Ne işe yarasın? Bir cümleyle söyleyin (örneğin «un stoğunu takip eden uygulama yap»), gerisini ben yaparım.", "komut", sesli)
     c_ = [x for x in re.split(r"(?<=[.!?])\s+", t) if any(r[0].search(x) for r in _SITE) or _SITE_FIIL.search(x)]      # «yanlış yerdesin», «öyle değil» gibi cümleler aranacak söz sanılmasın
     sade = re.sub(r"\b(ben\s+)?(sana\s+)?(diyorum|dedim|istiyorum|yapıyorum|söylüyorum)( ki)?\b|\btarayıcı(yı|dan|da|ya)?\b", " ", _PC_DE.sub(" ", " ".join(c_)))
     s, i = site_bul(sade), (EP.durum().get("isciler") or [{}])[0]
@@ -411,6 +464,9 @@ def is_cikar(cevap, soru):
     m = _IS_ISARET.search(cevap or "")
     if m:
         return (m.group(1).strip().split("\n\n")[0].strip() or str(soru or ""))[:3000]
+    s = kucuk(soru)
+    if "```" in (cevap or "") and re.search(r"\b(yap|hazırla|oluştur|tasarla|geliştir)\w*\b", s) and not _KOD_ISTER.search(s):      # iş istendi, kod çıktısı geldi
+        return str(soru)[:3000]
     if soru and len(cevap or "") < 900 and _YAPAMAM.search(cevap or "") and _EYLEM.search(kucuk(soru)):
         return str(soru)[:3000]
     return None
@@ -631,6 +687,11 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None):
     oturum = re.sub(r"[^\w-]", "", str(oturum or "varsayilan"))[:40] or "varsayilan"
     if not metin:
         raise Hata("Bir şey söyleyin ya da yazın.")
+    k = konusma_istegi(metin)
+    if k:
+        g = gecmis_mesajlar(oturum, 200)
+        mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
+        return _cevap(oturum, konusma_yaz(g, k, kim)[0], "komut", sesli)
     mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
     n = niyet(metin)
     sonuc = None
@@ -832,6 +893,13 @@ class _IsVar(Exception):
 
 
 def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
+    c, b = _telefon_cevap(cihaz, mesajlar, bekle_sn, durdur)
+    if mesajlar and b not in ("iptal", "yok"):
+        konusma_kendiliginden(_metin_al(mesajlar[-1].get("content")).strip(), c, "Egemen telefon (%s)" % cihaz["ad"])
+    return c, b
+
+
+def _telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
     """Telefondan gelen sohbet → (cevap metni, beyin). Uzun sürerse (Asıl bilgisayar) bekler; durdur() True olursa vazgeçer."""
     t0 = time.time()
     oturum = "cihaz-%d" % cihaz["id"]
@@ -842,6 +910,9 @@ def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
     if not gecmis or gecmis[-1]["role"] != "user":
         raise Hata("Soru boş.")
     metin = " ".join(gecmis[-1]["content"].split())[:4000]
+    k = konusma_istegi(metin)
+    if k:
+        return konusma_yaz([{"role": m.get("role"), "content": _metin_al(m.get("content"))} for m in mesajlar[:-1]], k, kim)[0], "komut"
     n = {"tur": "?"}
     beyin = None
     hata = None

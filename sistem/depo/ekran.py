@@ -151,6 +151,13 @@ def yankisiz(soru, gecmis):
 
 
 def sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=240):
+    r = _sor(cihaz, g, resim, durum, durdur, bekle_sn)
+    if r.get("cevap") and r.get("beyin") not in ("yok", "iptal") and "not" not in r:
+        J.konusma_kendiliginden(" ".join(_yazi(g.get("soru"), 4000).split()), r["cevap"], "Egemen telefon (%s)" % cihaz["ad"])
+    return r
+
+
+def _sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=240):
     """Döner: {cevap, beyin, not?}."""
     kim = "Egemen telefon (%s)" % cihaz["ad"]
     soru = " ".join(_yazi(g.get("soru"), 4000).split())
@@ -159,6 +166,11 @@ def sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=24
     soru = yankisiz(soru, g.get("gecmis"))
     ek, sec, uyg = _yazi(g.get("yazi"), 12000), _yazi(g.get("secili"), 8000), _yazi(g.get("uygulama"), 80)
     t0 = time.time()
+    k = J.konusma_istegi(soru)
+    if k:
+        g_ = [m for m in (g.get("konusma") or g.get("gecmis") or [])[-200:] if isinstance(m, dict)]
+        c, sid = J.konusma_yaz([{"role": m.get("role"), "content": _yazi(m.get("content"), 4000)} for m in g_], k, kim)
+        return dict({"cevap": c, "beyin": "komut"}, **({"not": {"satirlar": [sid], "baslik": J.KONUSMA_BASLIGI}} if sid else {}))
     if NOT_AL.search(soru) and GOSTER.sub("", NOT_AL.sub("", soru)).strip(" .,!") == "":      # «bunu not al», «ekranı nota ekle»
         r = not_ekle(dict(g, metin=sec or ek), resim if not sec and (len(ek) < 40 or "ekran" in soru.lower()) else None, kim)
         return {"cevap": "Aldım: «%s» notuna ekledim." % r["baslik"], "beyin": "komut", "not": r}

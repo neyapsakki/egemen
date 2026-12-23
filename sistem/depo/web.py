@@ -1722,14 +1722,15 @@ _ISCI_IS_SAY = {}
 async def api_isci_is_ekle(r):
     """1.9.1: Asıl bilgisayar kendisi iş açar — Telegram'dan gelen mesaj ya da zamanlanmış görev (ör. sabah bülteni). Saatte en çok 30."""
     g = await govde(r)
-    kaynak = {"telegram": "Telegram", "zamanli": "Zamanlanmış görev"}.get(g.get("kaynak"), "Asıl bilgisayar")
+    kaynak = {"telegram": "Telegram", "zamanli": "Zamanlanmış görev", "deneme": "Gece denemesi"}.get(g.get("kaynak"), "Asıl bilgisayar")
     s = time.time()
     l = [t for t in _ISCI_IS_SAY.get(r.state.isci["id"], []) if s - t < 3600]
     if len(l) >= 30:
         return JSONResponse({"ok": False, "hata": "Bu saatte çok fazla iş açıldı (30)."}, status_code=429)
     _ISCI_IS_SAY[r.state.isci["id"]] = l + [s]
     iid = await asyncio.to_thread(EP.is_ekle, g.get("metin"), g.get("tur") or "otomatik", "%s · %s" % (kaynak, r.state.isci.get("ad") or "işçi"))
-    _bildir("Asistan: yeni iş (%s)" % kaynak, str(g.get("metin") or ""), "/#ekip/%s" % iid)
+    if kaynak != "Gece denemesi":      # deneme işleri telefonu gece çaldırmaz
+        _bildir("Asistan: yeni iş (%s)" % kaynak, str(g.get("metin") or ""), "/#ekip/%s" % iid)
     return JSONResponse({"ok": True, "id": iid})
 
 
@@ -1762,7 +1763,8 @@ async def api_isci_is(r):
         return JSONResponse(dict(d, ok=True))
     if islem == "onay":
         oid = await asyncio.to_thread(EP.onay_iste, r.state.isci, iid, g.get("soru"), g.get("ayrinti"))
-        _bildir("🔐 Onay gerekiyor", str(g.get("soru") or ""), "/#ekip/%d" % iid)
+        if not str((await asyncio.to_thread(EP.is_al, iid)).get("kim") or "").startswith("Gece denemesi"):
+            _bildir("🔐 Onay gerekiyor", str(g.get("soru") or ""), "/#ekip/%d" % iid)
         return JSONResponse({"ok": True, "onay_id": oid})
     if islem == "kabul":
         return JSONResponse(dict(await asyncio.to_thread(EP.kabul_yaz, r.state.isci, iid, g.get("maddeler")), ok=True))
@@ -1771,7 +1773,9 @@ async def api_isci_is(r):
     if islem == "bitir":
         d = await asyncio.to_thread(EP.bitir, r.state.isci, iid, g.get("durum"), g.get("sonuc"), g.get("dogrulama"), g.get("danisma"),
                                     bool(g.get("dogrulama_gecti")), g.get("motor"))
-        if d.get("tur") == "sohbet":      # 2.0: JARVIS sorusu — bildirim cevabın kendisi, tıklayınca JARVIS ekranı
+        if str(d.get("kim") or "").startswith("Gece denemesi"):
+            pass
+        elif d.get("tur") == "sohbet":      # 2.0: JARVIS sorusu — bildirim cevabın kendisi, tıklayınca JARVIS ekranı
             _bildir("Egemen cevap verdi", d.get("sonuc_ozet") or "", "/#egemen")
         else:
             _bildir(EP.DURUM_AD.get(d["durum"], d["durum"]), d["metin"], "/#ekip/%d" % iid)
