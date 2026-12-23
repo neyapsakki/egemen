@@ -75,8 +75,8 @@ function DiskKopar($b) {
 function HizOlc($kok, $mb = 1024) {      # MB/sn: yazma, okuma (önbelleksiz)
   $f = Join-Path $kok ('hiz-' + [guid]::NewGuid().ToString('N') + '.tmp'); $t = New-Object byte[] (4MB); (New-Object Random).NextBytes($t); $dogrudan = [IO.FileOptions]::WriteThrough; $onbelleksiz = [IO.FileOptions]0x20000000
   try {
-    $s = [Diagnostics.Stopwatch]::StartNew(); $y = New-Object IO.FileStream($f, 'Create', 'Write', 'None', 4MB, $dogrudan); for ($i = 0; $i -lt $mb / 4; $i++) { $y.Write($t, 0, $t.Length) }; $y.Flush($true); $y.Dispose(); $yaz = $mb / $s.Elapsed.TotalSeconds
-    $s.Restart(); $o = New-Object IO.FileStream($f, 'Open', 'Read', 'None', 4096, $onbelleksiz); while ($o.Read($t, 0, $t.Length) -gt 0) { }; $o.Dispose(); $okuma = $mb / $s.Elapsed.TotalSeconds
+    $s = [Diagnostics.Stopwatch]::StartNew(); $y = [IO.FileStream]::new($f, [IO.FileMode]::Create, [IO.FileAccess]::Write, [IO.FileShare]::None, [int]4MB, $dogrudan); for ($i = 0; $i -lt $mb / 4; $i++) { $y.Write($t, 0, $t.Length) }; $y.Flush($true); $y.Dispose(); $yaz = $mb / $s.Elapsed.TotalSeconds
+    $s.Restart(); $o = [IO.FileStream]::new($f, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None, 4096, $onbelleksiz); while ($o.Read($t, 0, $t.Length) -gt 0) { }; $o.Dispose(); $okuma = $mb / $s.Elapsed.TotalSeconds
     return @{ yaz = [Math]::Round($yaz); oku = [Math]::Round($okuma) }
   } finally { Remove-Item $f -Force -ErrorAction SilentlyContinue }
 }
