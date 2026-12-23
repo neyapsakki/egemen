@@ -5,6 +5,7 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")
 P = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../bilgin-ekip/program")); SINIR = int(sys.argv[2]) if len(sys.argv) > 2 else 120
 KOK = Path(tempfile.mkdtemp(prefix="resme_")); os.environ.update(BILGIN_EKIP_KOK=str(KOK), no_proxy="127.0.0.1,localhost", PYTHONUTF8="1"); sys.path.insert(0, P)
+KAPI = 20000 + os.getpid() % 20000      # donan eski denemenin sunucusu arkada kalırsa karışmasın
 SAHTE = KOK / "llama.py"; SAHTE.write_text('''
 import http.server, json, sys, time
 a = sys.argv[1:]; goz = "--mmproj" in a; port = int(a[a.index("--port") + 1]); time.sleep(1)
@@ -20,7 +21,7 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
 ''', "utf-8")
 for x in ("m.gguf", "goz.gguf"): (KOK / x).write_text("x")
-(KOK / "ayar.json").write_text(json.dumps({"model": {"adres": "http://127.0.0.1:8098", "ad": "yerel", "sunucu": sys.executable, "dosya": str(KOK / "m.gguf"), "mmproj": str(KOK / "goz.gguf"), "baglam": 32768, "guvenli_surum": "9", "bayrak_surum": "2.1", "bayraklar": ["--spec-type", "draft-mtp", "--spec-draft-n-max", "1"]}}), "utf-8")
+(KOK / "ayar.json").write_text(json.dumps({"model": {"adres": "http://127.0.0.1:%d" % KAPI, "ad": "yerel", "sunucu": sys.executable, "dosya": str(KOK / "m.gguf"), "mmproj": str(KOK / "goz.gguf"), "baglam": 32768, "guvenli_surum": "9", "bayrak_surum": "2.1", "bayraklar": ["--spec-type", "draft-mtp", "--spec-draft-n-max", "1"]}}), "utf-8")
 import bilgin_ekip
 from bilgin_ekip import ayar, bilgin_mcp, kodcu, model as MO, motor
 from mcp import ClientSession, StdioServerParameters
@@ -30,7 +31,7 @@ def d(ad, k, e=""):
     global hata; hata += not k; print("SNC", "TAMAM" if k else "HATA", ad, "" if k else str(e)[:900], flush=True)
 ko = MO.Sunucu.komut; MO.Sunucu.komut = lambda s, *a, **k: [sys.executable, str(SAHTE)] + ko(s, *a, **k)[1:]; MO.Sunucu.cuda_denetle = lambda s, taban=None: ""; MO.nvidia = lambda: None
 sv = MO.Sunucu(); assert sv.baslat("ana"), sv.son_hata
-M = motor.Motor(sv, None); V = kodcu.Vekil("http://127.0.0.1:8098", kart=M._kart); IS = KOK / "isler" / "1"; IS.mkdir(parents=True)
+M = motor.Motor(sv, None); V = kodcu.Vekil("http://127.0.0.1:%d" % KAPI, kart=M._kart); IS = KOK / "isler" / "1"; IS.mkdir(parents=True)
 from PIL import Image, ImageDraw, ImageFont
 r = Image.new("RGB", (900, 300), "white"); ImageDraw.Draw(r).text((40, 90), "HAFTALIK UN TAKIBI 435 KG", fill="black", font=ImageFont.load_default(48)); r.save(IS / "a.png")
 T = bilgin_mcp.tarif(1, IS, "belge", V.adres + "/_bilgin/kart")
