@@ -21,7 +21,8 @@ ad = S.csharp_iskelet(k / "sayac", "Fırın Sayacı"); r = S.denetle(k / "sayac"
 t = time.time(); x = S.csharp_yayinla(k / "sayac" / (ad + ".csproj"), k / "cikti"); d("tek dosya .exe çıktı (%d sn)" % (time.time() - t), x.is_file(), x)
 if x:
     g = subprocess.Popen([str(x)]); time.sleep(8); o = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-Process -Id %d).MainWindowTitle" % g.pid], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip(); d("pencere açıldı ve açık kaldı (%.0f MB, başlık «%s»)" % (x.stat().st_size / 1e6, o), g.poll() is None, g.returncode); g.kill()
-import importlib.util
+S.kur("android", lambda m: None); a = k / "telefon"; S.android_iskelet(a, "Fırın Sayacı", "com.bilgin.sayac"); r = S.denetle(a / "settings.gradle"); d("Android: Türkçe klasörde derlendi, birim denemesi koştu", r[0] and "1 birim denemesi" in r[1] and any((a / "derlenen").glob("*.apk")), r)
+h = next(a.rglob("Hesap.kt")); h.write_text(h.read_text("utf-8").replace("a + b", "a - b"), "utf-8"); r = S.denetle(a / "settings.gradle"); d("Android: kural bozulunca kapıdan geçmedi", r[0] is False and "FAILED" in r[1], r)
 sys.path.insert(0, str(Path.cwd() / "sistem")); os.environ["DEPO_KOK"] = r"C:\dk"; Path(r"C:\dk").mkdir(exist_ok=True)
 kay = (Path.cwd() / "sistem/depo/olcer.py").read_text(encoding="utf-8"); al = {}; exec(kay[kay.index("def arduino("):], al)
 m = k / "olcer"; (m / "src").mkdir(parents=True); (m / "src/main.cpp").write_text("#include <Arduino.h>\n" + al["arduino"]("https://ornek.com", "olc_deneme"), encoding="utf-8")

@@ -7,6 +7,19 @@ Model bu bilgisayarda çalışır (RTX 4090). İnternetteki ücretli bir hizmete
 
 ---
 
+## 2.5 ile gelenler
+
+- **Kaynak denetimi:** yazıda geçen her makale (PMID, DOI) tek tek sorulur. Olmayan, başka makaleye ait ya da geri çekilmiş olan işi geri çevirir.
+- **Windows programı:** «Pencereli bir fırın sayacı programı yap, .exe olarak ver». Derler, dener, tek dosya verir.
+- **İnternetsiz Vikipedi:** bütün Türkçe Vikipedi bu bilgisayarda; genel sorularda oraya bakar.
+- **Reçete ve maliyet:** «50 kg un, 31 kg su, 900 g tuz… 1.000 ekmek için ne gerekir, tanesi kaça gelir?»
+- **Makine parçasında dayanım:** parçayı üç ayrı incelikte hesaplar, sonuç oturmuyorsa söyler.
+- **Oyun:** oyunun kendi kurallarını da dener (puan doğru mu artıyor), yalnız açılıp açılmadığına bakmaz.
+- **Gizli yazı temizliği:** sayfaya saklanmış görünmez talimat modele ulaşmaz.
+- **Ekran kartı bekçisi:** model karttan taşıp yavaşlarsa bağlamı kendisi küçültür.
+
+---
+
 ## 2.4 ile gelenler
 
 - **Kesin plan:** «Beş kişiyle haftalık vardiya yap, Ali salı izinli, Excel olarak ver». Dağıtım sırası, üretim miktarı ve sipariş için de geçerli. En iyisini hesaplar, kuralları sınar.
@@ -15,7 +28,7 @@ Model bu bilgisayarda çalışır (RTX 4090). İnternetteki ücretli bir hizmete
 - **Karşı görüş:** kararınızı yazıp «Karşı görüş» düğmesine basın.
 - **Geceye bırak:** iş 22.00'den sonra yapılır.
 - **Telefon uygulaması:** «Telefonda ekmek maliyeti hesaplayan küçük uygulama yap» → iş bitince «Uygulama olarak ekle».
-- **Üretim stüdyosu:** on alan (bilim, ders animasyonu, robotik, makine, elektronik, gömülü, oyun, Android, C/C++, güvenlik). Kurulum kendisi kurar; eksik kalırsa `STUDYO-KUR.cmd`. Örnek: «Arduino için fırın zamanlayıcısı yaz ve derle».
+- **Üretim stüdyosu:** on iki alan (bilim, ders animasyonu, robotik, makine, elektronik, gömülü, oyun, Android, C/C++, Windows programı, güvenlik, Vikipedi). Kurulum kendisi kurar; eksik kalırsa `STUDYO-KUR.cmd`. Örnek: «Arduino için fırın zamanlayıcısı yaz ve derle».
 - **Boşta uyku:** 30 dakika boş kalınca uyur; iş, indirme ya da Moonlight varken uyumaz. Kapatmak: telefonda Ayarlar → Egemen özellikleri.
 - **Excel makro denemesi:** ekran kartı sürücüsünden etkilenmeyen açılışla yeniden yazıldı; LibreOffice kapanırsa kendisi yeniden dener.
 

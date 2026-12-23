@@ -403,9 +403,13 @@ def android_iskelet(k, ad, paket):
     (k / "settings.gradle").write_text("pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositories { google(); mavenCentral() } }\nrootProject.name = '%s'\ninclude ':app'\n" % re.sub(r"[^A-Za-z0-9]", "", ad))
     (k / "build.gradle").write_text("plugins { id 'com.android.application' version '8.13.0' apply false; id 'org.jetbrains.kotlin.android' version '2.2.0' apply false }\n")
     (k / "gradle.properties").write_text("android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2g\n")
-    (k / "app/build.gradle").write_text("plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }\nandroid {\n    namespace '%s'; compileSdk 36\n    defaultConfig { applicationId '%s'; minSdk 26; targetSdk 36; versionCode 1; versionName '1.0' }\n    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }\n    kotlinOptions { jvmTarget = '17' }\n}\n" % (paket, paket))
+    (k / "app/build.gradle").write_text("plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }\nandroid {\n    namespace '%s'; compileSdk 36\n    defaultConfig { applicationId '%s'; minSdk 26; targetSdk 36; versionCode 1; versionName '1.0' }\n    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }\n    kotlinOptions { jvmTarget = '17' }\n}\ndependencies { testImplementation 'junit:junit:4.13.2' }\n" % (paket, paket))
     (k / "app/src/main/AndroidManifest.xml").write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n  <application android:label="%s" android:theme="@android:style/Theme.DeviceDefault.DayNight">\n    <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>\n  </application>\n</manifest>\n' % ad.replace("&", "").replace("<", "").replace('"', ""), "utf-8")
     (j / "MainActivity.kt").write_text("package %s\n\nimport android.app.Activity\nimport android.os.Bundle\nimport android.widget.TextView\n\nclass MainActivity : Activity() {\n    override fun onCreate(b: Bundle?) { super.onCreate(b); setContentView(TextView(this).apply { text = \"Merhaba\"; textSize = 24f }) }\n}\n" % paket, "utf-8")
+    (j / "Hesap.kt").write_text("package %s\n\n/** Ekranı ilgilendirmeyen hesap burada durur ki birim denemesi yapılabilsin. */\nobject Hesap {\n    fun topla(a: Double, b: Double): Double = a + b\n}\n" % paket, "utf-8")
+    t = k / "app/src/test/java" / Path(*paket.split("."))
+    t.mkdir(parents=True, exist_ok=True)
+    (t / "HesapTest.kt").write_text("package %s\n\nimport org.junit.Assert.assertEquals\nimport org.junit.Test\n\nclass HesapTest {\n    @Test fun toplama() = assertEquals(5.5, Hesap.topla(2.5, 3.0), 1e-9)\n}\n" % paket, "utf-8")
 
 
 def csharp_iskelet(k, ad):
@@ -510,6 +514,26 @@ def _oyun_testleri(k):
     return True, " · testler geçti: " + ", ".join(n) if n else ""
 
 
+def _sade(k, paket, *haric):
+    """Kart ve Android derleyicileri Türkçe harfli klasörde dosya bulamayabiliyor: öyleyse sade yola kopyalanır (derleme önbelleği kalır, silinmiş dosya kalmaz)."""
+    if str(k.resolve()).isascii():
+        return k
+    y = klasor(paket) / "is" / hashlib.sha1(str(k.resolve()).encode("utf-8")).hexdigest()[:12]
+    for kok, dl, dosyalar in os.walk(y) if y.is_dir() else ():
+        dl[:] = [x for x in dl if x not in haric]
+        for x in dosyalar:
+            os.unlink(os.path.join(kok, x))
+    shutil.copytree(k, y, dirs_exist_ok=True, ignore=shutil.ignore_patterns(*haric, ".git", "derlenen"))
+    return y
+
+
+def _geri(k, l):
+    (k / "derlenen").mkdir(exist_ok=True)
+    for x in l:
+        shutil.copy2(x, k / "derlenen" / x.name)
+    return "(Klasör adında Türkçe harf olduğundan sade adlı kopyada derlendi; sonuç «derlenen» klasöründe.)"
+
+
 def denetle(d):
     """(geçti | None denenemedi, yazı)"""
     d = Path(d)
@@ -567,29 +591,26 @@ def denetle(d):
     if ad == "platformio.ini":
         if not py("gomulu").is_file():
             return None, "«gomulu» paketi kurulu değil"
-        y = d.parent
-        if not str(y.resolve()).isascii():      # kartların bağlayıcısı (ld) Türkçe harfli klasörde dosyayı bulamıyor: kopyası sade yolda derlenir, sonuç geri konur
-            y = klasor("gomulu") / "is" / hashlib.sha1(str(y.resolve()).encode("utf-8")).hexdigest()[:12]
-            for x in (y.iterdir() if y.is_dir() else ()):
-                if x.name != ".pio":      # derleme önbelleği kalsın, silinmiş dosya kalmasın
-                    shutil.rmtree(x, ignore_errors=True) if x.is_dir() else x.unlink()
-            shutil.copytree(d.parent, y, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".pio", ".git", "derlenen"))
+        y = _sade(d.parent, "gomulu", ".pio")
         kd, o = kos([py("gomulu"), "-m", "platformio", "run", "-d", y], sure=2400, env={"PLATFORMIO_CORE_DIR": str(klasor("gomulu") / "pio"), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
         m = re.findall(r"(?m)^(?:RAM|Flash):.*$", o)
         if kd == 0 and y != d.parent:
-            for x in y.glob(".pio/build/*/firmware.*"):
-                if x.suffix in (".bin", ".hex", ".elf"):
-                    (d.parent / "derlenen").mkdir(exist_ok=True)
-                    shutil.copy2(x, d.parent / "derlenen" / x.name)
-            m.append("(Klasör adında Türkçe harf olduğundan sade adlı kopyada derlendi; sonuç «derlenen» klasöründe.)")
+            m.append(_geri(d.parent, [x for x in y.glob(".pio/build/*/firmware.*") if x.suffix in (".bin", ".hex", ".elf")]))
         return (True, "✔ Derlendi. " + " ".join(re.sub(r"\s+", " ", x) for x in m)) if kd == 0 else (False, "✘ Derlenmedi:\n" + "\n".join(re.findall(r"(?mi)^.*(?:error|undefined reference|cannot (?:open|find)|no such file).*$", o)[:12] or [o[-500:]]))
     if ad in ("settings.gradle", "settings.gradle.kts"):
         if not gradle():
             return None, "«android» paketi kurulu değil"
         gw = d.parent / ("gradlew.bat" if WIN else "gradlew")
-        kd, o = kos([gradle() if not gw.is_file() else gw, "assembleDebug", "--no-daemon", "-q", "-Pandroid.overridePathCheck=true"], cwd=d.parent, sure=2400, env=android_ortam())
-        a = sorted(d.parent.glob("**/outputs/apk/debug/*.apk"), key=lambda x: x.stat().st_mtime)
-        return (True, "✔ Android uygulaması derlendi: %s (%.1f MB)" % (a[-1].name, a[-1].stat().st_size / 1e6)) if kd == 0 and a else (False, "✘ Android derlemesi olmadı:\n" + "\n".join(re.findall(r"(?m)^(?:e: |.*error:|.*FAILED|\* What went wrong).*$", o)[:12] or [o[-600:]]))
+        y = _sade(d.parent, "android", ".gradle", "build")
+        dn = any(y.glob("*/src/test/**/*Test.kt")) or any(y.glob("*/src/test/**/*Test.java"))      # uygulamanın kendi birim denemeleri
+        for x in y.glob("*/build/test-results/**/*.xml"):
+            x.unlink()
+        kd, o = kos([gradle() if not gw.is_file() else gw] + (["testDebugUnitTest"] if dn else []) + ["assembleDebug", "--no-daemon", "-q", "-Pandroid.overridePathCheck=true"], cwd=y, sure=2400, env=android_ortam())
+        a = sorted(y.glob("**/outputs/apk/debug/*.apk"), key=lambda x: x.stat().st_mtime)
+        n = sum(int(m) for x in y.glob("*/build/test-results/**/*.xml") for m in re.findall(r'<testsuite [^>]*?tests="(\d+)"', x.read_text("utf-8", "replace")))
+        if kd == 0 and dn and not n:
+            return False, "✘ Birim denemesi dosyası var ama hiçbir deneme koşmadı (@Test eksik olabilir)."
+        return (True, "✔ Android uygulaması derlendi: %s (%.1f MB)%s%s" % (a[-1].name, a[-1].stat().st_size / 1e6, " · %d birim denemesi geçti" % n if n else " (birim denemesi yok)", " " + _geri(d.parent, a[-1:]) if y != d.parent else "")) if kd == 0 and a else (False, "✘ Android derlemesi olmadı:\n" + "\n".join(re.findall(r"(?m)^(?:e: |.*error:|.*FAILED|\* What went wrong).*$", o)[:12] or [o[-600:]]))
     if u in (".c", ".cpp", ".cc"):
         g = gcc("g++" if u != ".c" else "gcc")
         if not g:
