@@ -109,6 +109,24 @@ def sayfa(kl, dosya, adimlar=(), bekle="", sure=60, ad="sayfa", adres=None):
             sv.shutdown()
 
 
+def pencereler():
+    if not WIN:
+        return []
+    import ctypes
+    u, l = ctypes.windll.user32, []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def f(h, _):
+        n = u.GetWindowTextLengthW(h)
+        if n and u.IsWindowVisible(h):
+            b = ctypes.create_unicode_buffer(n + 1)
+            u.GetWindowTextW(h, b, n + 1)
+            l.append(b.value)
+        return True
+    u.EnumWindows(f, 0)
+    return l
+
+
 def uyuma(ac):
     if WIN:
         import ctypes
@@ -159,7 +177,7 @@ def sina(s, kl, cevap):
     if t in ("cevapta", "cevapta_yok"):
         v = re.search(s["ara"], cevap or "", re.I | re.S)
         return bool(v) == (t == "cevapta"), "cevap: " + (cevap or "")[:300]
-    l = bul(kl, s["dosya"])
+    l = bul(kl, s["dosya"]) if t != "pencere" else [kl]
     if not l:
         return False, "dosya yok: %s · klasörde: %s" % (s["dosya"], ", ".join(x.name for x in bul(kl, "*"))[:400])
     p = l[0]
@@ -189,6 +207,10 @@ def sina(s, kl, cevap):
         f = [c.value for x in w for r in x.iter_rows() for c in r if c.data_type == "f"]
         g, _m, y = uzman.denetle(p)
         return g is True and len(f) >= int(s.get("formul", 1)), "%d sayfa, %d formül · %s" % (len(w.sheetnames), len(f), (y or "")[:300])
+    if t == "pencere":      # masaüstü işi: pencere başlığı + ekranın resmi (resme ayrıca Claude bakar)
+        b = pencereler()
+        ekran("%s-masaustu.jpg" % ("is" + kl.name))
+        return any(re.search(s["ara"], x, re.I) for x in b), "açık pencereler: " + " | ".join(b)[:500]
     if t == "tarayici":
         return sayfa(kl, p, s.get("adim", []), s.get("bekle", ""), s.get("sure", 60), "is%s-%s" % (kl.name, AD(p.stem)))
     if t == "sunucu":      # küçük internet uygulaması: aç, sayfaları iste, istenen söz var mı
@@ -265,9 +287,9 @@ def is_yap(depo, i):
     kl = KOK / "isler" / str(iid)
     yaz("▶ %s → iş %d: %s" % (i["ad"], iid, metin[:110]))
     t0 = degisme = time.time()
-    son, takildi, basladi, ek_t, ek_n = None, [], None, 0, 0
+    son, takildi, basladi, ek_t, ek_n, dep_t, teyit, d = None, [], None, 0, 0, 0, 0, {"durum": "bekliyor"}
     while time.time() - t0 < IS_SINIRI and not (BURASI / "dur").exists():
-        time.sleep(10)
+        time.sleep(.5 if time.time() - degisme < 6 or teyit else 5)      # hareket varken yarım saniyede, sessizken (indirme, düşünme) en geç 5 saniyede bir
         n = iz(kl)
         simdi = time.time()
         if n != son:
@@ -282,6 +304,9 @@ def is_yap(depo, i):
             ek_n += 1
             asama(iid, ek_n)
             ekran("ekran-son.jpg")
+        if simdi - dep_t < 2 and not teyit:
+            continue
+        dep_t = simdi
         try:
             d = depo.is_durumu(iid)
         except Exception as h:      # noqa: BLE001 — işçi başka hesapla aldıysa ya da ağ koptuysa kayıt dosyasına bakılır
@@ -290,7 +315,11 @@ def is_yap(depo, i):
             basladi = simdi
         durum_yaz(is_no=iid, ad=i["ad"], gecen_dk=round((simdi - t0) / 60, 1), durum=d.get("durum"), sessiz_sn=int(simdi - degisme))
         if d.get("durum") not in ("bekliyor", "calisiyor", "onay", "ek_bekliyor", "?", None) or ((kl / "kayit.json").is_file() and simdi - (kl / "kayit.json").stat().st_mtime > 45):
-            break
+            teyit += 1      # bitti demek için üç kez üst üste aynı şey görülmeli
+            if teyit >= 3:
+                break
+        else:
+            teyit = 0
     try:
         k = json.loads((kl / "kayit.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -303,10 +332,14 @@ def is_yap(depo, i):
         except Exception as h:      # noqa: BLE001
             yaz("  sayfanın resmi alınamadı: %s" % str(h)[:120])
     for x in i.get("sina", []):
-        try:
-            g, n = sina(x, kl, cevap)
-        except Exception as h:      # noqa: BLE001
-            g, n = False, "sınama hatası: %s" % h
+        for tur_ in range(2):      # kalan sınama bir kez daha yapılır: gerçekten bozuk mu, o anlık mı
+            try:
+                g, n = sina(x, kl, cevap)
+            except Exception as h:      # noqa: BLE001
+                g, n = False, "sınama hatası: %s" % h
+            if g or x["tur"].startswith("cevapta"):
+                break
+            time.sleep(1)
         s.append({"sinama": x["tur"] + " " + str(x.get("dosya") or x.get("ara") or ""), "gecti": bool(g), "goruldu": n})
         yaz("  %s %s — %s" % ("✔" if g else "✘", s[-1]["sinama"], str(n).replace("\n", " ")[:160]))
     m = k.get("motor") or {}

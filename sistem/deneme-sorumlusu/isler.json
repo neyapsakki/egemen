@@ -283,6 +283,38 @@
    ]
   },
   {
+   "ad": "M1 bilgisayarda YouTube",
+   "is": "Bilgisayarda tarayıcıyı aç, YouTube'a gir, arama kutusuna Furkan yaz ve ara. Sonuçlar ekranda açık kalsın.",
+   "cins": "bilgisayar",
+   "sina": [
+    {
+     "tur": "pencere",
+     "dosya": "",
+     "ara": "furkan.*youtube"
+    },
+    {
+     "tur": "cevapta_yok",
+     "ara": "```|M\\d kriter|denetçi|Objective|## "
+    }
+   ]
+  },
+  {
+   "ad": "M2 Not Defteri",
+   "is": "Bilgisayarda Not Defteri'ni aç ve içine «Yarın 40 çuval un gelecek» yaz. Açık kalsın, kaydetme.",
+   "cins": "bilgisayar",
+   "sina": [
+    {
+     "tur": "pencere",
+     "dosya": "",
+     "ara": "not defteri|notepad"
+    },
+    {
+     "tur": "cevapta_yok",
+     "ara": "```|M\\d kriter|denetçi|Objective|## "
+    }
+   ]
+  },
+  {
    "ad": "K1 un hesabı (Python)",
    "is": "un.py adında küçük bir Python programı yap: komut satırından çuval sayısını alsın (bir çuval 50 kilo), toplam kiloyu ve 250 gramlık ekmekten kaç tane çıkacağını yazsın. Bir kilo undan 1,3 kilo hamur çıkıyor say.",
    "cins": "otomatik",
