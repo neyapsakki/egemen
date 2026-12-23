@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 jobs:
-  elektronik:
+  derleyici:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -16,4 +16,4 @@ jobs:
         run: |
           $env:PYTHONUTF8='1'; $env:PYTHONPATH="$PWD\sistem\bilgin-ekip\program"; $env:BILGIN_EKIP_KOK="C:\ck"; mkdir C:\ck | Out-Null
           python -m pip install -q -r sistem\bilgin-ekip\program\gereksinimler.txt
-          python sistem\testler\windows\elektronik_dene.py; exit $LASTEXITCODE
+          python sistem\testler\windows\derleyici_dene.py; exit $LASTEXITCODE
