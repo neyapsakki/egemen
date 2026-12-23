@@ -55,7 +55,9 @@ function DepoGuncelle {
 
   Yaz '• Yeni sürüm yerine konmadan deneniyor…'
   $env:PYTHONPATH = $PKT; $env:DEPO_KOK = Join-Path $env:TEMP 'depo-deneme-yok'
-  $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, dugme, fis, sozler, uygulamacik, telefon, guncelle, ekran, kisi_sesi, kesin, ogren, asildisk, ayar; web.uygulama()')
+  # python -c önce bulunduğu klasöre bakar: yeni paketin içinde çalışmazsa kurulu ESKİ sürümü dener (23.12.2026, 2.4.4)
+  Push-Location $PKT
+  try { $o = Kos $PY @('-c', 'import sys; from depo import web, anlam, takip, linuxs, celiskiler, celiski, dugme, fis, sozler, uygulamacik, telefon, guncelle, ekran, kisi_sesi, kesin, ogren, asildisk, ayar; web.uygulama()') } finally { Pop-Location }
   Remove-Item Env:PYTHONPATH, Env:DEPO_KOK -ErrorAction SilentlyContinue
   if ($script:KOD -ne 0) { throw "Yeni sürüm bu bilgisayarda açılamadı; hiçbir şey değiştirilmedi. $($o.Substring([Math]::Max(0, $o.Length - 300)))" }
 

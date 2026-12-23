@@ -1,21 +1,21 @@
 {
-"depo": "2.4.4",
+"depo": "2.4.5",
 "ekip": "2.5.4",
 "yenilikler": [
-"Egemen'e bir iş söyleyince Asıl bilgisayara yaptırır, sonucu aynı sohbete yazar",
-"YouTube, Google ve haritada arama: söyleyin, dokununca açılsın",
-"Uzun bir iş sürerken de sorularınıza hemen cevap verir",
-"Telefonu evdeki Wi-Fi'deyken bağlasanız da Egemen uygulaması dışarıda çalışır",
-"Asıl bilgisayarın disk alanı ve sınırı"
+"Egemen sohbeti artık iş yaptırıyor: istediğinizi işe çevirir, sonucu sohbete getirir",
+"Uzun iş sürerken sohbet beklemez",
+"Telefona bağlanınca internet adresi verilir, evin dışında da çalışır",
+"Asıl bilgisayarın disk alanı ayarı",
+"Güncelleme düğmesi yeni sürümü doğru yerde deniyor (2.4.4 bu yüzden kurulamamıştı)"
 ],
 "dosyalar": {
-"egemen-kur.ps1": "9ec17b5fb00ca8dd7ad430f5c2f69d19833de7a25bf6a57e4073d792f68748eb",
+"egemen-kur.ps1": "eb78cd5a431b8063c35ab44db96a4171c1afabf495cbbe9e6790a21532823809",
 "depo/__init__.py": "26ad72257b6ee9e234654412d6150c8e5f1705b09da327f6b403540db1a6cef2",
 "depo/__main__.py": "e5cc4064591e6f3d7c9614164087d45af91beb43c0f66753e789e3d770838ef8",
 "depo/aktar.py": "8e2e19b6cf191621a3c7bf77534e19e126a2c309f30c53870941ee4aa54cd29d",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "4e4db8bbe42f134eb612b9102f5be85a8fa36011f73e67d3e4439b4997b3fa12",
+"depo/ayar.py": "874534c898724670bfe51c9a1415793bdc427033fe7a70de3f806b70393b2375",
 "depo/bildirim.py": "ab8c868fde32e4211136c01b67702feaf26c9d06505a6415cb904e19796a3b08",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
