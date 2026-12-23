@@ -380,3 +380,9 @@ Egemen'e «telefonu kullanma + ekranı görme» kararı (22.12)
 ## K36 · Şimdilik alınmayanlar
 - **İhtiyaç doğunca:** Renode, Router Mode, ikinci model, FreeCAD, CalculiX, Blender, chrome-devtools-mcp, dbhub, Flutter.
 - **Alınmayacak:** Lean + Mathlib + Goedel-Prover, MedGemma, BioMCP, radare2, Ghidra, atopile, Opengrep, Nuclei, Windows Sandbox. Neden: ya var olanın aynısı, ya kartta yer istiyor, ya da genç ve bakımı belirsiz.
+
+## K37 · Makrolu Excel denemesi LibreOffice'in kendi hatasına takılıyordu: Bilgin Ekip 2.5.3
+- **Tarih:** 23.12.2026 · **Kim:** Furkan Bey («Excel'i çöz»)
+- **Belirti:** Asıl'da deneme bazen geçiyor, bazen «LibreOffice kendiliğinden kapandı» diyordu (22.12'de iki, 23.12'de bir kez).
+- **Ölçülen sebep:** LibreOffice 26.8.3, dosya görünür açılırken formül çubuğunun hazır olmayan yazı motoruna yazıp çöküyor (0xC0000005, `ScEditEngineDefaulter::SetTextCurrentDefaults` → `EditEngine::SetUpdateLayout`). Zamanlamaya bağlı; ekran kartıyla ilgisi yok. 22.12'de yazılan «ekran kartı» açıklaması yanlıştı.
+- **Çözüm:** Dosya önce gizli açılıyor, yükleme bitince gösteriliyor. Asıl'da eski yol 12 denemenin 12'sinde çöktü, yeni yol 24'te 24 geçti; ürünün kendi denemesi 10'da 10, tek açılışta.

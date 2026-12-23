@@ -1,13 +1,13 @@
 {
 "depo": "2.4.0",
-"ekip": "2.5.2",
+"ekip": "2.5.3",
 "yenilikler": [
 "Öğretmen cevabı kaçırmaz, hangi yanılgıya düştüğünüzü söyler, soruları karışık sorar",
 "Sıcaklık kaydı: soğuk oda ya da mayalama dolabı; sınır aşılınca haber verir (kapalı gelir)",
-"Asistan: uydurma makaleyi yakalar, Windows programı yapar, internetsiz Vikipedi, reçete ve maliyet hesabı"
+"Asistan: uydurma makaleyi yakalar, Windows programı yapar, internetsiz Vikipedi, reçete ve maliyet hesabı; makrolu Excel denemesi artık takılmıyor"
 ],
 "dosyalar": {
-"egemen-kur.ps1": "be64191790e2b7b85a00cfcd3ca05b620843a8f2fb7a25ea74af0e57bef78ac0",
+"egemen-kur.ps1": "007e6d87c6abb47a5604c8dfacfdc7b433e0ce4ff19673657d18f903545ae2a5",
 "depo/__init__.py": "26ad72257b6ee9e234654412d6150c8e5f1705b09da327f6b403540db1a6cef2",
 "depo/__main__.py": "23fc3052cbf06b10a7c4d4969503edb4cbf7a500e96ecd3868b177b3b3684bfe",
 "depo/aktar.py": "8e2e19b6cf191621a3c7bf77534e19e126a2c309f30c53870941ee4aa54cd29d",

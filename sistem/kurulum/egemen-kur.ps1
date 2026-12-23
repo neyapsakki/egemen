@@ -1,6 +1,6 @@
 ﻿# Egemen kurulumu — TEK dosya, iki bilgisayarda da çalışır; hangisinde olduğunu kendisi anlar.
 #   Sunucu (C:\BilginDepo)  : Depo 2.4.0  → cevabı kaçırmayan hoca, sıcaklık kaydı; telefonu yedekle (iPhone / Android), telefondan güncelleme, fiş hafızası, söz takibi, uygulamalarım, gece işi, yedek denemesi; çelişen notlar, Araçlar, 3 boyutlu dosya
-#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.5.0 → kaynak denetimi, Windows programı, internetsiz Vikipedi, ürün maliyeti; kesin planlayıcı, şema, toplantı özeti, karşı görüş, sesli özet, boşta uyku; Anayasa'nın dokuz kabiliyeti (kaynak/ANAYASA.md), Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları
+#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.5.3 → kaynak denetimi, Windows programı, internetsiz Vikipedi, ürün maliyeti; kesin planlayıcı, şema, toplantı özeti, karşı görüş, sesli özet, boşta uyku; Anayasa'nın dokuz kabiliyeti (kaynak/ANAYASA.md), Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları
 # Önce yedek alınır, yeni sürüm yerine konmadan DENENİR, açılmazsa eski sürüm kendiliğinden geri gelir. Soru sorulmaz. Yeniden çalıştırmak zararsızdır.
 param([string]$Uzaktan = '')      # telefondaki «Güncelle» düğmesi: sonuç bu dosyaya yazılır; yönetici izni isteyen parçalar atlanır
 $ErrorActionPreference = 'Stop'
