@@ -14,6 +14,7 @@ class Dokum : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val a = Ayar(c)
         i.getStringExtra("qr")?.let { setResultData("bagla " + a.bagla(it)); return }
+        i.getStringExtra("yayin")?.let { c.getSharedPreferences("deneme", 0).edit().putString("yayin", it).commit(); setResultData("ok"); return }
         i.getStringExtra("ayar")?.let { val v = i.getBooleanExtra("v", true); when (it) { "hemen" -> a.hemen = v; "sesli" -> a.sesli = v; "sohbet" -> a.sohbet = v; "dugme" -> a.dugme = v; "secince" -> a.secince = v }; setResultData("ok"); return }
         val s = EkranServisi.BU
         setResultData(if (s == null) "YOK" else Base64.encodeToString((if (i.hasExtra("ekran")) EkranOku(s).let { it.json().put("ogeler", it.ogelerJson()).toString() } else s.dokum()).toByteArray(), Base64.NO_WRAP))

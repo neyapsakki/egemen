@@ -1,0 +1,100 @@
+package com.bilgin.egemen.ekran
+
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/** 1.0.10 (24.12.2026, Furkan Bey: «her defasında kabloyla yükleyemem»): uygulama kendini günceller.
+ *  Kaynak SABİTTİR: işletmenin GitHub yayınları. İnen dosyanın SHA-256 özeti yayındakiyle aynı değilse kurulmaz; Android de aynı imzayı şart koşar.
+ *  Kendiliğinden kurulmaz: kullanıcı «Güncelle»ye dokunur. */
+object Guncelleyici {
+    private const val YAYIN = "https://api.github.com/repos/neyapsakki/egemen/releases/latest"
+    class Surum(val ad: String, val adres: String, val ozet: String, val boyut: Long)
+    private val ana = Handler(Looper.getMainLooper())
+    @Volatile var suruyor = false; private set
+    @Volatile var durum = ""; private set
+    var izle: (() -> Unit)? = null
+
+    fun surumum(c: Context): String = c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "0"
+    private fun yayin(c: Context) = if (c.packageName.endsWith(".deneme")) c.getSharedPreferences("deneme", 0).getString("yayin", YAYIN)!! else YAYIN
+
+    private fun ac(u: String): HttpURLConnection {
+        var a = u
+        for (i in 0..5) {      // GitHub dosyayı başka bir sunucusundan verir; her adım https olmalı
+            val h = (URL(a).openConnection() as HttpURLConnection).apply { connectTimeout = 20000; readTimeout = 60000; instanceFollowRedirects = false; setRequestProperty("User-Agent", "Egemen") }
+            if (h.responseCode in 300..399) { val y = URL(URL(a), h.getHeaderField("Location") ?: throw IllegalStateException("Yönlendirme bozuk.")).toString(); h.disconnect(); if (a.startsWith("https://") && !y.startsWith("https://")) throw IllegalStateException("Güvensiz adres."); a = y; continue }
+            if (h.responseCode != 200) throw IllegalStateException("Sunucu cevap vermedi (${h.responseCode}).")
+            return h
+        }
+        throw IllegalStateException("Çok fazla yönlendirme.")
+    }
+
+    fun coz(j: JSONObject): Surum? {
+        val l = j.optJSONArray("assets") ?: return null
+        for (i in 0 until l.length()) { val x = l.getJSONObject(i); val o = x.optString("digest").removePrefix("sha256:").lowercase()
+            if (Regex("Egemen-[\\d.]+\\.apk").matches(x.optString("name")) && Regex("[0-9a-f]{64}").matches(o)) return Surum(j.optString("tag_name").removePrefix("v"), x.getString("browser_download_url"), o, x.optLong("size")) }
+        return null
+    }
+
+    /** Yeni sürüm varsa verir, yoksa null; hata yazısı ikinci değerde. */
+    fun bak(c: Context, son: (Surum?, String) -> Unit) = Thread {
+        var s: Surum? = null; var h = ""
+        try { s = coz(JSONObject(ac(yayin(c)).inputStream.bufferedReader().use { it.readText() })) ?: throw IllegalStateException("Yayın bilgisi okunamadı."); if (!Komut.yeniMi(s.ad, surumum(c))) s = null }
+        catch (e: Exception) { s = null; h = if (e is IllegalStateException) e.message ?: "" else "İnternete ulaşılamadı." }
+        ana.post { son(s, h) }
+    }.start()
+
+    private fun yaz(m: String) { durum = m; ana.post { izle?.invoke() } }
+    fun izinVar(c: Context) = Build.VERSION.SDK_INT < 26 || c.packageManager.canRequestPackageInstalls()
+    fun izinAc(c: Context) { if (Build.VERSION.SDK_INT >= 26) c.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+
+    fun kur(c0: Context, s: Surum) {
+        if (suruyor) return
+        val c = c0.applicationContext; suruyor = true; yaz("İniyor…")
+        Thread {
+            val f = File(c.cacheDir, "egemen-yeni.apk")
+            try {
+                val h = ac(s.adres); val o = MessageDigest.getInstance("SHA-256"); var n = 0L; var y = -1
+                h.inputStream.use { g -> f.outputStream().use { ck -> val b = ByteArray(1 shl 16); while (true) { val k = g.read(b); if (k < 0) break; ck.write(b, 0, k); o.update(b, 0, k); n += k
+                    if (s.boyut > 0) { val p = (n * 100 / s.boyut).toInt(); if (p != y) { y = p; yaz("İniyor… yüzde $p") } } } } }
+                if (o.digest().joinToString("") { "%02x".format(it) } != s.ozet) throw IllegalStateException("Dosya bozuk indi, kurulmadı. Yeniden deneyin.")
+                yaz("Kuruluyor…")
+                val pi = c.packageManager.packageInstaller
+                val p = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(c.packageName); setSize(f.length()); if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED) }
+                pi.openSession(pi.createSession(p)).use { t ->
+                    t.openWrite("egemen", 0, f.length()).use { w -> f.inputStream().use { it.copyTo(w, 1 shl 16) }; t.fsync(w) }
+                    val i = Intent(c, GuncelleAlici::class.java)
+                    t.commit(PendingIntent.getBroadcast(c, 7, i, PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)).intentSender)
+                }
+            } catch (e: Exception) { bitti(if (e is IllegalStateException) e.message ?: "Olmadı." else "Güncellenemedi: internet kesilmiş olabilir.") } finally { f.delete() }
+        }.start()
+    }
+    fun bitti(m: String) { suruyor = false; yaz(m) }
+}
+
+/** Android'in kurulum cevabı: onay isterse sorusu açılır, reddederse nedeni yazılır. */
+class GuncelleAlici : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -99)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> { @Suppress("DEPRECATION") val s: Intent? = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) else i.getParcelableExtra(Intent.EXTRA_INTENT)
+                Guncelleyici.bitti("Telefon soruyor: «Güncelle» deyin."); try { s?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } catch (_: Exception) {} }
+            PackageInstaller.STATUS_SUCCESS -> Guncelleyici.bitti("Güncellendi.")
+            PackageInstaller.STATUS_FAILURE_ABORTED -> Guncelleyici.bitti("Vazgeçildi.")
+            PackageInstaller.STATUS_FAILURE_BLOCKED -> Guncelleyici.bitti("Telefonun koruması kurulumu durdurdu.")
+            PackageInstaller.STATUS_FAILURE_STORAGE -> Guncelleyici.bitti("Telefonda yer yok.")
+            else -> Guncelleyici.bitti("Kurulamadı: " + (i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "bilinmeyen neden").take(120))
+        }
+    }
+}

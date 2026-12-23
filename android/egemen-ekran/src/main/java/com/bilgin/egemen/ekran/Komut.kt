@@ -4,11 +4,15 @@ import java.util.Locale
 
 /** Söylenenin ne olduğuna karar veren kesin kurallar (model yok, anında). */
 object Komut {
+    /** Sürüm karşılaştırması (güncelleyici kullanır). */
+    fun sayilar(s: String) = Regex("\\d+").findAll(s).map { it.value.toLong() }.take(4).toList()
+    fun yeniMi(a: String, b: String): Boolean { val x = sayilar(a); val y = sayilar(b); for (i in 0 until maxOf(x.size, y.size)) { val p = x.getOrElse(i) { 0 }; val q = y.getOrElse(i) { 0 }; if (p != q) return p > q }; return false }
     sealed class K
     object Soru : K()
     object Kapat : K()
     data class Yerel(val eylem: String, val deger: String = "") : K()      // geri, ana, son, kaydir(asagi…), ac(uygulama)
     data class Ara(val yer: String, val aranan: String) : K()              // 1.0.9: YouTube / Google / Harita / Play Store'da arama; bilgisayar gerekmez, anında açılır
+    data class KisiAra(val ad: String, val degilse: K) : K()              // 1.0.10: «Ahmet'i ara» — rehberde böyle biri yoksa [degilse] yapılır
     data class Yonet(val istek: String) : K()                              // birkaç adım isteyen iş
 
     private val tr = Locale("tr", "TR")
@@ -22,7 +26,7 @@ object Komut {
     /** 1.0.9: «açar mısın», «açıp», «yazıver» → «aç», «yaz»; «benim bu telefondan», «şeyi aç», «bana» gibi dolgu sözler atılır.
      *  24.12.2026: «Şeyi aç, YouTube'u aç, oraya Furkan yaz benim bu telefondan» iş yerine soru sanılmıştı. */
     private val KIBAR = Regex("\\b(ac|bas|yaz|cik|sec|kapat|baslat|oynat|durdur|buyut|kucult|ekle|gonder|begen|gir|git|gid|don|gec|in|sil|ara|tikla|dokun|kaydir|bul)(y?ip|[aeiu]?r|iver(?:ir)?|[ae]bil(?:ir)?|sana)(?: m[iu]s[iu]n(?:iz)?)?\\b")
-    private val DOLGU = Regex("\\bseyi? ac\\b|\\b(benim )?(bu |su )?telefon(um|umuz)?(dan|da)\\b|\\b(bana|benim icin|hemen|simdi|hadi|haydi|bakalim|lutfen|bir zahmet)\\b|\\bm[iu]s[iu]n(iz)?\\b|^(egemen|sen)\\b")
+    private val DOLGU = Regex("\\bseyi? ac\\b|\\b(benim )?(bu |su )?telefon(um|umuz)?(dan|da)\\b|\\b(bana|benim icin|hemen|simdi|hadi|haydi|bakalim|tamam|olur|peki|evet|lutfen|bir zahmet)\\b|\\bm[iu]s[iu]n(iz)?\\b|^(egemen|sen)\\b")
     private val ISLER = Regex("\\b(ac|bas|tikla|dokun|yaz|kaydir|cik|git|gec|baslat|oynat|durdur|kapat|ara|sec|begen|gir|gonder|bul)\\b")
     private fun yalin(m: String) = DOLGU.replace(KIBAR.replace(duz(m).replace(Regex("[,;.!?]+"), " ")) { if (it.groupValues[1] == "gid") "git" else it.groupValues[1] }, " ").replace(Regex("\\s+"), " ").trim()
 
@@ -43,8 +47,23 @@ object Komut {
         return Ara(yer, a)
     }
 
+    private val KISI = Regex("^(?:telefonla |rehberden )?(.{2,40}?) (?:bir )?(?:telefonla |telefondan |cepten )?ara$")
+    private val KISI_DEGIL = Regex("\\b(google|gugil|gogil|you ?tube|yutub|yutup|harita\\w*|maps|internet\\w*|tarif\\w*|video\\w*|sarki\\w*|fiyat\\w*|haber\\w*|hava|nerede|bunu|sunu|onu|tekrar|yeniden|not\\w*|ve|sonra|ac|yaz|gir)\\b|['’]?[dt][ae]n?$")
+    /** Rehberdeki kişiler: söylenen adın her sözü kişinin adında geçmeli. «annemi», «Ahmet'i», «Ayşe Hanım'ı» gibi ekler atılır; tam uyan önce gelir. */
+    fun kisiBul(ad: String, l: List<Pair<String, String>>): List<Pair<String, String>> {
+        val d = duz(ad).replace(Regex("['’](y?[iu]|n[iu])$"), "").replace('’', ' ').replace('\'', ' ').trim()
+        val ad_ = LinkedHashSet<String>().apply { add(d); add(d.replace(Regex("(y[iu]|n[iu]|[iu])$"), "")); add(d.replace(Regex("m[iu]$"), "")); if (d.endsWith("gi")) add(d.dropLast(2) + "k") }
+        for (a in ad_) { val w = a.split(" ").filter { it.length > 1 }; if (w.isEmpty() || a.length < 2) continue
+            val u = l.filter { (n, _) -> val s = duz(n).split(Regex("[^a-z0-9]+")); w.all { x -> s.any { it == x || x.length >= 4 && it.startsWith(x) } } }
+            if (u.isNotEmpty()) return u.sortedBy { if (duz(it.first) == a) 0 else duz(it.first).length }.distinctBy { it.first to it.second.filter { c -> c.isDigit() }.takeLast(10) } }
+        return emptyList()
+    }
+
     fun coz(metin: String): K {
         val s = yalin(metin); arama(metin)?.let { return it }
+        // 1.0.10: bilgisayarla ilgili söz telefonda aranmaz / basılmaz; Depo hemen cevaplar («bilgisayarımın ekranını gönder», «bilgisayarın sesini kıs»)
+        if (Regex("\\b(bilgisayar|asil bilgisayar|pc)\\w*").containsMatchIn(s) || Regex("\\bekran\\w*\\b.*\\b(resm|resim|goruntu|foto)\\w*.*\\b(gonder|at|yolla|goster)").containsMatchIn(s)) return Soru
+        KISI.find(s)?.let { if (!KISI_DEGIL.containsMatchIn(it.groupValues[1])) return KisiAra(it.groupValues[1], Yonet(metin.trim())) }
         if (s in listOf("kapat", "tamam kapat", "tesekkurler", "tesekkur ederim", "sus", "dur", "yeter")) return Kapat
         if (Regex("^(bir )?(geri|geri (don|git|gel|cik))$").matches(s)) return Yerel("geri")
         if (Regex("^ana (ekran|sayfa)(a|ya)?( (don|git|cik))?$").matches(s)) return Yerel("ana")
@@ -74,7 +93,7 @@ object Komut {
     fun uygulama(ad: String, liste: List<Pair<String, String>>): Pair<String, String>? = yakin(sade(ad), liste) ?: ES[sade(ad)]?.let { yakin(it, liste) }
     fun varMi(ad: String, liste: List<Pair<String, String>>) = uygulama(ad, liste) != null
     /** Okunduğu gibi yazılan ya da telefonda İngilizce adıyla duran uygulamalar. */
-    private val ES = mapOf("yutub" to "youtube", "yutup" to "youtube", "vatsap" to "whatsapp", "vatsapp" to "whatsapp", "krom" to "chrome", "feysbuk" to "facebook", "cimeyil" to "gmail", "ayarlar" to "settings", "ayar" to "settings", "kamera" to "camera", "galeri" to "gallery",
+    private val ES = mapOf("cloud" to "claude", "klod" to "claude", "kloud" to "claude", "klaud" to "claude", "clod" to "claude", "yutub" to "youtube", "yutup" to "youtube", "vatsap" to "whatsapp", "vatsapp" to "whatsapp", "krom" to "chrome", "feysbuk" to "facebook", "cimeyil" to "gmail", "ayarlar" to "settings", "ayar" to "settings", "kamera" to "camera", "galeri" to "gallery",
         "fotograflar" to "photos", "fotograf" to "photos", "mesajlar" to "messages", "mesaj" to "messages", "rehber" to "contacts", "kisiler" to "contacts", "takvim" to "calendar", "saat" to "clock", "telefon" to "phone", "haritalar" to "maps", "harita" to "maps", "hesapmakinesi" to "calculator", "dosyalar" to "files", "dosyalarim" to "files")
     private fun yakin(a: String, liste: List<Pair<String, String>>): Pair<String, String>? {
         if (a.length < 2) return null
