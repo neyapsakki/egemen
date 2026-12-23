@@ -32,25 +32,28 @@ function KimlikDuzelt {
   $v = MisafirKipi; if ($v -eq 0) { return }
   $e = EskiOku; if ($null -eq $e.misafir) { $e.misafir = $v; EskiYaz $e }
   Set-ItemProperty $LSA -Name forceguest -Value 0 -Type DWord; Bildir 'Düzeltildi: Windows ağdan gelen herkesi misafir sayıyordu; artık şifreye bakıyor.' 'Green'
+  $mg = (Get-LocalUser | Where-Object { $_.SID.Value -like '*-501' }).Name      # eski «misafir» oturumları kapanır ki yeniden, şifreyle girilsin
+  Get-SmbSession -ErrorAction SilentlyContinue | Where-Object { $_.ClientUserName -like "*\$mg" } | Close-SmbSession -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 }
 function GirisDene($pay, $hesap, $sifre, $dosya) {      # kurulumdan sonra gerçekten giriliyor mu
   $k = "\\$env:COMPUTERNAME\$pay"
-  try { [void](New-SmbMapping -RemotePath $k -UserName "$env:COMPUTERNAME\$hesap" -Password $sifre -Persistent $false); $f = [IO.File]::Open("$k\$dosya", 'Open', 'Read', 'ReadWrite'); $f.Dispose(); return '' } catch { return $_.Exception.Message.Trim() }
-  finally { Get-SmbMapping -ErrorAction SilentlyContinue | Where-Object { $_.RemotePath -ieq $k } | Remove-SmbMapping -Force -ErrorAction SilentlyContinue }
+  for ($dn = 0; $dn -lt 4; $dn++) { if ($dn) { Start-Sleep 5 }; $m = ''; try { [void](New-SmbMapping -RemotePath $k -UserName "$env:COMPUTERNAME\$hesap" -Password $sifre -Persistent $false); $f = [IO.File]::Open("$k\$dosya", 'Open', 'Read', 'ReadWrite'); $f.Dispose(); return '' } catch { $m = $_.Exception.Message.Trim() }
+  finally { Get-SmbMapping -ErrorAction SilentlyContinue | Where-Object { $_.RemotePath -ieq $k } | Remove-SmbMapping -Force -ErrorAction SilentlyContinue } }
+  return $m
 }
-function SifresizSor($l) {      # yalnız «salt» gibi ayarda adı geçen eski paylaşımlar sorulur; kapatılanın tanımı saklanır, dosyalara dokunulmaz
-  $l = @($l | Where-Object { $A.sor -contains $_.Name }); if (-not $l) { return }
-  $kul = @(Get-SmbOpenFile -ErrorAction SilentlyContinue | Where-Object { $y = $_.Path; $l | Where-Object { $y -like ($_.Path.TrimEnd('\') + '*') } } | ForEach-Object { $_.ClientComputerName } | Select-Object -Unique)
+function SifresizSor($eskiler) {      # yalnız «salt» gibi ayarda adı geçen eski paylaşımlar sorulur; kapatılanın tanımı saklanır, dosyalara dokunulmaz
+  $eskiler = @($eskiler | Where-Object { $A.sor -contains $_.Name }); if (-not $eskiler) { return }
+  $kul = @(Get-SmbOpenFile -ErrorAction SilentlyContinue | Where-Object { $y = $_.Path; $eskiler | Where-Object { $y -like ($_.Path.TrimEnd('\') + '*') } } | ForEach-Object { $_.ClientComputerName } | Select-Object -Unique)
   if ($env:DISK_DENEME_PAROLA) { $c = "$env:DISK_DENEME_KAPAT" } else {
-    Write-Host ''; Write-Host ('Şifresiz açık eski klasörler: ' + (($l | ForEach-Object { $_.Name }) -join ', ')) -ForegroundColor Yellow
+    Write-Host ''; Write-Host ('Şifresiz açık eski klasörler: ' + (($eskiler | ForEach-Object { $_.Name }) -join ', ')) -ForegroundColor Yellow
     Write-Host 'Ev ağındaki her bilgisayar bunları şifresiz açabiliyor. Kapatınca dosyalar silinmez, telefondan girişiniz değişmez.'
     if ($kul) { Write-Host ('DİKKAT: şu an kullanan var: ' + ($kul -join ', ')) -ForegroundColor Red }
     $c = "$(Read-Host 'Kapatmak için K yazıp Enter. Kalsın derseniz yalnız Enter')".Trim()
   }
   if ($c -ine 'K') { Bildir 'Şifresiz eski klasörler olduğu gibi kaldı.' 'Yellow'; return }
   $e = EskiOku; $v = @($e.paylasim | Where-Object { $_ })
-  foreach ($x in $l) { $v += [pscustomobject]@{ ad = $x.Name; yol = $x.Path; aciklama = "$($x.Description)"; hak = @(Get-SmbShareAccess -Name $x.Name | ForEach-Object { [pscustomobject]@{ kim = $_.AccountName; ne = "$($_.AccessRight)"; tur = "$($_.AccessControlType)" } }) } }
-  $e.paylasim = $v; EskiYaz $e; foreach ($x in $l) { Remove-SmbShare -Name $x.Name -Force; Bildir "Şifresiz klasör kapatıldı (dosyalar duruyor): $($x.Name)" 'Green' }
+  foreach ($x in $eskiler) { $v += [pscustomobject]@{ ad = $x.Name; yol = $x.Path; aciklama = "$($x.Description)"; hak = @(Get-SmbShareAccess -Name $x.Name | ForEach-Object { [pscustomobject]@{ kim = $_.AccountName; ne = "$($_.AccessRight)"; tur = "$($_.AccessControlType)" } }) } }
+  $e.paylasim = $v; EskiYaz $e; foreach ($x in $eskiler) { Remove-SmbShare -Name $x.Name -Force; Bildir "Şifresiz klasör kapatıldı (dosyalar duruyor): $($x.Name)" 'Green' }
 }
 function EskiyeDon {
   $e = EskiOku
