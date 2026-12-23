@@ -15,11 +15,11 @@ jobs:
           mkdir C:\x\sunucu-denetim
           copy sistem\sp\* C:\x\sunucu-denetim
           cd C:\x\sunucu-denetim
-          call EGEMEN-KUR.cmd <nul
+          call "C:\x\sunucu-denetim\EGEMEN-KUR.cmd" <nul
           dir /s /b EGEMEN-KURULUM | find /c "."
           fc /b EGEMEN-KURULUM\depo\web.py %GITHUB_WORKSPACE%\sistem\depo\web.py >nul && echo SNC AYNI
           echo bozuk>>egemen-paket.zip
           rmdir /s /q EGEMEN-KURULUM
-          call EGEMEN-KUR.cmd <nul
+          call "C:\x\sunucu-denetim\EGEMEN-KUR.cmd" <nul
           if not exist EGEMEN-KURULUM echo SNC BOZUK PAKET ACILMADI
           exit /b 0
