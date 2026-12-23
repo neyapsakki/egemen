@@ -11,6 +11,7 @@ LISTE = {
     "ogren": ("Kişisel Üniversite", "İstediğiniz konuyu öğretir; cevabı kesin hesapla notlar, unutmadan tekrar ettirir", "sunucu"),
     "ekran": ("Telefon ekranını görme", "Seçtiğiniz yazı nota gider; hangi uygulamadaysanız ekrana bakıp cevap verir", "sunucu"),
     "telefon": ("Telefonu yedekle", "Kabloyla takılan iPhone ya da Android'i 10 TB diske yedekler", "sunucu"),
+    "olcer": ("Sıcaklık kaydı", "Soğuk oda, mayalama dolabı, fırın için küçük ölçer (ESP32) bağlanınca kaydeder, sınır aşılınca haber verir", "sunucu"),
     "yedek_denetim": ("Yedek denemesi", "Haftada bir yedeği gerçekten açar, sayar; eksik varsa haber verir", "sunucu"),
     "oto_uyandir": ("İş gelince uyandır", "İş verince Asıl bilgisayarı kendisi uyandırır", "sunucu"),
     "uyku": ("Boşta uyku", "Asıl bilgisayar boş kalınca uyur; iş, indirme ya da Moonlight varken uyumaz", "asil"),
@@ -20,6 +21,7 @@ LISTE = {
     "ses": ("Seslendirme dosyası", "Yazıdan ses dosyası yapar", "asil"),
     "sesli_ozet": ("Sesli özet", "Biten işin sonucunu üç cümleyle okur", "asil"),
 }
+KAPALI_GELEN = {"olcer"}      # ek donanım isteyen: siz açana kadar menüde yer kaplamaz
 UYKU_DK = (15, 30, 60, 120)
 
 
@@ -31,7 +33,7 @@ def _oku():
 def acik(ad):
     """Düğmeler yöneticinindir; üyelerde de aynısı geçer."""
     with vt.ana():
-        return bool(_oku().get(ad, True))
+        return bool(_oku().get(ad, ad not in KAPALI_GELEN))
 
 
 def uyku_dk():
@@ -42,7 +44,7 @@ def uyku_dk():
 def hepsi():
     with vt.ana():
         v = _oku()
-    return {"liste": [{"ad": a, "baslik": b, "aciklama": c, "yer": y, "acik": bool(v.get(a, True))} for a, (b, c, y) in LISTE.items()], "uyku_dk": int(v.get("uyku_dk") or 30), "uyku_secenek": list(UYKU_DK)}
+    return {"liste": [{"ad": a, "baslik": b, "aciklama": c, "yer": y, "acik": bool(v.get(a, a not in KAPALI_GELEN))} for a, (b, c, y) in LISTE.items()], "uyku_dk": int(v.get("uyku_dk") or 30), "uyku_secenek": list(UYKU_DK)}
 
 
 def yaz(ad, deger, kim):

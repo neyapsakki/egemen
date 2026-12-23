@@ -3,7 +3,7 @@
   python -m bilgin_ekip.uzman.studyo liste | kur <paket|hepsi> | dene <paket> | calistir <paket> <dosya> [ek…] | denetle <dosya>
 
 Kapılar (motor «bitti» derken aynılarını çağırır): devre .cir/.sp → ngspice · şema/kart .kicad_sch/.kicad_pcb → KiCad ERC/DRC · parça .step → katı geçerli mi ·
-project.godot → Godot başsız içe aktarma + çalıştırma · platformio.ini → pio run · gradlew'li Android projesi → assembleDebug · .c/.cpp → derleyici."""
+project.godot → Godot başsız içe aktarma + çalıştırma + oyunun kendi testleri · .csproj/.sln → dotnet build (uyarı = hata) + test · platformio.ini → pio run · gradlew'li Android projesi → assembleDebug · .c/.cpp → derleyici."""
 import hashlib
 import json
 import os
@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -24,8 +25,9 @@ KIT = Path(__file__).resolve().parent / "kit"
 WIN = os.name == "nt"
 BAYRAK = 0x08000000 if WIN else 0
 GODOT = "4.7.2-stable"
+DOTNET = ("10.0.405", {"win": "0f6f74b00a3a610520f722ae54ef00fdd5039df797eae23f42ed705a0d7d156759ca4aedbf888f5039d60d75e9a547e330e03e3f73a567a06c519fb09237c282", "linux": "04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5"})
 PAKET = {
-    "bilim": {"ad": "Bilim laboratuvarı", "ne": "kesin matematik, kimya (molekül), biyoloji (DNA/protein), birim, bilimsel makale arama", "gb": .7, "pip": ["sympy==1.14.0", "scipy>=1.17,<2", "rdkit==2026.9.3", "biopython==1.89", "pint==0.26.2", "matplotlib==3.11.2"]},
+    "bilim": {"ad": "Bilim laboratuvarı", "ne": "kesin matematik, kimya (molekül), biyoloji (DNA/protein), birim, bilimsel makale arama", "gb": .7, "pip": ["sympy==1.14.0", "scipy==1.18.1", "rdkit==2026.9.3", "biopython==1.89", "pint==0.26.2", "matplotlib==3.11.2"]},
     "animasyon": {"ad": "Ders animasyonu", "ne": "konuyu hareketli videoyla anlatır (Manim)", "gb": .6, "pip": ["manim==0.22.1"]},
     "robotik": {"ad": "Robotik ve fizik benzetimi", "ne": "robot kolu, sarkaç, araç gibi düzenekleri gerçek fizikle dener (MuJoCo)", "gb": .3, "pip": ["mujoco==4.2.0", "matplotlib==3.11.2"]},
     "mekanik": {"ad": "Makine tasarımı", "ne": "ölçülü 3 boyutlu parça (STEP/STL) ve dayanım hesabı", "gb": 1.4, "pip": ["build123d==0.15.0", "gmsh==4.15.2", "scikit-fem==12.0.2"]},
@@ -34,7 +36,9 @@ PAKET = {
     "oyun": {"ad": "Oyun stüdyosu", "ne": "Godot ile 2 ve 3 boyutlu oyun yapar, başsız dener", "gb": .2, "pip": []},
     "android": {"ad": "Android uygulaması", "ne": "telefona kurulan APK üretir (Kotlin)", "gb": 3.5, "pip": []},
     "masaustu": {"ad": "C / C++ derleyici", "ne": "Windows için küçük, hızlı program (.exe) derler", "gb": .6, "pip": []},
-    "guvenlik": {"ad": "Kod güvenliği", "ne": "yazdığımız programlarda açık arar (Semgrep, Bandit)", "gb": .5, "pip": ["semgrep==1.190.0", "bandit==1.9.4"]},
+    "guvenlik": {"ad": "Kod güvenliği", "ne": "yazdığımız programlarda ve kullandıkları parçalarda açık arar (Semgrep, Bandit, pip-audit)", "gb": .5, "pip": ["semgrep==1.190.0", "bandit==1.9.4", "pip-audit==2.10.1"]},
+    "csharp": {"ad": "Windows programı (C#)", "ne": "pencereli, düğmeli Windows programı (.exe) yapar ve dener", "gb": 1.0, "pip": []},
+    "vikipedi": {"ad": "İnternetsiz Türkçe Vikipedi", "ne": "bütün Türkçe Vikipedi bu bilgisayarda; internet kesilse de aranır", "gb": 3.9, "pip": ["libzim==4.1.0"]},
 }
 
 
@@ -47,7 +51,11 @@ def klasor(p):
 
 
 def hazir(p):
-    return (klasor(p) / "hazir.json").is_file()
+    """Paketin parça listesi değiştiyse (yeni sürüm) yeniden kurulur; indirilmiş büyük dosyalar kalır."""
+    try:
+        return json.loads((klasor(p) / "hazir.json").read_text("utf-8")).get("pip", PAKET[p]["pip"] if p != "guvenlik" else None) == PAKET[p]["pip"]
+    except (OSError, ValueError):
+        return False
 
 
 def py(p):
@@ -90,6 +98,41 @@ def indir(u, h, ozet=None, tur="sha256"):
     return h
 
 
+def indir_buyuk(u, h, yaz=print):
+    """Saatler sürebilecek dosya: bağlantı kopunca ve program kapanınca KALDIĞI YERDEN sürer."""
+    h = Path(h)
+    y, hata, son = h.with_suffix(h.suffix + ".yarim"), 0, 0
+    while True:
+        var = y.stat().st_size if y.is_file() else 0
+        try:
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "BilginEkip/2.5", "Range": "bytes=%d-" % var}), timeout=60) as c:
+                if var and c.status != 206:
+                    var = 0
+                top = var + int(c.headers.get("Content-Length") or 0)
+                with open(y, "ab" if var else "wb") as f:
+                    while b := c.read(1 << 20):
+                        f.write(b)
+                        var += len(b)
+                        hata = 0
+                        if time.time() - son > 60:
+                            son = time.time()
+                            yaz("  %.1f / %.1f GB" % (var / 1e9, top / 1e9))
+            if var >= top:
+                break
+            raise OSError("bağlantı erken kapandı")
+        except urllib.error.HTTPError as x:
+            if x.code == 416:
+                break
+            raise Hata("İndirilemedi: %s (%s)" % (u.split("/")[2], x.code)) from None
+        except OSError as x:
+            hata += 1
+            if hata > 20:
+                raise Hata("İnternet kesildi; yeniden çalıştırınca kaldığı yerden sürer (%s)" % x) from None
+            time.sleep(min(60, 3 * hata))
+    os.replace(y, h)
+    return h
+
+
 def _zip(z, k):
     with zipfile.ZipFile(z) as f:
         for n in f.namelist():
@@ -127,6 +170,16 @@ def android_ortam():
     k = klasor("android")
     j = next((p.parents[1] for p in k.glob("jdk/*/bin/java*")), None)
     return {"JAVA_HOME": str(j or ""), "ANDROID_HOME": str(k / "sdk"), "ANDROID_SDK_ROOT": str(k / "sdk"), "GRADLE_USER_HOME": str(k / "gradle-ev")}
+
+
+def dotnet():
+    x = klasor("csharp") / "dotnet" / ("dotnet.exe" if WIN else "dotnet")
+    return x if x.is_file() else None
+
+
+def dotnet_ortam():
+    k = klasor("csharp")
+    return {"DOTNET_ROOT": str(k / "dotnet"), "DOTNET_CLI_HOME": str(k / "ev"), "NUGET_PACKAGES": str(k / "nuget"), "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1", "DOTNET_MULTILEVEL_LOOKUP": "0", "DOTNET_SKIP_FIRST_TIME_EXPERIENCE": "1", "DOTNET_CLI_UI_LANGUAGE": "en", "MSBUILDDISABLENODEREUSE": "1"}
 
 
 def gradle():
@@ -180,6 +233,21 @@ def kur(p, yaz=print):
                 kos(["winget", "install", "-e", "--id", "KiCad.KiCad", "--scope", "machine", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"], sure=3600)
                 if not kicad():
                     yaz("– KiCad kurulamadı (devre benzetimi çalışır, kart denetimi çalışmaz).")
+        if p == "csharp" and not dotnet():
+            s, oz = DOTNET
+            a = indir("https://builds.dotnet.microsoft.com/dotnet/Sdk/%s/dotnet-sdk-%s-%s" % (s, s, "win-x64.zip" if WIN else "linux-x64.tar.gz"), t / ("d.zip" if WIN else "d.tgz"), oz["win" if WIN else "linux"], "sha512")
+            _zip(a, k / "dotnet") if WIN else shutil.unpack_archive(a, k / "dotnet", "gztar", filter="data")
+        if p == "vikipedi":
+            from . import vikipedi
+            z = k / vikipedi.DOSYA
+            if not z.is_file():
+                for i, kok in enumerate(vikipedi.KOKLER):
+                    try:
+                        indir_buyuk(kok + z.name, z, yaz)
+                        break
+                    except Hata:
+                        if i:
+                            raise
         if p == "android":
             if not list(k.glob("jdk/*/bin/java*")):
                 a = indir("https://api.adoptium.net/v3/binary/latest/17/ga/%s/x64/jdk/hotspot/normal/eclipse" % ("windows" if WIN else "linux"), t / ("j.zip" if WIN else "j.tgz"))
@@ -204,7 +272,7 @@ def kur(p, yaz=print):
                     gradle().chmod(0o755)
     yaz("• Deneniyor…")
     o = dene(p)
-    (k / "hazir.json").write_text(json.dumps({"tarih": time.strftime("%Y-%m-%d %H:%M"), "deneme": o}, ensure_ascii=False), "utf-8")
+    (k / "hazir.json").write_text(json.dumps({"tarih": time.strftime("%Y-%m-%d %H:%M"), "deneme": o, "pip": PAKET[p]["pip"]}, ensure_ascii=False), "utf-8")
     yaz("✔ %s hazır: %s" % (PAKET[p]["ad"], o))
     return o
 
@@ -232,7 +300,20 @@ ORNEK = {
     "bilim": "from bilim_kit import *\nassert kesin_ayni('integrate(sin(x)**2,x)', 'x/2-sin(2*x)/4')\nm = molekul('CC(=O)Oc1ccccc1C(=O)O'); assert m['formul'] == 'C9H8O4' and abs(m['kutle'] - 180.16) < .01, m\nassert protein('ATGGCC') == 'MA'\ntry:\n    molekul('C1CC'); raise SystemExit('bozuk molekül yakalanmadı')\nexcept ValueError: pass\nassert birim('72 km/hour', 'm/s') == 20\nprint('KAPI TAMAM')\n",
     "animasyon": "from manim import *\nclass Deneme(Scene):\n    def construct(self):\n        e = Axes(x_range=[-3,3], y_range=[-1,9]); g = e.plot(lambda x: x*x, color=BLUE); self.play(Create(e), run_time=.4); self.play(Create(g), run_time=.4)\n",
     "robotik": "import mujoco, math\nm = mujoco.MjModel.from_xml_string(\"<mujoco><option timestep='0.0005' integrator='RK4'/><worldbody><body pos='0 0 2'><joint type='hinge' axis='0 1 0' damping='0'/><geom type='sphere' size='.01' mass='1' pos='0 0 -1'/></body></worldbody></mujoco>\")\nd = mujoco.MjData(m); d.qpos[0] = .05; o = d.qpos[0]; g = []\nwhile d.time < 12:\n    mujoco.mj_step(m, d)\n    if o > 0 >= d.qpos[0]: g.append(d.time)\n    o = d.qpos[0]\nT = (g[-1] - g[0]) / (len(g) - 1); B = 2*math.pi*math.sqrt(1/9.81)\nassert abs(T - B) / B < .005, (T, B)\nprint('KAPI TAMAM sarkaç periyodu %.4f s (formül %.4f)' % (T, B))\n",
-    "mekanik": "from build123d import *\nfrom mekanik_kit import kontrol, kaydet, kiris\np = Box(60, 40, 10) - [Pos(x, 0, 0) * Cylinder(4, 10) for x in (-20, 20)]\nk = kontrol(p, kutu=(60, 40, 10), hacim=60*40*10 - 2*3.14159265*16*10); assert k['gecti'], k\nassert not kontrol(p, kutu=(60, 41, 10))['gecti']\nkaydet(p, 'deneme'); import os; assert os.path.getsize('deneme.step') > 1000 and os.path.getsize('deneme.stl') > 1000\nr = kiris(L=1000, b=40, h=60, E=210000, F=1000); assert r['gecti'], r\nprint('KAPI TAMAM kiriş sehimi %.4f mm (formül %.4f)' % (r['hesap_mm'], r['formul_mm']))\n",
+    "mekanik": """from build123d import *
+from mekanik_kit import kontrol, kaydet, kiris, dayanim
+import os
+p = Box(60, 40, 10) - [Pos(x, 0, 0) * Cylinder(4, 10) for x in (-20, 20)]
+k = kontrol(p, kutu=(60, 40, 10), hacim=60*40*10 - 2*3.14159265*16*10); assert k['gecti'], k
+assert not kontrol(p, kutu=(60, 41, 10))['gecti']
+kaydet(p, 'deneme'); assert os.path.getsize('deneme.step') > 1000 and os.path.getsize('deneme.stl') > 1000
+r = kiris(200, 20, 10, 210000, 100); assert r['gecti'], r
+kd = (400, 1600, 6400)
+d = dayanim(Box(100, 10, 20), kuvvet=(0, 0, -500), kademe=kd); y = 500 * 100 ** 3 / (3 * 210000 * 10 * 20 ** 3 / 12); assert d['durum'] == 'oturdu' and abs(d['sehim_mm'] / y - 1) < .06, d
+A = (Align.MIN, Align.CENTER, Align.MIN); L = Box(60, 20, 10, align=A) + Box(10, 20, 60, align=A)
+d2 = dayanim(L, sabit='+z', yuk='+x', kuvvet=(0, 0, -200), kademe=kd); assert d2['durum'] == 'tekillik' and not d2['gecti'], d2
+print('KAPI TAMAM kiriş %.4f mm (formül %.4f), keskin köşe tuzağı yakalandı' % (d['sehim_mm'], y))
+""",
     "elektronik": "from elektronik_kit import benzet\nr = benzet('bolucu\\nV1 g 0 10\\nR1 g c 1k\\nR2 c 0 3k\\n.op\\n.control\\nop\\nprint v(c)\\n.endc\\n.end\\n'); assert abs(r['v(c)'] - 7.5) < 1e-6, r\nr = benzet('rc\\nV1 g 0 PULSE(0 1 0 1n 1n 1 2)\\nR1 g c 1k\\nC1 c 0 1u\\n.tran 1u 5m\\n.meas tran tau WHEN v(c)=0.632\\n.end\\n'); assert abs(r['tau'] - 1e-3) < 2e-5, r\nprint('KAPI TAMAM zaman sabiti %.4g s' % r['tau'])\n",
 }
 
@@ -281,6 +362,23 @@ def dene(p):
             if kd2 or "KAPI TAMAM 42" not in o2:
                 raise Hata(o2[-400:])
             return o2.strip()
+        if p == "csharp":
+            csharp_iskelet(T / "u", "Deneme")
+            o = _gerek(denetle(T / "u/Deneme.sln"))
+            (T / "u/Hesap.cs").write_text((T / "u/Hesap.cs").read_text("utf-8").replace("a + b", "a - b"), "utf-8")
+            if denetle(T / "u/Deneme.sln")[0] is not False:
+                raise Hata("yanlış hesap testte yakalanamadı")
+            return o
+        if p == "vikipedi":
+            from . import vikipedi
+            d = vikipedi._kos("denetle", zim=vikipedi._zim())
+            if not d["saglam"]:
+                vikipedi._zim().unlink()
+                raise Hata("İnen Vikipedi dosyası bozuk çıktı, silindi; yeniden çalıştırın.")
+            a = vikipedi.ara("ekmek mayası", 3, zim=vikipedi._zim())
+            if len(a) < 2 or len(vikipedi.oku("Ekmek", zim=vikipedi._zim())["metin"]) < 500:
+                raise Hata("Vikipedi'de arama çalışmadı: %s" % a)
+            return "KAPI TAMAM %d madde, arama çalışıyor" % d["madde"]
         if p == "guvenlik":
             (T / "kotu.py").write_text("import subprocess, hashlib\ndef f(a):\n    subprocess.call('ls ' + a, shell=True)\n    return eval(a)\n")
             (T / "iyi.py").write_text("def topla(a, b):\n    return a + b\n")
@@ -310,12 +408,66 @@ def android_iskelet(k, ad, paket):
     (j / "MainActivity.kt").write_text("package %s\n\nimport android.app.Activity\nimport android.os.Bundle\nimport android.widget.TextView\n\nclass MainActivity : Activity() {\n    override fun onCreate(b: Bundle?) { super.onCreate(b); setContentView(TextView(this).apply { text = \"Merhaba\"; textSize = 24f }) }\n}\n" % paket, "utf-8")
 
 
+def csharp_iskelet(k, ad):
+    """Derlenen, testli en küçük pencereli Windows programı (WinForms) + ayrı test projesi. Hesap ayrı dosyada durur ki test edilebilsin."""
+    k = Path(k)
+    ad = re.sub(r"[^A-Za-z0-9]", "", ad.translate(str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU"))) or "Program"
+    (k / "Testler").mkdir(parents=True, exist_ok=True)
+    ort = "<Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors><InvariantGlobalization>false</InvariantGlobalization>"
+    (k / "global.json").write_text('{"sdk":{"version":"%s","rollForward":"latestPatch"}}\n' % DOTNET[0], "utf-8")
+    (k / (ad + ".csproj")).write_text('<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><EnableWindowsTargeting>true</EnableWindowsTargeting><ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>%s</PropertyGroup>\n  <ItemGroup><Compile Remove="Testler/**" /></ItemGroup>\n</Project>\n' % ort, "utf-8")
+    (k / "Hesap.cs").write_text("namespace %s;\n\npublic static class Hesap\n{\n    public static decimal Topla(decimal a, decimal b) => a + b;\n}\n" % ad, "utf-8")
+    (k / "Program.cs").write_text('namespace %s;\n\ninternal static class Program\n{\n    [STAThread]\n    private static void Main()\n    {\n        ApplicationConfiguration.Initialize();\n        var f = new Form { Text = "%s", ClientSize = new Size(420, 160), StartPosition = FormStartPosition.CenterScreen, Font = new Font("Segoe UI", 12) };\n        var y = new Label { Text = "2 + 3 = " + Hesap.Topla(2, 3), AutoSize = true, Location = new Point(24, 24) };\n        f.Controls.Add(y);\n        Application.Run(f);\n    }\n}\n' % (ad, ad), "utf-8")
+    (k / "Testler/Testler.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><RootNamespace>Testler</RootNamespace>%s</PropertyGroup>\n  <ItemGroup><Compile Include="../Hesap.cs" /></ItemGroup>\n</Project>\n' % ort, "utf-8")
+    (k / "Testler/Test.cs").write_text('using %s;\n\nint hata = 0;\nvoid Dene(string ad, bool ok) { Console.WriteLine((ok ? "GECTI " : "KALDI ") + ad); if (!ok) hata++; }\n\nDene("toplama", Hesap.Topla(2.5m, 3) == 5.5m);\n\nreturn hata;\n' % ad, "utf-8")
+    g = ("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222")
+    (k / (ad + ".sln")).write_text("Microsoft Visual Studio Solution File, Format Version 12.00\n" + "".join('Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "%s", "%s", "{%s}"\nEndProject\n' % (a, b, c) for a, b, c in ((ad, ad + ".csproj", g[0]), ("Testler", "Testler\\Testler.csproj", g[1]))) + "Global\n\tGlobalSection(SolutionConfigurationPlatforms) = preSolution\n\t\tDebug|Any CPU = Debug|Any CPU\n\tEndGlobalSection\n\tGlobalSection(ProjectConfigurationPlatforms) = postSolution\n" + "".join("\t\t{%s}.Debug|Any CPU.%s = Debug|Any CPU\n" % (c, a) for c in g for a in ("ActiveCfg", "Build.0")) + "\tEndGlobalSection\nEndGlobal\n", "utf-8")
+    return ad
+
+
+def csharp_yayinla(p, cikti):
+    """Başka bilgisayarda da açılan tek .exe (içinde .NET var, ~60-150 MB)."""
+    kd, o = kos([dotnet(), "publish", p, "-c", "Release", "-r", "win-x64", "--self-contained", "true", "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:EnableCompressionInSingleFile=true", "-o", cikti], cwd=Path(p).parent, sure=1500, env=dotnet_ortam())
+    e = sorted(Path(cikti).glob("*.exe"))
+    if kd or not e:
+        raise Hata("Yayınlanamadı:\n" + "\n".join(dict.fromkeys(re.findall(r"(?m)^.*error.*$", o)[:8])) or o[-400:])
+    return e[0]
+
+
+def smiles_denetle(l):
+    """Yazıda «SMILES: …» diye geçen moleküller gerçekten kurulabiliyor mu? Bilim paketi yoksa None."""
+    if not l or not hazir("bilim"):
+        return None
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+        kd, o = _ornek("bilim", "s.py", "import json\nfrom bilim_kit import molekul\nfor s in json.loads(%r):\n    try: molekul(s)\n    except ValueError: print('BOZUK', s)\nprint('BITTI')\n" % json.dumps(l), t)
+    return re.findall(r"(?m)^BOZUK (.+)$", o) if "BITTI" in o else None
+
+
 # ------------------------------------------------------------------ kapılar
+def _parca_acigi(d, l):
+    """pip-audit: requirements dosyasındaki parçalarda bilinen açık (internet ister; ulaşamazsa söyler, «temiz» demez)."""
+    n = []
+    for r in ([d] if d.is_file() and d.name.startswith("requirements") else sorted(d.glob("requirements*.txt")) if d.is_dir() else []):
+        a = [x.strip() for x in r.read_text("utf-8", "replace").splitlines() if x.strip() and not x.strip().startswith("#")]
+        sabit = all(re.match(r"^[\w.\-\[\]]+==[\w.]+", x) for x in a)
+        kd, o = kos([py("guvenlik"), "-m", "pip_audit", "-r", r, "-f", "json", "--progress-spinner", "off", *(["--no-deps", "--disable-pip"] if sabit else [])], sure=400)
+        try:
+            for x in json.loads(o[o.index("{"):o.rindex("}") + 1])["dependencies"]:
+                for v in x.get("vulns") or []:
+                    l.append("%s: %s %s açığı var (%s)%s" % (r.name, x["name"], x["version"], v["id"], " — düzelten sürüm: " + ", ".join(v["fix_versions"][:2]) if v.get("fix_versions") else ""))
+        except (ValueError, KeyError):
+            n.append("%s denetlenemedi" % r.name)
+    return n
+
+
 def guvenlik(d):
     """Bandit (Python) + Semgrep (yerel kurallar; internete kod gitmez). Orta ve üstü bulgu → kaldı."""
     d, p, l = Path(d), "guvenlik", []
     if not py(p).is_file():
         return None, "«guvenlik» paketi kurulu değil"
+    ek_not = _parca_acigi(d, l)
+    if d.suffix == ".txt":
+        return (False, "✘ %d güvenlik bulgusu:\n" % len(l) + "\n".join(l[:20])) if l else (None, ek_not[0]) if ek_not else (True, "✔ Kullanılan parçalarda bilinen açık yok")
     if d.is_dir() or d.suffix == ".py":
         kd, o = kos([py(p), "-m", "bandit", "-q", "-r", "-f", "json", "-ll", d], sure=300)
         try:
@@ -331,7 +483,31 @@ def guvenlik(d):
     except (ValueError, KeyError):
         if not l:
             return None, "Semgrep çalışmadı: " + o[-200:]
-    return (False, "✘ %d güvenlik bulgusu:\n" % len(l) + "\n".join(l[:20])) if l else (True, "✔ Güvenlik taraması temiz")
+    return (False, "✘ %d güvenlik bulgusu:\n" % len(l) + "\n".join(l[:20])) if l else (True, "✔ Güvenlik taraması temiz" + (" (%s)" % "; ".join(ek_not) if ek_not else ""))
+
+
+def _oyun_testleri(k):
+    """Oyunun kendi testleri: GUT eklentisi varsa onunla (JUnit raporu sayılır: okunamayan test dosyasını GUT sessizce atlayabiliyor), ayrıca testler/ klasöründeki SceneTree betikleri."""
+    n = []
+    if (k / "addons/gut/gut_cmdln.gd").is_file():
+        td = [x for a in ("tests", "test", "testler") for x in (k / a).rglob("test_*.gd")]
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+            r = Path(t) / "r.xml"
+            kd, o = kos([godot(), "--headless", "--path", k, "-s", "addons/gut/gut_cmdln.gd", *("-gdir=res://%s" % a for a in ("tests", "test", "testler") if (k / a).is_dir()), "-ginclude_subdirs", "-gjunit_xml_file=%s" % r, "-gexit"], sure=600)
+            x = r.read_text("utf-8", "replace") if r.is_file() else ""
+        s, b = len(re.findall(r"<testsuite ", x)), sum(map(int, re.findall(r'<testsuite [^>]*\btests="(\d+)"', x)))
+        if kd or not b or s < len(td):
+            return False, "GUT: %d dosyadan %d'i okundu, %d test; çıkış %d\n%s" % (len(td), s, b, kd, "\n".join(re.findall(r"(?m)^.*(?:\[Failed\]|SCRIPT ERROR|Parse Error).*$", o)[:10]))
+        n.append("%d GUT testi" % b)
+    for f in [x for a in ("testler", "tests", "test") for x in sorted((k / a).glob("*.gd"))] + ([k / "deneme.gd"] if (k / "deneme.gd").is_file() else []):
+        if not re.search(r"(?m)^extends\s+(SceneTree|MainLoop)", f.read_text("utf-8", "replace")):
+            continue
+        kd, o = kos([godot(), "--headless", "--path", k, "--quit-after", "3600", "-s", "res://" + f.relative_to(k).as_posix()], sure=180)
+        h = re.findall(r"(?m)^.*(?:SCRIPT ERROR|Parse Error|ERROR: .*script|Assertion failed).*$", o)
+        if kd or h:
+            return False, "%s (çıkış %d): %s" % (f.name, kd, "\n".join(dict.fromkeys(h[:8])) or o[-300:])
+        n.append(f.name)
+    return True, " · testler geçti: " + ", ".join(n) if n else ""
 
 
 def denetle(d):
@@ -371,7 +547,23 @@ def denetle(d):
         kd, o = kos([godot(), "--headless", "--path", d.parent, "--import"], sure=600)
         kd2, o2 = kos([godot(), "--headless", "--path", d.parent, "--quit-after", "180", "--fixed-fps", "60"], sure=180)
         k = re.findall(r"(?m)^.*(?:SCRIPT ERROR|Parse Error|Failed to load|Cannot open|ERROR: .*(?:script|scene|resource)).*$", o + "\n" + o2)
-        return (True, "✔ Oyun açıldı, 180 kare hatasız çalıştı (Godot %s)" % GODOT) if not kd2 and not k else (False, "✘ Oyun hatalı:\n" + "\n".join(dict.fromkeys(k[:12])) + ("" if k else (o2 or o)[-400:]))
+        if not kd2 and not k:
+            ok, tn = _oyun_testleri(d.parent)
+            return (True, "✔ Oyun açıldı, 180 kare hatasız çalıştı (Godot %s)%s" % (GODOT, tn)) if ok else (False, "✘ Oyun açılıyor ama testleri kaldı:\n" + tn)
+        return (False, "✘ Oyun hatalı:\n" + "\n".join(dict.fromkeys(k[:12])) + ("" if k else (o2 or o)[-400:]))
+    if u in (".csproj", ".sln", ".slnx"):
+        if not dotnet():
+            return None, "«csharp» paketi kurulu değil"
+        kd, o = kos([dotnet(), "build", d, "-warnaserror", "-v", "q", "--nologo"], cwd=d.parent, sure=900, env=dotnet_ortam())
+        if kd:
+            return False, "✘ Derlenmedi:\n" + "\n".join(list(dict.fromkeys(re.sub(r"\s*\[[^\]]*proj\]", "", x) for x in re.findall(r"(?m)^.*(?:error|warning) \w+.*$", o)))[:12] or [o[-400:]])
+        t = [x for x in d.parent.rglob("*.csproj") if re.search(r"(?i)test", x.stem)][:3]
+        for x in t:
+            tam = "Microsoft.NET.Test.Sdk" in x.read_text("utf-8", "replace")
+            kd, o = kos([dotnet(), "test", x, "--nologo", "-v", "q"] if tam else [dotnet(), "run", "--project", x, "--no-build" if u != ".csproj" else "--nologo"], cwd=x.parent, sure=600, env=dotnet_ortam())
+            if kd:
+                return False, "✘ Test kaldı (%s):\n%s" % (x.stem, "\n".join(re.findall(r"(?m)^.*(?:KALDI|Failed|error).*$", o)[:10]) or o[-400:])
+        return True, "✔ Derlendi, uyarı yok" + (", %d test projesi geçti" % len(t) if t else " (test projesi yok)")
     if ad == "platformio.ini":
         if not py("gomulu").is_file():
             return None, "«gomulu» paketi kurulu değil"
@@ -399,7 +591,7 @@ def liste():
 
 
 def arac(b, islem, paket="", dosya="", ek=None):
-    """MCP: studyo(islem, paket, dosya). islem: liste · calistir · denetle · android_iskelet · guvenlik"""
+    """MCP: studyo(islem, paket, dosya). islem: liste · calistir · denetle · android_iskelet · csharp_iskelet · csharp_yayinla · guvenlik"""
     yol = lambda s: Path(s) if os.path.isabs(str(s)) else b.calisma / str(s)      # noqa: E731
     try:
         if islem == "liste":
@@ -415,13 +607,24 @@ def arac(b, islem, paket="", dosya="", ek=None):
         if islem == "guvenlik":
             g, o = guvenlik(yol(dosya))
             return o if g is not None else "DENENEMEDİ: " + o
+        if islem in ("csharp_iskelet", "csharp_yayinla"):
+            if not dotnet():
+                return "«csharp» paketi kurulu değil; kullanıcı Asıl bilgisayarda STUDYO-KUR.cmd ile kurar."
+            if islem == "csharp_iskelet":
+                k = yol(dosya or "program")
+                ad = csharp_iskelet(k, str((ek or ["Program"])[0])[:40])
+                b.degisiklik.append("yazıldı: %s" % k)
+                return "Derlenen, testli pencereli Windows programı hazır: %s/%s.sln. Hesapları Hesap.cs'e, ekranı Program.cs'e yaz; her hesap için Testler/Test.cs'e Dene(…) ekle. Sonra studyo(islem=denetle, dosya=%s/%s.sln)." % (dosya or "program", ad, dosya or "program", ad)
+            e = csharp_yayinla(yol(dosya), b.calisma / "yayin")
+            b.degisiklik.append("yazıldı: %s" % e)
+            return "Hazır: %s (%.0f MB). Başka Windows bilgisayarda da kurulumsuz açılır." % (e, e.stat().st_size / 1e6)
         if islem == "android_iskelet":
             ad = re.sub(r"[^\w çğıöşüÇĞİÖŞÜ-]", "", str((ek or ["Uygulamam"])[0]))[:40] or "Uygulamam"
             pk = "com.bilgin." + (re.sub(r"[^a-z0-9]", "", ad.lower().translate(str.maketrans("çğıöşü", "cgiosu"))) or "uygulama")
             android_iskelet(yol(dosya or "uygulama"), ad, pk)
             b.degisiklik.append("yazıldı: %s" % yol(dosya or "uygulama"))
             return "Derlenen boş Android projesi hazır: %s (paket %s). MainActivity.kt üstüne yazın, sonra studyo(islem=denetle, dosya=%s/settings.gradle)." % (dosya or "uygulama", pk, dosya or "uygulama")
-        return "Bilinmeyen işlem. liste · calistir · denetle · guvenlik · android_iskelet"
+        return "Bilinmeyen işlem. liste · calistir · denetle · guvenlik · android_iskelet · csharp_iskelet · csharp_yayinla"
     except Hata as h:
         return "Olmadı: %s" % h
 

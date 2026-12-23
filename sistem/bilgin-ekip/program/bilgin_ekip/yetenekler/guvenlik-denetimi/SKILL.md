@@ -6,7 +6,7 @@ oncelik: 50
 ---
 # Güvenlik denetimi (paket: guvenlik)
 
-`bilgin_studyo(islem="guvenlik", dosya="klasör ya da dosya")` → Bandit + yerel Semgrep kuralları. Kod dışarı gönderilmez.
+`bilgin_studyo(islem="guvenlik", dosya="klasör ya da dosya")` → Bandit + yerel Semgrep kuralları; `requirements.txt` varsa pip-audit ile kullanılan parçaların bilinen açıkları (yalnız parça adı ve sürümü sorulur). Kodun dışarı gönderilmez. Parçaları sürümüyle yaz (`requests==2.32.5`), yoksa denetlenemez.
 
 Araç her şeyi bulamaz; kodu ayrıca kendin oku: giriş denetimi, dosya yolu birleştirme (`..`), yetki denetimi, gizli bilginin kodda / günlükte durması, HTML'e kaçışsız yazı, `eval`, kabuk komutu, SQL birleştirme.
 Her bulgu için: nerede, ne olabilir (gerçekçi örnek), düzeltilmiş hâli. Düzelttikten sonra taramayı ve programın kendi denemelerini yeniden çalıştır.

@@ -8,7 +8,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import ayar, govde as G
+from . import ayar, gizli, govde as G
 
 ORNEKLEME = G.ORNEKLEME      # eski adla erişen yerler için
 
@@ -150,6 +150,8 @@ class Model:
 
     def _bir_kez(self, mesajlar, araclar, dusunme, en_cok, sure, json_kip, butce, aile, tohum):
         govde = {"model": self.ad, "messages": mesajlar, "stream": False}
+        govde["messages"] = [dict(m) if isinstance(m, dict) else m for m in mesajlar]      # çağıranın listesi değişmesin
+        gizli.govde(govde)
         G.hazirla(govde, dusunme, butce, en_cok, aile=aile or "qwen")
         if tohum is not None:
             govde["seed"] = int(tohum)

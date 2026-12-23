@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import ayar, cikti, guvenlik, tekrar
+from . import ayar, cikti, gizli, guvenlik, tekrar
 
 YASAK_KOMUT = ["format *", "diskpart*", "reg add*", "reg delete*", "bcdedit*", "shutdown*", "Restart-Computer*", "Stop-Computer*",
                "rm -rf /*", "rm -rf ~*", "Remove-Item * -Recurse*C:\\*", "del /s*", "rd /s*", "rmdir /s*", "cipher /w*",
@@ -56,7 +56,7 @@ class Vekil:
         self.seviye = seviye
         self.ist = {"istek": 0, "son_istem": 0, "en_buyuk_istem": 0, "uretim": 0, "dusunme_karakter": 0, "hata": 0, "baslik_supheli": 0,
                     "bozuk_arguman": 0, "son_bitis": "", "kesik": 0, "dis_etki": [], "ayar_hatasi": 0,
-                    "uzun_cikti": 0, "tekrar_kesildi": 0, "tekrar_parca": "", "tekrar_adim": 0}
+                    "uzun_cikti": 0, "tekrar_kesildi": 0, "tekrar_parca": "", "tekrar_adim": 0, "gizli_yazi": [], "hiz": []}
         self._kart, self._kart_bos, self._kart_zaman = kart, threading.Event(), None
         self._kart_bos.set()      # set: model kullanılabilir
         self._kilit = threading.Lock()
@@ -76,6 +76,10 @@ class Vekil:
                     try:
                         j = json.loads(govde)
                         if isinstance(j, dict) and "messages" in j:
+                            gz = gizli.govde(j)      # 2.5: sayfaya / belgeye saklanmış görünmez komutlar
+                            if gz:
+                                with vekil._kilit:
+                                    vekil.ist["gizli_yazi"] = list(dict.fromkeys(vekil.ist["gizli_yazi"] + [x[:200] for x in gz]))[:5]
                             if not j.get("tools") and "max_tokens" not in j and "max_completion_tokens" not in j:
                                 with vekil._kilit:
                                     vekil.ist["baslik_supheli"] += 1
@@ -312,6 +316,9 @@ class _AkisIzleyici:
         ist = k.get("prompt_tokens") or ((t.get("prompt_n") or 0) + (t.get("cache_n") or 0))
         if ist:
             self.istem = ist
+        if (t.get("predicted_n") or 0) >= 100 and t.get("predicted_per_second"):      # 2.5: ekran kartı bekçisi (model.tasma)
+            with self.v._kilit:
+                self.v.ist["hiz"] = (self.v.ist["hiz"] + [round(t["predicted_per_second"], 1)])[-40:]
         if k.get("completion_tokens"):
             with self.v._kilit:
                 self.v.ist["uretim"] += int(k["completion_tokens"])

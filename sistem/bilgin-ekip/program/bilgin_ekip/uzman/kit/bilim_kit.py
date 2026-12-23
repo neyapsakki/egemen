@@ -86,3 +86,57 @@ def kaynak_var_mi(*pmid):
         r = _al("https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + urllib.parse.urlencode({"query": "EXT_ID:%s AND SRC:MED" % re.sub(r"\D", "", str(p)), "format": "json"}))["resultList"]["result"]
         y[str(p)] = r[0]["title"] if r else None
     return y
+
+
+def _arxiv(u, ikili=False):
+    """arXiv kuralı: istekler arasında en az 3 saniye (bilgisayardaki bütün işler ortak sıra)."""
+    import os
+    import tempfile
+    import time
+    k = os.path.join(tempfile.gettempdir(), "bilgin-arxiv.saat")
+    try:
+        b = os.path.getmtime(k) + 3.1 - time.time()
+        if 0 < b <= 3.1:
+            time.sleep(b)
+    except OSError:
+        pass
+    open(k, "w").close()
+    with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "BilginEkip/2.5 (kisisel ogrenme)"}), timeout=60) as c:
+        v = c.read(60_000_000)
+    return v if ikili else v.decode("utf-8", "replace")
+
+
+def arxiv_ara(soru, adet=8):
+    """[{id, baslik, yazar, yil, ozet, adres}] — henüz hakem denetiminden geçmemiş olabilir; öyle yazın."""
+    import xml.etree.ElementTree as ET
+    A = "{http://www.w3.org/2005/Atom}"
+    d = lambda e, a: " ".join((e.findtext(A + a) or "").split())      # noqa: E731
+    return [{"id": d(e, "id").split("/abs/")[-1], "baslik": d(e, "title"), "yazar": [d(y, "name") for y in e.findall(A + "author")][:6], "yil": d(e, "published")[:4], "ozet": d(e, "summary"), "adres": d(e, "id")}
+            for e in ET.fromstring(_arxiv("https://export.arxiv.org/api/query?" + urllib.parse.urlencode({"search_query": "all:" + soru, "max_results": adet, "sortBy": "relevance"}))).findall(A + "entry")]
+
+
+def arxiv_tex(no):
+    """Makalenin HAM LaTeX'i (formüller resim değil yazı olarak). Kaynağı yoksa ValueError."""
+    import gzip
+    import io
+    import tarfile
+    if not re.fullmatch(r"[\w.\-/]{5,30}", str(no)):
+        raise ValueError("arXiv numarası yanlış.")
+    v = _arxiv("https://export.arxiv.org/e-print/%s" % no, True)
+    try:
+        with tarfile.open(fileobj=io.BytesIO(v)) as t:
+            p = sorted([(m.name, t.extractfile(m).read(3_000_000).decode("utf-8", "replace")) for m in t if m.isfile() and m.name.endswith(".tex")], key=lambda x: "\\documentclass" not in x[1])
+    except tarfile.TarError:
+        try:
+            p = [("makale.tex", gzip.decompress(v).decode("utf-8", "replace"))]
+        except OSError:
+            p = []
+    p = [(a, re.sub(r"(?m)(?<!\\)%.*$", "", b)) for a, b in p if "\\" in b]
+    if not p:
+        raise ValueError("Bu makalenin LaTeX kaynağı yok (yalnız PDF).")
+    return "\n\n".join("%% ==== %s\n%s" % x for x in p)
+
+
+def formuller(tex, en_cok=60):
+    """LaTeX'teki numaralı / ayrı satır denklemler, sırayla."""
+    return [" ".join(m[2].split()) for m in re.finditer(r"\\begin\{(equation|align|gather|multline|eqnarray)\*?\}(.*?)\\end\{\1\*?\}|()\\\[(.*?)\\\]", tex, re.S) if m[2]][:en_cok]

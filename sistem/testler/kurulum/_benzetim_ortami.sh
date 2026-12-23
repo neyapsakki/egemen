@@ -14,6 +14,7 @@ python3 - <<'P'
 s=open('/tmp/sim/pkt/egemen-kur.ps1',encoding='utf-8-sig').read()
 s=s.replace("'C:\\BilginDepo'","'/tmp/sim/BilginDepo'").replace("@('E:\\BilginEkip', 'C:\\BilginEkip')","@('/tmp/sim/BilginEkip')").replace("$env:TEMP","'/tmp/sim/temp'").replace("C:\\Program Files\\LibreOffice\\program\\soffice.exe","/usr/bin/soffice")
 s=s.replace("(Get-PSDrive C).Free","100GB").replace("(Get-PSDrive $K.Substring(0, 1)).Free","100GB")
+s=s.replace("L.kur() if not L.bilgi() else None; A.kur() if not A.kurulu() else None; print(''LINUX'', bool(L.bilgi()), L.IS[''hata'']); print(''ANLAM'', A.kurulu(), A.KUR[''hata''])","print(''LINUX True''); print(''ANLAM True'')")      # indirmeler benzetimde atlanır
 on='''$PSNativeCommandArgumentPassing = "Legacy"
 function Get-CimInstance { }
 function Get-ScheduledTask { [pscustomobject]@{Ad='x'} }

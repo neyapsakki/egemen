@@ -660,13 +660,24 @@ def _metin_isle(b, talimat, metin="", dosya=""):
 
 
 def _belge_ara(b, sorgu, adet=5):
-    from .uzman import belge
-    return belge.ara_yazi(sorgu, max(1, min(int(adet or 5), 10)))
+    from .uzman import belge, vikipedi
+    y = belge.ara_yazi(sorgu, max(1, min(int(adet or 5), 10)))
+    if vikipedi.var():
+        try:
+            v = vikipedi.ara(sorgu, 4)
+        except RuntimeError:
+            v = []
+        if v:
+            y = "Türkçe Vikipedi (tamamı: belge_oku no=\"v:başlık\"):\n\n" + "\n\n".join("[v:%s] %s" % (a, m) for a, m in v) + "\n\n———\n\nLinux belgeleri:\n\n" + y
+    return y
 
 
 def _belge_oku(b, no):
-    from .uzman import belge
-    return belge.oku(no)
+    from .uzman import belge, vikipedi
+    if str(no).startswith("v:"):
+        x = vikipedi.oku(str(no)[2:]) if vikipedi.var() else {"metin": ""}
+        return "[Türkçe Vikipedi, Eylül 2026] %s\n\n%s" % (x["baslik"], x["metin"]) if x["metin"] else "Bu başlıkta madde bulunamadı."
+    return belge.oku(re.sub(r"\D", "", str(no)) or 0)
 
 
 def _beceri_ac(b, ad, dosya=""):
@@ -795,10 +806,10 @@ ARACLAR = {
               _s({"komut": S, "klasor": dict(S, description="çalışılacak klasör (boşsa işin klasörü)"), "sure": dict(I, description="en çok saniye")}, ["komut"]), komut),
     "web_ara": ("İnternette arar (birden çok kaynak). Güncel bilgi gereken her soruda önce bunu kullan.", _s({"sorgu": S, "adet": I}, ["sorgu"]), web_ara),
     "web_oku": ("Bir internet sayfasının (ya da PDF'in) yazısını okur.", _s({"adres": S}, ["adres"]), web_oku),
-    "belge_ara": ("Çevrimdışı Linux ve sanal bilgisayar belgelerinde arar (Arch Wiki, tldr komut örnekleri, VirtualBox kılavuzu). Linux komutu, "
+    "belge_ara": ("İnternetsiz arar: Türkçe Vikipedi (kuruluysa; genel bilgi) ve Linux / sanal bilgisayar belgeleri (Arch Wiki, tldr, VirtualBox). Linux komutu, "
                   "ayar dosyası, çekirdek, disk, ağ, servis, kurulum sorularında ezberden yazma: önce bunu İngilizce anahtar sözcükle kullan.",
                   _s({"sorgu": dict(S, description="ör. systemd timer OnCalendar"), "adet": I}, ["sorgu"]), _belge_ara),
-    "belge_oku": ("belge_ara sonucunda çıkan #numaralı parçanın tamamını okur.", _s({"no": I}, ["no"]), _belge_oku),
+    "belge_oku": ("belge_ara sonucunda çıkan #numaralı parçanın tamamını okur.", _s({"no": dict(S, description="ör. 123 ya da v:Ekmek")}, ["no"]), _belge_oku),
     "beceri_ac": ("Bir uzmanlık talimatını (beceri) açar; «dosya» verilirse becerinin ek dosyasını okur (ör. references/ag.md).",
                   _s({"ad": S, "dosya": S}, ["ad"]), _beceri_ac),
     "denetle": ("Ürettiğin dosyayı KESİN denetler; iş bittiğinde de AYNI denetim yapılır, o yüzden bitirmeden önce çağır ve çıkan her sorunu düzelt. "
@@ -834,8 +845,8 @@ ARACLAR = {
                      "kutular": {"type": "array", "items": _s({"id": S, "ad": S, "not": S, "tur": {"type": "string", "enum": ["basla", "is", "karar", "bitir", "uyari", "depo"]}}, ["id", "ad"])},
                      "oklar": {"type": "array", "description": "[[\"a\",\"b\",\"evet\"]]: başlangıç id, bitiş id, isteğe bağlı yazı", "items": {"type": "array", "items": S}}}, ["kutular", "oklar"]), _sema_ciz),
     "studyo": ("Üretim ve bilim stüdyosu: her alanın gerçek aracı ve KESİN denetimi. islem: liste (hangi paketler kurulu) · calistir (paket=bilim|mekanik|elektronik|robotik|animasyon, dosya=.py: o paketin ortamında koşar) · "
-               "denetle (dosya: .cir .kicad_sch .kicad_pcb .step project.godot platformio.ini settings.gradle .c .cpp) · android_iskelet (dosya=klasör, ek=[uygulama adı]) · guvenlik (dosya ya da klasör). Önce ilgili beceriyi aç.",
-               _s({"islem": {"type": "string", "enum": ["liste", "calistir", "denetle", "android_iskelet", "guvenlik"]}, "paket": S, "dosya": S, "ek": {"type": "array", "items": S}}, ["islem"]), _studyo),
+               "denetle (dosya: .cir .kicad_sch .kicad_pcb .step project.godot platformio.ini settings.gradle .sln .csproj .c .cpp) · android_iskelet / csharp_iskelet (dosya=klasör, ek=[uygulama adı]) · csharp_yayinla (dosya=.csproj → tek .exe) · guvenlik (dosya ya da klasör). Önce ilgili beceriyi aç.",
+               _s({"islem": {"type": "string", "enum": ["liste", "calistir", "denetle", "android_iskelet", "csharp_iskelet", "csharp_yayinla", "guvenlik"]}, "paket": S, "dosya": S, "ek": {"type": "array", "items": S}}, ["islem"]), _studyo),
     "resim_uret": ("Yazıdan resim üretir (bu bilgisayarda, ücretsiz). istem'i AYRINTILI ve İNGİLİZCE yaz: konu, ortam, ışık, bakış açısı, tarz. Resimde yazı isteniyorsa harfi harfine tek tırnakta ver "
                    "('SICAK EKMEK'). boyut: kare, yatay, dikey, genis, hikaye, a4 ya da 1024x768.",
                    _s({"istem": S, "dosya_adi": S, "boyut": S, "adet": I, "tohum": I}, ["istem"]), _resim_uret),

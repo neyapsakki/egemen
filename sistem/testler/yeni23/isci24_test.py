@@ -58,7 +58,7 @@ uyku.bak(5, tut, 1000); ok(L == [True], "iş varken uyku tutulur", L); uyku.bak(
 P = {"STANDBYIDLE": 1200, uyku.GOZETIMSIZ: 120}
 def pw(*a):
     if a[0] == "/setacvalueindex": P[a[3]] = int(a[4]); return 0, ""
-    if a[0] == "/query": return 0, "Güç Ayarı GUID: x\n  Olası En Az: 0x00000000\n Geçerli AC: 0x%08x\n Geçerli DC: 0x00000384\n" % P[a[3]]
+    if a[0] == "/qh": return 0, "Güç Ayarı GUID: x\n  Olası En Az: 0x00000000\n Geçerli AC: 0x%08x\n Geçerli DC: 0x00000384\n" % P[a[3]]
     return 0, ""
 uyku._pw = pw; ayar.yaz({"uyku": {"dk": 0}}); ok(uyku.kur(30) == "" and set(P.values()) == {1800}, "uyku 30 dakika: iki süre de ayarlandı", P); uyku.kur(60); ok(uyku.kur(0) == "" and P["STANDBYIDLE"] == 1200 and P[uyku.GOZETIMSIZ] == 120, "kapatınca ilk günkü değerler geri kondu", P)
 print("SONUÇ:", "HATASIZ (%d ✔)" % n if not hata else hata); sys.exit(bool(hata))
