@@ -1,6 +1,6 @@
 """Tarayıcıda çalışan GERÇEK Linux kalıbı üretir (Alpine; v86 motoru için). Yalnız Python'un kendisi yeter; Linux / Docker / yönetici izni gerekmez.
 
-  python tarayici_linux.py HEDEF_KLASÖR [--takim sade|tam] [--paket git,nano,…]      (tek başına da çalışır)
+  python tarayici_linux.py HEDEF_KLASÖR [--takim sade|tam] [--paket git,nano,…] [--dosya usr/local/bin/firin=firin.sh]      (tek başına da çalışır)
 
 Ne yapar: Alpine'in resmî deposundan paket listesini alır, istenen paketleri bağımlılıklarıyla çözer, indirir, HER PAKETİN özetini denetler,
 çekirdek + kök dosya sistemini (initramfs) yazar, v86 motorunu ekler. Sonuç klasörü bir web sunucusundan açılır:
@@ -246,8 +246,8 @@ def modul_sec(tar_ham, istenen):
     return kok, sec
 
 
-def kalip(takim="sade", ek=(), yaz=print):
-    """Döner: (çekirdek bayt, kök bayt (gzip), bilgi)."""
+def kalip(takim="sade", ek=(), yaz=print, dosyalar=()):
+    """Döner: (çekirdek bayt, kök bayt (gzip), bilgi). dosyalar: [(Linux içindeki yol, içerik)] — kullanıcının kendi komutları."""
     p, veren = dizin()
     yaml = _al(ALPINE + "releases/x86/latest-releases.yaml").decode()
     blok = next(b for b in yaml.split("\n-") if "flavor: alpine-minirootfs" in b)
@@ -292,6 +292,15 @@ def kalip(takim="sade", ek=(), yaz=print):
     k.yaz("etc/hostname", "egemen\n")
     k.yaz("root/.bashrc", "PS1='\\[\\e[1;32m\\]\\u@egemen\\[\\e[0m\\]:\\[\\e[1;34m\\]\\w\\[\\e[0m\\]# '\nalias ls='ls --color=auto' ll='ls -lah'\n[ -t 0 ] && stty sane 2>/dev/null\n")
     k.yaz("root/.profile", ". ~/.bashrc\n")
+    for a, v in dosyalar:
+        a = a.strip("/")
+        if ".." in a.split("/") or not a:
+            raise ValueError("Geçersiz yol: %s" % a)
+        for n in range(1, len(a.split("/"))):
+            u = "/".join(a.split("/")[:n])
+            if u not in k.d:
+                k.klasor(u)
+        k.yaz(a, v.decode("utf-8-sig").replace("\r\n", "\n") if b"\0" not in v else v, 0o755 if "bin/" in a or v[:2] == b"#!" else 0o644)
     for a in ("proc", "sys", "dev", "run", "tmp", "mnt/paylas"):
         k.klasor(a, 0o1777 if a == "tmp" else 0o755)
     if "tcc" in secili:      # tcc başlangıç dosyalarını glibc düzenindeki klasörde arıyor
@@ -335,13 +344,13 @@ def _yaz(p, veri):
     os.replace(y, p)
 
 
-def kur(hedef, takimlar=("sade",), ek=(), yaz=print):
+def kur(hedef, takimlar=("sade",), ek=(), yaz=print, dosyalar=()):
     """Her parça geçici adla yazılıp yerine konur: yarıda kalırsa eski kalıp çalışmaya devam eder."""
     hedef = Path(hedef)
     hedef.mkdir(parents=True, exist_ok=True)
     bil = {"v86": v86(hedef), "takim": {}, "tarih": time.strftime("%Y-%m-%d %H:%M")}
     for t in takimlar:
-        cek, kok, b = kalip(t, ek, yaz)
+        cek, kok, b = kalip(t, ek, yaz, dosyalar)
         _yaz(hedef / "cekirdek.bin", cek)
         _yaz(hedef / ("kok-%s.bin" % t), kok)
         bil["takim"][t] = b
@@ -360,4 +369,6 @@ if __name__ == "__main__":
         sys.exit(2)
     t_ = a[a.index("--takim") + 1].split(",") if "--takim" in a else ["sade"]
     e_ = a[a.index("--paket") + 1].split(",") if "--paket" in a else []
-    kur(a[0], t_, e_, yaz=lambda m: print(m, flush=True))
+    d_ = [(x.split("=", 1)[0], Path(x.split("=", 1)[1]).read_bytes()) for i_, x in enumerate(a) if i_ and a[i_ - 1] == "--dosya" and "=" in x]
+    kur(a[0], t_, e_, yaz=lambda m: print(m, flush=True), dosyalar=d_)
+    print("Sınamak için: python -m bilgin_ekip.uzman.html denetle %s" % (Path(a[0]) / "linux.html"))

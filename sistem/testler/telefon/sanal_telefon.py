@@ -112,7 +112,7 @@ try:
     CEV[0] = lambda ic: "[[YAP]]" if "Sıradaki tek adım" not in ic else json.dumps({"eylem": "bitti", "metin": "Hallettim."} if "Videolar» düğmesine" in ic.split("<ekran>")[0] else {"eylem": "tikla", "n": int(re.search(r"\[(\d+)\] Videolar", ic)[1])})
     yaz("su videolar olayini halletsene"); d("kalıba uymayan iş: yapay zekâ işe çevirdi, düğmeye bastı", bul("Hallettim", 30) and any("İSTEK: su videolar olayini halletsene" in g["messages"][-1]["content"] for g in BUL), [z["m"][:60] for z in dokum()]); gor("anlamdan")
     BUL.clear(); yaz("seyi ac, videolar dugmesine bas benim bu telefondan"); d("«şeyi aç … benim bu telefondan» doğrudan iş sayıldı", bul("Hallettim", 30) and all("Sıradaki tek adım" in g["messages"][-1]["content"] for g in BUL), len(BUL))
-    BUL.clear(); t0 = time.time(); yaz("googleda kek tarifi ara"); d("arama bilgisayara sorulmadan doğrudan açıldı", bul("arandı", 10) and not BUL, ([g["messages"][-1]["content"][:300].replace("\n", " / ") for g in BUL], [z["m"][:60] for z in dokum()])); print("SNC arama %.1f sn" % (time.time() - t0)); time.sleep(3); d("tarayıcıda arama sayfası açıldı", "chrome" in dokum(True)["paket"], dokum(True)["paket"]); gor("arama"); ornek(); time.sleep(1)
+    time.sleep(6); BUL.clear(); t0 = time.time(); yaz("googleda kek tarifi ara"); d("arama bilgisayara sorulmadan doğrudan açıldı", bul("arandı", 10) and not BUL, ([g["messages"][-1]["content"][:300].replace("\n", " / ") for g in BUL], [z["m"][:60] for z in dokum()])); print("SNC arama %.1f sn" % (time.time() - t0)); time.sleep(3); d("tarayıcıda arama sayfası açıldı", "chrome" in dokum(True)["paket"], dokum(True)["paket"]); gor("arama"); ornek(); time.sleep(1)
     dok("Soru kutusu"); time.sleep(1); sh("input keyevent 4"); time.sleep(1.5); d("yazarken geri tuşu: klavye ya da panel kapandı", not re.search(r"mInputShown=true", sh("dumpsys input_method")))
     if bul("Paneli kapat", 1, True): dok("Paneli kapat")
     # ---- mikrofon
@@ -137,7 +137,7 @@ try:
             x = gorunen(m, sn)
             if not x: raise AssertionError("ekranda yok: " + m)
             sh("input tap %d %d" % x[1:]); time.sleep(1.5)
-        ayar_ = lambda: (sh("am start -W --activity-clear-task --activity-new-task -n %s/com.bilgin.egemen.ekran.AyarActivity" % PK), time.sleep(3), sh("input swipe 500 1700 500 1100 300"), time.sleep(1.5))
+        ayar_ = lambda: (sh("am start -W --activity-clear-task --activity-new-task -n %s/com.bilgin.egemen.ekran.AyarActivity" % PK), time.sleep(3), [gorunen("Uygulama sürümü", 1) or (sh("input swipe 500 1500 500 1000 300"), time.sleep(1.2)) for _ in range(6)], sh("input swipe 500 1400 500 1150 300"), time.sleep(1.5))
         yay("--es yayin http://10.0.2.2:5901/yayin"); YAYIN.update(tag_name="v1", assets=[dict(AS, digest="sha256:" + oz)]); ayar_(); bas("Yeni sürüm var mı"); d("aynı sürümde güncelleme önermez", gorunen("En yeni sürüm kurulu", 10)); gor("guncel")
         YAYIN.update(tag_name="v2.0", assets=[dict(AS, digest="sha256:" + "0" * 64)]); ayar_(); d("yeni sürüm görünür", gorunen("Yeni: 2.0", 10)); sh("appops set %s REQUEST_INSTALL_PACKAGES deny" % PK); bas("Güncelle"); d("izin yoksa anlatır", gorunen("Bir kereliğine izin", 8)); gor("izin"); bas("Vazgeç")
         sh("appops set %s REQUEST_INSTALL_PACKAGES allow" % PK); bas("Güncelle"); d("özeti tutmayan dosya kurulmaz", gorunen("bozuk indi", 40) and srm() == "1"); gor("bozuk")

@@ -197,6 +197,25 @@ _NOT2 = re.compile(r"^(.*?)\s*(?:diye\s+)?(not al|not et|notlarıma ekle|notuma 
 _UYANDIR = re.compile(r"(bilgisayar\w*|pc\w*)\s+uyandır|^uyandır\w*\s+(asıl\s+)?(bilgisayar\w*|pc\w*)|^(?:lütfen\s+|şu\s+|benim\s+|evdeki\s+)*(?:asıl\s+)?(?:bilgisayar|pc)[a-zıüçşğö'’]*\s+aç(?:ar mısın|ıver|sana)?(?:\s+lütfen)?$|^aç\s+(?:asıl\s+)?(?:bilgisayar|pc)[a-zıüçşğö'’]*$")
 _PC_DE = re.compile(r"\b(?:(?:asıl|benim|senin|kendi|şu an|şu|o)\s+)*(?:bağlı\s+(?:olduğun|bulunduğun)\s+)?(?:asıl\s+)?(?:bilgisayar|pc|laptop|masaüstü)(?:ım|ımız|ın|um|n)?\s?['’]?(?:n?da|n?dan|n?de|n?den|ta|tan)(?:ki)?\b")
 _PC_SORU = re.compile(r"\b(nasıl|neden|niye|nedir|ne zaman|kaç|hangi|ne kadar)\b|\b(açık|kapalı|bağlı|çalışıyor|hazır|var|yok) m[ıiuü]\b")
+# 2.4.8 (24.12.2026 02:14): «bilgisayarım şu an ne yapıyor», «bilgisayarımdaki ekranın resmini gönder», «bilgisayarın sesini kıs» — yapay zekâsız, sıraya girmeden
+_NE_YAPIYOR = re.compile(r"\b(?:bilgisayar|asıl|ekip|pc)\w*\b.{0,70}?\b(?:ne(?:ler)?\s+(?:yapıyor|yapmakta|yaptığı|durumda|iş yapıyor)|neyle\s+uğraşıyor|hangi\s+(?:iş|görev)|meşgul m[üu])\w*"
+                         r"|\bne(?:ler)?\s+yapıyor\w*\b.{0,30}\b(?:bilgisayar|asıl)|\b(?:iş|görev)(?:ler|im|lerim|ler?in)?\s+(?:ne durumda|nasıl gidiyor|ne oldu|bitti mi|ne âlemde|ne alemde)"
+                         r"|\bsırada\s+(?:ne|hangi|kaç)\b|\b(?:bilgisayar|asıl|pc)\w*\b.{0,30}\b(?:ne(?:ler)?\s+açık|hangi\s+(?:pencere|program|uygulama|sayfa)\w*\s+açık)|\bhangi\s+(?:iş|görev)\w*\s+yapıyor|^(?:sen\s+)?(?:şu an(?:da)?\s+|şimdi\s+)?ne(?:ler)?\s+yapıyorsun(?:\s+(?:şu an(?:da)?|şimdi))?$")
+_EKRAN_R = re.compile(r"\b(?:ekran|masaüstü|monitör)\w*\b.*\b(?:resm|resim|görüntü|foto|göster|göreyim)\w*|\b(?:resm|resim|görüntü|foto)\w*\b.*\b(?:ekran|masaüstü|monitör)\w*")
+_EKRAN_PC = re.compile(r"\b(?:bilgisayar|asıl|pc|masaüstü|monitör)\w*|\b(?:gönder|yolla|at|göster|getir|göreyim|iste)(?:ir|er|ar|ır)?\b")
+_EKRAN_DEGIL = re.compile(r"\bnot(?:a|lar|um)\w*\b|\btelefon\w*|\bnasıl\b|\bbu ekran\w*\b.*\b(?:ne|kim)\b|\b(?:uygulama|program|sayfa)\w*\b.*\b(?:yap|hazırla)\b")
+_HIZLI = [(re.compile(r"\bses\w*\s+(?:biraz\s+|iyice\s+)?(?:kıs|azalt|düşür)\w*"), "ses_kis", "Ses kısıldı."), (re.compile(r"\bses\w*\s+(?:biraz\s+|iyice\s+)?(?:aç|yükselt|artır|arttır)\w*"), "ses_ac", "Ses açıldı."),
+          (re.compile(r"\bses\w*\s+(?:kapat|sustur|kes)\w*|\bsessize al\w*"), "ses_kapat", "Ses kapatıldı (yeniden söyleyince açılır)."), (re.compile(r"\b(?:sonraki|öteki|diğer)\s+(?:şarkı|parça|video)\w*|\b(?:şarkı|parça)\w*\s+geç"), "sonraki", "Sonrakine geçildi."),
+          (re.compile(r"\b(?:müziğ|müzik|video|şarkı|film)\w*\s+(?:durdur|duraklat|devam|oynat|başlat)\w*"), "oynat", "Oynat / duraklat tuşuna basıldı."), (re.compile(r"\bmasaüstünü\s+göster\w*|\bpencereleri\s+(?:küçült|indir)\w*"), "masaustu", "Masaüstü gösterildi."),
+          (re.compile(r"\bnot defteri\w*['’]?\w*\s+aç\w*"), "ac:notepad", "Not Defteri açıldı."), (re.compile(r"\bhesap makinesi\w*\s+aç\w*"), "ac:calc", "Hesap Makinesi açıldı."), (re.compile(r"\b(?:dosya gezgini|dosyalar|bilgisayarım simgesi)\w*\s+aç\w*"), "ac:explorer", "Dosyalar açıldı.")]
+
+
+def _hizli_mi(t):
+    if not re.search(r"\b(?:bilgisayar|asıl|pc)\w*", t) or len(t.split()) > 12 or re.search(r"\b(?:yaz|hazırla|nasıl|neden|sonra)\b", t):
+        return None
+    return next(((k, m) for rx, k, m in _HIZLI if rx.search(t)), None)
+
+
 _UYUT = re.compile(r"(bilgisayar\w*|pc\w*|asıl bilgisayar\w*)\s+(uyut|kapat|uykuya al)\b")
 _HSIL = re.compile(r"(son\s+)?hatırlatma\w*\s+(sil|iptal|kaldır)")
 _NSIL = re.compile(r"(son\s+)?(eklediğin|yazdığın|aldığın)?\s*not\w*\s+(sil|kaldır|geri al)")
@@ -271,6 +290,14 @@ def niyet(metin, simdi=None):
         return {"tur": "hatirlatma_sil", "degistirir": True}
     if _NSIL.search(t) and not _HATIRLAT.search(t):
         return {"tur": "not_sil", "degistirir": True}
+    if not _HATIRLAT.search(t):
+        if _EKRAN_R.search(t) and _EKRAN_PC.search(t) and not _EKRAN_DEGIL.search(t):
+            return {"tur": "pc_ekran", "metin": ham, "degistirir": False}
+        if _NE_YAPIYOR.search(t):
+            return {"tur": "pc_durum", "metin": ham, "degistirir": False}
+        z = _hizli_mi(t)
+        if z:
+            return {"tur": "pc_hizli", "ne": z[0], "soz": z[1], "metin": ham, "degistirir": False}
     if _UYUT.search(t):
         return {"tur": "uyut", "degistirir": True}
     if _UYANDIR.search(t):
@@ -414,6 +441,118 @@ def durum_sozu():
         return " ŞU ANKİ DURUM: Asıl bilgisayar kapalı ya da uykuda; orada iş ancak açılınca yapılır."
     return (" ŞU ANKİ DURUM: Kullanıcının «Asıl bilgisayar»ı AÇIK ve bağlı; sen şu an onun üzerinde çalışıyorsun. «Bilgisayarım», «bağlı olduğun bilgisayar» dediği odur. "
             "Orada tarayıcı açabilir, program çalıştırabilir, dosya hazırlayabilirsin; «bilgisayara erişemiyorum» ya da «kapalı» DEME.")
+
+
+_GUN = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+
+
+def oz_bilgi(telefon=None):
+    """2.4.8: yapay zekâ kendi sisteminin farkında olsun (24.12.2026: «daha ekranda ne olduğunu, ne yaptığını bile bilmiyor»).
+    İçinde iş adları ve hatırlatmalar var: YALNIZ Asıl bilgisayardaki modele gider, buluta gitmez. Her parça ayrı korunur; biri okunamazsa cevap yine verilir."""
+    from . import ekip as EP
+    l = ["Şu an: %s %s." % (_GUN[time.localtime().tm_wday], time.strftime("%d.%m.%Y, saat %H:%M"))]
+
+    def dene(f):
+        try:
+            v = f()
+            l.extend(v if isinstance(v, list) else [v] if v else [])
+        except Exception:      # noqa: BLE001
+            pass
+
+    def isler():
+        d = EP.simdi_ne()
+        y = ["Şu an yaptığın iş: " + ("«%s» — %d dakikadır, %s%s." % (d["is"]["metin"], d["is"]["dk"], d["is"]["adim"], " (kendi denemen; kullanıcı iş verirse bırakırsın)" if d["is"]["deneme"] else "") if d["is"] else "yok, boşsun."),
+             "Sıradaki işler: " + (", ".join("«%s»" % x for x in d["sira"][:3]) + (" ve %d iş daha" % (len(d["sira"]) - 3) if len(d["sira"]) > 3 else "") + "." if d["sira"] else "yok.")]
+        ad = {"dogrulandi": "bitti, denendi", "teslim": "bitti", "cevap": "bitti", "kabul": "bitti", "dogrulanamadi": "bitti, bakılmalı", "basarisiz": "OLMADI", "danisma": "tam olmadı", "iptal": "durduruldu"}
+        r = vt.oku("SELECT id, metin, durum, guncelleme FROM ekip_is WHERE tur != 'sohbet' AND durum IN ('dogrulandi', 'teslim', 'cevap', 'kabul', 'dogrulanamadi', 'basarisiz', 'danisma') ORDER BY guncelleme DESC LIMIT 5")
+        b = []
+        for x in r:
+            f = [q["ad"] for q in EP.dosyalar(x["id"])][:4]
+            b.append("%s «%s» %s%s" % (str(x["guncelleme"])[5:16], re.sub(r"\s+", " ", x["metin"])[:70], ad.get(x["durum"], x["durum"]), " (dosyalar: %s)" % ", ".join(f) if f else ""))
+        return y + (["Son bitirdiğin işler: " + "; ".join(b) + "."] if b else [])
+
+    def yer():
+        i = (EP.durum().get("isciler") or [{}])[0]
+        b = i.get("bilgi") or {}
+        return "Neredesin: beynin «%s»da çalışıyor (%s, model %s, ekip sürümü %s); notlar, hatırlatmalar ve dosyalar Sunucu'daki Bilgin Depo'da (sürüm %s)." % (
+            i.get("ad") or "Asıl bilgisayar", b.get("ekran_karti") or "ekran kartı bilinmiyor", b.get("model") or "?", i.get("surum") or "?", ayar.SURUM)
+
+    def hat():
+        r = vt.oku("SELECT metin, zaman FROM hatirlatma WHERE durum = 'bekliyor' ORDER BY zaman LIMIT 4")
+        return "Kurulu hatırlatmalar: " + (", ".join("%s %s" % (str(x["zaman"])[5:16], x["metin"][:50]) for x in r) + "." if r else "yok.")
+
+    def notl():
+        r = vt.oku("SELECT baslik FROM not_ WHERE silindi IS NULL ORDER BY id DESC LIMIT 4")
+        n = vt.tek("SELECT COUNT(*) AS s FROM not_ WHERE silindi IS NULL")["s"]
+        return "Notlar: %d not var%s." % (n, "; en yenileri: " + ", ".join("«%s»" % x["baslik"][:40] for x in r) if r else "")
+
+    def tel():
+        t = telefon if isinstance(telefon, dict) else {}
+        s_ = [x for x in ("pil yüzde %d%s" % (int(t["pil"]), ", şarjda" if t.get("sarj") else "") if str(t.get("pil", "")).isdigit() else "", "Egemen uygulaması sürüm %s" % str(t["surum"])[:20] if t.get("surum") else "", str(t.get("ag") or "")[:20]) if x]
+        return "Kullanıcının telefonu: " + ", ".join(s_) + "." if s_ else ""
+    for f in (isler, yer, hat, notl, tel):
+        with vt.ana():
+            dene(f)
+    l.append("Yapabildiklerin: telefonda uygulama açma, düğmeye basma, yazı yazma, arama, ekranı okuma, not alma, hatırlatma; bilgisayarda site ve program açma, ekranının resmini gösterme, sesini ayarlama, internette araştırma, "
+             "program / internet sayfası / telefon uygulaması yazma, Excel, Word, PDF, sunum, resim, ses, video, devre çizimi, 3 boyutlu parça, plan ve vardiya hazırlama; komutları kendin çalıştırırsın, kullanıcıya komut yazdırmazsın.")
+    l.append("Yapmadıkların: şifre ve banka ekranına dokunmazsın, para harcamazsın, gönderme ve silmeden önce sorarsın; bilgisayar kapalıyken bu işleri yapamazsın. Yaptığın dosyalar Depo → Asistan'da işin altında durur.")
+    return "\nKENDİ DURUMUN (kesin ve güncel bilgidir; kendinle, işlerinle, saatle ilgili soruyu buradan cevapla, «bilgim yok» deme; sorulmadan sayıp dökme; burada olmayanı uydurma):\n- " + "\n- ".join(l)
+
+
+def _surum_en_az(*v):
+    from . import ekip as EP
+    i = (EP.durum().get("isciler") or [{}])[0]
+    return bool(i.get("cevrimici")) and [int(x) for x in re.findall(r"\d+", str(i.get("surum") or "0"))[:3]] >= list(v)
+
+
+def pc_ne_yapiyor(kim):
+    """«Bilgisayarım şu an ne yapıyor?» — kayıtlardan, yapay zekâsız ve hemen."""
+    from . import ekip as EP
+    p = _pc_durum()
+    if not p["var"]:
+        return "Asıl bilgisayar Depo'ya bağlı değil."
+    d, c = EP.simdi_ne(), []
+    if not p["cevrimici"]:
+        c.append("Bilgisayar kapalı ya da uykuda.")
+    elif d["is"]:
+        i = d["is"]
+        c.append("Bilgisayar şu an %s: «%s». %s, şimdi %s." % ("kendini deniyor" if i["deneme"] else "çalışıyor", i["metin"], "Yeni başladı" if i["dk"] < 1 else "%d dakikadır sürüyor" % i["dk"], i["adim"]))
+    else:
+        c.append("Bilgisayar açık, şu an boş; iş bekliyor.")
+    if d["sira"]:
+        c.append("Sırada %d iş var%s." % (len(d["sira"]), ", ilki «%s»" % d["sira"][0] if len(d["sira"]) < 20 else ""))
+    if d["son"] and not (d["is"] and d["son"]["dk"] > 120):
+        c.append("En son «%s»: %s (%s)." % (d["son"]["metin"], d["son"]["durum"], "az önce" if d["son"]["dk"] < 2 else "%d dakika önce" % d["son"]["dk"] if d["son"]["dk"] < 90 else "%d saat önce" % round(d["son"]["dk"] / 60)))
+    if _surum_en_az(2, 5, 6):
+        x = EP.hizli({"soru": "açık pencereler", "hizli": "pencereler"}, kim, 4)
+        if x and x["durum"] == "cevap" and (x.get("sonuc") or "").strip():
+            c.append(x["sonuc"].strip())
+    return " ".join(c)
+
+
+def pc_ekran(kim):
+    """Bilgisayarın o anki ekranı; süren işi beklemez. Döner: (söz, iş no ya da None). Resim yalnız Depo'da, bir gün sonra silinir; buluta gitmez."""
+    from . import ekip as EP
+    p = _pc_durum()
+    if not p["cevrimici"]:
+        return ("Bilgisayar kapalı ya da uykuda; ekranını gösteremem. «Bilgisayarı uyandır» diyebilirsiniz." if p["var"] else "Asıl bilgisayar Depo'ya bağlı değil."), None
+    if not _surum_en_az(2, 5, 6):
+        return "Ekranın resmini göndermek için bilgisayardaki ekibin yeni sürümü (2.5.6) kurulmalı. " + pc_ne_yapiyor(kim), None
+    x = EP.hizli({"soru": "ekranın resmi", "hizli": "ekran"}, kim)
+    if not x:
+        return "Bilgisayar 20 saniyede cevap vermedi. " + pc_ne_yapiyor(kim), None
+    EP.eski_ekranlari_sil()
+    return (x.get("sonuc") or "").strip() or "Bilgisayarın ekranı.", x["id"] if x["durum"] == "cevap" and EP.dosyalar(x["id"]) else None
+
+
+def pc_hizli(n, kim):
+    from . import ekip as EP
+    if not _pc_durum()["cevrimici"]:
+        return "Bilgisayar kapalı ya da uykuda. «Bilgisayarı uyandır» diyebilirsiniz."
+    if not _surum_en_az(2, 5, 6):
+        return "Bunun için bilgisayardaki ekibin yeni sürümü (2.5.6) kurulmalı."
+    x = EP.hizli({"soru": n["metin"], "hizli": n["ne"]}, kim)
+    return "Bilgisayar cevap vermedi." if not x else n["soz"] if x["durum"] == "cevap" else (x.get("sonuc") or "Yapılamadı.")
 
 
 def pc_isi(metin, oturum, kim, sesli=False):
@@ -612,7 +751,7 @@ def _pc_durum():
     i = l[0]
     b = i.get("bilgi") or {}
     return {"var": True, "cevrimici": bool(i.get("cevrimici")), "ad": i.get("ad"), "model": b.get("model_durum"),
-            "mesgul": bool(b.get("calisan_is"))}
+            "mesgul": bool(vt.tek("SELECT id FROM ekip_is WHERE durum = 'calisiyor' AND tur != 'sohbet' LIMIT 1"))}      # 2.4.8: nabız 20 sn geriden gelir; iş kaydına bakılır
 
 
 def durum():
@@ -655,6 +794,13 @@ def yap(n, oturum, kim, sesli=False):
         return _cevap(oturum, "Asıl bilgisayar zaten açık ve bağlı; şu an onunla konuşuyorsunuz. Orada ne yapmamı istersiniz?", "komut", sesli)
     if t == "pc_is":
         return pc_isi(n["metin"], oturum, kim, sesli)
+    if t == "pc_durum":
+        return _cevap(oturum, pc_ne_yapiyor(kim), "komut", sesli)
+    if t == "pc_hizli":
+        return _cevap(oturum, pc_hizli(n, kim), "komut", sesli)
+    if t == "pc_ekran":
+        c, iid = pc_ekran(kim)
+        return _cevap(oturum, c + ("\n⟦ekran:%d⟧" % iid if iid else ""), "komut", sesli)
     if t == "uyandir":
         try:
             u = EP.uyandir()
@@ -771,7 +917,7 @@ def _pc_ye_gonder(metin, oturum, kim, sesli, neden, pc):
     if neden == "notlarınız / dosyalarınız":      # notlara / dosyalara bakmak araç ister: tam ekip işi (not uzmanı)
         iid = EP.is_ekle(metin, "not", "Egemen · " + kim)
     else:
-        yuk = json.dumps({"soru": metin, "gecmis": gecmis_mesajlar(oturum)[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu()}, ensure_ascii=False)
+        yuk = json.dumps({"soru": metin, "gecmis": gecmis_mesajlar(oturum)[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu() + oz_bilgi()}, ensure_ascii=False)
         iid = EP.is_ekle(yuk, "sohbet", "Egemen · " + kim)
     if pc["cevrimici"]:
         bekle = "Asıl bilgisayar düşünüyor…" + (" (Kişisel bilgi içerdiği için yalnız Asıl bilgisayarda işleniyor.)" if neden else "")
@@ -952,6 +1098,8 @@ def _telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
                 return onay_sorusu(n) + " Onaylıyorsanız «evet», vazgeçmek için «hayır» deyin (2 dakika içinde).", beyin
             d = yap(n, oturum, kim, True)
             beyin = "komut"
+            if n["tur"] == "pc_ekran":
+                return re.sub(r"\n?⟦ekran:\d+⟧", "\n(Resmi görmek için mavi halkadan isteyin ya da Depo → Egemen'i açın.)", d["cevap"]), beyin
             return d["cevap"], beyin
         f = _fis_cevabi(metin)
         if f:
@@ -991,7 +1139,7 @@ def _telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
         elif neden == "notlarınız / dosyalarınız":
             iid = EP.is_ekle(metin, "not", kim)
         else:
-            yuk = json.dumps({"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu()}, ensure_ascii=False)
+            yuk = json.dumps({"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu() + oz_bilgi()}, ensure_ascii=False)
             iid = EP.is_ekle(yuk, "sohbet", kim)
         while time.time() - t0 < bekle_sn:
             if durdur and durdur():

@@ -353,6 +353,8 @@
   /* 2.4.4: cevaptaki adresler dokununca açılır (metin hiçbir zaman HTML sayılmaz) */
   function egMetinYaz(e, metin) {
     e.textContent = '';
+    var er = /\n?⟦ekran:(\d+)⟧/.exec(metin || '');      // 2.4.8: bilgisayarın ekranı sohbette resim olarak
+    if (er) { metin = metin.replace(er[0], ''); setTimeout(function () { var g = new Image(); g.className = 'eg-ekran'; g.alt = 'Bilgisayarın ekranı'; g.onload = egAkisSon; g.onerror = function () { g.remove(); }; g.onclick = function () { window.open(g.src, '_blank', 'noopener'); }; g.src = '/api/ekip/is/' + er[1] + '/dosya/ekran.jpg'; e.appendChild(g); }, 0); }
     String(metin == null ? '' : metin).split(/(https?:\/\/[^\s<>"«»]+[^\s<>"«».,;:!?)\]])/).forEach(function (p, i) {
       if (!(i % 2)) return e.appendChild(document.createTextNode(p));
       var a = document.createElement('a'); a.href = p; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'eg-bag';

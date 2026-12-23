@@ -124,6 +124,25 @@ def uyut():
                          creationflags=0x08000000)
 
 
+AC_SITE = re.compile(r"^https://www\.(youtube\.com|google\.com)/[A-Za-z0-9%+&=?_./-]*$")      # yalnız bu iki site; başka adres açılmaz
+
+
+def _site_ac(a):
+    import webbrowser
+    adres = str(a.get("adres") or "")
+    if not AC_SITE.match(adres):
+        return "basarisiz", "Bu adresi kendiliğimden açmıyorum."
+    try:
+        if ayar.WINDOWS:
+            os.startfile(adres)      # kullanıcının kendi varsayılan tarayıcısı
+        elif not webbrowser.open(adres):
+            return "basarisiz", "Tarayıcı açılamadı."
+    except OSError as h:
+        return "basarisiz", "Tarayıcı açılamadı: %s" % str(h)[:150]
+    q = str(a.get("aranan") or "")[:100]
+    return "cevap", "Asıl bilgisayarda %s açıldı%s." % (str(a.get("ad") or "sayfa")[:30], ", «%s» arandı" % q if q else "")
+
+
 class Kilit:
     """Aynı anda tek işçi (başlangıç görevi + elle başlatma çakışmasın)."""
 
@@ -158,6 +177,7 @@ class Isci:
         self.calisan = None
         self.calisan_tur = None
         self.sohbette = None          # 2.5.4: sohbet ayrı kolda; uzun işin bitmesini beklemez
+        self.sohbet_bekle = 0         # Depo 2.4.6+: soru gelene kadar istek açık tutulur (saniye)
         self.sohbet_ayri = False      # Depo 2.4.3+ nabızda söyler
         self._guvenli = False
         self._dur = threading.Event()
@@ -198,6 +218,7 @@ class Isci:
         try:
             j = self.depo.nabiz(self.bilgi())
             self.sohbet_ayri = bool(j.get("sohbet_ayri"))
+            self.sohbet_bekle = min(25, int(j.get("sohbet_bekle") or 0))
             if isinstance(j.get("ayarlar"), dict):
                 self.telefon_ayari(j["ayarlar"])
             if j.get("komut"):
@@ -251,6 +272,28 @@ class Isci:
             y = json.loads(is_["metin"])
         except ValueError:
             y = {"soru": is_["metin"], "gecmis": [{"role": "user", "content": is_["metin"]}]}
+        if isinstance(y.get("ac"), dict):      # 2.5.5: «bilgisayarımdan YouTube'u aç, Furkan yaz» — yapay zekâ gerekmez, adres tarayıcıda hemen açılır
+            durum, cevap = _site_ac(y["ac"])
+            self.depo.bitir(iid, durum, cevap, "Doğrudan açıldı (%.1f sn)" % (time.time() - t0), False, None)
+            log.info("sohbet %s: tarayıcıda açıldı (%s)", iid, durum)
+            return
+        if y.get("hizli"):      # 2.5.6: ekran resmi, açık pencereler, ses: süren işi beklemez, yapay zekâ gerekmez
+            from pathlib import Path
+            from . import masa
+            with tempfile.TemporaryDirectory() as t:
+                try:
+                    if not oturumda_mi() and ayar.WINDOWS:
+                        raise OSError("bilgisayarda oturum açık değil")
+                    durum, cevap, dosya = masa.yap(str(y["hizli"])[:40], Path(t))
+                    if dosya:
+                        self.depo.dosya_gonder(iid, str(dosya))
+                except DepoHata as h:
+                    durum, cevap = "basarisiz", "Resim Depo'ya gönderilemedi: %s" % str(h)[:150]
+                except Exception as h:      # noqa: BLE001 — kilitli ekran vb.
+                    durum, cevap = "basarisiz", "Ekran alınamadı: %s." % str(h)[:150].rstrip(".")
+            self.depo.bitir(iid, durum, cevap, "Hemen yapıldı (%.1f sn)" % (time.time() - t0), False, None)
+            log.info("sohbet %s: %s (%s, %.1f sn)", iid, str(y["hizli"])[:40], durum, time.time() - t0)
+            return
         gecmis = [m for m in (y.get("gecmis") or []) if m.get("role") in ("user", "assistant") and m.get("content")][-8:]
         if not gecmis or gecmis[-1]["role"] != "user":
             gecmis.append({"role": "user", "content": y.get("soru") or ""})
@@ -304,14 +347,17 @@ class Isci:
         while not self._dur.is_set():
             try:
                 if self.sohbet_ayri and self.calisan_tur != "sohbet":
-                    is_ = self.depo.al("sohbet")
+                    is_ = self.depo.al("sohbet", self.sohbet_bekle)
                     if is_:
                         self.sohbette = is_["id"]
                         try:
                             self.sohbet_yap(is_)
                         finally:
                             self.sohbette = None
-                        bekle = .3
+                        bekle = .05 if self.sohbet_bekle else .3
+                        continue
+                    if self.sohbet_bekle:
+                        bekle = .05
                         continue
                 bekle = min(2.0, bekle + .3)
             except DepoHata as h:
@@ -387,6 +433,8 @@ class Isci:
                          % self.model_durum, "dogrulama": "", "dogrulama_gecti": False, "danisma": None}
             else:
                 b = Baglam(iid, ayar.ISLER / str(iid), olay=lambda m, t="adim": self.depo.olay(iid, m, t), depo=self.depo)
+                b.gece_denemesi = str(is_.get("kim") or "").startswith("Gece denemesi")
+                os.environ["BILGIN_GECE"] = "1" if b.gece_denemesi else "0"
                 threading.Thread(target=self._iptal_izle, args=(iid, b, bitti), daemon=True).start()
                 yollar = []
                 for e in is_.get("ekler") or []:      # kullanıcının telefondan eklediği dosyalar → işin «ekler» klasörü

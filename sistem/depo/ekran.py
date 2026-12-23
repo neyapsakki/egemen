@@ -177,6 +177,18 @@ def _sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=2
     if NOT_AL.search(soru) and GOSTER.sub("", NOT_AL.sub("", soru)).strip(" .,!") == "":      # «bunu not al», «ekranı nota ekle»
         r = not_ekle(dict(g, metin=sec or ek), resim if not sec and (len(ek) < 40 or "ekran" in soru.lower()) else None, kim)
         return {"cevap": "Aldım: «%s» notuna ekledim." % r["baslik"], "beyin": "komut", "not": r}
+    if J.niyet(soru)["tur"] == "pc_ekran":      # 2.4.8: bilgisayarın ekranı panele gelir
+        durum("Bilgisayarın ekranı alınıyor…")
+        c, iid = J.pc_ekran(kim)
+        y = {"cevap": c, "beyin": "komut"}
+        if iid and g.get("resim_olur"):
+            import base64
+            from . import ekip as EP
+            with open(EP.dosya_yolu(iid, "ekran.jpg"), "rb") as f:
+                y["resim"] = base64.b64encode(f.read()).decode()
+        elif iid:
+            y["cevap"] += " Resmi bu sürüm gösteremiyor; uygulamanın yeni sürümünde burada görünecek, şimdilik Depo → Egemen'den isteyin."
+        return y
     if J.niyet(soru)["tur"] not in ("soru", "bos"):      # «yarın 9'da hatırlat», «bilgisayarı uyandır»: ekranla ilgisi yok
         c, b = J.telefon_cevap(cihaz, [{"role": "user", "content": soru}], durdur=durdur)
         return {"cevap": c, "beyin": b}
@@ -204,6 +216,15 @@ def _sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=2
     ic = "%s\n\n<ekran uygulama=\"%s\" baslik=\"%s\">\n%s\n</ekran>%s" % (soru, uyg.replace('"', "'"), _yazi(g.get("baslik"), 200).replace('"', "'"), ek or "(yazı yok)", ("\n\n<secili>\n%s\n</secili>" % sec) if sec else "")
     from . import ekip as EP
     pc, beyin, hata, iid = J._pc_durum(), None, None, None
+    if gor and pc.get("mesgul"):      # 2.4.8: gören modeli açmak süren işi böler ve soruyu dakikalarca bekletirdi (24.12.2026 02:15); ekrandaki yazıyla hemen cevap verilir
+        if len(ek) < 15 and resim:
+            durum("Ekrandaki yazı okunuyor…")
+            ek = _resimden_yazi(resim) or ek
+            ic = "%s\n\n<ekran uygulama=\"%s\">\n%s\n</ekran>" % (soru, uyg.replace('"', "'"), ek or "(yazı yok)")
+        if len(ek) < 15 and not sec:
+            return {"cevap": "Bu ekranda yazı yok, resme bakmam gerekiyor; bilgisayar şu an başka iş yapıyor. " + J.pc_ne_yapiyor(kim), "beyin": "komut"}
+        gor = False
+        sis += " Şu an resmin kendisine değil yalnız ekrandaki yazıya bakabiliyorsun; gerekiyorsa bunu kısaca söyle."
     try:
         if not gor and (not ozel or g.get("buluta")) and J.bulut_acik_mi():
             try:
@@ -220,7 +241,7 @@ def _sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=2
                 return {"cevap": "Bu ekranda kişisel bilgi var (%s); buluta göndermedim. %s" % (ozel, n), "beyin": beyin, "bulut_sorulur": True}
             return {"cevap": n + (" Resme yalnız o bakabiliyor." if gor else "") + " «Bilgisayarı uyandır» diyebilirsiniz.", "beyin": beyin}
         durum("Asıl bilgisayar ekrana bakıyor…" if gor else "Asıl bilgisayar düşünüyor…")
-        yuk = json.dumps({"soru": soru, "gecmis": gec + [{"role": "user", "content": ic}], "sistem": sis, "ekran": True}, ensure_ascii=False)
+        yuk = json.dumps({"soru": soru, "gecmis": gec + [{"role": "user", "content": ic}], "sistem": sis + J.oz_bilgi(g.get("telefon")), "ekran": True}, ensure_ascii=False)
         with vt.ana():
             iid = EP.is_ekle(yuk, "sohbet", kim, ek_bekle=gor)
             if gor:

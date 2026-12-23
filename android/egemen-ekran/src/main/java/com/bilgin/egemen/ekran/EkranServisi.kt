@@ -313,18 +313,55 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         }
 
         // ---- soru / iş
+        private var bekleyen: (() -> Unit)? = null      // 1.0.10: yalnız telefon aramasında «evet» sözüyle de onay verilir
         fun gonder(m: String, sesle: Boolean = false) {
             if (mesgul) return
+            bekleyen?.let { b -> bekleyen = null; val y = Komut.duz(m); if (Regex("^(evet|ara|olur|tamam|yap)( .{0,12})?$").matches(y)) { b(); return }; if (Regex("^(hayir|vazgec|istemiyorum|dur|iptal).*").matches(y)) { bitir("Aramadım.", sesle, m); return } }
             val ad = kisi?.optString("ad")?.takeIf { it.isNotEmpty() && it != "null" }
             balon((ad ?: "Siz") + ": " + m, true)
             when (val k = Komut.coz(m)) {
                 Komut.Kapat -> { okuyucu?.sus(); if (Komut.kucuk(m) in listOf("sus", "dur")) durumY.text = "Tamam." else kapat() }
                 is Komut.Yerel -> if (k.eylem == "ac" && !Komut.varMi(k.deger, uygulamalar())) { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(m, ArrayList(), sesle, 0, "") } else bitir(yerel(k), sesle, m)      // uygulama adı değilse ekrandaki bir şeydir
                 is Komut.Ara -> araAc(k)?.let { bitir(it, sesle, m) } ?: run { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(m, ArrayList(), sesle, 0, "") }
+                is Komut.KisiAra -> kisiAra(k, m, sesle)
                 is Komut.Yonet -> { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(k.istek, ArrayList(), sesle, 0, "") }
                 Komut.Soru -> sor(m, sesle)
             }
         }
+        // ---- 1.0.10: «Ahmet'i ara»: rehberden bulur, sorar, arar
+        private fun kisiAra(k: Komut.KisiAra, m: String, sesle: Boolean) {
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                bitir("Aramak için rehbere bakma izni gerekiyor. Açılan sayfada izin verip yeniden söyleyin.", false, m)
+                startActivity(Intent(this@EkranServisi, AyarActivity::class.java).putExtra("rehber", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
+            }
+            val l = Komut.kisiBul(k.ad, rehber())
+            if (l.isEmpty()) { if (Regex("['’]").containsMatchIn(m) || k.ad.split(" ").size == 1) bitir("Rehberde «${k.ad}» diye birini bulamadım.", sesle, m) else { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim((k.degilse as Komut.Yonet).istek, ArrayList(), sesle, 0, "") }; return }
+            val tek = l.size == 1; val soz = if (tek) "${l[0].first} aransın mı?" else "Hangisi aransın?"
+            balon(soz, false); durumY.text = soz
+            val kt = cz.sutun(); fun sil() { bekleyen = null; akis.removeView(kt) }
+            for ((ad, no) in l.take(5)) kt.addView(cz.dugme("📞 $ad · $no", true) { sil(); telefonAc(ad, no, m) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = cz.dp(6) })
+            kt.addView(cz.dugme("Vazgeç") { sil(); bitir("Aramadım.", false, m) }, LinearLayout.LayoutParams(-2, -2))
+            akis.addView(kt); kay.post { kay.layoutParams = kay.layoutParams.apply { height = minOf(akis.height, boy().second * 38 / 100) }; kay.post { kay.fullScroll(View.FOCUS_DOWN) } }
+            if (tek) bekleyen = { akis.removeView(kt); telefonAc(l[0].first, l[0].second, m) }
+            if (a.sesli && sesle) okuyucu?.oku(soz) { if (tek && panel === this && dinle == null) dinleBasla(6) }
+        }
+        private fun telefonAc(ad: String, no: String, m: String) {
+            val izin = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+            val u = android.net.Uri.fromParts("tel", no, null)
+            val c = try { startActivity(Intent(if (izin) Intent.ACTION_CALL else Intent.ACTION_DIAL, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); if (izin) "$ad aranıyor." else "$ad için arama ekranı açıldı; yeşil düğmeye basın." } catch (e: Exception) { "Arama açılamadı." }
+            bitir(c, false, m); if (c.endsWith("aranıyor.")) ana.postDelayed({ if (panel === this) kapat() }, 1200)
+        }
+
+        /** Bilgisayarın ekranı gibi gelen resim; dokununca bütün ekranda (yan çevrilmiş) açılır. */
+        private fun resimKoy(b64: String) {
+            val v = try { android.util.Base64.decode(b64, android.util.Base64.DEFAULT) } catch (e: Exception) { return }
+            val b = android.graphics.BitmapFactory.decodeByteArray(v, 0, v.size) ?: return
+            kay.visibility = View.VISIBLE
+            val r = android.widget.ImageView(this@EkranServisi).apply { setImageBitmap(b); adjustViewBounds = true; contentDescription = "Bilgisayarın ekranı"; setPadding(cz.dp(4), cz.dp(4), cz.dp(4), cz.dp(8)); setOnClickListener { resimBuyut(b) } }
+            akis.addView(r, LinearLayout.LayoutParams(-1, -2)); val en = boy().second * 45 / 100
+            kay.post { kay.layoutParams = kay.layoutParams.apply { height = if (akis.height > en) en else -2 }; kay.post { kay.fullScroll(View.FOCUS_DOWN) } }
+        }
+
         private fun bitir(c: String, sesle: Boolean, soru: String) {
             mesgul = false; durD.visibility = View.GONE; durumY.text = if (kisi?.optString("ad").isNullOrEmpty() || kisi?.isNull("ad") == true) "Başka?" else "Dinliyorum, ${kisi!!.optString("ad")}."
             balon(c, false); gecmis.add(JSONObject().put("role", "user").put("content", soru)); gecmis.add(JSONObject().put("role", "assistant").put("content", c)); while (gecmis.size > 60) gecmis.removeAt(0)
@@ -333,11 +370,11 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         }
         private fun sor(m: String, sesle: Boolean, buluta: Boolean = false) {
             mesgul = true; dur = AtomicBoolean(false); val d = dur; durD.visibility = View.VISIBLE; durumY.text = "Ekrana bakıyorum…"
-            val e = EkranOku(this@EkranServisi).json().put("soru", m).put("secili", secili).put("gecmis", JSONArray(gecmis.takeLast(6))).put("konusma", JSONArray(gecmis)).put("yonet_olur", true); if (a.notId > 0) e.put("not_id", a.notId); if (buluta) e.put("buluta", true); kisi?.let { e.put("kim", it) }
+            val e = EkranOku(this@EkranServisi).json().put("soru", m).put("secili", secili).put("gecmis", JSONArray(gecmis.takeLast(6))).put("konusma", JSONArray(gecmis)).put("yonet_olur", true).put("resim_olur", true).put("telefon", telefonum()); if (a.notId > 0) e.put("not_id", a.notId); if (buluta) e.put("buluta", true); kisi?.let { e.put("kim", it) }
             fun git(b: Bitmap?) = ag.akis("ekran", e, b, d, { durumY.text = it }, { j ->
                 secili = ""
                 if (j.optBoolean("yonet")) { adim(m, ArrayList(), sesle, 0, ""); return@akis }      // 1.0.9: soru sanılan iş; kullanıcının KENDİ sözüyle yapılır
-                bitir(j.optString("cevap"), sesle, m)
+                bitir(j.optString("cevap"), sesle, m); j.optString("resim").takeIf { it.isNotEmpty() }?.let { resimKoy(it) }
                 if (j.optBoolean("bulut_sorulur")) { val s = cz.dugme("Bu sefer buluta sor", true) {}; s.setOnClickListener { akis.removeView(s); sor(m, sesle, true) }; akis.addView(s, LinearLayout.LayoutParams(-2, -2)); kay.post { kay.fullScroll(View.FOCUS_DOWN) } }
                 j.optJSONObject("not")?.optJSONArray("satirlar")?.let { r -> val s = cz.dugme("Geri al") {}; s.setOnClickListener { ag.yolla("geri", JSONObject().put("satirlar", r), null, { akis.removeView(s); durumY.text = "Geri alındı." }, { durumY.text = it }) }; akis.addView(s, LinearLayout.LayoutParams(-2, -2)) }
             }, { h -> mesgul = false; durD.visibility = View.GONE; durumY.text = h })
@@ -391,6 +428,23 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             var s: LinearLayout? = null; s = cz.satir(cz.dugme("Evet, yap", true) { akis.removeView(s); evet() }, cz.dugme("Hayır") { akis.removeView(s); hayir() }).apply { setPadding(0, cz.dp(4), 0, cz.dp(4)) }
             kay.visibility = View.VISIBLE; akis.addView(s); kay.post { kay.fullScroll(View.FOCUS_DOWN) }
         }
+    }
+
+    /** Adı ve numarası olan rehber kayıtları (yalnız «… ara» denince okunur, hiçbir yere gönderilmez). */
+    private fun rehber(): List<Pair<String, String>> { val l = ArrayList<Pair<String, String>>()
+        try { val t = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+            contentResolver.query(t, arrayOf("display_name", "data1"), null, null, null)?.use { c -> while (c.moveToNext() && l.size < 20000) { val ad = c.getString(0) ?: continue; val no = c.getString(1) ?: continue; if (no.isNotBlank()) l.add(ad to no.trim()) } } } catch (_: Exception) {}
+        return l }
+    /** Yapay zekâ telefonun hâlini bilsin: «pilim ne kadar», «sürümün kaç». */
+    private fun telefonum(): JSONObject { val j = JSONObject().put("surum", try { Guncelleyici.surumum(this) } catch (e: Exception) { "" })
+        try { val i = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); val d = i?.getIntExtra("level", -1) ?: -1; val t = i?.getIntExtra("scale", 100) ?: 100; if (d >= 0 && t > 0) j.put("pil", d * 100 / t).put("sarj", (i?.getIntExtra("plugged", 0) ?: 0) != 0) } catch (_: Exception) {}
+        return j }
+    private var buyuk: View? = null
+    private fun resimBuyut(b: Bitmap) {
+        at(buyuk); val yan = b.width > b.height && boy().first < boy().second
+        val r = if (yan) Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(90f) }, true) else b
+        val v = android.widget.ImageView(this).apply { setImageBitmap(r); setBackgroundColor(0xFF000000.toInt()); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; contentDescription = "Büyük resim, kapatmak için dokunun"; setOnClickListener { at(buyuk); buyuk = null } }
+        buyuk = v; koy(v, lp(-1, -1, Gravity.CENTER))
     }
 
     private fun uygulamalar() = packageManager.let { pm -> pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.loadLabel(pm).toString() to it.activityInfo.packageName } }
@@ -448,7 +502,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
 
     /** Deneme için: açık olan kendi pencerelerimizdeki yazılar ve yerleri. */
     fun dokum(): String { val a_ = JSONArray(); fun g(v: View) { if (!v.isShown) return; val m = (v.contentDescription ?: (v as? TextView)?.text ?: "").toString(); if (m.isNotEmpty()) { val o = IntArray(2); v.getLocationOnScreen(o); a_.put(JSONObject().put("m", m).put("t", (v as? TextView)?.text?.toString() ?: "").put("x", o[0] + v.width / 2).put("y", o[1] + v.height / 2)) }; if (v is ViewGroup) for (i in 0 until v.childCount) g(v.getChildAt(i)) }
-        listOfNotNull(halka, menu, cip, sec, secCubuk, kalem, kalemCubuk, panel?.kok).forEach { g(it) }; return a_.toString() }
+        listOfNotNull(halka, menu, cip, sec, secCubuk, kalem, kalemCubuk, panel?.kok, buyuk).forEach { g(it) }; return a_.toString() }
 
     companion object { @Volatile var BU: EkranServisi? = null; private set
         fun acik(c: Context): Boolean = BU != null || (android.provider.Settings.Secure.getString(c.contentResolver, "enabled_accessibility_services") ?: "").contains(c.packageName + "/" + EkranServisi::class.java.name)

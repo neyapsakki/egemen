@@ -2,6 +2,7 @@
 düğmelere basar ve sayfanın kendi denemesini (window.BILGIN_TEST) çalıştırır.
 
   python -m bilgin_ekip.uzman.html denetle program.html
+  python -m bilgin_ekip.uzman.html denetle linux/index.html    (v86 varsa Linux'u açar, komut yazar, cevabını görür; ayrıca deneme betiği yazma)
   python -m bilgin_ekip.uzman.html resim   program.html        (telefon ve bilgisayar görüntüsü; resme_bak ile bakılır)"""
 import functools
 import http.server
@@ -24,6 +25,10 @@ TASMA = """() => { const g = document.documentElement.clientWidth, l = [];
 BOS = """() => { const b = document.body; if (!b) return true; if ((b.innerText || '').trim().length > 0) return false;
   return !b.querySelector('canvas,svg,img,video,input,button,iframe,textarea'); }"""
 
+
+# ekranda gerçekten görünen yazı; uçbirim (xterm) satırları dahil — denetçi «sayfa çalışıyor mu» diye tahmin etmesin (2.5.6)
+GORUNEN = """() => { const u = [...document.querySelectorAll('.xterm-rows > div')].map(x => x.textContent.replace(/\\u00a0/g, ' ').trimEnd()).filter(x => x).join('\\n');
+  return ((document.body && document.body.innerText || '').trim().slice(0, 1500) + (u ? '\\n[uçbirim]\\n' + u.slice(-1500) : '')).trim(); }"""
 
 if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ:      # ekibin kendi tarayıcısı
     from .. import ayar as _ayar
@@ -55,7 +60,7 @@ class _Sessiz(http.server.SimpleHTTPRequestHandler):
 
 def _dene(tar, adres, izin, bekle, dugme):
     """Döner: {hata:[], tasma:[], bos:bool, dis:[], test:…, dugme:n}"""
-    b = {"hata": [], "tasma": [], "bos": False, "dis": [], "test": None, "dugme": 0}
+    b = {"hata": [], "tasma": [], "bos": False, "dis": [], "test": None, "dugme": 0, "yazi": ""}
     ctx = tar.new_context(viewport={"width": 390, "height": 844}, locale="tr-TR", timezone_id="Europe/Istanbul", accept_downloads=True)
 
     def yol(r):
@@ -74,6 +79,7 @@ def _dene(tar, adres, izin, bekle, dugme):
         s.goto(adres, wait_until="load", timeout=30000)
         s.wait_for_timeout(bekle)
         b["bos"] = s.evaluate(BOS)
+        b["yazi"] = " ".join(s.evaluate(GORUNEN).split())[:400]
         b["tasma"] = ["390 px (telefon): " + x for x in s.evaluate(TASMA)]
         s.set_viewport_size({"width": 1366, "height": 800})
         s.wait_for_timeout(150)
@@ -111,6 +117,42 @@ def _dene(tar, adres, izin, bekle, dugme):
     return b
 
 
+def linux_dene(p, sure=200):
+    """v86 sayfası: internet kapalıyken Linux GERÇEKTEN açılıyor mu, komut yazılıp cevabı görülüyor mu? Döner: (geçti, söz)."""
+    import time
+    from playwright.sync_api import sync_playwright
+    p = Path(p).resolve()
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Sessiz, directory=str(p.parent)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    on, dis = "http://127.0.0.1:%d/" % srv.server_port, []
+    try:
+        with sync_playwright() as pw:
+            t = _chromium(pw)
+            s = t.new_page(viewport={"width": 1000, "height": 800})
+            s.route("**/*", lambda r: r.continue_() if r.request.url.startswith((on, "data:", "blob:")) else (dis.append(r.request.url[:100]), r.abort()))
+            s.goto(on + urllib.parse.quote(p.name), wait_until="load", timeout=30000)
+            t0, y, girdi = time.time(), "", s.locator(".xterm-helper-textarea, #ekran textarea").first
+            while time.time() - t0 < sure:
+                y = s.evaluate(GORUNEN).split("[uçbirim]")[-1].strip()
+                if re.search(r"[#$%>]\s*$|login:\s*$", y):
+                    break
+                s.wait_for_timeout(1000)
+            else:
+                return False, "Linux %d saniyede komut satırına gelmedi; ekranda: %s" % (sure, " ".join(y.split())[-200:] or "(boş)")
+            ac = time.time() - t0
+            girdi.focus(timeout=5000)
+            s.keyboard.type("echo deneme$((40+2))", delay=25)
+            s.keyboard.press("Enter")
+            for _ in range(30):
+                s.wait_for_timeout(500)
+                if "deneme42" in s.evaluate(GORUNEN):
+                    s.screenshot(path=str(p.with_name(p.stem + "-calisiyor.png")))
+                    return True, "Linux gerçekten açıldı (%.0f sn), «echo deneme$((40+2))» yazıldı, ekranda «deneme42» göründü; internet kapalıydı%s" % (ac, ", dışarıdan istenen: " + dis[0] if dis else "")
+            return False, "Linux açıldı ama yazılan komutun cevabı ekranda görünmedi"
+    finally:
+        srv.shutdown()
+
+
 def program_mu(p):
     """Şablon / parça / e-posta gövdesi değil, tek başına açılacak sayfa mı?"""
     y = Path(p).read_text(encoding="utf-8", errors="replace")
@@ -125,6 +167,8 @@ def denetle(p, bekle=900, dugme=True):
         return None, [], ["tarayıcı kurulu değil"]
     p = Path(p).resolve()
     kok = p.parent
+    linux_ = (kok / "v86.wasm").is_file() and re.search(r"\bV86\b", p.read_text(encoding="utf-8", errors="replace"))
+    dugme = dugme and not linux_
     dosya_on = kok.as_uri() + "/"
     try:
         pw = sync_playwright().start()
@@ -165,6 +209,14 @@ def denetle(p, bekle=900, dugme=True):
         bilgi.append("kendi denemesi: %d / %d geçti" % (b["test"]["toplam"] - len(b["test"]["kaldi"]), b["test"]["toplam"]))
     if b["dugme"]:
         bilgi.append("%d düğmeye basıldı" % b["dugme"])
+    if b["yazi"]:
+        bilgi.append("ekranda görünen: " + b["yazi"])
+    if linux_:
+        try:
+            g, m = linux_dene(p)
+        except Exception as e:      # noqa: BLE001
+            g, m = False, "Linux denemesi yapılamadı: %s" % str(e).split("\n")[0][:200]
+        (bilgi if g else sorun).append(m)
     if b["dis"]:
         bilgi.append("internetten %d dosya istiyor (çevrimdışı eksik kalır): %s" % (len(b["dis"]), b["dis"][0]))
     return not sorun, sorun, bilgi
