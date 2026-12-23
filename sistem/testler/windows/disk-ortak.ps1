@@ -1,6 +1,8 @@
 ﻿# Ortak parçalar: bir bilgisayardaki klasörde büyüyen bir disk dosyası açar, ötekinde gerçek disk gibi bağlar. Adlar dışarıdan verilir.
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
+# pencereye dokununca Windows «seç» kipine geçip programı donduruyordu (23.12): kapalı
+try { Add-Type -Name K -Namespace AgDiskiKonsol -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int h); [DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr h, out uint m); [DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr h, uint m);'; $kh = [AgDiskiKonsol.K]::GetStdHandle(-10); $km = [uint32]0; if ([AgDiskiKonsol.K]::GetConsoleMode($kh, [ref]$km)) { [void][AgDiskiKonsol.K]::SetConsoleMode($kh, (($km -bor 0x80) -band 0xFFFFFFBF)) } } catch { }
 function YoneticiMi { return ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }
 function RastgeleAnahtar { $b = New-Object byte[] 30; $r = [Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b); $r.Dispose(); return 'Aa1' + ([Convert]::ToBase64String($b) -replace '[+/=]', 'x') }
 function DiskpartKos([string[]]$satirlar) {
