@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   Appearance,
+  AppState,
   Dimensions,
   StatusBar,
   StyleSheet,
@@ -23,6 +24,7 @@ import {
 import {asrStore, purchaseStore, ttsStore, uiStore} from './src/store';
 import {useTheme} from './src/hooks';
 import {useDeepLinking} from './src/hooks/useDeepLinking';
+import {depoyuBagla} from './src/services/depoBagla';
 import {useNavigationBarAppearance} from './src/hooks/useNavigationBarAppearance';
 import {Theme} from './src/utils/types';
 
@@ -77,6 +79,20 @@ const screenWidth = Dimensions.get('window').width;
 // Component that handles deep linking - must be inside NavigationContainer
 const DeepLinkHandler = () => {
   useDeepLinking();
+  // Egemen 1.0.8: «Bu telefonu bağla» sohbeti de bağlar (açılışta ve uygulamaya her dönüşte bakılır)
+  React.useEffect(() => {
+    depoyuBagla();
+    const ilk = setTimeout(depoyuBagla, 4000);
+    const abone = AppState.addEventListener('change', d => {
+      if (d === 'active') {
+        depoyuBagla();
+      }
+    });
+    return () => {
+      clearTimeout(ilk);
+      abone.remove();
+    };
+  }, []);
   return null;
 };
 

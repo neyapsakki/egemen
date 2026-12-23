@@ -2,6 +2,7 @@ package com.pocketpal
 
 import android.content.Intent
 import android.net.Uri
+import com.bilgin.egemen.ekran.Ayar
 import com.bilgin.egemen.ekran.AyarActivity
 import com.bilgin.egemen.ekran.EkranServisi
 import com.facebook.react.bridge.Promise
@@ -25,5 +26,11 @@ class EkranYardimcisiModule(reactContext: ReactApplicationContext) :
 
   override fun acikMi(promise: Promise) {
     promise.resolve(EkranServisi.acik(reactApplicationContext))
+  }
+
+  /** 1.0.8: kullanıcının onayladığı Depo bağlantısı («https://…/v1#anahtar=egm_…»); yoksa boş. */
+  override fun baglanti(promise: Promise) {
+    val a = Ayar(reactApplicationContext)
+    promise.resolve(if (a.bagli) a.adres + "/v1#anahtar=" + a.anahtar else "")
   }
 }

@@ -4,6 +4,7 @@ import {Platform, TurboModuleRegistry} from 'react-native';
 export interface Spec extends TurboModule {
   ac(baglanti: string): void;
   acikMi(): Promise<boolean>;
+  baglanti(): Promise<string>;
 }
 
 const NativeEkranYardimcisi: Spec | null | undefined =
