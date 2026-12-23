@@ -7,10 +7,10 @@
 ## Şu an ne oluyor
 
 - **Asıl'da kurulum tamam (23.12 17:47):** Bilgin Ekip 2.5.2, üretim stüdyosunun 12 alanının hepsi kurulup denendi, dokuz kabiliyet çalışıyor. 2.5.3 makrolu Excel denemesinin çökmesini giderir (K37).
-- **Sırada Sunucu:** Depo 2.4.0 paketi hazır, orada henüz kurulmadı. `sistem/asil/KENDILIGINDEN-CALISMASIN.cmd` Asıl'da çalıştırıldı (geri alması yanında).
+- **Sunucu'da Depo 2.4.0 kuruldu (23.12 20:54):** 1.8.4'ten geçti; 5 not, 41 satır, 3 kullanıcı kendi PostgreSQL'ine birebir taşındı. 2.4.1 (Asıl'ın disk alanı, K38) telefondaki «Güncelle» ile kurulacak.
 - **Egemen telefon uygulaması** 1.0.7: ekran yardımcısı (K30) ve Türkçe. https://github.com/neyapsakki/egemen/releases/tag/v1.0.7
 - **Asıl, Depo'ya henüz bağlı değil.**
-- **Sunucu'da Depo 1.8.4 duruyor (son okuma 21.12).** Bağlama, yeni paket orada kurulunca yapılır.
+- **Sırada:** Asıl'ı Depo'ya bağlamak (telefonda Depo → Asistan → ⋯ → «Asıl bilgisayarı bağla»).
 
 ---
 

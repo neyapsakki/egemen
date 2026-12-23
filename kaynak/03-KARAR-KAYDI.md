@@ -386,3 +386,11 @@ Egemen'e «telefonu kullanma + ekranı görme» kararı (22.12)
 - **Belirti:** Asıl'da deneme bazen geçiyor, bazen «LibreOffice kendiliğinden kapandı» diyordu (22.12'de iki, 23.12'de bir kez).
 - **Ölçülen sebep:** LibreOffice 26.8.3, dosya görünür açılırken formül çubuğunun hazır olmayan yazı motoruna yazıp çöküyor (0xC0000005, `ScEditEngineDefaulter::SetTextCurrentDefaults` → `EditEngine::SetUpdateLayout`). Zamanlamaya bağlı; ekran kartıyla ilgisi yok. 22.12'de yazılan «ekran kartı» açıklaması yanlıştı.
 - **Çözüm:** Dosya önce gizli açılıyor, yükleme bitince gösteriliyor. Asıl'da eski yol 12 denemenin 12'sinde çöktü, yeni yol 24'te 24 geçti; ürünün kendi denemesi 10'da 10, tek açılışta.
+
+## K38 · Asıl, Sunucu'daki 10 TB diski kullanır; yer ayrılmaz, sınırı Depo'dan verilir (Depo 2.4.1)
+- **Tarih:** 23.12.2026 · **Kim:** Furkan Bey («Var olan diski kullansın… dolunca benden istesin… kullanıcılara verdiğim ayar gibi»)
+- **Karar:** Oyun ve program alanı doldukça büyüyen tek bir disk dosyasıdır; baştan yer kaplamaz. Başlangıç sınırı 500 GB. %90 dolunca (ya da 20 GB kalınca) Depo telefona sorar; onaylanınca Asıl 5 dakika içinde uygular, açık program kapanmaz.
+- **Yeri:** Depo → Ayarlar → Kullanıcılar → «Asıl bilgisayar» → Düzenle.
+- **Neden ağ klasörü değil:** birçok oyun ve kurulum programı ağ klasörünü kabul etmiyor; bu yolla Asıl onu gerçek disk olarak görüyor.
+- **Bedeli:** bu alanın içindeki dosyalar Depo'da tek tek görünmez; yalnız doluluk ve sınır görünür.
+- **Sunucu'daki öteki dosyalar:** Asıl'dan her açılışta şifre sorar; yedekler yalnız okunur.
