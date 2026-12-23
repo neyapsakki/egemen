@@ -26,5 +26,5 @@ D 'mağaza: Spotify kapandı, Claude duruyor' ($h -match 'Spotify 1' -and $h -ma
 D 'Store ve dağıtım ayarı' ($h -match 'depo 2' -and $h -match 'do 0'); D 'Steam: iki kitaplıkta da oyun yalnız başlatınca güncellenir, Türkçe ad bozulmadı' ([regex]::Matches($h, '"AutoUpdateBehavior"\t\t"1"').Count -eq 2 -and [regex]::Matches($h, 'Şövalye ™').Count -eq 2)
 D 'Run satırları silinmedi' ((Get-ItemProperty $R).Steam -like '*steam.exe*')
 & powershell -NoProfile -ExecutionPolicy Bypass -File $PS1 | Out-Null; D 'ikinci basış zararsız' ($LASTEXITCODE -eq 0 -and (Hal) -eq $h)
-& powershell -NoProfile -ExecutionPolicy Bypass -File $PS1 -Geri | Out-Null; $s = Hal; D 'geri alınca her şey ilk hâlinde' ($s -eq $once) (Compare-Object ($s -split "`n") ($once -split "`n") | Out-String); D 'geri alma kaydı temizlendi' (-not (Test-Path "$K\kendiliginden-eski.json"))
+& powershell -NoProfile -ExecutionPolicy Bypass -File $PS1 -Geri | ForEach-Object { Write-Host "SNC    geri: $_" }; $s = Hal; D 'geri alınca her şey ilk hâlinde' ($s -eq $once) (Compare-Object ($s -split "`n") ($once -split "`n") | Out-String); D 'geri alma kaydı temizlendi' (-not (Test-Path "$K\kendiliginden-eski.json"))
 Write-Host "SNC WINDOWS: $(if ($script:HATALAR) { "HATA $script:HATALAR" } else { 'HATASIZ' })"; exit $script:HATALAR

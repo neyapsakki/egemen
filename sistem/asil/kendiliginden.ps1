@@ -20,7 +20,7 @@ if ($Geri) {
   $h = 0
   $j = [IO.File]::ReadAllText($kayit) | ConvertFrom-Json; foreach ($x in $j) {
     try {
-      if ($x.tur -eq 'kayit') { if ($null -eq $x.eski) { Remove-ItemProperty -LiteralPath $x.yol -Name $x.ad -ErrorAction SilentlyContinue } elseif ($x.bicim -eq 'Binary') { Yolla $x.yol $x.ad ([byte[]]@($x.eski)) 'Binary' } else { Yolla $x.yol $x.ad ([int]$x.eski) 'DWord' } }
+      if ($x.tur -eq 'kayit') { if ($null -eq $x.eski -or "$($x.eski)" -eq 'yok') { Remove-ItemProperty -LiteralPath $x.yol -Name $x.ad -ErrorAction SilentlyContinue } elseif ($x.bicim -eq 'Binary') { Yolla $x.yol $x.ad ([byte[]]@($x.eski)) 'Binary' } else { Yolla $x.yol $x.ad ([int]$x.eski) 'DWord' } }
       elseif ($x.tur -eq 'gorev') { Enable-ScheduledTask -TaskPath $x.yol -TaskName $x.ad | Out-Null }
       elseif ($x.tur -eq 'hizmet') { Set-Service -Name $x.ad -StartupType Automatic }
       elseif ($x.tur -eq 'steam' -and (Test-Path -LiteralPath $x.yol)) { $t = [IO.File]::ReadAllText($x.yol); [IO.File]::WriteAllText($x.yol, ($t -replace '("AutoUpdateBehavior"\s+)"1"', ('$1"' + $x.eski + '"')), $utf) }
@@ -38,7 +38,7 @@ function Kapat($yol, $ad, $gorunen, $iz) {
   if ("$gorunen $iz" -match $KORU) { [void]$kalan.Add($gorunen); return }
   $o = Deger $yol $ad
   if ($o -and ($o[0] -band 1)) { return }      # zaten kapalı
-  Not @{ tur = 'kayit'; yol = $yol; ad = $ad; eski = $(if ($o) { @($o | ForEach-Object { [int]$_ }) } else { $null }); bicim = 'Binary' }
+  Not @{ tur = 'kayit'; yol = $yol; ad = $ad; eski = $(if ($o) { @($o | ForEach-Object { [int]$_ }) } else { 'yok' }); bicim = 'Binary' }
   Yolla $yol $ad ([byte[]](@(3, 0, 0, 0) + [BitConverter]::GetBytes([DateTime]::Now.ToFileTime()))) 'Binary'
   [void]$kapanan.Add($gorunen)
 }
@@ -64,7 +64,7 @@ Dene 'Mağaza uygulamaları' {
 Dene 'Hizmetler' { foreach ($s in Get-CimInstance Win32_Service -Filter "StartMode='Auto'") { if ("$($s.Name) $($s.DisplayName)" -match $OYUN -and "$($s.Name) $($s.DisplayName)" -notmatch $KORU) { Not @{ tur = 'hizmet'; yol = ''; ad = $s.Name; eski = 'Automatic' }; Set-Service -Name $s.Name -StartupType Manual; [void]$kapanan.Add($s.DisplayName) } } }
 Dene 'Görevler' { foreach ($g in Get-ScheduledTask | Where-Object { "$($_.State)" -ne 'Disabled' -and $_.TaskPath -notlike '\Microsoft\*' }) { if ("$($g.TaskPath)$($g.TaskName)" -match $OYUN -and "$($g.TaskPath)$($g.TaskName)" -notmatch $KORU) { Not @{ tur = 'gorev'; yol = $g.TaskPath; ad = $g.TaskName; eski = '' }; Disable-ScheduledTask -TaskPath $g.TaskPath -TaskName $g.TaskName | Out-Null; [void]$kapanan.Add($g.TaskName) } } }
 # 3) Microsoft Store kendiliğinden güncelleme indirmesin; Windows başka bilgisayarlara dosya dağıtmasın. (Windows'un güvenlik güncellemelerine DOKUNULMAZ.)
-Dene 'İndirme ayarları' { foreach ($x in @(@('HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore', 'AutoDownload', 2), @('HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization', 'DODownloadMode', 0))) { $o = Deger $x[0] $x[1]; if ("$o" -ne "$($x[2])") { Not @{ tur = 'kayit'; yol = $x[0]; ad = $x[1]; eski = $o; bicim = 'DWord' }; Yolla $x[0] $x[1] $x[2] 'DWord' } } }
+Dene 'İndirme ayarları' { foreach ($x in @(@('HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore', 'AutoDownload', 2), @('HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization', 'DODownloadMode', 0))) { $o = Deger $x[0] $x[1]; if ("$o" -ne "$($x[2])") { Not @{ tur = 'kayit'; yol = $x[0]; ad = $x[1]; eski = $(if ($null -eq $o) { 'yok' } else { [int]$o }); bicim = 'DWord' }; Yolla $x[0] $x[1] $x[2] 'DWord' } } }
 # 4) Steam: oyunlar yalnız siz o oyunu başlatınca güncellensin
 Dene 'Steam' {
   $st = Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue
