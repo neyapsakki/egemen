@@ -8,7 +8,7 @@ $kayit = Join-Path $PSScriptRoot 'kendiliginden-eski.json'; $rapor = Join-Path $
 $satir = New-Object Collections.ArrayList
 function Yaz($m, $r = 'Gray') { Write-Host $m -ForegroundColor $r; [void]$satir.Add("$m") }
 # Dokunulmayanlar: asistan, uzak ekran, tünel, Claude, güvenlik, ses / ekran kartı / klavye-fare parçaları, OneDrive (dosya eşitlemesi durmasın)
-$KORU = 'Bilgin|Egemen|Apollo|Sunshine|cloudflared|Claude|SecurityHealth|Defender|OneDrive|NVIDIA|NvContainer|Realtek|RtkAud|Nahimic|SonicSuite|Intel|LGHUB|Logitech|Logi|ctfmon|Keenetic|Tailscale|VNC'
+$KORU = 'Bilgin|Egemen|Apollo|Sunshine|cloudflared|Claude|SecurityHealth|Defender|OneDrive|NVIDIA|NvContainer|Realtek|RtkAud|Nahimic|SonicSuite|Razer|\bRZ|THX|SudoVDA|Moonlight|ViGEm|Intel|LGHUB|Logitech|Logi|ctfmon|Keenetic|Tailscale|VNC'
 $OYUN = 'Steam|Epic ?Games|EpicOnline|EpicWeb|Ubisoft|Uplay|\bEA ?(App|Desktop|Launcher|Background)|EABackground|EALauncher|Origin|Battle\.?net|Blizzard|Riot ?Client|Rockstar|\bGOG|Galaxy ?(Client|Comm)|BlueStacks|BstHd|Discord|Overwolf|IObit|Driver ?Booster|Advanced ?SystemCare'
 $SA = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved'
 
@@ -32,6 +32,10 @@ if ($Geri) {
 
 $eski = New-Object Collections.ArrayList
 if (Test-Path -LiteralPath $kayit) { $j = [IO.File]::ReadAllText($kayit) | ConvertFrom-Json; foreach ($x in $j) { [void]$eski.Add($x) } }      # ikinci basışta ilk hâl kaybolmasın
+# Önceki basışta kapatılıp sonradan «dokunulmayacaklar»a alınanlar geri açılır (23.12: Razer / THX ses parçaları)
+$kalsin = New-Object Collections.ArrayList
+foreach ($x in $eski) { if ($x.tur -eq 'kayit' -and $x.bicim -eq 'Binary' -and "$($x.ad)" -match $KORU) { if ("$($x.eski)" -eq 'yok') { Remove-ItemProperty -LiteralPath $x.yol -Name $x.ad -ErrorAction SilentlyContinue } else { Yolla $x.yol $x.ad ([byte[]]@($x.eski)) 'Binary' }; Yaz ("[TAMAM] Yeniden açıldı: $($x.ad)") 'Green' } else { [void]$kalsin.Add($x) } }
+if ($kalsin.Count -ne $eski.Count) { $eski = $kalsin; [IO.File]::WriteAllText($kayit, (ConvertTo-Json -Depth 5 -InputObject @($eski.ToArray())), $utf) }
 function Not($o) { foreach ($x in $eski) { if ($x.tur -eq $o.tur -and $x.yol -eq $o.yol -and $x.ad -eq $o.ad) { return } }; [void]$eski.Add([pscustomobject]$o); [IO.File]::WriteAllText($kayit, (ConvertTo-Json -Depth 5 -InputObject @($eski.ToArray())), $utf) }
 $kapanan = New-Object Collections.ArrayList; $kalan = New-Object Collections.ArrayList; $hata = 0
 function Kapat($yol, $ad, $gorunen, $iz) {
@@ -77,7 +81,7 @@ Dene 'Steam' {
       $l = @($sp); $v = Join-Path $sp 'steamapps\libraryfolders.vdf'
       if (Test-Path -LiteralPath $v) { $l += [regex]::Matches([IO.File]::ReadAllText($v), '"path"\s+"([^"]+)"') | ForEach-Object { $_.Groups[1].Value -replace '\\\\', '\' } }
       $n = 0
-      foreach ($k in ($l | Sort-Object -Unique)) { $sa = Join-Path $k 'steamapps'; if (Test-Path -LiteralPath $sa) { foreach ($m in Get-ChildItem -LiteralPath $sa -Filter 'appmanifest_*.acf') { $t = [IO.File]::ReadAllText($m.FullName); $e = [regex]::Match($t, '"AutoUpdateBehavior"\s+"([02])"'); if ($e.Success) { Not @{ tur = 'steam'; yol = $m.FullName; ad = $m.Name; eski = $e.Groups[1].Value }; [IO.File]::WriteAllText($m.FullName, ($t -replace '("AutoUpdateBehavior"\s+)"[02]"', '$1"1"'), $utf); $n++ } } } }
+      foreach ($k in ($l | Sort-Object -Unique)) { $sa = $k.TrimEnd('\') + '\steamapps'; if ([IO.Directory]::Exists($sa)) { foreach ($m in Get-ChildItem -LiteralPath $sa -Filter 'appmanifest_*.acf') { $t = [IO.File]::ReadAllText($m.FullName); $e = [regex]::Match($t, '"AutoUpdateBehavior"\s+"([02])"'); if ($e.Success) { Not @{ tur = 'steam'; yol = $m.FullName; ad = $m.Name; eski = $e.Groups[1].Value }; [IO.File]::WriteAllText($m.FullName, ($t -replace '("AutoUpdateBehavior"\s+)"[02]"', '$1"1"'), $utf); $n++ } } } }
       if ($n) { Yaz "[TAMAM] Steam: $n oyun artık yalnız siz başlatınca güncellenecek." 'Green' }
     }
   }
