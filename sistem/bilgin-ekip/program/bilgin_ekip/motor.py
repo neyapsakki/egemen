@@ -443,8 +443,17 @@ class Motor:
         """Resim üretimi: ana modeli karttan indir / geri yükle (aktarıcı çağırır; o sırada modele istek gitmez)."""
         if islem == "birak":
             self._kart_hangisi = self.sunucu.hangisi or "ana"
+            self.sunucu.birakildi = True
             self.sunucu.durdur()
             return True
+        self.sunucu.birakildi = False
+        if islem == "goz":
+            self.sunucu.goz_iste()
+            if self.sunucu.hazirla("ana"):
+                return True
+            self.sunucu.goz_t = 0.0      # gözüyle açılamadı: iş modelsiz kalmasın, hızlı hâline dön
+            self.sunucu.hazirla("ana")
+            return False
         return self.sunucu.hazirla((getattr(self, "_kart_hangisi", None) or "ana").rstrip("*"))
 
     # ---------------------------------------------------------------- kesin kapı
@@ -935,6 +944,7 @@ class Motor:
                 kayit["durma_nedeni"] = "bitti" if k_["gecti"] else ("sure_siniri" if self._sure_bitti(bitis) else "denemeler_bitti")
             self._ders_al(is_, b, kayit, ilk_kapi, k_)
             self._yontem_al(is_, b, kayit, ilk_kapi, k_, son_cevap)
+            son_cevap = self._sade_cevap(is_, b, kayit, k_, son_cevap, once)
             return self._son(b, is_, k_, son_cevap, t0, kayit, once, olcer=olcer)
         except Iptal:
             kayit["durma_nedeni"] = "iptal"
@@ -947,6 +957,30 @@ class Motor:
             return self._son(b, is_, self._ozetle({"gecti": False, "test_var": False, "gecen": 0, "toplam": 0, "kanit": [], "destek": [],
                                                    "eksikler": [str(e)], "maddeler": maddeler}),
                              "Beklenmeyen hata: %s: %s" % (type(e).__name__, e), t0, kayit, once, durum="basarisiz", olcer=olcer)
+
+    def _sade_cevap(self, is_, b, kayit, k_, son_cevap, once):
+        """2.5.5: düzeltme turlarından sonra son yazı işin sahibine değil denetçiye yazılmış oluyor («M4 üç kez reddedildi, dogrula.py…»).
+        Dosya / masaüstü işlerinde kullanıcıya kısa, sade bir söz yazılır; asıl yazı kayıtta kalır. Olmazsa eskisi gösterilir."""
+        if not k_["gecti"] or len(kayit.get("denemeler") or []) < 2 or kayit.get("profil") == "arastirma" or is_.get("_sinav") or callable(is_.get("_gizli_test")):
+            return son_cevap
+        try:
+            dosya = [os.path.basename(p) for p in self._uretilenler(b, once) if not str(p).endswith((".py", ".json"))]
+            if not dosya and kayit.get("profil") not in ("medya", "genis", "belge"):
+                return son_cevap
+            from . import ozet
+            kaynak = "İSTEK: %s\n\nHAZIR DOSYALAR: %s\n\nSAĞLANAN MADDELER:\n%s\n\nEKİBİN SON NOTU:\n%s" % (
+                is_["metin"][:3000], ", ".join(dosya) or "(dosya yok)", "\n".join("- " + x["metin"][:300] for x in k_.get("maddeler") or []), (son_cevap or "")[-5000:])
+            c = self._model().sohbet([{"role": "system", "content":
+                "İş bitti. İşi isteyen kişiye (bilgisayardan anlamaz) sonucu yaz: 2-4 kısa ve sade Türkçe cümle. Ne hazır, nerede / nasıl kullanılır, bilmesi gereken bir eksik varsa o. "
+                "Yalnız sana verilen bilgiyi kullan; vermediğimi ekleme, övme. Komut, kod, JSON, madde numarası, denetçi, kanıt, betik (.py) adı YAZMA."},
+                {"role": "user", "content": kaynak}], dusunme="off", en_cok=600, sure=90).icerik.strip()
+            if not 20 <= len(c) <= 1500 or "```" in c or not ozet.sayilar(c) <= ozet.sayilar(kaynak):
+                return son_cevap
+            kayit["son_ham"] = (son_cevap or "")[:6000]
+            return c
+        except Exception:      # noqa: BLE001 — özet yazılamadıysa iş yine teslim edilir
+            log.warning("sade cevap", exc_info=True)
+            return son_cevap
 
     def _ders_al(self, is_, b, kayit, ilk_kapi, k_):
         """Sayaçlar ve yeni ders YALNIZ kesin kontrol sonucuyla (deneme / sınav işleri deftere girmez)."""

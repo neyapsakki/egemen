@@ -15,6 +15,8 @@ import shutil
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from . import ayar, cikti, gizli, guvenlik, tekrar
@@ -26,6 +28,23 @@ YASAK_KOMUT = ["format *", "diskpart*", "reg add*", "reg delete*", "bcdedit*", "
 
 
 KAYIT = os.environ.get("BILGIN_VEKIL_KAYIT")      # sorun ayıklama: son isteği bu dosyaya yazar (yalnız elle açılır)
+
+
+ACILMA_SN = 150
+
+
+def _model_bekle(adres, sn):
+    """Model sunucusu cevap verene kadar bekler (en çok sn). Döner: hazır mı."""
+    son = time.time() + sn
+    while time.time() < son:
+        try:
+            with urllib.request.urlopen(adres.rstrip("/") + "/health", timeout=3) as r:
+                if r.status == 200:
+                    return True
+        except OSError:
+            pass
+        time.sleep(1)
+    return False
 
 
 class Vekil:
@@ -109,13 +128,18 @@ class Vekil:
                 bas = {k: v for k, v in self.headers.items() if k.lower() in ("content-type", "accept", "authorization")}
                 r = urllib.request.Request(hedef + self.path, data=govde, method=yontem, headers=bas)
                 son = time.time() + max(30, int(sure))
-                try:
-                    c = urllib.request.urlopen(r, timeout=180)
-                except urllib.error.HTTPError as e:
-                    c = e
-                except OSError as e:
-                    self._hata(502, "model sunucusuna ulaşılamadı: %s" % e)
-                    return
+                c = None
+                for dn in range(3):      # 2.5.4: model çöktüyse bekçi birkaç saniyede yeniden açar; istek düşürülmez, açılınca yeniden verilir
+                    try:
+                        c = urllib.request.urlopen(r, timeout=180)
+                        break
+                    except urllib.error.HTTPError as e:
+                        c = e
+                        break
+                    except OSError as e:
+                        if dn == 2 or isinstance(getattr(e, "reason", e), TimeoutError) or not _model_bekle(hedef, ACILMA_SN):
+                            self._hata(502, "model sunucusuna ulaşılamadı: %s" % e)
+                            return
                 kod = c.status if hasattr(c, "status") else c.code
                 if kod >= 400:
                     v = c.read()
@@ -214,6 +238,13 @@ class Vekil:
             self._kart_zaman.daemon = True
             self._kart_zaman.start()
             return True, ""
+        if islem == "goz":      # 2.5.5: resme bakmak için model gözüyle açılır (ajan bu sırada aracın cevabını bekliyor)
+            self._kart_bos.clear()
+            try:
+                ok = bool(self._kart("goz"))
+            finally:
+                self._kart_bos.set()
+            return ok, "" if ok else "gören model açılamadı"
         if islem == "al":
             z, self._kart_zaman = self._kart_zaman, None
             if z:

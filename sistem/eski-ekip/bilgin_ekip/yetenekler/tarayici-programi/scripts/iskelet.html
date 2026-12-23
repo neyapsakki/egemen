@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Program adı</title>
+<style>
+:root{--z:#f4f6f9;--k:#fff;--c:#dbe1ea;--y:#18212f;--s:#5f6c80;--v:#1f4f9c;--u:#b7791f;--h:#b42318}
+@media (prefers-color-scheme:dark){:root{--z:#0f1522;--k:#182134;--c:#2a3650;--y:#e8edf6;--s:#98a6bd;--v:#4c86e8;--u:#e0a030;--h:#ff8a7a}}
+*{box-sizing:border-box}body{margin:0;background:var(--z);color:var(--y);font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;background:var(--k);border-bottom:1px solid var(--c);padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:2}
+h1{font-size:18px;margin:0;flex:1;min-width:120px}main{max-width:900px;margin:0 auto;padding:14px}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--c);background:var(--k);border-radius:8px;min-height:44px;padding:0 12px;max-width:100%}
+button{cursor:pointer}button.ana{background:var(--v);border-color:var(--v);color:#fff}button.emin{background:var(--u);border-color:var(--u);color:#1b1300}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}label{display:grid;gap:3px;font-size:13px;color:var(--s)}label input,label select,label button{width:100%;font-size:16px}label input,label select{color:var(--y)}
+.toplam{display:flex;justify-content:space-between;padding:12px 14px;background:var(--k);border:1px solid var(--c);border-radius:10px;margin-bottom:12px;font-variant-numeric:tabular-nums}
+.satir{display:flex;gap:10px;align-items:center;background:var(--k);border:1px solid var(--c);border-radius:10px;padding:8px 8px 8px 14px;margin-bottom:6px}
+.satir div{flex:1;min-width:0;overflow-wrap:anywhere}.satir small{color:var(--s);display:block}.satir b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.bos{color:var(--s);text-align:center;padding:30px 10px}#bilgi{min-height:22px;color:var(--s);font-size:14px}
+</style>
+</head>
+<body>
+<header><h1>Program adı</h1><button id="excelAl" data-test="excel-al">Excel'den al</button><button id="excelVer" data-test="excel-ver">Excel'e ver</button></header>
+<main>
+  <form id="form" data-test="form">
+    <label>Tarih<input name="tarih" type="date" required></label>
+    <label>Açıklama<input name="ad" required maxlength="200" autocomplete="off"></label>
+    <label>Tutar (₺)<input name="tutar" inputmode="decimal" required placeholder="1.250,50"></label>
+    <label>&nbsp;<button class="ana" data-test="ekle">Ekle</button></label>
+  </form>
+  <div class="toplam"><span>Toplam</span><b id="toplam" data-test="toplam">0,00 ₺</b></div>
+  <div id="liste" data-test="liste"></div>
+  <p id="bilgi" role="status"></p>
+</main>
+<input id="dosya" type="file" accept=".xlsx,.xlsm" hidden>
+<script>/*XLSX-MINI*/</script>
+<script>
+'use strict';
+/* 1) Saf hesap: ekrana dokunmaz, sınanabilir */
+function sayi(m) { m = String(m).replace(/[₺\s]/g, ''); if (/,\d{1,2}$/.test(m) || (m.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(m)) m = m.replace(/\./g, '').replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(m) ? Math.round(+m * 100) : NaN; }      // kuruş (tam sayı): 0,1+0,2 hatası olmasın
+function para(k) { return (k / 100).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'; }
+function toplam(l) { return l.reduce(function (t, x) { return t + x.tutar; }, 0); }
+function gun(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+/* 2) Kayıt: IndexedDB (localStorage değil: sınırlı ve sekmeler birbirini ezer) */
+var VT_AD = 'program-adi';
+function vt(ad) { return new Promise(function (t, r) { var q = indexedDB.open(ad || VT_AD, 1); q.onupgradeneeded = function () { q.result.createObjectStore('kayit', { keyPath: 'id', autoIncrement: true }); }; q.onsuccess = function () { t(q.result); }; q.onerror = function () { r(q.error); }; }); }
+function islem(kip, f, ad) { return vt(ad).then(function (d) { return new Promise(function (t, r) { var i = d.transaction('kayit', kip), s = f(i.objectStore('kayit')); i.oncomplete = function () { d.close(); t(s && s.result); }; i.onerror = i.onabort = function () { d.close(); r(i.error); }; }); }); }
+var D = { hepsi: function (a) { return islem('readonly', function (o) { return o.getAll(); }, a); }, ekle: function (l, a) { return islem('readwrite', function (o) { l.forEach(function (x) { o.add(x); }); }, a); }, sil: function (i, a) { return islem('readwrite', function (o) { o.delete(i); }, a); } };
+/* 3) Ekran */
+var $ = function (i) { return document.getElementById(i); };
+function bilgi(m) { $('bilgi').textContent = m; }
+async function ciz() {
+  var l = (await D.hepsi()).sort(function (a, b) { return b.tarih.localeCompare(a.tarih) || b.id - a.id; });
+  $('toplam').textContent = para(toplam(l)); $('liste').replaceChildren();
+  if (!l.length) { var p = document.createElement('p'); p.className = 'bos'; p.textContent = 'Henüz kayıt yok. Yukarıdan ekleyin ya da Excel\'den alın.'; $('liste').append(p); }
+  l.slice(0, 500).forEach(function (x) { var s = document.createElement('div'); s.className = 'satir'; var a = document.createElement('div'), k = document.createElement('small'), b = document.createElement('b'), d = document.createElement('button');
+    a.textContent = x.ad; k.textContent = x.tarih.split('-').reverse().join('.'); a.append(k); b.textContent = para(x.tutar); d.textContent = 'Sil'; ikiDokunus(d, function () { return D.sil(x.id).then(ciz); }); s.append(a, b, d); $('liste').append(s); });
+}
+function ikiDokunus(d, f) { var y = d.textContent, z; d.onclick = function () { if (d.classList.contains('emin')) { clearTimeout(z); f(); } else { d.classList.add('emin'); d.textContent = 'Emin misiniz?'; z = setTimeout(function () { d.classList.remove('emin'); d.textContent = y; }, 4000); } }; }
+$('form').onsubmit = async function (e) { e.preventDefault(); var f = new FormData(e.target), t = sayi(f.get('tutar')); if (isNaN(t)) return bilgi('Tutar anlaşılamadı. Örnek: 1.250,50'); await D.ekle([{ tarih: f.get('tarih'), ad: f.get('ad').trim(), tutar: t }]); e.target.ad.value = e.target.tutar.value = ''; e.target.ad.focus(); bilgi('Eklendi.'); ciz(); };
+$('form').tarih.value = gun(new Date());
+/* 4) Excel */
+function satirdanKayit(satirlar) { var b = satirlar[0].map(function (x) { return String(x || '').toLocaleLowerCase('tr'); }), bul = function (rx) { return b.findIndex(function (x) { return rx.test(x); }); }, t = bul(/tarih/), a = bul(/açıklama|ad|ürün/), u = bul(/tutar|fiyat|toplam/);
+  if (t < 0 || a < 0 || u < 0) throw new Error('İlk satırda Tarih, Açıklama ve Tutar başlıkları olmalı');
+  return satirlar.slice(1).filter(function (r) { return r[a] != null && r[u] != null; }).map(function (r) { var d = r[t] instanceof Date ? gun(r[t]) : String(r[t] || '').split('.').reverse().join('-'), k = typeof r[u] === 'number' ? Math.round(r[u] * 100) : sayi(r[u]); if (isNaN(k) || !/^\d{4}-\d\d-\d\d$/.test(d)) throw new Error('Anlaşılamayan satır: ' + r.join(' | ')); return { tarih: d, ad: String(r[a]), tutar: k }; }); }
+function excelBlob(l) { var s = l.map(function (x) { var p = x.tarih.split('-'); return [new Date(+p[0], p[1] - 1, +p[2]), x.ad, x.tutar / 100]; }); return XLSXMini.yaz([{ ad: 'Kayıtlar', satirlar: [['Tarih', 'Açıklama', 'Tutar']].concat(s), bicim: { 0: 'tarih', 2: 'para' } }]); }
+$('excelAl').onclick = function () { $('dosya').click(); };
+$('dosya').onchange = async function () { var f = this.files[0]; this.value = ''; if (!f) return; try { var l = satirdanKayit((await XLSXMini.oku(f))[0].satirlar); await D.ekle(l); bilgi(l.length + ' kayıt alındı.'); ciz(); } catch (e) { bilgi('Alınamadı: ' + e.message); } };
+$('excelVer').onclick = async function () { var u = URL.createObjectURL(excelBlob(await D.hepsi())), a = document.createElement('a'); a.href = u; a.download = 'kayitlar.xlsx'; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 5000); };
+/* 5) Kendi denemesi: denetçi bunu çalıştırır. Kullanıcının verisine DOKUNMAZ (ayrı veritabanı) */
+window.BILGIN_TEST = async function () {
+  var s = [], d = function (ad, ok) { s.push({ ad: ad, ok: !!ok }); }, t = 'deneme-' + Date.now();
+  d('Türkçe sayı', sayi('1.250,50') === 125050 && sayi('12,5') === 1250 && sayi('1500') === 150000 && sayi('1.500') === 150000 && isNaN(sayi('abc')));
+  d('toplam', toplam([{ tutar: 10 }, { tutar: 20 }]) === 30);
+  await D.ekle([{ tarih: '2026-01-02', ad: 'Ekmek & <b>', tutar: 1250 }, { tarih: '2026-01-03', ad: 'Çörek ğüşıö', tutar: 5 }], t);
+  var l = await D.hepsi(t); d('kayıt yazılıp okunuyor', l.length === 2 && l[0].tutar === 1250);
+  var g = satirdanKayit((await XLSXMini.oku(excelBlob(l)))[0].satirlar); d('Excel gidiş dönüş', g.length === 2 && g[0].ad === 'Ekmek & <b>' && g[1].tutar === 5 && g[0].tarih === '2026-01-02');
+  await D.sil(l[0].id, t); d('silme', (await D.hepsi(t)).length === 1); indexedDB.deleteDatabase(t);
+  return s;
+};
+ciz();
+</script>
+</body>
+</html>
