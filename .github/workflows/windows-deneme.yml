@@ -5,10 +5,10 @@ on:
 permissions:
   contents: read
 jobs:
-  disk:
+  telefon:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - shell: cmd
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\sanal_disk_dene.ps1
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\telefona_kur_dene.ps1
