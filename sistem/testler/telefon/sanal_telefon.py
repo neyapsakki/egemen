@@ -25,11 +25,11 @@ def dok(m, sn=12, tam=True):
     if not x: raise AssertionError("bulunamadı: %s · %s" % (m, [q["m"][:40] for q in dokum()]))
     sh("input tap %d %d" % (x["x"], x["y"])); time.sleep(.7); return x
 durum = lambda: next((o["yazi"] if 0 else o for o in dokum(True).get("yazi", "").split("\n") if o.startswith("DURUM")), "")
-BUL, CEV = [], [None]
+BUL, CEV, YAYIN = [], [None], {}
 class B(http.server.BaseHTTPRequestHandler):
     def log_message(s, *a): pass
     def _y(s, b, t="application/json"): s.send_response(200); s.send_header("Content-Type", t); s.send_header("Content-Length", str(len(b))); s.end_headers(); s.wfile.write(b)
-    def do_GET(s): s._y(open(O + "/sayfa.png", "rb").read(), "image/png") if s.path.endswith(".png") else s._y(b"""<html><head><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Tarif Sayfasi</title></head><body style='font:22px sans-serif'><p>Chrome sayfasindaki tarif: 500 gram un, 300 ml su.</p><img src='/a.png' width=340></body></html>""", "text/html") if s.path == "/sayfa" else s._y(b'{"data":[{"id":"auto"}]}')
+    def do_GET(s): s._y(json.dumps(YAYIN).encode()) if s.path == "/yayin" else s._y(open("/tmp/deneme2.apk", "rb").read(), "application/octet-stream") if s.path == "/yeni.apk" else s._y(open(O + "/sayfa.png", "rb").read(), "image/png") if s.path.endswith(".png") else s._y(b"""<html><head><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Tarif Sayfasi</title></head><body style='font:22px sans-serif'><p>Chrome sayfasindaki tarif: 500 gram un, 300 ml su.</p><img src='/a.png' width=340></body></html>""", "text/html") if s.path == "/sayfa" else s._y(b'{"data":[{"id":"auto"}]}')
     def do_POST(s):
         g = json.loads(s.rfile.read(int(s.headers["Content-Length"]))); BUL.append(g); ic = g["messages"][-1]["content"]; c = CEV[0]
         s._y(json.dumps({"model": "sahte", "choices": [{"message": {"content": c(ic) if callable(c) else c}}]}).encode())
@@ -123,6 +123,31 @@ try:
     sh("am start -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT 'Menuden%sgelen%syazi' -n %s/com.bilgin.egemen.ekran.NotaActivity" .replace("%s/com", PK + "/com").replace("%s", " ").replace("Menuden gelen yazi", "MenudenGelenYazi")); d("seçme menüsündeki «Nota gönder»", notta("MenudenGelenYazi", 12), notlar()[-2:])
     sh("am start -W -n %s/com.bilgin.egemen.ekran.AyarActivity" % PK); time.sleep(3); gor("ayar-sayfasi")
     P("/api/dugme", {"ad": "ekran", "deger": False}); ornek(); time.sleep(1); dok("Egemen"); dok("Ekranı nota al"); d("Depo'da kapatılınca anlaşılır söz", bul("kapalı", 15)); P("/api/dugme", {"ad": "ekran", "deger": True})
+    # ---- 1.0.10: uygulama kendini günceller
+    if os.path.exists("/tmp/deneme2.apk"):
+        import hashlib; oz = hashlib.sha256(open("/tmp/deneme2.apk", "rb").read()).hexdigest(); AS = {"name": "Egemen-2.0.apk", "browser_download_url": "http://10.0.2.2:5901/yeni.apk", "size": os.path.getsize("/tmp/deneme2.apk")}
+        srm = lambda: re.search(r"versionName=(\S+)", sh("dumpsys package " + PK))[1]; ek_ = lambda: adb("exec-out", "uiautomator dump /dev/tty")
+        def gorunen(m, sn=20):
+            b = time.time()
+            while time.time() - b < sn:
+                x = re.search(r'text="([^"]*%s[^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % m, ek_())
+                if x: return x[1], (int(x[2]) + int(x[4])) // 2, (int(x[3]) + int(x[5])) // 2
+                time.sleep(1)
+        def bas(m, sn=20):
+            x = gorunen(m, sn)
+            if not x: raise AssertionError("ekranda yok: " + m)
+            sh("input tap %d %d" % x[1:]); time.sleep(1.5)
+        ayar_ = lambda: (sh("am force-stop %s; am start -W -n %s/com.bilgin.egemen.ekran.AyarActivity" % (PK, PK)), time.sleep(3), sh("input swipe 500 1700 500 1100 300"), time.sleep(1.5))
+        yay("--es yayin http://10.0.2.2:5901/yayin"); YAYIN.update(tag_name="v1", assets=[dict(AS, digest="sha256:" + oz)]); ayar_(); bas("Yeni sürüm var mı"); d("aynı sürümde güncelleme önermez", gorunen("En yeni sürüm kurulu", 10)); gor("guncel")
+        YAYIN.update(tag_name="v2.0", assets=[dict(AS, digest="sha256:" + "0" * 64)]); ayar_(); d("yeni sürüm görünür", gorunen("Yeni: 2.0", 10)); sh("appops set %s REQUEST_INSTALL_PACKAGES deny" % PK); bas("^Güncelle$|Güncelle\"" if 0 else "Güncelle"); d("izin yoksa anlatır", gorunen("Bir kereliğine izin", 8)); gor("izin"); bas("Vazgeç")
+        sh("appops set %s REQUEST_INSTALL_PACKAGES allow" % PK); bas("Güncelle"); d("özeti tutmayan dosya kurulmaz", gorunen("bozuk indi", 40) and srm() == "1"); gor("bozuk")
+        YAYIN.update(assets=[dict(AS, digest="sha256:" + oz)]); ayar_(); bas("Güncelle"); t0 = time.time()
+        while time.time() - t0 < 90 and srm() != "2.0":
+            x = gorunen("^Güncelle$|Update|Install|Yükle", 1) if time.time() - t0 > 8 else None
+            if x: gor("telefon-sordu"); sh("input tap %d %d" % x[1:])
+            time.sleep(2)
+        d("uygulama kendini güncelledi (%.0f sn)" % (time.time() - t0), srm() == "2.0", ek_()[:1500]); gor("guncellendi"); time.sleep(4)
+        d("güncelleyince ayarlar ve bağlantı durdu", "10.0.2.2" in sh("run-as %s cat shared_prefs/*.xml" % PK), sh("run-as %s ls shared_prefs" % PK)); d("ekran izni durdu, halka geri geldi", bul("Egemen", 25, True), sh("settings get secure enabled_accessibility_services"))
 except Exception: d("beklenmedik", False, traceback.format_exc()[-900:]); print(traceback.format_exc())
 co = adb("logcat", "-d", "-b", "crash"); d("uygulama hiç çökmedi", "com.bilgin" not in co, co[-1500:]); open(O + "/logcat.txt", "w").write(adb("logcat", "-d")[-400000:]); pr.kill()
 print("SNC SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata, "(%d OK)" % ok); sys.exit(bool(hata))

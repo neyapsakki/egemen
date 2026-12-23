@@ -635,7 +635,7 @@ def bitir(isci, iid, durum_, sonuc, dogrulama, danisma, dogrulama_gecti, motor=N
                    _motor_json(motor), int(iid)))
         c.execute("UPDATE ekip_onay SET durum = 'hayir', cevap_zaman = ? WHERE is_id = ? AND durum = 'bekliyor'", (vt.simdi(), int(iid)))
         c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)", (int(iid), vt.simdi(), "Bitti: " + durum_))
-        return {"durum": durum_, "metin": x["metin"], "tur": x["tur"], "sonuc_ozet": str(sonuc or "")[:200]}
+        return {"durum": durum_, "metin": x["metin"], "tur": x["tur"], "kim": x["kim"], "sonuc_ozet": str(sonuc or "")[:200]}
 
 
 def _motor_json(motor):

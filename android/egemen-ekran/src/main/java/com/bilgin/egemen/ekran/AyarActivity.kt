@@ -53,11 +53,26 @@ class AyarActivity : Activity() {
         if (ac) kart("2. Ekranı görme izni", "✓ Açık. Kapatmak isterseniz aynı yerden kapatılır.", cz.dugme("İzin sayfası") { izin() })
         else kart("2. Ekranı görme izni", "«İzin sayfası»na basın → «Yüklü uygulamalar» → «Egemen ekran yardımcısı» → açın → «İzin ver».\n\n«Kısıtlanmış ayar» diye uyarırsa: «Uygulama bilgisi»ne basın → sağ üstte ⋮ → «Kısıtlanmış ayarlara izin ver», sonra yeniden deneyin.", cz.dugme("İzin sayfası", true) { izin() }, cz.dugme("Uygulama bilgisi") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) })
         kart("3. Mikrofon izni", if (mk) "✓ Açık" else "Konuşarak kullanmak için.", *(if (mk) arrayOf() else arrayOf<View>(cz.dugme("Mikrofona izin ver", true) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })))
+        guncelleKarti()
         kart("Nasıl çalışsın", "", anahtar("Kenar düğmesi", "Her uygulamada kenarda durur; sürükleyip taşıyabilirsiniz", a.dugme) { a.dugme = it }, anahtar("Yazı seçince sor", "Elle yazı seçince «Nota gönder» çıkar", a.secince) { a.secince = it; ciz() },
             anahtar("Sormadan hemen gönder", "Seçtiğiniz yazı bekletmeden nota gider; «Geri al» çıkar", a.hemen) { a.hemen = it; if (it) a.secince = true; ciz() }, anahtar("Sesli cevap", "Kapalıyken yalnız yazıyla cevap verir", a.sesli) { a.sesli = it }, anahtar("Sohbet sürsün", "Cevaptan sonra yine dinler; siz susunca biter", a.sohbet) { a.sohbet = it })
         kart("Notlar nereye gitsin?", "«" + a.notAd.ifEmpty { "Telefondan" } + "»", cz.dugme("Başka not seç") { notSec() })
         kart("Neyi görür?", "Yalnız siz çağırınca ekrana bakar. Şifre kutularını okumaz, banka ekranlarına dokunmaz. Mesajlaşma ve kişisel bilgi olan ekranlar internetteki yapay zekâya gitmez; yalnız sizin bilgisayarınız bakar.")
     }
+    private var yeni: Guncelleyici.Surum? = null; private var gunYazi = ""
+    private fun guncelleKarti() {
+        val y = yeni; val m = Guncelleyici.durum.ifEmpty { gunYazi }
+        val yz = "Kurulu: ${Guncelleyici.surumum(this)}" + (if (y != null) " · Yeni: ${y.ad} (${y.boyut / 1000000} MB)" else "") + if (m.isNotEmpty()) "\n$m" else ""
+        kart("Uygulama sürümü", yz, *(if (Guncelleyici.suruyor) arrayOf() else arrayOf<View>(if (y != null) cz.dugme("Güncelle", true) { guncelle(y) } else cz.dugme("Yeni sürüm var mı, bak") { sor() })))
+    }
+    private fun sor() { gunYazi = "Bakılıyor…"; ciz(); Guncelleyici.bak(this) { s, h -> yeni = s; gunYazi = if (h.isNotEmpty()) h else if (s == null) "En yeni sürüm kurulu." else ""; if (!isFinishing) ciz() } }
+    private fun guncelle(y: Guncelleyici.Surum) {
+        if (!Guncelleyici.izinVar(this)) { AlertDialog.Builder(this).setTitle("Bir kereliğine izin").setMessage("Açılacak sayfada «Bu kaynaktan izin ver»i açın, sonra geri gelip yeniden «Güncelle»ye dokunun.").setPositiveButton("Sayfayı aç") { _, _ -> Guncelleyici.izinAc(this) }.setNegativeButton("Vazgeç", null).show(); return }
+        Guncelleyici.kur(this, y); ciz()
+    }
+    override fun onStart() { super.onStart(); Guncelleyici.izle = { if (!isFinishing) ciz() }; if (yeni == null && !Guncelleyici.suruyor) Guncelleyici.bak(this) { s, _ -> yeni = s; if (s != null && !isFinishing) ciz() } }
+    override fun onStop() { super.onStop(); Guncelleyici.izle = null }
+
     /** 1.0.8: bağlantı sohbete de geçer; bağlandıktan sonra tek dokunuşla sohbete gidilir. */
     private fun sohbet(): Array<View> { val i = packageManager.getLaunchIntentForPackage(packageName); return if (a.bagli && i != null) arrayOf(cz.dugme("Sohbeti aç", true) { startActivity(i) }) else arrayOf() }
     private fun izin() = startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))

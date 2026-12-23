@@ -3,6 +3,7 @@
 Girişsiz açık olanlar: blog ana sayfası (yalnız YAYINDAKİ yazılar), yayındaki yazı, o yazının dosyaları, giriş sayfası, sabit dosyalar.
 Geri kalan her şey girişli. Yazma istekleri ayrıca «X-Depo: 1» başlığı ister (başka siteden gelen sahte istek çalışmaz)."""
 import asyncio
+import concurrent.futures
 import contextvars
 import json
 import os
@@ -22,6 +23,10 @@ from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, ce
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
+
+
+# 2.4.6: beyinden cevap bekleyen istekler kendi kolunda durur. Ortak kolda beklerken cevabı getirecek isteğe yer kalmıyordu (20 kişi aynı anda sorunca herkes 4 dk bekledi)
+_BEYIN_KOLU = concurrent.futures.ThreadPoolExecutor(max_workers=64, thread_name_prefix="beyin")
 
 
 def istemci_ip(r):
@@ -1167,7 +1172,7 @@ async def v1_sohbet(r):
 
     if not akis:
         try:
-            metin, beyin = await asyncio.to_thread(calis)
+            metin, beyin = await asyncio.get_running_loop().run_in_executor(_BEYIN_KOLU, calis)
         except J.Hata as e:
             return JSONResponse({"error": {"message": str(e)}}, status_code=400)
         return JSONResponse({"id": kimlik, "object": "chat.completion", "created": int(time.time()), "model": "egemen",
@@ -1179,7 +1184,7 @@ async def v1_sohbet(r):
                                       "choices": [{"index": 0, "delta": delta, "finish_reason": bitis}]}, ensure_ascii=False) + "\n\n"
 
     async def uret():
-        gorev = asyncio.get_running_loop().run_in_executor(None, calis)
+        gorev = asyncio.get_running_loop().run_in_executor(_BEYIN_KOLU, calis)
         yield parca({"role": "assistant"})
         try:
             while True:
@@ -1276,7 +1281,7 @@ async def v1_egemen(r):
             if ne == "kisi":
                 i = await asyncio.to_thread(KS.kaydet, urllib.parse.unquote(r.query_params.get("ad") or ""), x, kim, r.query_params.get("id"))
                 return JSONResponse({"ok": True, "id": i, "kisiler": await asyncio.to_thread(KS.liste)})
-            p, k = await asyncio.gather(S.cevir(x, kesin=True, onceki="YouTube'u aç, Google'da ara, WhatsApp, Instagram, Chrome, Haritalar, Ayarlar, geri dön, aşağı in, bunu not al, hatırlat."), asyncio.to_thread(_kim, x))
+            p, k = await asyncio.gather(S.cevir(x, kesin=True, onceki="Claude'u aç, YouTube'u aç, TikTok'u aç, Google'da ara, WhatsApp, Instagram, Chrome, Haritalar, Ayarlar, geri dön, aşağı in, bunu not al, hatırlat."), asyncio.to_thread(_kim, x))
             return JSONResponse({"ok": True, "metin": " ".join(t for _, _, t in p if t).strip(), "kim": k})
         g = await govde(r) if r.method == "POST" else {}
         g = g if isinstance(g, dict) else {}
@@ -1293,7 +1298,7 @@ async def v1_egemen(r):
     dur, dm = threading.Event(), {"m": ""}
 
     async def uret():
-        gorev = asyncio.get_running_loop().run_in_executor(None, (lambda: ER.adim(c, g, lambda m: dm.update(m=m), dur.is_set)) if ne == "adim" else (lambda: ER.sor(c, g, resim, lambda m: dm.update(m=m), dur.is_set)))
+        gorev = asyncio.get_running_loop().run_in_executor(_BEYIN_KOLU, (lambda: ER.adim(c, g, lambda m: dm.update(m=m), dur.is_set)) if ne == "adim" else (lambda: ER.sor(c, g, resim, lambda m: dm.update(m=m), dur.is_set)))
         son, t = "", time.time()
         while not gorev.done():
             await asyncio.wait({gorev}, timeout=.25)
@@ -1717,14 +1722,15 @@ _ISCI_IS_SAY = {}
 async def api_isci_is_ekle(r):
     """1.9.1: Asıl bilgisayar kendisi iş açar — Telegram'dan gelen mesaj ya da zamanlanmış görev (ör. sabah bülteni). Saatte en çok 30."""
     g = await govde(r)
-    kaynak = {"telegram": "Telegram", "zamanli": "Zamanlanmış görev"}.get(g.get("kaynak"), "Asıl bilgisayar")
+    kaynak = {"telegram": "Telegram", "zamanli": "Zamanlanmış görev", "deneme": "Gece denemesi"}.get(g.get("kaynak"), "Asıl bilgisayar")
     s = time.time()
     l = [t for t in _ISCI_IS_SAY.get(r.state.isci["id"], []) if s - t < 3600]
     if len(l) >= 30:
         return JSONResponse({"ok": False, "hata": "Bu saatte çok fazla iş açıldı (30)."}, status_code=429)
     _ISCI_IS_SAY[r.state.isci["id"]] = l + [s]
     iid = await asyncio.to_thread(EP.is_ekle, g.get("metin"), g.get("tur") or "otomatik", "%s · %s" % (kaynak, r.state.isci.get("ad") or "işçi"))
-    _bildir("Asistan: yeni iş (%s)" % kaynak, str(g.get("metin") or ""), "/#ekip/%s" % iid)
+    if kaynak != "Gece denemesi":      # deneme işleri telefonu gece çaldırmaz
+        _bildir("Asistan: yeni iş (%s)" % kaynak, str(g.get("metin") or ""), "/#ekip/%s" % iid)
     return JSONResponse({"ok": True, "id": iid})
 
 
@@ -1757,7 +1763,8 @@ async def api_isci_is(r):
         return JSONResponse(dict(d, ok=True))
     if islem == "onay":
         oid = await asyncio.to_thread(EP.onay_iste, r.state.isci, iid, g.get("soru"), g.get("ayrinti"))
-        _bildir("🔐 Onay gerekiyor", str(g.get("soru") or ""), "/#ekip/%d" % iid)
+        if not str((await asyncio.to_thread(EP.is_al, iid)).get("kim") or "").startswith("Gece denemesi"):
+            _bildir("🔐 Onay gerekiyor", str(g.get("soru") or ""), "/#ekip/%d" % iid)
         return JSONResponse({"ok": True, "onay_id": oid})
     if islem == "kabul":
         return JSONResponse(dict(await asyncio.to_thread(EP.kabul_yaz, r.state.isci, iid, g.get("maddeler")), ok=True))
@@ -1766,7 +1773,9 @@ async def api_isci_is(r):
     if islem == "bitir":
         d = await asyncio.to_thread(EP.bitir, r.state.isci, iid, g.get("durum"), g.get("sonuc"), g.get("dogrulama"), g.get("danisma"),
                                     bool(g.get("dogrulama_gecti")), g.get("motor"))
-        if d.get("tur") == "sohbet":      # 2.0: JARVIS sorusu — bildirim cevabın kendisi, tıklayınca JARVIS ekranı
+        if str(d.get("kim") or "").startswith("Gece denemesi"):
+            pass
+        elif d.get("tur") == "sohbet":      # 2.0: JARVIS sorusu — bildirim cevabın kendisi, tıklayınca JARVIS ekranı
             _bildir("Egemen cevap verdi", d.get("sonuc_ozet") or "", "/#egemen")
         else:
             _bildir(EP.DURUM_AD.get(d["durum"], d["durum"]), d["metin"], "/#ekip/%d" % iid)

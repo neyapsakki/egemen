@@ -65,7 +65,15 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
 
     override fun onServiceConnected() {
         a = Ayar(this); ag = DepoAg(a); cz = Cizer(this); wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        a.izle(this); BU = this; halkaKur()
+        a.izle(this); BU = this; halkaKur(); ana.postDelayed({ surumeBak() }, 60000)
+    }
+    /** Günde bir kez yeni sürüme bakar; varsa bir kez haber verir. İndirme ve kurma yalnız dokununca. */
+    private fun surumeBak() {
+        if (BU !== this) return
+        val p = getSharedPreferences("guncelle", 0); val s = System.currentTimeMillis()
+        if (s - p.getLong("bak", 0) > 20 * 3600000L) { p.edit().putLong("bak", s).apply()
+            Guncelleyici.bak(this) { y, _ -> if (y != null && panel == null && p.getString("soylendi", "") != y.ad) { p.edit().putString("soylendi", y.ad).apply(); cipGoster("Egemen ${y.ad} hazır", "Güncelle", 15000) { startActivity(Intent(this, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } } }
+        ana.postDelayed({ surumeBak() }, 3600000)
     }
     override fun onUnbind(i: Intent?): Boolean { BU = null; hepsiniKapat(); at(halka); halka = null; okuyucu?.kapat(); try { a.birak(this) } catch (_: Exception) {}; return super.onUnbind(i) }
     override fun onInterrupt() {}
@@ -319,13 +327,13 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         }
         private fun bitir(c: String, sesle: Boolean, soru: String) {
             mesgul = false; durD.visibility = View.GONE; durumY.text = if (kisi?.optString("ad").isNullOrEmpty() || kisi?.isNull("ad") == true) "Başka?" else "Dinliyorum, ${kisi!!.optString("ad")}."
-            balon(c, false); gecmis.add(JSONObject().put("role", "user").put("content", soru)); gecmis.add(JSONObject().put("role", "assistant").put("content", c)); while (gecmis.size > 6) gecmis.removeAt(0)
+            balon(c, false); gecmis.add(JSONObject().put("role", "user").put("content", soru)); gecmis.add(JSONObject().put("role", "assistant").put("content", c)); while (gecmis.size > 60) gecmis.removeAt(0)
             val yine = { if (sesle && a.sohbet && panel === this && dinle == null) dinleBasla(6) }
             if (a.sesli && sesle || a.sesli && a.sohbet) okuyucu?.oku(c) { yine() } else yine()
         }
         private fun sor(m: String, sesle: Boolean, buluta: Boolean = false) {
             mesgul = true; dur = AtomicBoolean(false); val d = dur; durD.visibility = View.VISIBLE; durumY.text = "Ekrana bakıyorum…"
-            val e = EkranOku(this@EkranServisi).json().put("soru", m).put("secili", secili).put("gecmis", JSONArray(gecmis)).put("yonet_olur", true); if (a.notId > 0) e.put("not_id", a.notId); if (buluta) e.put("buluta", true); kisi?.let { e.put("kim", it) }
+            val e = EkranOku(this@EkranServisi).json().put("soru", m).put("secili", secili).put("gecmis", JSONArray(gecmis.takeLast(6))).put("konusma", JSONArray(gecmis)).put("yonet_olur", true); if (a.notId > 0) e.put("not_id", a.notId); if (buluta) e.put("buluta", true); kisi?.let { e.put("kim", it) }
             fun git(b: Bitmap?) = ag.akis("ekran", e, b, d, { durumY.text = it }, { j ->
                 secili = ""
                 if (j.optBoolean("yonet")) { adim(m, ArrayList(), sesle, 0, ""); return@akis }      // 1.0.9: soru sanılan iş; kullanıcının KENDİ sözüyle yapılır
@@ -350,7 +358,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             val d = dur; if (d.get() || panel !== this) return
             durumY.text = if (yapilan.isEmpty()) "Ekrana bakıyorum…" else yapilan.last()
             val e = EkranOku(this@EkranServisi)
-            val j = JSONObject().put("istek", istek).put("paket", e.paket).put("uygulama", e.uygulama).put("ogeler", e.ogelerJson()).put("yapilan", JSONArray(yapilan))
+            val j = JSONObject().put("istek", istek).put("paket", e.paket).put("uygulama", e.uygulama).put("ogeler", e.ogelerJson()).put("yapilan", JSONArray(yapilan)).put("gecmis", JSONArray(gecmis.takeLast(6)))
             ag.akis("adim", j, null, d, { durumY.text = it }, { y ->
                 val ey = y.optString("eylem")
                 if (ey == "bitti" || ey == "sor") { bitir(y.optString("metin"), sesle, istek); if (ey == "sor" && sesle && !a.sohbet && dinle == null) ana.postDelayed({ if (panel === this && dinle == null && !mesgul) dinleBasla() }, 2500); return@akis }

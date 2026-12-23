@@ -41,7 +41,7 @@ jobs:
           curl -sL -o /tmp/g.zip https://services.gradle.org/distributions/gradle-8.14.3-bin.zip; unzip -q /tmp/g.zip -d /tmp; cd android/ekran-deneme
           /tmp/gradle-8.14.3/bin/gradle :app:testDebugUnitTest -q > /tmp/birim.txt 2>&1 && echo 'SNC OK   birim denemeleri' || { grep -v '^w:' /tmp/birim.txt | head -40; echo 'SNC HATA birim'; }
           /tmp/gradle-8.14.3/bin/gradle :app:assembleDebug -q -Pad=com.bilgin.egemen.ornek; cp app/build/outputs/apk/debug/app-debug.apk /tmp/ornek.apk
-          /tmp/gradle-8.14.3/bin/gradle :app:assembleDebug -q; cp app/build/outputs/apk/debug/app-debug.apk /tmp/deneme.apk; ls -l /tmp/*.apk
+          /tmp/gradle-8.14.3/bin/gradle :app:assembleDebug -q; cp app/build/outputs/apk/debug/app-debug.apk /tmp/deneme.apk; /tmp/gradle-8.14.3/bin/gradle :app:assembleDebug -q -Psk=2 -Psn=2.0; cp app/build/outputs/apk/debug/app-debug.apk /tmp/deneme2.apk; ls -l /tmp/*.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

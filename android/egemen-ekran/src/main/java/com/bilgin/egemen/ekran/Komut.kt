@@ -22,7 +22,7 @@ object Komut {
     /** 1.0.9: «açar mısın», «açıp», «yazıver» → «aç», «yaz»; «benim bu telefondan», «şeyi aç», «bana» gibi dolgu sözler atılır.
      *  24.12.2026: «Şeyi aç, YouTube'u aç, oraya Furkan yaz benim bu telefondan» iş yerine soru sanılmıştı. */
     private val KIBAR = Regex("\\b(ac|bas|yaz|cik|sec|kapat|baslat|oynat|durdur|buyut|kucult|ekle|gonder|begen|gir|git|gid|don|gec|in|sil|ara|tikla|dokun|kaydir|bul)(y?ip|[aeiu]?r|iver(?:ir)?|[ae]bil(?:ir)?|sana)(?: m[iu]s[iu]n(?:iz)?)?\\b")
-    private val DOLGU = Regex("\\bseyi? ac\\b|\\b(benim )?(bu |su )?telefon(um|umuz)?(dan|da)\\b|\\b(bana|benim icin|hemen|simdi|hadi|haydi|lutfen|bir zahmet)\\b|\\bm[iu]s[iu]n(iz)?\\b|^(egemen|sen)\\b")
+    private val DOLGU = Regex("\\bseyi? ac\\b|\\b(benim )?(bu |su )?telefon(um|umuz)?(dan|da)\\b|\\b(bana|benim icin|hemen|simdi|hadi|haydi|bakalim|tamam|olur|peki|evet|lutfen|bir zahmet)\\b|\\bm[iu]s[iu]n(iz)?\\b|^(egemen|sen)\\b")
     private val ISLER = Regex("\\b(ac|bas|tikla|dokun|yaz|kaydir|cik|git|gec|baslat|oynat|durdur|kapat|ara|sec|begen|gir|gonder|bul)\\b")
     private fun yalin(m: String) = DOLGU.replace(KIBAR.replace(duz(m).replace(Regex("[,;.!?]+"), " ")) { if (it.groupValues[1] == "gid") "git" else it.groupValues[1] }, " ").replace(Regex("\\s+"), " ").trim()
 
@@ -56,6 +56,7 @@ object Komut {
             val ad = m.groupValues[1]
             if (!Regex("\\b(ve|sonra|icinde|su|bu|sunu|bunu|ilk|ikinci|ucuncu|son)\\b|['’][dt][ae]n?\\b").containsMatchIn(ad)) return Yerel("ac", if (m.groupValues[2].isNotEmpty()) ad else ad.replace(EK, "").trimEnd('\'', '’'))
         }
+        if (Regex("^(?!bu|su|ekran|sayfa)[a-z0-9 ]{2,30}['’]?[dt][ae]n? .*\\bbak$").containsMatchIn(s)) return Yonet(metin.trim())      // «Instagram'da mesajlara bak»
         if (SORU.containsMatchIn(s) && !Regex("\\b(ac|tikla|bas|kaydir|yaz)$").containsMatchIn(s)) return Soru
         if (Regex("\\bnot(a|lara|uma|larima)?\\b").containsMatchIn(s)) return Soru      // «bunu not al»: Depo yapar
         if (Regex("\\b(ac|tikla|bas|dokun|kaydir|yaz|git|don|gec|baslat|oynat|durdur|ara|sec|begen|gir|kapat|gonder)$").containsMatchIn(s) || (FIIL.containsMatchIn(s) && s.contains(" ve ")) || ISLER.findAll(s).count() >= 2) return Yonet(metin.trim())
@@ -73,7 +74,7 @@ object Komut {
     fun uygulama(ad: String, liste: List<Pair<String, String>>): Pair<String, String>? = yakin(sade(ad), liste) ?: ES[sade(ad)]?.let { yakin(it, liste) }
     fun varMi(ad: String, liste: List<Pair<String, String>>) = uygulama(ad, liste) != null
     /** Okunduğu gibi yazılan ya da telefonda İngilizce adıyla duran uygulamalar. */
-    private val ES = mapOf("yutub" to "youtube", "yutup" to "youtube", "vatsap" to "whatsapp", "vatsapp" to "whatsapp", "krom" to "chrome", "feysbuk" to "facebook", "cimeyil" to "gmail", "ayarlar" to "settings", "ayar" to "settings", "kamera" to "camera", "galeri" to "gallery",
+    private val ES = mapOf("cloud" to "claude", "klod" to "claude", "kloud" to "claude", "klaud" to "claude", "clod" to "claude", "yutub" to "youtube", "yutup" to "youtube", "vatsap" to "whatsapp", "vatsapp" to "whatsapp", "krom" to "chrome", "feysbuk" to "facebook", "cimeyil" to "gmail", "ayarlar" to "settings", "ayar" to "settings", "kamera" to "camera", "galeri" to "gallery",
         "fotograflar" to "photos", "fotograf" to "photos", "mesajlar" to "messages", "mesaj" to "messages", "rehber" to "contacts", "kisiler" to "contacts", "takvim" to "calendar", "saat" to "clock", "telefon" to "phone", "haritalar" to "maps", "harita" to "maps", "hesapmakinesi" to "calculator", "dosyalar" to "files", "dosyalarim" to "files")
     private fun yakin(a: String, liste: List<Pair<String, String>>): Pair<String, String>? {
         if (a.length < 2) return null
