@@ -16,8 +16,9 @@ $t = Kos2 'iyi'; D 'indi, özeti tuttu, izin bekledi, kurdu' ($kod -eq 0 -and $t
 D 'uygulama açıldı' ((Get-Content "$D\cagri.txt" -Raw) -match 'monkey\|-p\|com.bilgin.egemen'); $a = Get-Item "$D\Egemen-*.apk"; $z = $a.LastWriteTime
 $t = Kos2 'red'; D 'telefon reddedince sebep yazıldı' ($kod -eq 1 -and $t -match 'USB üzerinden yükleme' -and $t -match 'USER_RESTRICTED'); D 'ikinci kez indirmedi' ((Get-Item $a.FullName).LastWriteTime -eq $z)
 [IO.File]::WriteAllText($a.FullName, 'bozuk'); $t = Kos2 'yok' 4; D 'bozuk dosya yeniden indi' ((Get-Item $a.FullName).Length -gt 1e8); D 'telefon yoksa süre dolunca durur' ($kod -eq 1 -and $t -match 'Telefon görülmedi')
+function Kos3($m, $bekle) { $env:EGEMEN_BEKLE = "$bekle"; $q = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "{0}\telefona-kur.ps1"' -f $D); [void]$q.Handle; if (-not $q.WaitForExit(150000)) { $q.Kill(); $script:kod = 99 } else { $script:kod = $q.ExitCode }; return [IO.File]::ReadAllText("$D\telefona-kur-sonuc.txt") }
 # Asıl gibi: adb hiç yok → Google'dan iner, imzası denetlenir, telefon beklenir
 $env:EGEMEN_ADB = "C:\yok\adb.exe"
-$t = Kos2 'yok' 6; D 'kablo programı yokken indi, telefonu bekledi' ($kod -eq 1 -and $t -match 'Google' -and $t -match 'Telefon bekleniyor' -and $t -match 'Telefon görülmedi' -and (Test-Path "$D\platform-tools\adb.exe") -and -not (Test-Path "$D\kablo.zip") -and -not (Test-Path "$D\kablo-gecici")) $t
-$t = Kos2 'yok' 4; D 'ikinci kez indirmedi (kablo programı)' ($t -notmatch 'iniyor' -and $t -match 'Telefon görülmedi') $t; & "$D\platform-tools\adb.exe" kill-server 2>$null
+$t = Kos3 'yok' 6; D 'kablo programı yokken indi, telefonu bekledi' ($kod -eq 1 -and $t -match 'Google' -and $t -match 'Telefon bekleniyor' -and $t -match 'Telefon görülmedi' -and (Test-Path "$D\platform-tools\adb.exe") -and -not (Test-Path "$D\kablo.zip") -and -not (Test-Path "$D\kablo-gecici")) $t
+$t = Kos3 'yok' 4; D 'ikinci kez indirmedi (kablo programı)' ($t -notmatch 'iniyor' -and $t -match 'Telefon görülmedi') $t; & "$D\platform-tools\adb.exe" kill-server 2>$null; Get-Process adb -ErrorAction SilentlyContinue | Stop-Process -Force
 Write-Host "SNC SONUÇ $(if ($script:hata) { "HATA $script:hata" } else { 'HATASIZ' })"; exit $script:hata
