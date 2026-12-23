@@ -24,7 +24,7 @@ import kotlin.math.min
 
 /** Egemen renkleri: kömür zemin, buz mavisi vurgu. */
 object R_ {
-    const val ZEMIN = 0xF2141A22.toInt(); const val YUZEY = 0xFF1F2833.toInt(); const val YAZI = 0xFFEAF1F8.toInt(); const val SOLUK = 0xFF9FB0C2.toInt()
+    const val ZEMIN = 0xFF141A22.toInt(); const val YUZEY = 0xFF1F2833.toInt(); const val YAZI = 0xFFEAF1F8.toInt(); const val SOLUK = 0xFF9FB0C2.toInt()
     const val VURGU = 0xFF6FC3FF.toInt(); const val KOYU = 0xFF08131F.toInt(); const val TEHLIKE = 0xFFFF7A70.toInt(); const val KEHRIBAR = 0xFFFFC46B.toInt()
 }
 

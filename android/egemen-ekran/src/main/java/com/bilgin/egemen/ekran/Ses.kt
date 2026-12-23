@@ -46,7 +46,7 @@ class Dinleyici(private val seviye: (Float) -> Unit, private val bitti: (ByteArr
                 if (ko) { konus++; sessiz = 0 } else sessiz++
                 if (konus >= 6) basladi = true
                 if (t % 3 == 0) ana.post { seviye(((db + 55) / 45).coerceIn(0f, 1f)) }
-                if (basladi && sessiz * 30 > 1300) break
+                if (basladi && sessiz * 30 > 950) break
                 if (!basladi && t * 30 > beklemeSn * 1000) break
                 t++
             }
