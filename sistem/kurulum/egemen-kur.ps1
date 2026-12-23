@@ -1,6 +1,6 @@
 ﻿# Egemen kurulumu — TEK dosya, iki bilgisayarda da çalışır; hangisinde olduğunu kendisi anlar.
-#   Sunucu (C:\BilginDepo)  : Depo 2.3.0  → telefonu yedekle (iPhone / Android), telefondan güncelleme, fiş hafızası, söz takibi, uygulamalarım, gece işi, yedek denemesi; çelişen notlar, Araçlar, 3 boyutlu dosya
-#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.4.0 → kesin planlayıcı, şema, toplantı özeti, karşı görüş, sesli özet, boşta uyku; Anayasa'nın dokuz kabiliyeti (kaynak/ANAYASA.md), Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları
+#   Sunucu (C:\BilginDepo)  : Depo 2.4.0  → cevabı kaçırmayan hoca, sıcaklık kaydı; telefonu yedekle (iPhone / Android), telefondan güncelleme, fiş hafızası, söz takibi, uygulamalarım, gece işi, yedek denemesi; çelişen notlar, Araçlar, 3 boyutlu dosya
+#   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.5.0 → kaynak denetimi, Windows programı, internetsiz Vikipedi, ürün maliyeti; kesin planlayıcı, şema, toplantı özeti, karşı görüş, sesli özet, boşta uyku; Anayasa'nın dokuz kabiliyeti (kaynak/ANAYASA.md), Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları
 # Önce yedek alınır, yeni sürüm yerine konmadan DENENİR, açılmazsa eski sürüm kendiliğinden geri gelir. Soru sorulmaz. Yeniden çalıştırmak zararsızdır.
 param([string]$Uzaktan = '')      # telefondaki «Güncelle» düğmesi: sonuç bu dosyaya yazılır; yönetici izni isteyen parçalar atlanır
 $ErrorActionPreference = 'Stop'
@@ -334,6 +334,17 @@ function EkipEksikler($K, $PY) {      # ilk kurulumda olmayan parçalar; tamam o
       ModelKapat $K
       if ($gorev) { Start-ScheduledTask -InputObject $gorev }
     }
+    $a = [IO.File]::ReadAllText($ayarYol) | ConvertFrom-Json
+    if ($a.olcum -and -not $a.olcum.mtp -and (@($a.model.bayraklar) -contains '--spec-draft-n-max')) {      # 2.5: bir kez ölçülür; daha hızlı değilse ayar aynı kalır
+      Yaz '• Modelin hızlandırıcı ayarı bu ekran kartında bir kez ölçülüyor (3-6 dakika)…'
+      if ($gorev) { Stop-ScheduledTask -InputObject $gorev -ErrorAction SilentlyContinue }
+      Start-Sleep 2; ModelKapat $K
+      $o = Kos $PY @('-m', 'bilgin_ekip', 'mtp-dene')
+      $s = ($o -split "`n" | Where-Object { $_ -match 'Seçilen' } | Select-Object -Last 1)
+      if ($script:KOD -eq 0) { Yaz ('✔ ' + ("$s" -replace '✔', '').Trim()) 'Green'; [void]$sonuc.Add('Model hızı ölçüldü: ' + ("$s" -replace '✔', '').Trim()) } else { Yaz '– Hız ölçülemedi; eski ayar aynen sürüyor.' 'Yellow' }
+      ModelKapat $K
+      if ($gorev) { Start-ScheduledTask -InputObject $gorev }
+    }
     $sun = Get-ChildItem (Join-Path $K 'llama') -Recurse -Filter 'llama-server.exe' -ErrorAction SilentlyContinue | Select-Object -First 1      # ekran kartı dosyaları her kurulumda denetlenir
     if ($sun -and (Test-Path (Join-Path $sun.DirectoryName 'ggml-cuda.dll')) -and -not (Get-ChildItem $sun.DirectoryName -Filter 'cudart64*.dll')) {
       Yaz '• Modelin ekran kartı dosyaları eksik; indiriliyor…'
@@ -392,10 +403,10 @@ function EkipYardimcilar($K, $PY) {      # biri olmazsa ötekiler sürer
   } finally { Pop-Location }
 }
 
-function StudyoKur($K, $PY) {      # 10 alanın araçları (bilim, elektronik, makine, oyun, android…): biri olmazsa ötekiler sürer; hazır olan atlanır
+function StudyoKur($K, $PY) {      # 12 alanın araçları (bilim, elektronik, makine, oyun, android, Windows programı, Vikipedi…): biri olmazsa ötekiler sürer; hazır olan atlanır
   $env:BILGIN_EKIP_KOK = $K
-  if ((Get-PSDrive $K.Substring(0, 1)).Free / 1GB -lt 25) { Yaz '– Üretim stüdyosu atlandı (diskte 25 GB boş yer gerekli). Yer açınca STUDYO-KUR.cmd''ye çift tıklayın.' 'Yellow'; [void]$sonuc.Add('Üretim stüdyosu atlandı (disk)'); return }
-  Yaz '• Üretim stüdyosu kuruluyor: bilim, ders animasyonu, robotik, makine, elektronik, gömülü yazılım, oyun, Android, C/C++, güvenlik (toplam yaklaşık 14 GB, 20-60 dakika). Asistan bu sırada çalışır.'
+  if ((Get-PSDrive $K.Substring(0, 1)).Free / 1GB -lt 35) { Yaz '– Üretim stüdyosu atlandı (diskte 35 GB boş yer gerekli). Yer açınca STUDYO-KUR.cmd''ye çift tıklayın.' 'Yellow'; [void]$sonuc.Add('Üretim stüdyosu atlandı (disk)'); return }
+  Yaz '• Üretim stüdyosu kuruluyor: bilim, ders animasyonu, robotik, makine, elektronik, gömülü yazılım, oyun, Android, C/C++, Windows programı, güvenlik, internetsiz Vikipedi (toplam yaklaşık 20 GB; bu internetle 2-4 saat). Asistan bu sırada çalışır, pencere açık kalsın. İnternet kesilirse yeniden basınca kalan yerden sürer.'
   Push-Location (Join-Path $K 'program')
   try {
     & $PY -m bilgin_ekip.uzman.studyo kur hepsi | ForEach-Object { $x = "$_" -replace '[✔•✘]', '-'; Write-Host ('  ' + $x); Add-Content -LiteralPath $script:LOG -Value ('  ' + $x) -Encoding UTF8 }

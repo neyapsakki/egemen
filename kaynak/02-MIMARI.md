@@ -59,7 +59,7 @@
 
 **Üzerinde çalışanlar:**
 - **Apollo** — uzaktan ekran. Bağlanınca monitör kararır, sanal ekran açılır.
-- **Bilgin Ekip 2.3.0** kurulu (`E:\BilginEkip`); 2.4.0 paketi hazır (K27, K32). Üretim stüdyosu `E:\BilginEkip\studyo` altında, alan başına ayrı ortam.
+- **Bilgin Ekip 2.3.0** kurulu (`E:\BilginEkip`); 2.5.0 paketi hazır (K27, K32, K34). Üretim stüdyosu `E:\BilginEkip\studyo` altında, alan başına ayrı ortam.
 - EgemenAI (eski deneme sistemi) 21.12'de kaldırıldı (bkz. karar kaydı K14).
 
 ### Bilgin Ekip nasıl çalışır (sade anlatım)
@@ -106,6 +106,8 @@
 - «Vekil» katmanı OpenCode ile model arasında durur: düşünme seviyesini her adıma göre ayarlar, bozuk araç çağrılarını onarır, hedef kilidini her isteğe ekler, iş klasörü dışındaki dosyaları değiştirmeden önce yedekler.
 - Windows'ta süreç ağacı «Job Object» ile kapatılır (yarım kalan alt programlar kalmaz).
 - Her mekanizma ayardan (`duzenek`) tek tek kapatılabilir.
+- 2.5 (K34): `gizli.py` (görünmez yazı temizliği), `uzman/kaynak.py` (PMID / DOI kapısı), `bilgin_mcp.kisa_liste` (ilk denemede en çok 9 araç + `diger_arac`), `model.Sunucu.tasma` (kart bekçisi), `mtp-dene` (hızlandırıcı ölçümü), `uzman/vikipedi.py`, `uzman/kit/firin_kit.py`.
+- Depo 2.4: `kesin.py` cevap sızıntısı ve yanılgı denetimi, `olcer.py` sıcaklık kaydı (`POST /v1/olcum`, K35).
 - Ayrıntı: `incelemeler/OPUS-KODLAMA-TALIMATI-2.1_21-12_1936.md`, `raporlar-ve-loglar/BILGIN-EKIP-2.1-RAPOR_21-12_2055.md`.
 
 ---

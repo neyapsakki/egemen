@@ -19,7 +19,10 @@ kaydet(p, "plaka")      # plaka.step + plaka.stl
 
 - İstenen her ölçüyü `kontrol` ya da ayrı `assert` ile sına. İki parça birlikte çalışacaksa `cakisma(a, b)` 0 olmalı.
 - Kenar kuvvetli ankastre kiriş: `kiris(L, b, h, E, F)` hem sonlu elemanla hem kitap formülüyle hesaplar; %5 içinde değilse geçmez. E: çelik 210000, alüminyum 70000, PLA 2500 (MPa).
-- Başka şekillerde kitap formülü yoksa «bu yalnız kaba hesap» diye yaz.
+- Başka her şekil için `dayanim(p, sabit="-x", yuk="+x", kuvvet=(0, 0, -500), akma=235)` (`from mekanik_kit import dayanim`): bir ucundan tutulur, öteki ucuna kuvvet (N) dağıtılır, üç ayrı incelikte çözülür. `durum` «oturdu» değilse sonuç KULLANILMAZ:
+  - «tekillik»: keskin iç köşe var; oradaki en büyük gerilme gerçek değildir. Köşeye `fillet` ver, yeniden hesapla.
+  - «ag_yetersiz»: `kademe=(4000, 12000, 36000)` ile yeniden dene.
+  `guvenlik` 1,5'in altındaysa parça zayıftır; kalınlaştır. `uyari` varsa cevaba yaz.
 
 **Can güvenliği:** kaldırma, basınçlı kap, araç, insan taşıyan parça için «üretmeden önce makine mühendisi onaylamalı» uyarısını mutlaka yaz.
 Cevapta: ölçüler, hacim / kütle, sınananlar, dosyalar, varsayılan malzeme.

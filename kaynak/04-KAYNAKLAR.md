@@ -26,6 +26,10 @@ Her kaynağın yanında: kim yazdı, ne anlatıyor, ondan ne alındı / ne alın
 - **Ne anlatıyor:** Gemini ve ChatGPT derin araştırmalarının mevcut koda göre birleştirilmiş 5 yaması.
 - **Ne alındı:** Değerlendirmede tek tek tartıldı (K12).
 
+**7-Kisisel-Universite-ve-Muhendislik-Studyosu-Plani (23.12)**
+- **Ne anlatıyor:** Öğretmen, matematik / fen, uygulama, donanım, güvenlik ve çekirdek için altı paket; açık riskler ve sekiz tuzak.
+- **Ne alındı:** K34, K35. **Ne alınmadı:** K36. Beş sorusunun cevabı `arastirmalar/Plan-7-Arastirma-Ozeti_23-12.md`.
+
 ---
 
 ## B. Araştırmalar (`arastirmalar/`)

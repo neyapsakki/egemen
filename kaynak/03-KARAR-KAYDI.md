@@ -358,3 +358,25 @@ Egemen'e «telefonu kullanma + ekranı görme» kararı (22.12)
 - **Tarih:** 22.12.2026 21:03 · **Kim:** Furkan Bey
 - **Söz:** «Biz yapay zekâ kurmuyoruz, ekosistem kuruyoruz. Öğretmen o olacak, öğrenci de benim.»
 - **Anlamı:** Model değişebilir; kalıcı olan notlar, beceriler, araçlar, kapılar ve dersler. Yeni iş tasarlanırken önce buna bakılır.
+
+## K34 · Plan 7'nin faydalı bulunan her maddesi kodlandı: Bilgin Ekip 2.5 + Depo 2.4
+- **Tarih:** 23.12.2026 07:42–08:03 · **Kim:** Furkan Bey («faydalı olabilecek tüm çıktıları al ve yap», «tüm katkıları kodla»)
+- **Kaynak:** `talimatlar/7-…`, araştırma özeti `arastirmalar/Plan-7-Arastirma-Ozeti_23-12.md`.
+- **Uygulama kararları (Claude):**
+  - **Hoca:** cevabı kaçırıp kaçırmadığına model değil program bakar (sayı, formül, şık, yazıyla sayı). Kaçırırsa bir kez yeniden yazdırılır, yine kaçırırsa hazır ipucu verilir. Çözümü gördüğünüz soru 20 saat sonra yeniden ölçü sayılır.
+  - **Kaynak kapısı:** yazıdaki her PMID ve DOI resmî kayıttan sorulur. Olmayan, başka makaleye ait ya da geri çekilmiş kaynak işi geri çevirir. İnternet yoksa «denetlenemedi» denir, «geçti» denmez.
+  - **Gizli yazı:** sayfaya saklanmış görünmez talimat hem yerel modele hem buluta gitmeden silinir.
+  - **Kısa araç listesi:** ilk denemede en çok 9 araç; ötekiler `diger_arac` kapısından. Anayasa'nın dokuz kabiliyetinin araçları kendi alanında hep açıktır.
+  - **Kart bekçisi:** hız ölçülenin %30'unun altına iner ve model karttan taşmışsa model tazelenir; ikinci kez olursa okuma penceresi küçültülür. Yalnız yavaşlık yetmez.
+  - **Stüdyo:** iki yeni alan (Windows programı, internetsiz Türkçe Vikipedi). Oyunun ve Android uygulamasının kendi birim denemeleri de kapıya girdi. Makine parçasında üç ayrı ağla dayanım; keskin köşe yanılgısı ayrılır.
+  - **Fırın:** reçete, maliyet, su sıcaklığı ve kontrol grafiği hazır hesapla yapılır; model rakam uydurmaz.
+
+## K35 · Sıcaklık kaydı Depo'da, kapalı gelir
+- **Tarih:** 23.12.2026 · **Kim:** Claude (K34 kapsamında, Furkan Bey'e bildirildi)
+- **Karar:** Küçük bir ölçer (ESP32 + DS18B20) dakikada bir değer yollar. Sınır iki ölçüm üst üste aşılınca ya da ölçer 30 dakika susunca haber gelir. Kayıt 400 gün durur.
+- **Güvenlik:** Ölçerin anahtarı yalnız kendi değerini yazar, hiçbir şey okuyamaz.
+- **Neden kapalı:** Ek parça ister; siz açana kadar ekranda yer kaplamaz.
+
+## K36 · Şimdilik alınmayanlar
+- **İhtiyaç doğunca:** Renode, Router Mode, ikinci model, FreeCAD, CalculiX, Blender, chrome-devtools-mcp, dbhub, Flutter.
+- **Alınmayacak:** Lean + Mathlib + Goedel-Prover, MedGemma, BioMCP, radare2, Ghidra, atopile, Opengrep, Nuclei, Windows Sandbox. Neden: ya var olanın aynısı, ya kartta yer istiyor, ya da genç ve bakımı belirsiz.

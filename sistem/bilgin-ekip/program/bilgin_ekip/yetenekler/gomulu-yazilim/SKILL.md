@@ -18,4 +18,5 @@ lib_deps =                  ; yalnız gerekiyorsa, sürümüyle
 
 - `delay()` ile bütün programı bekletme; `millis()` kullan. Pinleri en üstte adlandır. Wi-Fi parolasını koda yazma: `src/gizli.h` ayrı dosya, örneği `gizli.ornek.h`.
 - Bağlantı çizelgesi yaz: hangi pin nereye, hangi gerilim (3,3 V kartlara 5 V verme uyarısı).
+- Sıcaklık / nem ölçeri istenirse: Depo → Ayarlar → Egemen özellikleri → «Sıcaklık kaydı» açılır, Araçlar → Sıcaklık kaydı → Yeni ölçer hazır ESP32 + DS18B20 programını verir (`POST /v1/olcum`, `Authorization: Bearer olc_…`, gövde `{"deger": 4.2}`; dakikada bir). Başka ölçü için (nem, kapı, ağırlık) aynı adrese aynı biçimde yolla.
 - Karta yükleme: kart bilgisayara takılıyken `python -m platformio run -t upload`. Gerçek kartta denenmediğini açıkça yaz.

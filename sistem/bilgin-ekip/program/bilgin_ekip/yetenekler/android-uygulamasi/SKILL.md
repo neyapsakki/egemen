@@ -13,5 +13,5 @@ oncelik: 52
 3. `bilgin_studyo(islem="denetle", dosya="uygulama/settings.gradle")` → derler. Hata çıkarsa düzelt, yeniden derle.
 4. APK'yı (`app/build/outputs/apk/debug/*.apk`) çalışma klasörüne Türkçe harfsiz adla kopyala.
 
-Yazılar taşmasın (`setSingleLine` + `ellipsize` ya da kaydırma), döndürünce veri kaybolmasın (`onSaveInstanceState` ya da SharedPreferences), titreşim kullanma. Hesap yapan kısmı ayrı Kotlin dosyasına koy, `src/test` altında birim deneme yaz.
+Yazılar taşmasın (`setSingleLine` + `ellipsize` ya da kaydırma), döndürünce veri kaybolmasın (`onSaveInstanceState` ya da SharedPreferences), titreşim kullanma. Hesap yapan kısmı `Hesap.kt`'ye koy, kurallarını `app/src/test/…/HesapTest.kt`'de dene (JUnit 4, dosya adı `…Test.kt`): denetim bunları koşar, biri kalırsa iş «bitti» olmaz.
 Cevapta: ne yapar, APK adı, kurulum («bilinmeyen kaynaklara izin»), sanal ya da gerçek telefonda DENENMEDİĞİ.

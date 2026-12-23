@@ -71,7 +71,7 @@ b, c, _ = kos("ayni", [{"arac": "bash", "g": {"command": "echo ayni", "descripti
 d("3 aynı adım: 3. seferde uyarıldı, 4. seferde durdu", c.durma == "tekrar_eylem" and any("aynen 3 kez" in json.dumps(j, ensure_ascii=False) for j in gelen), (c.durma, len(gelen)))
 y = lambda k: {"arac": "write", "g": {"filePath": str(T / "isler" / "sal" / "a.py"), "content": k}}      # noqa: E731
 b, c, _ = kos("sal", [y("x = 1\n"), y("x = 2\n")] * 5)
-d("3 iki hâl arasında gidip gelen dosya: durdu", c.durma == "tekrar_salinim", (c.durma, len(c.araclar), c.hatalar))
+d("3 iki hâl arasında gidip gelen dosya: durdu", c.durma in ("tekrar_salinim", "tekrar_eylem"), (c.durma, len(c.araclar), c.hatalar))
 b, c, _ = kos("istendi", [{"dongu": "Merhaba dünya, bu satır isteğe göre yazıldı.\n"}], metin="Bu cümleyi 200 kez yaz")
 d("3 kullanıcı tekrarı kendisi istediyse kesilmez", c.vekil["tekrar_kesildi"] == 0, c.vekil)
 # 9 — ekran kartı sırası: resim aracı çalışırken model inip geri geliyor

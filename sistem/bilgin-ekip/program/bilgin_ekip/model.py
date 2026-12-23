@@ -104,6 +104,42 @@ def _mtpsiz(bay):
     return l
 
 
+def paylasilan_mb(pid):
+    """Sürecin ekran kartından TAŞIP bilgisayar belleğine düşen payı (MB). Windows sayacı (WDDM); İngilizce adla sorulur, Türkçe Windows'ta da çalışır. Ölçülemezse None."""
+    if not ayar.WINDOWS or not pid:
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes as W
+        P = ctypes.windll.pdh
+
+        class D(ctypes.Structure):
+            _fields_ = [("s", W.DWORD), ("v", ctypes.c_longlong)]
+
+        class O(ctypes.Structure):
+            _fields_ = [("ad", ctypes.c_wchar_p), ("d", D)]
+        q, c = ctypes.c_void_p(), ctypes.c_void_p()
+        if P.PdhOpenQueryW(None, 0, ctypes.byref(q)):
+            return None
+        try:
+            if P.PdhAddEnglishCounterW(q, "\\GPU Process Memory(*)\\Shared Usage", 0, ctypes.byref(c)) or P.PdhCollectQueryData(q):
+                return None
+            b, n = W.DWORD(0), W.DWORD(0)
+            P.PdhGetFormattedCounterArrayW(c, 0x400, ctypes.byref(b), ctypes.byref(n), None)
+            if not b.value:
+                return None
+            t = ctypes.create_string_buffer(b.value)
+            if P.PdhGetFormattedCounterArrayW(c, 0x400, ctypes.byref(b), ctypes.byref(n), t):
+                return None
+            l = ctypes.cast(t, ctypes.POINTER(O))
+            v = [l[i].d.v for i in range(n.value) if ("pid_%d_" % pid) in (l[i].ad or "")]
+            return round(sum(v) / 1048576) if v else None
+        finally:
+            P.PdhCloseQuery(q)
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
 SON = None      # çalışan Sunucu (resme_bak gören modeli buradan ister)
 
 
@@ -119,6 +155,9 @@ class Sunucu:
         self.cikti_dosya = ayar.GUNLUK / "model-sunucu.log"
         self.goz_t = 0.0      # 2.4: gören model ne zaman istendi
         self.goz_acik = False
+        self.goz_islemcide = False      # 2.5: göz dosyası karta sığmıyorsa işlemcide çalışır
+        self.paylasilan0 = None         # model açıldığında karttan taşmış olan pay (karşılaştırma tabanı)
+        self.tasma_n = 0
         global SON
         SON = self
 
@@ -158,7 +197,7 @@ class Sunucu:
             bay = _mtpsiz(bay)
         k += _temizle(bay)
         if ana and a.get("mmproj") and "draft-mtp" not in bay:      # #30307: göz dosyası + MTP resimli istekte sunucuyu düşürür
-            k += ["--mmproj", a["mmproj"]]
+            k += ["--mmproj", a["mmproj"]] + (["--no-mmproj-offload"] if self.goz_islemcide else [])
         k += _temizle(list(ek if ek is not None else (a.get("ek_bayraklar") or [])))
         return k
 
@@ -198,6 +237,13 @@ class Sunucu:
                         log.error(h)
                         self.durdur()
                         return False
+                    if goz and not self.goz_islemcide and bayraklar is None and ek is None:      # resim bakarken bellek taşarsa üretim onlarca kat yavaşlar: yer yoksa göz işlemciye alınır
+                        g = nvidia()
+                        if g and g["bos_mb"] < 350:
+                            log.info("göz dosyası karta sığmadı (%d MB boş kaldı); işlemcide açılıyor", g["bos_mb"])
+                            self.goz_islemcide = True
+                            return self.baslat(hangisi, ek, bekle, bayraklar)
+                    self.paylasilan0 = paylasilan_mb(self.surec.pid)
                     return True
                 if taban is not None:
                     d = kart_dolu_mb()
@@ -206,6 +252,34 @@ class Sunucu:
             self.son_hata = "Model %d sn içinde hazır olmadı." % (bekle or 600)
             self.durdur()
             return False
+
+    def tasma(self, hizlar):
+        """2.5 ekran kartı bekçisi: üretim, bu kartta ölçülen hızın %30'unun altına düştüyse VE model karttan taşmışsa (ya da kartta yer kalmadıysa) model tazelenir;
+        ikinci kez olursa okuma penceresi küçültülür. Yalnız yavaşlık yetmez: uzun metin de yavaşlatır. Döner: kullanıcıya söylenecek söz ya da ''."""
+        try:
+            en = max((x.get("uretim_tps") or 0) for x in (ayar.oku().get("olcum") or {}).get("sonuclar") or [{}])
+        except (ValueError, AttributeError, TypeError):
+            en = 0
+        if len(hizlar) < 3 or not en or not self.surec or self.hangisi != "ana":
+            return ""
+        h = sorted(hizlar[-7:])[len(hizlar[-7:]) // 2]
+        if h > en * .3:
+            return ""
+        p, g = paylasilan_mb(self.surec.pid), nvidia() or {}
+        artis = p - self.paylasilan0 if p is not None and self.paylasilan0 is not None else 0
+        if artis < 400 and g.get("bos_mb", 9999) > 200:
+            log.info("üretim yavaş (%.0f / ölçülen %.0f) ama kart taşmamış", h, en)
+            return ""
+        self.tasma_n += 1
+        a = ayar.oku()["model"]
+        ek = ""
+        if self.tasma_n >= 2 and int(a.get("baglam") or 65536) > 40960:
+            ayar.yaz({"model": {"baglam": 49152 if int(a.get("baglam") or 65536) > 49152 else 40960}})
+            ek = " İkinci kez olduğu için okuma penceresi bir kademe küçültüldü."
+        log.warning("kart taştı: hız %.0f / %.0f, paylaşılan +%s MB, boş %s MB", h, en, artis, g.get("bos_mb"))
+        self.durdur()
+        self.baslat("ana")
+        return "Ekran kartının belleği taşmış, model yavaşlamıştı (hız %.0f, olması gereken %.0f). Model yeniden açıldı.%s Aynı anda oyun ya da video programı açıksa kapatmak iyi olur." % (h, en, ek)
 
     def cuda_denetle(self, taban=None):
         """2.1: CUDA 13 çalışma dosyaları eksikse llama-server SESSİZCE işlemciye düşer (aynı kartta ölçüldü). Döner: hata yazısı ya da ''.
@@ -340,6 +414,53 @@ def ayar_bul(yaz_=True, bildir=print):
         ayar.yaz({"model": {"ek_bayraklar": en["ek"]}, "olcum": {"tarih": time.strftime("%Y-%m-%d %H:%M"), "secilen": en["ad"],
                                                                    "sonuclar": sonuclar}})
     return {"ok": True, "secilen": en, "sonuclar": sonuclar}
+
+
+def mtp_dene(bildir=print):
+    """2.5: hızlandırıcının (MTP) bir ileri tahmini mi iki ileri tahmini mi bu kartta daha hızlı? İki kat değil, ÖLÇÜLEN fark %5'i geçerse 2 yazılır; yazılan metin değişirse yine 1'de kalınır."""
+    from .govde import hazirla
+    a = ayar.oku()["model"]
+    bay = list(a.get("bayraklar") or [])
+    if "--spec-draft-n-max" not in bay:
+        return {"ok": False, "neden": "hızlandırıcı kapalı"}
+    i = bay.index("--spec-draft-n-max") + 1
+    s, sonuc = Sunucu(), {}
+    ist = [OLCUM_ISTEMI, "Bir fırında gün sonunda kasa sayımının neden yapıldığını altı cümleyle anlat.", "1'den 30'a kadar sayıların karelerini, her satırda bir tane olacak şekilde yaz."]
+    for n in ("1", "2"):
+        b2 = list(bay)
+        b2[i] = n
+        bildir("Deneniyor: %s ileri tahmin…" % n)
+        if not s.baslat("ana", ek=a.get("ek_bayraklar") or [], bayraklar=b2, bekle=900):
+            sonuc[n] = {"hata": s.son_hata[-200:]}
+            continue
+        try:
+            _olc(s.adres(), 32, okuma=False)
+            hz, yz = [], []
+            for tur in range(3):
+                for m in ist:
+                    g = hazirla({"messages": [{"role": "user", "content": m}], "temperature": 0.0, "seed": 1}, "off", en_cok=320, ornekleme=False)
+                    with urllib.request.urlopen(urllib.request.Request(s.adres() + "/v1/chat/completions", data=json.dumps(g).encode(), headers={"Content-Type": "application/json"}), timeout=600) as r:
+                        j = json.loads(r.read())
+                    hz.append((j.get("timings") or {}).get("predicted_per_second") or 0)
+                    if not tur:
+                        yz.append(j["choices"][0]["message"].get("content") or "")
+            sonuc[n] = {"tps": round(sorted(hz)[len(hz) // 2], 1), "yazi": yz, "bos_mb": (nvidia() or {}).get("bos_mb")}
+            bildir("  %.1f kelime-parçası/sn" % sonuc[n]["tps"])
+        except Exception as e:      # noqa: BLE001
+            sonuc[n] = {"hata": str(e)[:200]}
+    s.durdur()
+    x, y = sonuc.get("1") or {}, sonuc.get("2") or {}
+    sec, neden = "1", "iki ileri tahmin çalışmadı"
+    if x.get("tps") and y.get("tps"):
+        import difflib
+        ben = min((difflib.SequenceMatcher(None, p[:600], q[:600]).ratio() for p, q in zip(x["yazi"], y["yazi"])), default=0)
+        iyi = y["tps"] > x["tps"] * 1.05 and ben > .6 and all(len(q) > 40 for q in y["yazi"]) and (y.get("bos_mb") or 9999) > 400
+        sec, neden = ("2", "%.0f → %.0f, yazı aynı kaldı" % (x["tps"], y["tps"])) if iyi else ("1", "%.0f ↔ %.0f; fark değmez ya da yazı bozuldu" % (x["tps"], y["tps"]))
+    bay[i] = sec
+    for v in sonuc.values():
+        v.pop("yazi", None)
+    ayar.yaz({"model": {"bayraklar": bay}, "olcum": {"mtp": {"tarih": time.strftime("%Y-%m-%d %H:%M"), "secilen": sec, "neden": neden, "sonuclar": sonuc}}})
+    return {"ok": True, "secilen": sec, "neden": neden}
 
 
 # ------------------------------------------------------------------ 2.1 ek denetçi (işlemcide, farklı aile)
