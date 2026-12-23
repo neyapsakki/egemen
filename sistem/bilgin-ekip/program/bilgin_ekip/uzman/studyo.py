@@ -415,13 +415,15 @@ def android_iskelet(k, ad, paket):
 def csharp_iskelet(k, ad):
     """Derlenen, testli en küçük pencereli Windows programı (WinForms) + ayrı test projesi. Hesap ayrı dosyada durur ki test edilebilsin."""
     k = Path(k)
+    baslik = re.sub(r'["\\\r\n{}]', "", ad).strip()[:60] or "Program"
     ad = re.sub(r"[^A-Za-z0-9]", "", ad.translate(str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU"))) or "Program"
+    ad = "P" + ad if ad[0].isdigit() else ad
     (k / "Testler").mkdir(parents=True, exist_ok=True)
     ort = "<Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors><InvariantGlobalization>false</InvariantGlobalization>"
     (k / "global.json").write_text('{"sdk":{"version":"%s","rollForward":"latestPatch"}}\n' % DOTNET[0], "utf-8")
     (k / (ad + ".csproj")).write_text('<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><EnableWindowsTargeting>true</EnableWindowsTargeting><ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>%s</PropertyGroup>\n  <ItemGroup><Compile Remove="Testler/**" /></ItemGroup>\n</Project>\n' % ort, "utf-8")
     (k / "Hesap.cs").write_text("namespace %s;\n\npublic static class Hesap\n{\n    public static decimal Topla(decimal a, decimal b) => a + b;\n}\n" % ad, "utf-8")
-    (k / "Program.cs").write_text('namespace %s;\n\ninternal static class Program\n{\n    [STAThread]\n    private static void Main()\n    {\n        ApplicationConfiguration.Initialize();\n        var f = new Form { Text = "%s", ClientSize = new Size(420, 160), StartPosition = FormStartPosition.CenterScreen, Font = new Font("Segoe UI", 12) };\n        var y = new Label { Text = "2 + 3 = " + Hesap.Topla(2, 3), AutoSize = true, Location = new Point(24, 24) };\n        f.Controls.Add(y);\n        Application.Run(f);\n    }\n}\n' % (ad, ad), "utf-8")
+    (k / "Program.cs").write_text('namespace %s;\n\ninternal static class Program\n{\n    [STAThread]\n    private static void Main()\n    {\n        ApplicationConfiguration.Initialize();\n        var f = new Form { Text = "%s", ClientSize = new Size(420, 160), StartPosition = FormStartPosition.CenterScreen, Font = new Font("Segoe UI", 12) };\n        var y = new Label { Text = "2 + 3 = " + Hesap.Topla(2, 3), AutoSize = true, Location = new Point(24, 24) };\n        f.Controls.Add(y);\n        Application.Run(f);\n    }\n}\n' % (ad, baslik), "utf-8")
     (k / "Testler/Testler.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><RootNamespace>Testler</RootNamespace>%s</PropertyGroup>\n  <ItemGroup><Compile Include="../Hesap.cs" /></ItemGroup>\n</Project>\n' % ort, "utf-8")
     (k / "Testler/Test.cs").write_text('using %s;\n\nint hata = 0;\nvoid Dene(string ad, bool ok) { Console.WriteLine((ok ? "GECTI " : "KALDI ") + ad); if (!ok) hata++; }\n\nDene("toplama", Hesap.Topla(2.5m, 3) == 5.5m);\n\nreturn hata;\n' % ad, "utf-8")
     g = ("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222")
