@@ -34,7 +34,7 @@ try {
   Bildir '== Disk hazırlanıyor' 'Cyan'
   $di = New-Object IO.DriveInfo $suruc; $bos = [Math]::Floor($di.AvailableFreeSpace / 1GB); Bildir ("{0} boş yer: {1:N0} GB / {2:N0} GB ({3})" -f $suruc, $bos, ($di.TotalSize / 1GB), $di.DriveFormat)
   if ($di.DriveFormat -ne 'NTFS') { throw 'Disk NTFS değil; bu düzen kurulamaz.' }
-  $gb = [int]$A.gb; if ($bos -lt $gb + 200) { $gb = [int][Math]::Floor(($bos - 200) * 0.9); if ($gb -lt [int]$A.enAz) { throw "Yer yetmiyor: $bos GB boş." }; Bildir "Boş yer az olduğu için $gb GB ayrılıyor." 'Yellow' }
+  $gb = [int]$A.gb; $pay = [int]$A.pay; if ($bos -lt $gb + $pay) { $gb = [int][Math]::Floor(($bos - $pay) * 0.9); if ($gb -lt [int]$A.enAz) { throw "Yer yetmiyor: $bos GB boş." }; Bildir "Boş yer az olduğu için $gb GB ayrılıyor." 'Yellow' }
   $parola = ParolaAl
   [void](New-Item -ItemType Directory -Force -Path $A.diskKlasor); $kur = Join-Path $A.diskKlasor 'kur'; [void](New-Item -ItemType Directory -Force -Path $kur)
   $anahtar = RastgeleAnahtar; HesapHazirla $A.diskHesap $anahtar 'Yalniz ag diski icin'; HesapHazirla $A.ozelHesap $parola 'Yalniz sifreli klasorler icin'
