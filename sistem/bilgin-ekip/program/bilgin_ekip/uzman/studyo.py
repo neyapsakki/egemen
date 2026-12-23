@@ -31,7 +31,7 @@ PAKET = {
     "animasyon": {"ad": "Ders animasyonu", "ne": "konuyu hareketli videoyla anlatır (Manim)", "gb": .6, "pip": ["manim==0.22.1"]},
     "robotik": {"ad": "Robotik ve fizik benzetimi", "ne": "robot kolu, sarkaç, araç gibi düzenekleri gerçek fizikle dener (MuJoCo)", "gb": .3, "pip": ["mujoco==4.2.0", "matplotlib==3.11.2"]},
     "mekanik": {"ad": "Makine tasarımı", "ne": "ölçülü 3 boyutlu parça (STEP/STL) ve dayanım hesabı", "gb": 1.4, "pip": ["build123d==0.15.0", "gmsh==4.15.2", "scikit-fem==12.0.2"]},
-    "elektronik": {"ad": "Elektronik", "ne": "devre benzetimi (ngspice), şema ve kart denetimi (KiCad)", "gb": 6.5, "pip": ["skidl==3.1.0"]},
+    "elektronik": {"ad": "Elektronik", "ne": "devre benzetimi (ngspice), şema ve kart denetimi (KiCad)", "gb": 6.5, "pip": ["skidl==3.1.0", "py7zr==1.1.4"]},
     "gomulu": {"ad": "Gömülü yazılım", "ne": "Arduino / ESP32 / STM32 programı derler", "gb": .5, "pip": ["platformio==6.2.0"]},
     "oyun": {"ad": "Oyun stüdyosu", "ne": "Godot ile 2 ve 3 boyutlu oyun yapar, başsız dener", "gb": .2, "pip": []},
     "android": {"ad": "Android uygulaması", "ne": "telefona kurulan APK üretir (Kotlin)", "gb": 3.5, "pip": []},
@@ -226,7 +226,7 @@ def kur(p, yaz=print):
             if WIN and not ngspice():
                 z = indir("https://sourceforge.net/projects/ngspice/files/ng-spice-rework/47/ngspice-47_64.7z/download", t / "n.7z")
                 (k / "ngspice").mkdir(exist_ok=True)
-                kd, o = kos([Path(os.environ["SystemRoot"]) / "System32/tar.exe", "-xf", z, "-C", k / "ngspice"])
+                kd, o = kos([py(p), "-m", "py7zr", "x", z, k / "ngspice"])      # Windows 10'un tar.exe'si bu sıkıştırmayı (LZMA) açamıyor (Asıl, 23.12)
                 if not ngspice():
                     raise Hata("ngspice açılamadı: " + o[-200:])
             if WIN and not kicad():

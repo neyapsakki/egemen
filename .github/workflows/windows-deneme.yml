@@ -5,17 +5,15 @@ on:
 permissions:
   contents: read
 jobs:
-  kurulum:
+  elektronik:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
-      - name: dene
-        shell: powershell
+      - shell: powershell
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\apple_dene.ps1
-          python -X utf8 sistem\testler\windows\depo_dene.py
-          exit $LASTEXITCODE
+          $env:PYTHONUTF8='1'; $env:PYTHONPATH="$PWD\sistem\bilgin-ekip\program"; $env:BILGIN_EKIP_KOK="C:\ck"; mkdir C:\ck | Out-Null
+          python -m pip install -q -r sistem\bilgin-ekip\program\gereksinimler.txt
+          python sistem\testler\windows\elektronik_dene.py; exit $LASTEXITCODE
