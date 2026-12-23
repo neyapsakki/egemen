@@ -5,21 +5,10 @@ on:
 permissions:
   contents: read
 jobs:
-  paket:
+  disk:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - shell: cmd
-        run: |
-          mkdir C:\x\sunucu-denetim
-          copy sistem\sp\* C:\x\sunucu-denetim
-          cd /d C:\x\sunucu-denetim
-          call "C:\x\sunucu-denetim\EGEMEN-KUR.cmd" <nul
-          dir /s /b EGEMEN-KURULUM | find /c "."
-          fc /b EGEMEN-KURULUM\depo\web.py %GITHUB_WORKSPACE%\sistem\depo\web.py >nul && echo SNC AYNI
-          echo bozuk>>egemen-paket.zip
-          rmdir /s /q EGEMEN-KURULUM
-          call "C:\x\sunucu-denetim\EGEMEN-KUR.cmd" <nul
-          if not exist EGEMEN-KURULUM echo SNC BOZUK PAKET ACILMADI
-          exit /b 0
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\sanal_disk_dene.ps1
