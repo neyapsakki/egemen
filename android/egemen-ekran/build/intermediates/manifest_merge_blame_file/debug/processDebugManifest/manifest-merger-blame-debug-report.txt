@@ -1,0 +1,144 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.bilgin.egemen.ekran" >
+4
+5    <uses-sdk android:minSdkVersion="24" />
+6
+7    <uses-permission android:name="android.permission.INTERNET" />
+7-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:2:5-67
+7-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:2:22-64
+8    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+8-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:3:5-71
+8-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:3:22-68
+9
+10    <queries>
+10-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:4:5-7:15
+11        <intent>
+11-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:5:9-138
+12            <action android:name="android.intent.action.MAIN" />
+12-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:5:17-69
+12-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:5:25-66
+13
+14            <category android:name="android.intent.category.LAUNCHER" />
+14-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:5:69-129
+14-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:5:79-126
+15        </intent>
+16        <intent>
+16-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:6:9-85
+17            <action android:name="android.intent.action.TTS_SERVICE" />
+17-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:6:17-76
+17-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:6:25-73
+18        </intent>
+19    </queries>
+20
+21    <application>
+21-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:8:5-37:19
+22        <service
+22-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:9:9-13:19
+23            android:name="com.bilgin.egemen.ekran.EkranServisi"
+23-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:9:18-46
+24            android:exported="true"
+24-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:9:80-103
+25            android:label="@string/ekran_ad"
+25-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:9:47-79
+26            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" >
+26-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:10:13-79
+27            <intent-filter>
+27-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:11:13-119
+28                <action android:name="android.accessibilityservice.AccessibilityService" />
+28-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:11:28-103
+28-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:11:36-100
+29            </intent-filter>
+30
+31            <meta-data
+31-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:12:13-108
+32                android:name="android.accessibilityservice"
+32-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:12:24-67
+33                android:resource="@xml/ekran_servisi" />
+33-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:12:68-105
+34        </service>
+35
+36        <activity
+36-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:14:9-22:20
+37            android:name="com.bilgin.egemen.ekran.AyarActivity"
+37-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:14:19-47
+38            android:exported="true"
+38-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:14:81-104
+39            android:label="@string/ekran_ad"
+39-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:14:48-80
+40            android:launchMode="singleTask"
+40-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:14:105-136
+41            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" >
+41-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:15:13-75
+42            <intent-filter>
+42-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:16:13-21:29
+43                <action android:name="android.intent.action.VIEW" />
+43-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:17:17-69
+43-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:17:25-66
+44
+45                <category android:name="android.intent.category.DEFAULT" />
+45-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:18:17-76
+45-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:18:27-73
+46                <category android:name="android.intent.category.BROWSABLE" />
+46-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:19:17-78
+46-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:19:27-75
+47
+48                <data
+48-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:20:17-70
+49                    android:host="bagla"
+49-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:20:47-67
+50                    android:scheme="egemen" />
+50-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:20:23-46
+51            </intent-filter>
+52        </activity>
+53        <activity
+53-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:23:9-36:20
+54            android:name="com.bilgin.egemen.ekran.NotaActivity"
+54-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:23:19-47
+55            android:excludeFromRecents="true"
+55-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:23:108-141
+56            android:exported="true"
+56-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:23:84-107
+57            android:label="@string/nota_gonder"
+57-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:23:48-83
+58            android:noHistory="true"
+58-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:24:13-37
+59            android:taskAffinity=""
+59-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:24:38-61
+60            android:theme="@android:style/Theme.Translucent.NoTitleBar" >
+60-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:24:62-121
+61            <intent-filter>
+61-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:25:13-29:29
+62                <action android:name="android.intent.action.PROCESS_TEXT" />
+62-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:26:17-77
+62-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:26:25-74
+63
+64                <category android:name="android.intent.category.DEFAULT" />
+64-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:18:17-76
+64-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:18:27-73
+65
+66                <data android:mimeType="text/plain" />
+66-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:20:17-70
+66-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:28:23-52
+67            </intent-filter>
+68            <intent-filter>
+68-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:30:13-35:29
+69                <action android:name="android.intent.action.SEND" />
+69-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:31:17-69
+69-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:31:25-66
+70
+71                <category android:name="android.intent.category.DEFAULT" />
+71-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:18:17-76
+71-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:18:27-73
+72
+73                <data android:mimeType="text/plain" />
+73-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:20:17-70
+73-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:28:23-52
+74                <data android:mimeType="image/*" />
+74-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:20:17-70
+74-->/home/claude/egemen-repo/android/egemen-ekran/src/main/AndroidManifest.xml:28:23-52
+75            </intent-filter>
+76        </activity>
+77    </application>
+78
+79</manifest>

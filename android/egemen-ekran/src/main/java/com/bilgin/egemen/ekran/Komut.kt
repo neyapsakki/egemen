@@ -8,6 +8,7 @@ object Komut {
     object Soru : K()
     object Kapat : K()
     data class Yerel(val eylem: String, val deger: String = "") : K()      // geri, ana, son, kaydir(asagi…), ac(uygulama)
+    data class Ara(val yer: String, val aranan: String) : K()              // 1.0.9: YouTube / Google / Harita / Play Store'da arama; bilgisayar gerekmez, anında açılır
     data class Yonet(val istek: String) : K()                              // birkaç adım isteyen iş
 
     private val tr = Locale("tr", "TR")
@@ -18,8 +19,32 @@ object Komut {
     private val FIIL = Regex("\\b(ac|bas|tikla|dokun|yaz|kaydir|in|cik|git|don|gec|baslat|oynat|durdur|kapat|ara|sec|begen|buyut|kucult|gir|gonder|sil|ekle)\\b")
     private val SORU = Regex("\\b(ne|nedir|neden|niye|nasil|kim|kac|hangi|mi|mu|misin|ozetle|acikla|anlat|oner|cevir|yorumla|oku)\\b")
 
+    /** 1.0.9: «açar mısın», «açıp», «yazıver» → «aç», «yaz»; «benim bu telefondan», «şeyi aç», «bana» gibi dolgu sözler atılır.
+     *  24.12.2026: «Şeyi aç, YouTube'u aç, oraya Furkan yaz benim bu telefondan» iş yerine soru sanılmıştı. */
+    private val KIBAR = Regex("\\b(ac|bas|yaz|cik|sec|kapat|baslat|oynat|durdur|buyut|kucult|ekle|gonder|begen|gir|git|gid|don|gec|in|sil|ara|tikla|dokun|kaydir|bul)(y?ip|[aeiu]?r|iver(?:ir)?|[ae]bil(?:ir)?|sana)(?: m[iu]s[iu]n(?:iz)?)?\\b")
+    private val DOLGU = Regex("\\bseyi? ac\\b|\\b(benim )?(bu |su )?telefon(um|umuz)?(dan|da)\\b|\\b(bana|benim icin|hemen|simdi|hadi|haydi|lutfen|bir zahmet)\\b|\\bm[iu]s[iu]n(iz)?\\b|^(egemen|sen)\\b")
+    private val ISLER = Regex("\\b(ac|bas|tikla|dokun|yaz|kaydir|cik|git|gec|baslat|oynat|durdur|kapat|ara|sec|begen|gir|gonder|bul)\\b")
+    private fun yalin(m: String) = DOLGU.replace(KIBAR.replace(duz(m).replace(Regex("[,;.!?]+"), " ")) { if (it.groupValues[1] == "gid") "git" else it.groupValues[1] }, " ").replace(Regex("\\s+"), " ").trim()
+
+    private const val EKLER = "(?:['’]?(?:y?[iu]|[ae]|y[ae]|d[ae]n?|t[ae]n?|n[iu]n|[iu]n|n[ae]))?"
+    private val ARA_BAS = Regex("^(you ?tube|yutub|yutup|haritalar|harita|google maps|maps|play ?store|play magaza|google|gugil|gogil)$EKLER (.+)$")
+
+    /** «YouTube'u aç, oraya Furkan yaz» → YouTube'da «Furkan». Arkasında başka bir iş varsa («ilk videoyu aç») null: o adım adım yapılır. */
+    fun arama(metin: String): Ara? {
+        val h = metin.replace(Regex("[,;.!?]+"), " ").trim().split(Regex("\\s+")); val y = yalin(metin)      // y: ne istendiği, h: kullanıcının yazdığı harfler
+        val m = ARA_BAS.find(y) ?: return null
+        val yer = when { m.groupValues[1].let { it.startsWith("you") || it.startsWith("yut") } -> "youtube"; Regex("harita|maps").containsMatchIn(m.groupValues[1]) -> "harita"; m.groupValues[1].startsWith("play") -> "play"; else -> "google" }
+        var k = m.groupValues[2].trim()
+        k = k.replace(Regex("^(ac|gir|git)( (ve|sonra|da|de))?( |$)"), "").replace(Regex("^(ve |sonra |da |de )+"), "").replace(Regex("^(oraya|orada|oradan|icinde|icinden|arama( kismina| yerine| kutusuna| cubuguna)?|aramaya) "), "")
+        val f = Regex("^(.+?)( diye| kelimesini| yazisini)? (yaz|ara|bul|arat)( (ve )?(ara|arat|gonder|bas))?$").find(k) ?: return null
+        val a = f.groupValues[1].trim()
+        if (a.isEmpty() || a.length > 80 || ISLER.containsMatchIn(a) || Regex("\\b(sonra|ve|ilk|yorum|mesaj|video|videoyu|videosunu|kanal|kanali|kanalini|not|nota|yol tarifi)$").containsMatchIn(a) || Regex("\\b(ilk|yoruma|yorumlara|mesaj|nota)\\b").containsMatchIn(a)) return null
+        val ist = a.split(" "); for (i in 0..h.size - ist.size) if ((ist.indices).all { sade(h[i + it]) == sade(ist[it]) }) return Ara(yer, h.subList(i, i + ist.size).joinToString(" "))
+        return Ara(yer, a)
+    }
+
     fun coz(metin: String): K {
-        val s = duz(metin).removePrefix("egemen, ").removePrefix("egemen ").removePrefix("lutfen ").removeSuffix(" lutfen").removeSuffix(" misin").trim()
+        val s = yalin(metin); arama(metin)?.let { return it }
         if (s in listOf("kapat", "tamam kapat", "tesekkurler", "tesekkur ederim", "sus", "dur", "yeter")) return Kapat
         if (Regex("^(bir )?(geri|geri (don|git|gel|cik))$").matches(s)) return Yerel("geri")
         if (Regex("^ana (ekran|sayfa)(a|ya)?( (don|git|cik))?$").matches(s)) return Yerel("ana")
@@ -29,11 +54,11 @@ object Komut {
         }
         Regex("^(.{2,40}?) (uygulamasini |programini )?ac$").find(s)?.let { m ->
             val ad = m.groupValues[1]
-            if (!Regex("\\b(ve|sonra|icinde|su|bu|sunu|bunu|ilk|ikinci|ucuncu|son)\\b").containsMatchIn(ad)) return Yerel("ac", if (m.groupValues[2].isNotEmpty()) ad else ad.replace(EK, "").trimEnd('\'', '’'))
+            if (!Regex("\\b(ve|sonra|icinde|su|bu|sunu|bunu|ilk|ikinci|ucuncu|son)\\b|['’][dt][ae]n?\\b").containsMatchIn(ad)) return Yerel("ac", if (m.groupValues[2].isNotEmpty()) ad else ad.replace(EK, "").trimEnd('\'', '’'))
         }
         if (SORU.containsMatchIn(s) && !Regex("\\b(ac|tikla|bas|kaydir|yaz)$").containsMatchIn(s)) return Soru
         if (Regex("\\bnot(a|lara|uma|larima)?\\b").containsMatchIn(s)) return Soru      // «bunu not al»: Depo yapar
-        if (Regex("\\b(ac|tikla|bas|dokun|kaydir|yaz|git|don|gec|baslat|oynat|durdur|ara|sec|begen|gir|kapat|gonder)$").containsMatchIn(s) || (FIIL.containsMatchIn(s) && s.contains(" ve "))) return Yonet(metin.trim())
+        if (Regex("\\b(ac|tikla|bas|dokun|kaydir|yaz|git|don|gec|baslat|oynat|durdur|ara|sec|begen|gir|kapat|gonder)$").containsMatchIn(s) || (FIIL.containsMatchIn(s) && s.contains(" ve ")) || ISLER.findAll(s).count() >= 2) return Yonet(metin.trim())
         return Soru
     }
 
@@ -46,6 +71,7 @@ object Komut {
 
     /** «youtube» → yüklü uygulamalardan en yakını. */
     fun uygulama(ad: String, liste: List<Pair<String, String>>): Pair<String, String>? = yakin(sade(ad), liste) ?: ES[sade(ad)]?.let { yakin(it, liste) }
+    fun varMi(ad: String, liste: List<Pair<String, String>>) = uygulama(ad, liste) != null
     /** Okunduğu gibi yazılan ya da telefonda İngilizce adıyla duran uygulamalar. */
     private val ES = mapOf("yutub" to "youtube", "yutup" to "youtube", "vatsap" to "whatsapp", "vatsapp" to "whatsapp", "krom" to "chrome", "feysbuk" to "facebook", "cimeyil" to "gmail", "ayarlar" to "settings", "ayar" to "settings", "kamera" to "camera", "galeri" to "gallery",
         "fotograflar" to "photos", "fotograf" to "photos", "mesajlar" to "messages", "mesaj" to "messages", "rehber" to "contacts", "kisiler" to "contacts", "takvim" to "calendar", "saat" to "clock", "telefon" to "phone", "haritalar" to "maps", "harita" to "maps", "hesapmakinesi" to "calculator", "dosyalar" to "files", "dosyalarim" to "files")

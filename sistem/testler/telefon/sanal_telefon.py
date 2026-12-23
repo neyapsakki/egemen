@@ -105,10 +105,20 @@ try:
     CEV[0] = lambda ic: json.dumps({"eylem": "bitti", "metin": "Tamamdir."} if "düğmesine" in ic.split("<ekran>")[0] else {"eylem": "tikla", "n": int(re.search(r"\[(\d+)\] Sil", ic)[1])}); yaz("sil dugmesine bas"); d("«Sil»den önce sordu, basmadı", bul("Evet, yap", 25, True) and "Sil basildi" not in dokum(True)["yazi"]); gor("onay"); dok("Hayır"); d("hayır deyince dokunmadı", bul("dokunmadım", 6) and "Sil basildi" not in dokum(True)["yazi"])
     CEV[0] = lambda ic: json.dumps({"eylem": "bitti", "metin": "Aradim."} if "yazıyorum" in ic.split("<ekran>")[0] else {"eylem": "yaz", "n": int(re.search(r"\[(\d+)\] Ara ", ic)[1]), "metin": "kek tarifi", "gir": True}); yaz("kek tarifi ara"); d("arama kutusuna yazdı ve aradı", bul("Aradim", 30) and "arandi kek tarifi" in dokum(True)["yazi"], dokum(True)["yazi"][:300])
     o1 = dokum(True)["yazi"]; yaz("asagi in"); time.sleep(2); CEV[0] = "x"; d("«aşağı in» (beyin gerekmeden)", True); yaz("ayarlar uygulamasini ac"); time.sleep(3); d("«Ayarları aç»", "settings" in dokum(True)["paket"] or bul("açıldı", 3), dokum(True)["paket"]); gor("ayarlar")
+    # ---- 1.0.9: günlük söyleyiş, kapatma düğmesi
+    if not bul("Soru kutusu", 2, True): dok("Egemen"); dok("Konuş / sor")
+    d("✕ hep görünür (kaydırmadan)", (bul("Paneli kapat", 3, True) or {}).get("x", 9999) < sz[0]); gor("carpi"); dok("Paneli kapat"); d("✕ paneli kapattı, kenar düğmesi geldi", not bul("Soru kutusu", 1, True) and bul("Egemen", 5, True))
+    ornek(); time.sleep(1.5); dok("Egemen"); dok("Konuş / sor"); BUL.clear()
+    CEV[0] = lambda ic: "[[YAP]]" if "Sıradaki tek adım" not in ic else json.dumps({"eylem": "bitti", "metin": "Hallettim."} if "Videolar» düğmesine" in ic.split("<ekran>")[0] else {"eylem": "tikla", "n": int(re.search(r"\[(\d+)\] Videolar", ic)[1])})
+    yaz("su videolar olayini halletsene"); d("kalıba uymayan iş: yapay zekâ işe çevirdi, düğmeye bastı", bul("Hallettim", 30) and any("İSTEK: su videolar olayini halletsene" in g["messages"][-1]["content"] for g in BUL), [z["m"][:60] for z in dokum()]); gor("anlamdan")
+    BUL.clear(); yaz("seyi ac, videolar dugmesine bas benim bu telefondan"); d("«şeyi aç … benim bu telefondan» doğrudan iş sayıldı", bul("Hallettim", 30) and all("Sıradaki tek adım" in g["messages"][-1]["content"] for g in BUL), len(BUL))
+    BUL.clear(); t0 = time.time(); yaz("googleda kek tarifi ara"); d("arama bilgisayara sorulmadan doğrudan açıldı", bul("arandı", 10) and not BUL, (len(BUL), [z["m"][:60] for z in dokum()])); print("SNC arama %.1f sn" % (time.time() - t0)); time.sleep(3); d("tarayıcıda arama sayfası açıldı", "chrome" in dokum(True)["paket"], dokum(True)["paket"]); gor("arama"); ornek(); time.sleep(1)
+    dok("Soru kutusu"); time.sleep(1); sh("input keyevent 4"); time.sleep(1.5); d("yazarken geri tuşu: klavye ya da panel kapandı", not re.search(r"mInputShown=true", sh("dumpsys input_method")))
+    if bul("Paneli kapat", 1, True): dok("Paneli kapat")
     # ---- mikrofon
     if not bul("Konuş", 2, True): dok("Egemen"); dok("Konuş / sor")
     dok("Konuş"); time.sleep(1.2); m1 = [z["t"] for z in dokum() if z["m"] == "Durum" or "inliyorum" in z["m"]]; time.sleep(10); m2 = [z["t"] for z in dokum() if z["m"] == "Durum"]; d("mikrofon başka uygulamanın üstündeyken açılıyor (Android susturmuyor)", any("Dinliyorum" in q for q in m1) and not any("mikrofonu vermedi" in q for q in m2), (m1, m2)); gor("mikrofon")
-    dok("Kapat", tam=True)
+    dok("Paneli kapat", tam=True)
     # ---- hemen gönder, menüdeki Nota gönder, ayar sayfası
     sh("am start -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT 'Menuden%sgelen%syazi' -n %s/com.bilgin.egemen.ekran.NotaActivity" .replace("%s/com", PK + "/com").replace("%s", " ").replace("Menuden gelen yazi", "MenudenGelenYazi")); d("seçme menüsündeki «Nota gönder»", notta("MenudenGelenYazi", 12), notlar()[-2:])
     sh("am start -W -n %s/com.bilgin.egemen.ekran.AyarActivity" % PK); time.sleep(3); gor("ayar-sayfasi")

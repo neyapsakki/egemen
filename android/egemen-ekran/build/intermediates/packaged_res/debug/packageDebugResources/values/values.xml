@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ekran_aciklama">Kenarda küçük bir düğme gösterir. Dokununca ekrandaki yazıyı seçer, nota gönderir, sorunuza ekrana bakarak cevap verir ve söylediğiniz işi yapar. Siz çağırmadan ekrana bakmaz; şifre kutularını okumaz.</string>
+    <string name="ekran_ad">Egemen ekran yardımcısı</string>
+    <string name="nota_gonder">Nota gönder</string>
+</resources>

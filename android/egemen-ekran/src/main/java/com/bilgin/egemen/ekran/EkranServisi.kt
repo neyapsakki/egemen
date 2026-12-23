@@ -24,6 +24,7 @@ import android.text.method.LinkMovementMethod
 import android.text.method.ScrollingMovementMethod
 import android.view.Display
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -238,21 +239,24 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             akis = cz.sutun(); kay = ScrollView(this@EkranServisi).apply { addView(akis); isVerticalFadingEdgeEnabled = true; visibility = View.GONE }
             durumY = cz.yazi(if (secili.isEmpty()) "Ekrana bakıyorum. Sorun ya da ne yapacağımı söyleyin." else "Seçtiğiniz yazı bende. Ne yapayım?", 13f, R_.SOLUK).apply { setPadding(cz.dp(4), 0, cz.dp(4), cz.dp(6)); contentDescription = "Durum" }
             durD = cz.dugme("Durdur", renk = R_.TEHLIKE) { durdur() }.apply { visibility = View.GONE }
+            val kapD = cz.dugme("✕") { kapat() }.apply { textSize = 18f; minWidth = cz.dp(48); contentDescription = "Paneli kapat" }      // 1.0.9: hep görünür; önceden kaydırılan sıranın en sonundaydı
             val sesD = cz.dugme(sesYazi()) {}; sesD.setOnClickListener { a.sesli = !a.sesli; sesD.text = sesYazi(); if (!a.sesli) okuyucu?.sus() }
-            val cipler = cz.satir(*listOf("Özetle", "Ne önerirsin?", "Bunu not al", "Cevap yaz").map { m -> cz.dugme(m) { gonder(if (m == "Cevap yaz") "Buna kısa ve nazik bir cevap yaz; yalnız cevabı yaz." else m) } }.toTypedArray(), sesD, cz.dugme("Kapat") { kapat() })
+            val cipler = cz.satir(*listOf("Özetle", "Ne önerirsin?", "Bunu not al", "Cevap yaz").map { m -> cz.dugme(m) { gonder(if (m == "Cevap yaz") "Buna kısa ve nazik bir cevap yaz; yalnız cevabı yaz." else m) } }.toTypedArray(), sesD)
             mik = cz.dugme("🎤", true) { if (dinle != null) dinle?.dur() else dinleBasla() }.apply { textSize = 20f; contentDescription = "Konuş"; minWidth = cz.dp(54) }
             giris = EditText(this@EkranServisi).apply {
                 hint = "Yazın…"; setHintTextColor(R_.SOLUK); setTextColor(R_.YAZI); textSize = 16f; maxLines = 4; background = cz.kutu(R_.YUZEY, 12); setPadding(cz.dp(12), cz.dp(10), cz.dp(12), cz.dp(10)); contentDescription = "Soru kutusu"
                 imeOptions = EditorInfo.IME_ACTION_SEND; setRawInputType(android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
                 setOnTouchListener { v, e -> if (e.action == MotionEvent.ACTION_UP) odak(true); v.onTouchEvent(e) }
+                setOnKeyListener { _, k, e -> if (k == KeyEvent.KEYCODE_BACK && e.action == KeyEvent.ACTION_UP) { kapat(); true } else false }
                 setOnEditorActionListener { _, k, _ -> if (k == EditorInfo.IME_ACTION_SEND) { yolla(); true } else false }
             }
             val alt = LinearLayout(this@EkranServisi).apply { gravity = Gravity.CENTER_VERTICAL; addView(mik); addView(giris, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = cz.dp(8); rightMargin = cz.dp(8) }); addView(cz.dugme("Gönder", true) { yolla() }) }
             kok = cz.sutun().apply {
                 background = cz.kutu(R_.ZEMIN, 18, 0x33FFFFFF); setPadding(cz.dp(12), cz.dp(12), cz.dp(12), cz.dp(12))
-                addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(durumY, LinearLayout.LayoutParams(0, -2, 1f)); addView(durD) }); addView(kay, LinearLayout.LayoutParams(-1, -2))
+                addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(durumY, LinearLayout.LayoutParams(0, -2, 1f)); addView(durD); addView(kapD) }); addView(kay, LinearLayout.LayoutParams(-1, -2))
                 addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(cipler); setPadding(0, cz.dp(6), 0, cz.dp(8)) }); addView(alt)
-                setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) odak(false); false }
+                var by = 0f      // paneli aşağı çekmek de kapatır
+                setOnTouchListener { _, e -> when (e.action) { MotionEvent.ACTION_OUTSIDE -> { odak(false); false }; MotionEvent.ACTION_DOWN -> { by = e.rawY; true }; MotionEvent.ACTION_UP -> { if (e.rawY - by > cz.dp(60)) kapat(); true }; else -> false } }
             }
             p = lp(g.first.coerceAtMost(cz.dp(560)) - cz.dp(12), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, LP.FLAG_WATCH_OUTSIDE_TOUCH).apply { y = cz.dp(24); softInputMode = LP.SOFT_INPUT_ADJUST_RESIZE }
             koy(kok, p); halka?.visibility = View.GONE
@@ -307,7 +311,8 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             balon((ad ?: "Siz") + ": " + m, true)
             when (val k = Komut.coz(m)) {
                 Komut.Kapat -> { okuyucu?.sus(); if (Komut.kucuk(m) in listOf("sus", "dur")) durumY.text = "Tamam." else kapat() }
-                is Komut.Yerel -> bitir(yerel(k), sesle, m)
+                is Komut.Yerel -> if (k.eylem == "ac" && !Komut.varMi(k.deger, uygulamalar())) { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(m, ArrayList(), sesle, 0, "") } else bitir(yerel(k), sesle, m)      // uygulama adı değilse ekrandaki bir şeydir
+                is Komut.Ara -> araAc(k)?.let { bitir(it, sesle, m) } ?: run { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(m, ArrayList(), sesle, 0, "") }
                 is Komut.Yonet -> { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(k.istek, ArrayList(), sesle, 0, "") }
                 Komut.Soru -> sor(m, sesle)
             }
@@ -320,9 +325,11 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         }
         private fun sor(m: String, sesle: Boolean, buluta: Boolean = false) {
             mesgul = true; dur = AtomicBoolean(false); val d = dur; durD.visibility = View.VISIBLE; durumY.text = "Ekrana bakıyorum…"
-            val e = EkranOku(this@EkranServisi).json().put("soru", m).put("secili", secili).put("gecmis", JSONArray(gecmis)); if (a.notId > 0) e.put("not_id", a.notId); if (buluta) e.put("buluta", true); kisi?.let { e.put("kim", it) }
+            val e = EkranOku(this@EkranServisi).json().put("soru", m).put("secili", secili).put("gecmis", JSONArray(gecmis)).put("yonet_olur", true); if (a.notId > 0) e.put("not_id", a.notId); if (buluta) e.put("buluta", true); kisi?.let { e.put("kim", it) }
             fun git(b: Bitmap?) = ag.akis("ekran", e, b, d, { durumY.text = it }, { j ->
-                secili = ""; bitir(j.optString("cevap"), sesle, m)
+                secili = ""
+                if (j.optBoolean("yonet")) { adim(m, ArrayList(), sesle, 0, ""); return@akis }      // 1.0.9: soru sanılan iş; kullanıcının KENDİ sözüyle yapılır
+                bitir(j.optString("cevap"), sesle, m)
                 if (j.optBoolean("bulut_sorulur")) { val s = cz.dugme("Bu sefer buluta sor", true) {}; s.setOnClickListener { akis.removeView(s); sor(m, sesle, true) }; akis.addView(s, LinearLayout.LayoutParams(-2, -2)); kay.post { kay.fullScroll(View.FOCUS_DOWN) } }
                 j.optJSONObject("not")?.optJSONArray("satirlar")?.let { r -> val s = cz.dugme("Geri al") {}; s.setOnClickListener { ag.yolla("geri", JSONObject().put("satirlar", r), null, { akis.removeView(s); durumY.text = "Geri alındı." }, { durumY.text = it }) }; akis.addView(s, LinearLayout.LayoutParams(-2, -2)) }
             }, { h -> mesgul = false; durD.visibility = View.GONE; durumY.text = h })
@@ -332,7 +339,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         // ---- telefonu kullanma
         private fun yerel(k: Komut.Yerel): String = when (k.eylem) {
             "geri" -> { performGlobalAction(GLOBAL_ACTION_BACK); "Geri döndüm." }
-            "ana" -> { performGlobalAction(GLOBAL_ACTION_HOME); "Ana ekrandayıcz." }
+            "ana" -> { performGlobalAction(GLOBAL_ACTION_HOME); "Ana ekrandayız." }
             "son" -> { performGlobalAction(GLOBAL_ACTION_RECENTS); "Açık uygulamalar." }
             "kaydir" -> if (kaydir(k.deger, EkranOku(this@EkranServisi))) "Kaydırdım." else "Burada kaydırılacak bir şey yok."
             "ac" -> uygulamaAc(k.deger) ?: "«${k.deger}» adında bir uygulama bulamadım."
@@ -350,12 +357,24 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
                 val o = e.ogeler.firstOrNull { it.n == y.optInt("n", -1) }; val ne = ozet(y, o)
                 fun yap() {
                     if (d.get()) return
-                    val oldu = uygula(y, o, e); yapilan.add(if (oldu) ne else "$ne (olmadı)")
+                    val iz = izi(e); val oldu = uygula(y, o, e); yapilan.add(if (oldu) ne else "$ne (olmadı)")
                     val b = if (oldu) 0 else bos + 1
-                    if (b >= 3 || ne == son && yapilan.count { it == ne } >= 4) bitir("Olmadı: $ne. Buradan siz devam edin.", sesle, istek) else ana.postDelayed({ adim(istek, yapilan, sesle, b, ne) }, if (ey == "ac") 2200 else 1100)
+                    if (b >= 3 || ne == son && yapilan.count { it == ne } >= 4) bitir("Olmadı: $ne. Buradan siz devam edin.", sesle, istek) else oturunca(if (oldu) iz else null, if (ey == "ac") 5000 else 1500, d) { adim(istek, yapilan, sesle, b, ne) }
                 }
                 if (y.optBoolean("onay") || (ey == "tikla" && Komut.riskli(o?.yazi ?: "", e.paket))) onaySor("$ne. Yapayım mı?", { yap() }, { bitir("Vazgeçtim, dokunmadım.", sesle, istek) }) else yap()
             }, { h -> mesgul = false; durD.visibility = View.GONE; durumY.text = h })
+        }
+        private fun izi(e: EkranOku) = e.paket + e.ogeler.size + "|" + e.yazi.hashCode()
+        /** 1.0.9: önceden her adımdan sonra 1,1-2,2 sn körlemesine beklenirdi. Artık ekran değişip durulunca hemen sürer; en çok [enCok] ms. */
+        private fun oturunca(eski: String?, enCok: Int, d: AtomicBoolean, f: () -> Unit) {
+            val t0 = android.os.SystemClock.uptimeMillis(); var once = ""
+            fun bak() {
+                if (d.get() || panel !== this) return
+                val simdi = izi(EkranOku(this@EkranServisi)); val gecti = android.os.SystemClock.uptimeMillis() - t0
+                if (gecti >= enCok || simdi == once && (eski == null || simdi != eski) && gecti > 350) { f(); return }
+                once = simdi; ana.postDelayed({ bak() }, 180)
+            }
+            ana.postDelayed({ bak() }, 220)
         }
         private fun ozet(y: JSONObject, o: EkranOku.Oge?) = when (y.optString("eylem")) { "tikla" -> "«${(o?.yazi ?: "").ifEmpty { "adsız düğme" }.take(50)}» düğmesine basıyorum"; "yaz" -> "«${y.optString("metin").take(60)}» yazıyorum" + if (y.optBoolean("gir")) " ve gönderiyorum" else ""; "kaydir" -> "Kaydırıyorum (${y.optString("yon")})"; "ac" -> "${y.optString("uygulama")} açılıyor"; "geri" -> "Geri dönüyorum"; "ana" -> "Ana ekrana dönüyorum"; else -> "Bekliyorum" }
 
@@ -366,10 +385,24 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         }
     }
 
+    private fun uygulamalar() = packageManager.let { pm -> pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.loadLabel(pm).toString() to it.activityInfo.packageName } }
     private fun uygulamaAc(ad: String): String? {
-        val pm = packageManager; val l = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.loadLabel(pm).toString() to it.activityInfo.packageName }
+        val pm = packageManager; val l = uygulamalar()
         val u = Komut.uygulama(ad, l) ?: return null; val i = pm.getLaunchIntentForPackage(u.second) ?: return null
         startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return u.first + " açıldı."
+    }
+
+    /** Arama sayfasını doğrudan açar (uygulaması varsa onda). */
+    private fun araAc(k: Komut.Ara): String? {
+        val q = android.net.Uri.encode(k.aranan)
+        val (ad, adresler) = when (k.yer) {
+            "youtube" -> "YouTube'da" to listOf("com.google.android.youtube" to "https://www.youtube.com/results?search_query=$q", null to "https://www.youtube.com/results?search_query=$q")
+            "harita" -> "Haritada" to listOf("com.google.android.apps.maps" to "geo:0,0?q=$q", null to "https://www.google.com/maps/search/?api=1&query=$q")
+            "play" -> "Play Store'da" to listOf("com.android.vending" to "market://search?q=$q")
+            else -> "Google'da" to listOf(null to "https://www.google.com/search?q=$q")
+        }
+        for ((p, u) in adresler) try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return "$ad «${k.aranan}» arandı." } catch (_: Exception) {}
+        return null
     }
 
     private fun kaydir(yon: String, e: EkranOku): Boolean {

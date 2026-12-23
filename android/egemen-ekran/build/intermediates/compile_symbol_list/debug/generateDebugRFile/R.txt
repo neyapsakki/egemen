@@ -1,0 +1,4 @@
+int string ekran_aciklama 0x0
+int string ekran_ad 0x0
+int string nota_gonder 0x0
+int xml ekran_servisi 0x0
