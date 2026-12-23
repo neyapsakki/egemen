@@ -1,5 +1,5 @@
-﻿$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8; $script:H = 0
-function D($ad, $k, $ek = '') { if ($k) { Write-Host "SNC OK  $ad" } else { $script:H++; Write-Host "SNC XX  $ad $ek" } }
+﻿$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8; $script:HATALAR = 0
+function D($ad, $k, $ek = '') { if ($k) { Write-Host "SNC OK  $ad" } else { $script:HATALAR++; Write-Host "SNC XX  $ad $ek" } }
 $R = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $RL = 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'; $A = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
 if (-not (Test-Path $R)) { New-Item $R -Force | Out-Null }
 New-ItemProperty $R Steam -Value '"C:\S\steam.exe" -silent' -Force | Out-Null; New-ItemProperty $R Discord -Value 'C:\d.exe' -Force | Out-Null; New-ItemProperty $R BilginEkip -Value 'E:\BilginEkip\x' -Force | Out-Null; New-ItemProperty $R Claude -Value 'C:\c.exe' -Force | Out-Null; New-ItemProperty $R ZatenKapali -Value 'C:\z.exe' -Force | Out-Null
@@ -27,4 +27,4 @@ D 'Store ve dağıtım ayarı' ($h -match 'depo 2' -and $h -match 'do 0'); D 'St
 D 'Run satırları silinmedi' ((Get-ItemProperty $R).Steam -like '*steam.exe*')
 & powershell -NoProfile -ExecutionPolicy Bypass -File $PS1 | Out-Null; D 'ikinci basış zararsız' ($LASTEXITCODE -eq 0 -and (Hal) -eq $h)
 & powershell -NoProfile -ExecutionPolicy Bypass -File $PS1 -Geri | Out-Null; $s = Hal; D 'geri alınca her şey ilk hâlinde' ($s -eq $once) (Compare-Object ($s -split "`n") ($once -split "`n") | Out-String); D 'geri alma kaydı temizlendi' (-not (Test-Path "$K\kendiliginden-eski.json"))
-Write-Host "SNC WINDOWS: $(if ($script:H) { "HATA $script:H" } else { 'HATASIZ' })"; exit $script:H
+Write-Host "SNC WINDOWS: $(if ($script:HATALAR) { "HATA $script:HATALAR" } else { 'HATASIZ' })"; exit $script:HATALAR
