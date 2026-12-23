@@ -1,0 +1,30 @@
+﻿$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8; $script:HATALAR = 0
+function D($ad, $k, $ek = '') { if ($k) { Write-Host "SNC OK  $ad" } else { $script:HATALAR++; Write-Host "SNC XX  $ad $ek" } }
+$R = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $RL = 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'; $A = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+if (-not (Test-Path $R)) { New-Item $R -Force | Out-Null }
+New-ItemProperty $R Steam -Value '"C:\S\steam.exe" -silent' -Force | Out-Null; New-ItemProperty $R Discord -Value 'C:\d.exe' -Force | Out-Null; New-ItemProperty $R BilginEkip -Value 'E:\BilginEkip\x' -Force | Out-Null; New-ItemProperty $R Claude -Value 'C:\c.exe' -Force | Out-Null; New-ItemProperty $R ZatenKapali -Value 'C:\z.exe' -Force | Out-Null
+New-ItemProperty $RL 'Epic Eski' -Value 'C:\e.exe' -Force | Out-Null
+if (-not (Test-Path $A)) { New-Item $A -Force | Out-Null }; New-ItemProperty $A ZatenKapali -Value ([byte[]](3,0,0,0,1,2,3,4,5,6,7,8)) -PropertyType Binary -Force | Out-Null; New-ItemProperty $A Discord -Value ([byte[]](2,0,0,0,0,0,0,0,0,0,0,0)) -PropertyType Binary -Force | Out-Null
+$sf = [Environment]::GetFolderPath('Startup'); New-Item -ItemType Directory -Force $sf | Out-Null; $w = (New-Object -ComObject WScript.Shell); foreach ($x in @('BlueStacks','C:\Windows\notepad.exe'), @('Yardimci','C:\cloudflared\cloudflared.exe')) { $l = $w.CreateShortcut("$sf\$($x[0]).lnk"); $l.TargetPath = $x[1]; $l.Save() }
+$M = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData'; foreach ($x in 'SpotifyAB.SpotifyMusic_zpdnekdrzrea0\Spotify', 'Claude_pzs8sxrjxfjjc\ClaudeStartup') { New-Item "$M\$x" -Force | Out-Null; New-ItemProperty "$M\$x" State -Value 2 -PropertyType DWord -Force | Out-Null }
+New-Service EpicGamesUpdater -BinaryPathName 'C:\Windows\System32\svchost.exe' -DisplayName 'Epic Games Updater' -StartupType Automatic | Out-Null
+$e = New-ScheduledTaskAction -Execute cmd.exe; foreach ($g in 'Driver Booster Scheduler', 'Bilgin Ekip', 'GoogleUpdaterTaskSystem') { Register-ScheduledTask -TaskName $g -Action $e -Force | Out-Null }
+$S = 'C:\Oyun Klasörü\Steam'; New-Item -ItemType Directory -Force "$S\steamapps", 'C:\Kitap2\steamapps' | Out-Null; New-Item 'HKCU:\Software\Valve\Steam' -Force | Out-Null; New-ItemProperty 'HKCU:\Software\Valve\Steam' SteamPath -Value ($S -replace '\\','/') -Force | Out-Null; New-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID -Value 0 -PropertyType DWord -Force | Out-Null
+$u = New-Object Text.UTF8Encoding $false; [IO.File]::WriteAllText("$S\steamapps\libraryfolders.vdf", "`"libraryfolders`"`n{`n`t`"0`"`n`t{`n`t`t`"path`"`t`t`"C:\\Kitap2`"`n`t}`n}`n", $u)
+$acf = "`"AppState`"`n{`n`t`"appid`"`t`t`"10`"`n`t`"name`"`t`t`"Şövalye ™`"`n`t`"AutoUpdateBehavior`"`t`t`"0`"`n}`n"; [IO.File]::WriteAllText("$S\steamapps\appmanifest_10.acf", $acf, $u); [IO.File]::WriteAllText('C:\Kitap2\steamapps\appmanifest_20.acf', $acf.Replace('"0"', '"2"'), $u)
+$K = "$PWD\sistem\asil"; $PS1 = "$K\kendiliginden.ps1"
+function Hal { $o = @(); foreach ($p in $A, ($A -replace 'HKCU','HKLM' -replace 'Run$','Run32'), ($A -replace 'Run$','StartupFolder')) { $k = Get-Item $p -ErrorAction SilentlyContinue; if ($k) { foreach ($n in ($k.GetValueNames() | Sort-Object)) { $o += "$p|$n|" + (@($k.GetValue($n)) -join ',') } } }
+  foreach ($x in 'SpotifyAB.SpotifyMusic_zpdnekdrzrea0\Spotify', 'Claude_pzs8sxrjxfjjc\ClaudeStartup') { $o += "$x " + (Get-ItemProperty "$M\$x").State }; $o += (Get-CimInstance Win32_Service -Filter "Name='EpicGamesUpdater'").StartMode; foreach ($g in 'Driver Booster Scheduler', 'Bilgin Ekip', 'GoogleUpdaterTaskSystem') { $o += "$g " + ((Get-ScheduledTask $g).State -ne 'Disabled') }
+  $o += "depo " + (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore' -ErrorAction SilentlyContinue).AutoDownload; $o += "do " + (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -ErrorAction SilentlyContinue).DODownloadMode
+  $o += [IO.File]::ReadAllText("$S\steamapps\appmanifest_10.acf"); $o += [IO.File]::ReadAllText('C:\Kitap2\steamapps\appmanifest_20.acf'); return ($o -join "`n") }
+function B($n) { $k = Get-Item $A; $v = $k.GetValue($n, $null); if ($v) { $v[0] } else { 'yok' } }
+$once = Hal
+$o = & powershell -NoProfile -ExecutionPolicy Bypass -File $PS1; $c = $LASTEXITCODE; $o | ForEach-Object { Write-Host "SNC    $_" }; D 'hatasız bitti' ($c -eq 0) $c
+D 'Steam ve Discord kapandı' ((B Steam) -eq 3 -and (B Discord) -eq 3); D 'Bilgin Ekip ve Claude duruyor' ((B BilginEkip) -eq 'yok' -and (B Claude) -eq 'yok'); $h = Hal
+D '32 bitlik kayıt ve klasör kısayolu kapandı' ($h -match 'Run32\|Epic Eski\|3,' -and $h -match 'StartupFolder\|BlueStacks.lnk\|3,'); D 'hedefi tünel olan kısayola dokunulmadı' ($h -notmatch 'Yardimci')
+D 'mağaza: Spotify kapandı, Claude duruyor' ($h -match 'Spotify 1' -and $h -match 'ClaudeStartup 2'); D 'hizmet elle, görev kapalı; asistan ve tarayıcı görevi duruyor' ($h -match '(?m)^Manual$' -and $h -match 'Scheduler False' -and $h -match 'Bilgin Ekip True' -and $h -match 'GoogleUpdaterTaskSystem True') $h
+D 'Store ve dağıtım ayarı' ($h -match 'depo 2' -and $h -match 'do 0'); D 'Steam: iki kitaplıkta da oyun yalnız başlatınca güncellenir, Türkçe ad bozulmadı' ([regex]::Matches($h, '"AutoUpdateBehavior"\t\t"1"').Count -eq 2 -and [regex]::Matches($h, 'Şövalye ™').Count -eq 2)
+D 'Run satırları silinmedi' ((Get-ItemProperty $R).Steam -like '*steam.exe*')
+& powershell -NoProfile -ExecutionPolicy Bypass -File $PS1 | Out-Null; D 'ikinci basış zararsız' ($LASTEXITCODE -eq 0 -and (Hal) -eq $h)
+& powershell -NoProfile -ExecutionPolicy Bypass -File $PS1 -Geri | ForEach-Object { Write-Host "SNC    geri: $_" }; $s = Hal; D 'geri alınca her şey ilk hâlinde' ($s -eq $once) (Compare-Object ($s -split "`n") ($once -split "`n") | Out-String); D 'geri alma kaydı temizlendi' (-not (Test-Path "$K\kendiliginden-eski.json"))
+Write-Host "SNC WINDOWS: $(if ($script:HATALAR) { "HATA $script:HATALAR" } else { 'HATASIZ' })"; exit $script:HATALAR

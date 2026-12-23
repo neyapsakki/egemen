@@ -6,7 +6,7 @@
 
 ## Şu an ne oluyor
 
-- **Yeni paket hazır: Bilgin Ekip 2.5.1 + Depo 2.4.0** (K27–K35). Asıl'a 2.5.0 23.12 10:53'te kuruldu; 2.5.1 yalnız elektronik alanının Windows 10'da açılmama hatasını düzeltir. Önceki 2.4.0 / 2.3.0 paketi hiç kurulmadı; bu onun yerine geçer ve hepsini içerir. Henüz kurulmadı. Asıl'da `E:\EgemenAI-kaynak\EGEMEN-KURULUM`; aynısı sohbette ZIP olarak.
+- **Yeni paket hazır: Bilgin Ekip 2.5.2 + Depo 2.4.0** (K27–K35). Asıl'a 2.5.0 23.12 10:53'te kuruldu; 2.5.2 elektronik ve C/C++ alanlarının Asıl'da kurulamamasını düzeltir. `sistem/asil/KENDILIGINDEN-CALISMASIN.cmd` oyun programlarını kendiliğinden açılmaktan alıkoyar (geri alması yanında). Önceki 2.4.0 / 2.3.0 paketi hiç kurulmadı; bu onun yerine geçer ve hepsini içerir. Henüz kurulmadı. Asıl'da `E:\EgemenAI-kaynak\EGEMEN-KURULUM`; aynısı sohbette ZIP olarak.
 - **Egemen telefon uygulaması** 1.0.7: ekran yardımcısı (K30) ve Türkçe. https://github.com/neyapsakki/egemen/releases/tag/v1.0.7
 - **Asıl'da Bilgin Ekip 2.3.0 kurulu.** Depo'ya henüz bağlı değil.
 - **Sunucu'da Depo 1.8.4 duruyor (son okuma 21.12).** Bağlama, yeni paket orada kurulunca yapılır.
