@@ -15,12 +15,12 @@ function OzelListe {      # [ad, yol, hak]
 }
 function ParolaAl {
   if ($env:DISK_DENEME_PAROLA) { return $env:DISK_DENEME_PAROLA }
+  Write-Host ''; Write-Host $A.parolaSorusu -ForegroundColor Yellow
   while ($true) {
-    Write-Host ''; Write-Host $A.parolaSorusu -ForegroundColor Yellow
-    $p = @(); foreach ($s in 'Şifre (yazarken görünmez), sonra Enter', 'Aynı şifreyi bir daha yazın, sonra Enter') { $g = Read-Host $s -AsSecureString; $p += [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($g)) }
-    if ($p[0] -cne $p[1]) { Write-Host 'İkisi aynı değil, baştan yazalım.' -ForegroundColor Red; continue }
-    if ($p[0].Length -lt 6) { Write-Host 'En az 6 harf ya da rakam olsun.' -ForegroundColor Red; continue }
-    return $p[0]
+    $p = "$(Read-Host 'Şifre (yazdığınız görünür), sonra Enter')".Trim()
+    if ($p.Length -lt 6) { Write-Host 'En az 6 harf ya da rakam olsun, yeniden yazın.' -ForegroundColor Red; continue }
+    Write-Host ''; Write-Host "Şifreniz:  $p" -ForegroundColor Cyan
+    if ("$(Read-Host 'Doğruysa yalnız Enter. Değiştirmek için H yazıp Enter')".Trim() -eq '') { return $p }
   }
 }
 try {

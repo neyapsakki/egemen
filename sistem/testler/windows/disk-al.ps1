@@ -17,11 +17,11 @@ if ($Is -eq 'bagla') {      # zamanlanmış görev (SYSTEM)
 if ($Is -eq 'ozel') {      # masaüstü kısayolu: her seferinde şifre sorar, «Kapat»a basınca ya da 1 saat sonra erişim biter
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $ad = @([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ozel.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json | ForEach-Object { $_ })
   $f = New-Object Windows.Forms.Form; $f.Text = $A.ozelBaslik; $f.ClientSize = New-Object Drawing.Size(420, 170); $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.StartPosition = 'CenterScreen'; $f.Font = New-Object Drawing.Font('Segoe UI', 12); $f.TopMost = $true
-  $y = New-Object Windows.Forms.Label; $y.Text = 'Şifreyi yazın:'; $y.SetBounds(20, 15, 380, 50); $k = New-Object Windows.Forms.TextBox; $k.UseSystemPasswordChar = $true; $k.SetBounds(20, 65, 380, 34); $d = New-Object Windows.Forms.Button; $d.Text = 'Aç'; $d.SetBounds(230, 115, 170, 42)
+  $y = New-Object Windows.Forms.Label; $y.Text = 'Şifreyi yazın:'; $y.SetBounds(20, 15, 380, 50); $k = New-Object Windows.Forms.TextBox; $k.SetBounds(20, 65, 380, 34); $d = New-Object Windows.Forms.Button; $d.Text = 'Aç'; $d.SetBounds(230, 115, 170, 42)
   $f.Controls.AddRange(@($y, $k, $d)); $f.AcceptButton = $d; $z = New-Object Windows.Forms.Timer; $z.Interval = 3600000; $z.Add_Tick({ $f.Close() }); $script:acik = $false
   $d.Add_Click({
     if ($script:acik) { $f.Close(); return }
-    try { OzelKapat $ad; OzelAc $ad $k.Text; $script:acik = $true; $k.Text = ''; $k.Visible = $false; $y.Text = 'Klasörler açık. İşiniz bitince «Kapat»a basın.'; $d.Text = 'Kapat'; $f.TopMost = $false; $z.Start(); Start-Process explorer.exe "\\$($A.sunucu)" }
+    try { OzelKapat $ad; OzelAc $ad $k.Text.Trim(); $script:acik = $true; $k.Text = ''; $k.Visible = $false; $y.Text = 'Klasörler açık. İşiniz bitince «Kapat»a basın.'; $d.Text = 'Kapat'; $f.TopMost = $false; $z.Start(); Start-Process explorer.exe "\\$($A.sunucu)" }
     catch { OzelKapat $ad; $k.Text = ''; $y.Text = $(if ($_.Exception.Message -match 'password|parola|1326') { 'Şifre yanlış. Yeniden yazın:' } else { 'Açılamadı: ' + $_.Exception.Message.Trim() }); $k.Focus() }
   })
   [void]$f.ShowDialog(); OzelKapat $ad; exit 0
@@ -35,7 +35,7 @@ try {
   Bildir '== Ağ diski bağlanıyor' 'Cyan'; Bildir ('Kablo hızı: ' + ((Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object { "$($_.Name) $($_.LinkSpeed)" }) -join ', '))
   $kok = "\\$($A.sunucu)\$($A.kurPaylasim)"; $bilgi = $null
   for ($dn = 0; $dn -lt 5 -and -not $bilgi; $dn++) {
-    if ($env:DISK_DENEME_PAROLA) { $parola = $env:DISK_DENEME_PAROLA } else { Write-Host ''; Write-Host $A.parolaSorusu -ForegroundColor Yellow; $parola = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host 'Şifre (yazarken görünmez), sonra Enter' -AsSecureString))) }
+    if ($env:DISK_DENEME_PAROLA) { $parola = $env:DISK_DENEME_PAROLA } else { Write-Host ''; Write-Host $A.parolaSorusu -ForegroundColor Yellow; $parola = "$(Read-Host 'Şifre (yazdığınız görünür), sonra Enter')".Trim() }
     try { [void](New-SmbMapping -RemotePath $kok -UserName "$($A.sunucu)\$($A.ozelHesap)" -Password $parola -Persistent $false); $bilgi = [IO.File]::ReadAllText("$kok\bilgi.json", [Text.Encoding]::UTF8) | ConvertFrom-Json }
     catch { Bildir ('Olmadı: ' + $_.Exception.Message.Trim()) 'Red'; if ($env:DISK_DENEME_PAROLA) { throw } } finally { Get-SmbMapping -ErrorAction SilentlyContinue | Where-Object { $_.RemotePath -ieq $kok } | Remove-SmbMapping -Force -ErrorAction SilentlyContinue }
   }
