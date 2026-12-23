@@ -4,7 +4,7 @@ try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 function YoneticiMi { return ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }
 function RastgeleAnahtar { $b = New-Object byte[] 30; $r = [Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b); $r.Dispose(); return 'Aa1' + ([Convert]::ToBase64String($b) -replace '[+/=]', 'x') }
 function DiskpartKos([string[]]$satirlar) {
-  $f = [IO.Path]::GetTempFileName(); [IO.File]::WriteAllText($f, ($satirlar -join "`r`n") + "`r`n", [Text.Encoding]::Unicode)
+  $f = [IO.Path]::GetTempFileName(); [IO.File]::WriteAllText($f, ($satirlar -join "`r`n") + "`r`n", [Text.Encoding]::Default)
   $e = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
   try { $o = & diskpart.exe /s $f 2>&1 | ForEach-Object { "$_" }; $script:DPKOD = $LASTEXITCODE; return ($o -join "`n") } finally { $ErrorActionPreference = $e; Remove-Item $f -Force }
 }
