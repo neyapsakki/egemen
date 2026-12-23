@@ -1,7 +1,8 @@
 {
-"depo": "2.4.2",
-"ekip": "2.5.3",
+"depo": "2.4.3",
+"ekip": "2.5.4",
 "yenilikler": [
+"Uzun bir iş sürerken de Egemen sorularınıza hemen cevap verir",
 "Telefonu evdeki Wi-Fi'deyken bağlasanız da Egemen uygulaması dışarıda çalışır",
 "Asıl bilgisayarın disk alanı: ne kadar dolu, sınırı kaç; dolmaya yaklaşınca telefona «daha yer verilsin mi?» diye sorar"
 ],
@@ -12,7 +13,7 @@
 "depo/aktar.py": "8e2e19b6cf191621a3c7bf77534e19e126a2c309f30c53870941ee4aa54cd29d",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "b76a94850a10e3bc768a129fc70ccc9ea9b395218d6d3f32a4262c32cdfb1a8d",
+"depo/ayar.py": "e89dc672bac71cb81451da7ba6a6dafe35288c55264b1f9737eda1d3fd84b40c",
 "depo/bildirim.py": "ab8c868fde32e4211136c01b67702feaf26c9d06505a6415cb904e19796a3b08",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -20,7 +21,7 @@
 "depo/depo_kurtarma.py": "672811dbb58dbbd292e6d6a055d0e1527d1e34acbd9778d52095a4813119e604",
 "depo/dosya.py": "b6ed74c474e7c4050a6f88886b12b3139cafab932024230f79aa50b34b9425df",
 "depo/dugme.py": "4e59dbb215a0e290d78b44d61ac3f1d7c5cd5c76e3eda11a4d78ef31d8ebbc7b",
-"depo/ekip.py": "72f25d02062ff2812c90b064b3fb8e1a1d2c7a42d5f63788b5f0e06d73f321c1",
+"depo/ekip.py": "20bb6d176ef78202ec3416bdb0f9dfed9a5073318f975374029356e6e56880c8",
 "depo/eklenti.py": "76cb0abe1640f4a2c0cf5bdc02638c16760cf8408476e6cd095e2d9fd18a3726",
 "depo/ekran.py": "eaef187b9ef1f33fc687f57315e184a5721ab0a5c298087ad77cd8a973d9b1f1",
 "depo/fis.py": "3329e3f0556ea0a63f26bb705be018d3e6904d1921673bef12e86a69de0b2135",
@@ -84,7 +85,7 @@
 "depo/video.py": "a667d956bacb300f1a1add5b2fe8c10b32efb73f55971c827b015962e0c58b98",
 "depo/vt.py": "7753f91e3302c4cac20b58ea9630843f9f42a7b15f4abbc6246cf559f7d99092",
 "depo/vt_tasi.py": "84eb0c6e251d47fe447696d0f7fbf3649e410e99d0956e2760ca8605734dea30",
-"depo/web.py": "513f10a8c44750c313ac0a4d9d061961415fbc5d565fcff2b6f0a3a5700aec20",
+"depo/web.py": "1a5e9b59111898dc6d8daffb472289ad2c61db0465ce42291798d43ace7cd1bf",
 "depo/yedek.py": "4509aa3334e7d8c56f9c9d961651c64911fb8bfc9e9df57b5884a6adb26d2880",
 "depo/yerel_ag.py": "7be4e27180104b6fd075fac10792b0a32b8065d3bcb3894d572c5627acfdd4d8"
 }

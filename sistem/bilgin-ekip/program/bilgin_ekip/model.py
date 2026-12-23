@@ -104,6 +104,23 @@ def _mtpsiz(bay):
     return l
 
 
+GUVENLI_SURUM = "2.5.4"
+GUVENLI_ADAY = [(65536, 512), (65536, 256), (49152, 512), (49152, 256), (40960, 256), (32768, 256)]      # (okuma penceresi, bir seferde okunan)
+GUVENLI_BOS_MB = 600
+
+
+def _bayrak_deger(bay, ad):
+    return str(bay[bay.index(ad) + 1]) if ad in bay and bay.index(ad) + 1 < len(bay) else ""
+
+
+def _bayrak_yaz(bay, ad, deger):
+    l = list(bay)
+    if ad in l:
+        l[l.index(ad) + 1] = deger
+        return l
+    return l + [ad, deger]
+
+
 def paylasilan_mb(pid):
     """Sürecin ekran kartından TAŞIP bilgisayar belleğine düşen payı (MB). Windows sayacı (WDDM); İngilizce adla sorulur, Türkçe Windows'ta da çalışır. Ölçülemezse None."""
     if not ayar.WINDOWS or not pid:
@@ -158,6 +175,8 @@ class Sunucu:
         self.goz_islemcide = False      # 2.5: göz dosyası karta sığmıyorsa işlemcide çalışır
         self.paylasilan0 = None         # model açıldığında karttan taşmış olan pay (karşılaştırma tabanı)
         self.tasma_n = 0
+        self.birakildi = False      # resim üretilirken kart bilerek boşaltıldı: kimse modeli geri yüklemesin
+        self.cokmeler = []          # 2.5.4: beklenmedik kapanmalar (zaman, CUDA mı)
         global SON
         SON = self
 
@@ -253,6 +272,80 @@ class Sunucu:
             self.durdur()
             return False
 
+    def bekci_bak(self):
+        """2.5.4: model sunucusu kendiliğinden kapandıysa HEMEN yeniden açar (önceden işin süresi dolana kadar 6-8 dakika beklenirdi, 23.12.2026).
+        Ekran kartı hatası tekrarlarsa önce güvenli ayara geçilir, o da yetmezse hızlandırıcı (MTP) kapatılır. Döner: yapıldıysa söz, yoksa ''."""
+        s = self.surec
+        if s is None or s.poll() is None or not self.hangisi or self.hangisi.endswith("*"):
+            return ""
+        with self._kilit:
+            if self.surec is not s or s.poll() is None or not self.hangisi or self.hangisi.endswith("*"):
+                return ""      # bu arada başkası kapattı ya da yeniden açtı
+            hangisi, son, simdi = self.hangisi, self._son_satirlar(25), time.time()
+            cuda = "CUDA error" in son
+            self.cokmeler = [x for x in self.cokmeler if simdi - x[0] < 1800] + [(simdi, cuda)]
+            n = len(self.cokmeler)
+            log.error("model sunucusu kendiliğinden kapandı (kod %s, son 30 dk'da %d. kez%s)", s.returncode, n, ", ekran kartı hatası" if cuda else "")
+            if n > 6:
+                self.son_hata = "Model yarım saatte %d kez kapandı; yeniden açılmıyor." % n
+                self.surec = None
+                log.error(self.son_hata)
+                return self.son_hata
+            self.surec = None
+            m = ayar.oku()["model"]
+            if cuda and hangisi == "ana":
+                if m.get("guvenli_surum") != GUVENLI_SURUM:
+                    if self.guvenli_kur():
+                        self.cokmeler = []
+                elif sum(1 for x in self.cokmeler if x[1]) >= 2 and "draft-mtp" in (m.get("bayraklar") or []):
+                    log.warning("güvenli ayarda da kart hatası oldu: hızlandırıcı (MTP) kapatılıyor")
+                    ayar.yaz({"model": {"bayraklar": _mtpsiz(m["bayraklar"])}})
+            ok = self.baslat(hangisi)
+            return "Model kendiliğinden kapanmıştı, yeniden açıldı." if ok else "Model kapandı, yeniden açılamadı: %s" % self.son_hata[-150:]
+
+    def guvenli_kur(self, bildir=None):
+        """2.5.4: llama.cpp'nin «flash attention» yolu bu modelde uzun metin okurken ekran kartını düşürüyor (github llama.cpp #33871, #33673; Asıl'da 23.12'de
+        22 dakikada 3 kez). Kapalıyken çökme bildirilmemiş ama kartta daha çok yer ister: karta sığan en geniş okuma penceresi DENENEREK bulunur ve yazılır.
+        Bulunamazsa eski ayar kalır (sonraki açılışta yeniden denenir). Döner: seçilen ya da None."""
+        bildir = bildir or log.info
+        a = ayar.oku()["model"]
+        bay = list(a.get("bayraklar") or [])
+        if a.get("guvenli_surum") == GUVENLI_SURUM or not a.get("dosya") or not nvidia() or _bayrak_deger(bay, "-fa") not in ("on", "auto"):
+            return None
+        with self._kilit:
+            denenen = []
+            for c, u in GUVENLI_ADAY:
+                if c > int(a.get("baglam") or 65536):
+                    continue
+                b = _bayrak_yaz(_bayrak_yaz(bay, "-fa", "off"), "-ub", str(u))
+                bildir("güvenli ayar deneniyor: pencere %d, okuma %d" % (c, u))
+                x = {"baglam": c, "ub": u}
+                denenen.append(x)
+                if not self.baslat("ana", bayraklar=b + ["-c", str(c)], bekle=240):
+                    x["hata"] = self.son_hata[-200:]
+                    continue
+                try:
+                    x["bos_mb"] = (nvidia() or {}).get("bos_mb", 0)
+                    if x["bos_mb"] < GUVENLI_BOS_MB:
+                        x["hata"] = "kartta yer kalmıyor"
+                        continue
+                    for i in range(3):      # çökme uzun okumada çıkıyordu: üç ayrı uzun metin
+                        x.update(_olc(self.adres(), 96, tekrar=1500, ek="%d. deneme %s. " % (i + 1, time.time())))
+                    if x["uretim_tps"] < 40:
+                        x["hata"] = "çok yavaş"
+                        continue
+                except Exception as h:      # noqa: BLE001
+                    x["hata"] = str(h)[:200]
+                    continue
+                bildir("güvenli ayar seçildi: pencere %d, okuma %d · üretim %.0f, okuma %.0f/sn · kartta %d MB boş" % (c, u, x["uretim_tps"], x.get("okuma_tps") or 0, x["bos_mb"]))
+                ayar.yaz({"model": {"bayraklar": b, "baglam": c, "guvenli_surum": GUVENLI_SURUM}, "olcum": {"guvenli": denenen}})
+                self.durdur()
+                return x
+            self.durdur()
+            log.warning("güvenli ayar bulunamadı, eski ayar sürüyor: %s", json.dumps(denenen, ensure_ascii=False)[:900])
+            ayar.yaz({"olcum": {"guvenli": denenen}})
+            return None
+
     def tasma(self, hizlar):
         """2.5 ekran kartı bekçisi: üretim, bu kartta ölçülen hızın %30'unun altına düştüyse VE model karttan taşmışsa (ya da kartta yer kalmadıysa) model tazelenir;
         ikinci kez olursa okuma penceresi küçültülür. Yalnız yavaşlık yetmez: uzun metin de yavaşlatır. Döner: kullanıcıya söylenecek söz ya da ''."""
@@ -345,10 +438,10 @@ OLCUM_ISTEMI = ("Python ile, verilen bir metin dosyasındaki kelimelerin kaç ke
 OKUMA_TEKRAR = 900      # uzun belge okuma ölçüsü (~10 bin kelime-parçası)
 
 
-def _olc(adres, n=384, okuma=True):
+def _olc(adres, n=384, okuma=True, tekrar=None, ek=""):
     from .govde import hazirla
     govde = hazirla({"messages": [{"role": "user", "content": OLCUM_ISTEMI}], "temperature": 0.0}, "off", en_cok=n, ornekleme=False)
-    uzun = "Aşağıdaki metni özetle.\n\n" + ("Bilgin Depo notları ve fırın kayıtları birlikte tutulur. " * OKUMA_TEKRAR)
+    uzun = ek + "Aşağıdaki metni özetle.\n\n" + ("Bilgin Depo notları ve fırın kayıtları birlikte tutulur. " * (tekrar or OKUMA_TEKRAR))
     sonuc = {}
     for ad, g in (("uretim", govde), ("okuma", hazirla({"messages": [{"role": "user", "content": uzun}]}, "off", en_cok=8))):
         if ad == "okuma" and not okuma:

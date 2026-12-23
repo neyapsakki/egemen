@@ -443,8 +443,10 @@ class Motor:
         """Resim üretimi: ana modeli karttan indir / geri yükle (aktarıcı çağırır; o sırada modele istek gitmez)."""
         if islem == "birak":
             self._kart_hangisi = self.sunucu.hangisi or "ana"
+            self.sunucu.birakildi = True
             self.sunucu.durdur()
             return True
+        self.sunucu.birakildi = False
         return self.sunucu.hazirla((getattr(self, "_kart_hangisi", None) or "ana").rstrip("*"))
 
     # ---------------------------------------------------------------- kesin kapı

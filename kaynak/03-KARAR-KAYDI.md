@@ -394,3 +394,15 @@ Egemen'e «telefonu kullanma + ekranı görme» kararı (22.12)
 - **Neden ağ klasörü değil:** birçok oyun ve kurulum programı ağ klasörünü kabul etmiyor; bu yolla Asıl onu gerçek disk olarak görüyor.
 - **Bedeli:** bu alanın içindeki dosyalar Depo'da tek tek görünmez; yalnız doluluk ve sınır görünür.
 - **Sunucu'daki öteki dosyalar:** Asıl'dan her açılışta şifre sorar; yedekler yalnız okunur.
+
+## K39 · Sohbet uzun işi beklemez; model çökünce kendisi toparlar (Ekip 2.5.4, Depo 2.4.3)
+- **Tarih:** 23.12.2026 23:24 · **Kim:** Claude (Furkan Bey: «bu kadar fazla düşünmesi normal mi?»)
+- **Bulgu (Asıl'daki günlük):** 23:00'te ilk bağlantıda, 07:45'e kurulu sabah bülteni açıldı; iki sohbet sorusu onun arkasında 28 dakika bekledi. O iş sürerken model üç kez «CUDA illegal memory access» ile kapandı ve her seferinde 6-8 dakika sonra açıldı. Sıra boşalınca sorular 0,7 ve 0,5 saniyede cevaplandı.
+- **Neden:** llama.cpp'nin «flash attention» yolu bu modelde uzun metin okurken ekran kartını düşürüyor (llama.cpp #33871, #33673; çözüm yayımlanmamış). Kapalıyken çökme bildirilmemiş.
+- **Karar:**
+  - Sohbet ayrı kolda; başka iş sürerken de cevaplanır. Ekran resmi olan soru ana kolda kalır (modeli değiştirir).
+  - Model kapanırsa 2 saniyede fark edilir, yeniden açılır; o sıradaki istek düşürülmez.
+  - İlk açılışta «güvenli ayar» denenerek bulunur: flash attention kapalı, karta sığan en geniş okuma penceresi. Sığmazsa eski ayar kalır.
+  - «Durdur» 4 saniyede bir sorulur; model susarken de işler.
+  - Zamanlanmış iş, saatinden 3 saatten çok geçtiyse o gün atlanır.
+- **Denenmeyen:** güvenli ayar gerçek ekran kartında; hangi pencerenin sığacağı Asıl'da belli olacak.

@@ -1730,7 +1730,8 @@ async def api_isci_is_ekle(r):
 
 @isci_gerekli
 async def api_isci_al(r):
-    return JSONResponse({"ok": True, "is": await asyncio.to_thread(EP.sonraki_is, r.state.isci)})
+    g = await govde(r)
+    return JSONResponse({"ok": True, "is": await asyncio.to_thread(EP.sonraki_is, r.state.isci, g.get("yalniz"))})
 
 
 @isci_gerekli
