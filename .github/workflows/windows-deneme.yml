@@ -14,7 +14,7 @@ jobs:
         with: { python-version: '3.13' }
       - shell: cmd
         run: |
-          python -m pip install -q mcp rapidocr onnxruntime pillow httpx numpy openpyxl
+          python -m pip install -q "mcp<2" rapidocr onnxruntime pillow httpx numpy openpyxl
           echo SNC ==== ESKI 2.5.4
           python -X utf8 sistem\testler\yeni25\resme_bak_test.py sistem\eski-ekip 90
           echo SNC ==== YENI 2.5.5
