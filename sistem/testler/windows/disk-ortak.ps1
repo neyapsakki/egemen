@@ -51,10 +51,10 @@ function DiskBagla($b) {      # $b: sunucu, paylasim, dosya, hesap, anahtar, har
   $kok = '\\' + $b.sunucu + '\' + $b.paylasim; $uzak = $kok + '\' + $b.dosya
   $h = DiskHarfi $uzak
   if ($h -and (HarfCanli $h)) { return @{ tamam = $true; harf = $h; ne = 'zaten bağlı' } }
-  if (BagliDisk $uzak) { [void](DiskpartKos @("select vdisk file=`"$uzak`"", 'detach vdisk')); Start-Sleep 2 }
   Get-SmbMapping -ErrorAction SilentlyContinue | Where-Object { $_.RemotePath -ieq $kok } | Remove-SmbMapping -Force -ErrorAction SilentlyContinue
   try { [void](New-SmbMapping -RemotePath $kok -UserName "$($b.sunucu)\$($b.hesap)" -Password $b.anahtar -Persistent $false) } catch { return @{ tamam = $false; harf = $null; ne = 'karşı bilgisayara ulaşılamadı: ' + $_.Exception.Message.Trim() } }
   if (-not (Test-Path -LiteralPath $uzak)) { return @{ tamam = $false; harf = $null; ne = 'disk dosyası bulunamadı' } }
+  if (BagliDisk $uzak) { [void](DiskpartKos @("select vdisk file=`"$uzak`"", 'detach vdisk')); Start-Sleep 2 }
   $o = DiskpartKos @("select vdisk file=`"$uzak`"", 'attach vdisk')
   $d = $null; for ($i = 0; $i -lt 20 -and -not $d; $i++) { $d = BagliDisk $uzak; if (-not $d) { Start-Sleep 1 } }
   if (-not $d) { return @{ tamam = $false; harf = $null; ne = "bağlanamadı: $o" } }
@@ -69,7 +69,9 @@ function DiskBagla($b) {      # $b: sunucu, paylasim, dosya, hesap, anahtar, har
   if (HarfCanli $h) { return @{ tamam = $true; harf = $h; ne = 'bağlandı' } }; return @{ tamam = $false; harf = $h; ne = 'bağlandı ama okunamıyor' }
 }
 function DiskKopar($b) {
-  $kok = '\\' + $b.sunucu + '\' + $b.paylasim; $uzak = $kok + '\' + $b.dosya; [void](DiskpartKos @("select vdisk file=`"$uzak`"", 'detach vdisk'))
+  $kok = '\\' + $b.sunucu + '\' + $b.paylasim; $uzak = $kok + '\' + $b.dosya; if (-not (BagliDisk $uzak)) { return $true }
+  try { [void](New-SmbMapping -RemotePath $kok -UserName "$($b.sunucu)\$($b.hesap)" -Password $b.anahtar -Persistent $false) } catch { }
+  [void](DiskpartKos @("select vdisk file=`"$uzak`"", 'detach vdisk')); Start-Sleep 2
   Get-SmbMapping -ErrorAction SilentlyContinue | Where-Object { $_.RemotePath -ieq $kok } | Remove-SmbMapping -Force -ErrorAction SilentlyContinue; return (-not (BagliDisk $uzak))
 }
 function HizOlc($kok, $mb = 1024) {      # MB/sn: yazma, okuma (önbelleksiz)
