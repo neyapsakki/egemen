@@ -277,6 +277,23 @@ class Isci:
             self.depo.bitir(iid, durum, cevap, "Doğrudan açıldı (%.1f sn)" % (time.time() - t0), False, None)
             log.info("sohbet %s: tarayıcıda açıldı (%s)", iid, durum)
             return
+        if y.get("hizli"):      # 2.5.6: ekran resmi, açık pencereler, ses: süren işi beklemez, yapay zekâ gerekmez
+            from pathlib import Path
+            from . import masa
+            with tempfile.TemporaryDirectory() as t:
+                try:
+                    if not oturumda_mi() and ayar.WINDOWS:
+                        raise OSError("bilgisayarda oturum açık değil")
+                    durum, cevap, dosya = masa.yap(str(y["hizli"])[:40], Path(t))
+                    if dosya:
+                        self.depo.dosya_gonder(iid, str(dosya))
+                except DepoHata as h:
+                    durum, cevap = "basarisiz", "Resim Depo'ya gönderilemedi: %s" % str(h)[:150]
+                except Exception as h:      # noqa: BLE001 — kilitli ekran vb.
+                    durum, cevap = "basarisiz", "Ekran alınamadı: %s." % str(h)[:150].rstrip(".")
+            self.depo.bitir(iid, durum, cevap, "Hemen yapıldı (%.1f sn)" % (time.time() - t0), False, None)
+            log.info("sohbet %s: %s (%s, %.1f sn)", iid, str(y["hizli"])[:40], durum, time.time() - t0)
+            return
         gecmis = [m for m in (y.get("gecmis") or []) if m.get("role") in ("user", "assistant") and m.get("content")][-8:]
         if not gecmis or gecmis[-1]["role"] != "user":
             gecmis.append({"role": "user", "content": y.get("soru") or ""})
@@ -354,7 +371,7 @@ class Isci:
     def model_bekcisi(self):
         while not self._dur.wait(2):
             try:
-                s = self.sunucu.bekci_bak()
+                s = self.sunucu.bekci_bak() or (self.sunucu.hiz_bak() if hasattr(self.sunucu, "hiz_bak") else "")
                 if s:
                     self.model_durum = "hazır" if self.sunucu.calisiyor_mu() else "hata: " + s[-150:]
                     log.warning(s)
@@ -416,6 +433,8 @@ class Isci:
                          % self.model_durum, "dogrulama": "", "dogrulama_gecti": False, "danisma": None}
             else:
                 b = Baglam(iid, ayar.ISLER / str(iid), olay=lambda m, t="adim": self.depo.olay(iid, m, t), depo=self.depo)
+                b.gece_denemesi = str(is_.get("kim") or "").startswith("Gece denemesi")
+                os.environ["BILGIN_GECE"] = "1" if b.gece_denemesi else "0"
                 threading.Thread(target=self._iptal_izle, args=(iid, b, bitti), daemon=True).start()
                 yollar = []
                 for e in is_.get("ekler") or []:      # kullanıcının telefondan eklediği dosyalar → işin «ekler» klasörü
@@ -475,10 +494,20 @@ class Isci:
                     log.warning("sözler telefona gönderilemedi: %s", h)
             from . import telegram
             telegram.is_bitti(iid, sonuc["durum"], sonuc["sonuc"], ayar.oku()["depo"].get("internet", ""))
+            self._yapilanlar()
         finally:
             bitti.set()
             self.calisan = self.calisan_tur = None
             uyku_engelle(False)
+
+    @staticmethod
+    def _yapilanlar():
+        try:
+            from . import yapilanlar
+            yapilanlar.uret(ayar.KOK)
+            yapilanlar.kisayol(ayar.KOK)
+        except Exception:      # noqa: BLE001 — sayfa yazılamazsa iş yine teslimdir
+            log.warning("Yapılanlar sayfası", exc_info=True)
 
     def calis(self):
         ayar.klasorleri_hazirla()

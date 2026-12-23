@@ -2,6 +2,9 @@
 düğmelere basar ve sayfanın kendi denemesini (window.BILGIN_TEST) çalıştırır.
 
   python -m bilgin_ekip.uzman.html denetle program.html
+  python -m bilgin_ekip.uzman.html denetle linux/index.html    (v86 varsa Linux'u açar, komut yazar, cevabını görür; ayrıca deneme betiği yazma)
+  python -m bilgin_ekip.uzman.html dene    program.html "kutu=Ad|Ahmet" "tikla=Ekle" "gor=Ahmet" "yenile" "gor=Ahmet"
+        (kullanıcı gibi dener; adımlar: tikla=yazı | kutu=etiket|metin | yaz=metin | tus=Enter | gor=yazı | yok=yazı | yenile | bekle=ms)
   python -m bilgin_ekip.uzman.html resim   program.html        (telefon ve bilgisayar görüntüsü; resme_bak ile bakılır)"""
 import functools
 import http.server
@@ -24,6 +27,10 @@ TASMA = """() => { const g = document.documentElement.clientWidth, l = [];
 BOS = """() => { const b = document.body; if (!b) return true; if ((b.innerText || '').trim().length > 0) return false;
   return !b.querySelector('canvas,svg,img,video,input,button,iframe,textarea'); }"""
 
+
+# ekranda gerçekten görünen yazı; uçbirim (xterm) satırları dahil — denetçi «sayfa çalışıyor mu» diye tahmin etmesin (2.5.6)
+GORUNEN = """() => { const u = [...document.querySelectorAll('.xterm-rows > div')].map(x => x.textContent.replace(/\\u00a0/g, ' ').trimEnd()).filter(x => x).join('\\n');
+  return ((document.body && document.body.innerText || '').trim().slice(0, 1500) + (u ? '\\n[uçbirim]\\n' + u.slice(-1500) : '')).trim(); }"""
 
 if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ:      # ekibin kendi tarayıcısı
     from .. import ayar as _ayar
@@ -55,7 +62,7 @@ class _Sessiz(http.server.SimpleHTTPRequestHandler):
 
 def _dene(tar, adres, izin, bekle, dugme):
     """Döner: {hata:[], tasma:[], bos:bool, dis:[], test:…, dugme:n}"""
-    b = {"hata": [], "tasma": [], "bos": False, "dis": [], "test": None, "dugme": 0}
+    b = {"hata": [], "tasma": [], "bos": False, "dis": [], "test": None, "dugme": 0, "yazi": ""}
     ctx = tar.new_context(viewport={"width": 390, "height": 844}, locale="tr-TR", timezone_id="Europe/Istanbul", accept_downloads=True)
 
     def yol(r):
@@ -74,6 +81,7 @@ def _dene(tar, adres, izin, bekle, dugme):
         s.goto(adres, wait_until="load", timeout=30000)
         s.wait_for_timeout(bekle)
         b["bos"] = s.evaluate(BOS)
+        b["yazi"] = " ".join(s.evaluate(GORUNEN).split())[:400]
         b["tasma"] = ["390 px (telefon): " + x for x in s.evaluate(TASMA)]
         s.set_viewport_size({"width": 1366, "height": 800})
         s.wait_for_timeout(150)
@@ -111,6 +119,116 @@ def _dene(tar, adres, izin, bekle, dugme):
     return b
 
 
+def linux_dene(p, sure=200):
+    """v86 sayfası: internet kapalıyken Linux GERÇEKTEN açılıyor mu, komut yazılıp cevabı görülüyor mu? Döner: (geçti, söz)."""
+    import time
+    from playwright.sync_api import sync_playwright
+    p = Path(p).resolve()
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Sessiz, directory=str(p.parent)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    on, dis = "http://127.0.0.1:%d/" % srv.server_port, []
+    try:
+        with sync_playwright() as pw:
+            t = _chromium(pw)
+            s = t.new_page(viewport={"width": 1000, "height": 800})
+            s.route("**/*", lambda r: r.continue_() if r.request.url.startswith((on, "data:", "blob:")) else (dis.append(r.request.url[:100]), r.abort()))
+            s.goto(on + urllib.parse.quote(p.name), wait_until="load", timeout=30000)
+            t0, y, girdi = time.time(), "", s.locator(".xterm-helper-textarea, #ekran textarea").first
+            while time.time() - t0 < sure:
+                y = s.evaluate(GORUNEN).split("[uçbirim]")[-1].strip()
+                if re.search(r"[#$%>]\s*$|login:\s*$", y):
+                    break
+                s.wait_for_timeout(1000)
+            else:
+                return False, "Linux %d saniyede komut satırına gelmedi; ekranda: %s" % (sure, " ".join(y.split())[-200:] or "(boş)")
+            ac = time.time() - t0
+            girdi.focus(timeout=5000)
+            s.keyboard.type("echo deneme$((40+2))", delay=25)
+            s.keyboard.press("Enter")
+            for _ in range(30):
+                s.wait_for_timeout(500)
+                if "deneme42" in s.evaluate(GORUNEN):
+                    s.screenshot(path=str(p.with_name(p.stem + "-calisiyor.png")))
+                    return True, "Linux gerçekten açıldı (%.0f sn), «echo deneme$((40+2))» yazıldı, ekranda «deneme42» göründü; internet kapalıydı%s" % (ac, ", dışarıdan istenen: " + dis[0] if dis else "")
+            return False, "Linux açıldı ama yazılan komutun cevabı ekranda görünmedi"
+    finally:
+        srv.shutdown()
+
+
+def dene(p, adimlar):
+    """2.5.6: kullanıcının yapacağı şeyleri sırayla yapar (ayrı deneme betiği yazmaya gerek kalmaz). Döner: (geçti, satırlar)."""
+    from playwright.sync_api import sync_playwright
+    p = Path(p).resolve()
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Sessiz, directory=str(p.parent)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    l, gecti, hata = [], True, []
+    try:
+        with sync_playwright() as pw:
+            t = _chromium(pw)
+            s = t.new_context(viewport={"width": 390, "height": 844}, locale="tr-TR", timezone_id="Europe/Istanbul").new_page()
+            s.set_default_timeout(4000)
+            s.on("pageerror", lambda e: hata.append(str(e).split("\n")[0][:200]))
+            s.on("dialog", lambda d: d.accept("1") if d.type == "prompt" else d.accept())
+            s.goto("http://127.0.0.1:%d/%s" % (srv.server_port, urllib.parse.quote(p.name)), wait_until="load")
+            s.wait_for_timeout(500)
+            sade = lambda m: " ".join(str(m).split()).lower()      # noqa: E731
+            for a in adimlar:
+                ne, _, d = a.partition("=")
+                ne = ne.strip().lower()
+                try:
+                    if ne == "tikla":
+                        for f in (lambda: s.get_by_role("button", name=d), lambda: s.get_by_role("link", name=d), lambda: s.get_by_text(d), lambda: s.locator(d)):
+                            x = f()
+                            if x.count():
+                                x.first.click()
+                                break
+                        else:
+                            raise ValueError("sayfada yok")
+                    elif ne == "kutu":
+                        ad, _, m = d.partition("|")
+                        for f in (lambda: s.get_by_label(ad), lambda: s.get_by_placeholder(ad), lambda: s.locator(ad)):
+                            x = f()
+                            if x.count():
+                                x.first.select_option(label=m) if x.first.evaluate("e => e.tagName") == "SELECT" else x.first.fill(m)
+                                break
+                        else:
+                            raise ValueError("böyle bir kutu yok")
+                    elif ne == "yaz":      # odak neredeyse oraya; hiçbir yerde değilse sayfadaki ilk yazı kutusuna
+                        if s.evaluate("() => !document.activeElement || document.activeElement === document.body") and s.locator("input:visible, textarea:visible").count():
+                            s.locator("input:visible, textarea:visible").first.focus()
+                        s.keyboard.type(d, delay=8)
+                    elif ne == "tus":
+                        s.keyboard.press(d or "Enter")
+                    elif ne == "yenile":
+                        s.reload(wait_until="load")
+                        s.wait_for_timeout(500)
+                    elif ne == "bekle":
+                        s.wait_for_timeout(min(20000, int(d or 500)))
+                    elif ne in ("gor", "yok"):
+                        for _ in range(15):
+                            y = sade(s.evaluate(GORUNEN) + " " + s.evaluate("() => [...document.querySelectorAll('input,textarea')].map(e => e.value).join(' ')"))
+                            if (sade(d) in y) == (ne == "gor"):
+                                break
+                            s.wait_for_timeout(200)
+                        else:
+                            raise ValueError("ekranda %s; görünen: …%s" % ("yok" if ne == "gor" else "hâlâ var", y[-300:]))
+                    else:
+                        raise ValueError("bilinmeyen adım")
+                    s.wait_for_timeout(120)
+                    l.append("✔ " + a)
+                except Exception as e:      # noqa: BLE001
+                    gecti = False
+                    l.append("✘ %s — %s" % (a, str(e).split("\n")[0][:420]))
+            s.screenshot(path=str(p.with_name(p.stem + "-deneme.png")))
+            t.close()
+    finally:
+        srv.shutdown()
+    if hata:
+        gecti = False
+        l.append("✘ sayfa hatası: " + "; ".join(dict.fromkeys(hata))[:400])
+    return gecti, l
+
+
 def program_mu(p):
     """Şablon / parça / e-posta gövdesi değil, tek başına açılacak sayfa mı?"""
     y = Path(p).read_text(encoding="utf-8", errors="replace")
@@ -125,6 +243,8 @@ def denetle(p, bekle=900, dugme=True):
         return None, [], ["tarayıcı kurulu değil"]
     p = Path(p).resolve()
     kok = p.parent
+    linux_ = (kok / "v86.wasm").is_file() and re.search(r"\bV86\b", p.read_text(encoding="utf-8", errors="replace"))
+    dugme = dugme and not linux_
     dosya_on = kok.as_uri() + "/"
     try:
         pw = sync_playwright().start()
@@ -165,6 +285,14 @@ def denetle(p, bekle=900, dugme=True):
         bilgi.append("kendi denemesi: %d / %d geçti" % (b["test"]["toplam"] - len(b["test"]["kaldi"]), b["test"]["toplam"]))
     if b["dugme"]:
         bilgi.append("%d düğmeye basıldı" % b["dugme"])
+    if b["yazi"]:
+        bilgi.append("ekranda görünen: " + b["yazi"])
+    if linux_:
+        try:
+            g, m = linux_dene(p)
+        except Exception as e:      # noqa: BLE001
+            g, m = False, "Linux denemesi yapılamadı: %s" % str(e).split("\n")[0][:200]
+        (bilgi if g else sorun).append(m)
     if b["dis"]:
         bilgi.append("internetten %d dosya istiyor (çevrimdışı eksik kalır): %s" % (len(b["dis"]), b["dis"][0]))
     return not sorun, sorun, bilgi
@@ -188,6 +316,10 @@ def resim(p):
 
 
 def main(a):
+    if len(a) >= 3 and a[0] == "dene" and os.path.isfile(a[1]):
+        ok, l = dene(a[1], a[2:])
+        print("\n".join(["✔ HEPSİ OLDU" if ok else "✘ OLMAYAN VAR"] + l))
+        return 0 if ok else 1
     if len(a) != 2 or a[0] not in ("denetle", "resim") or not os.path.isfile(a[1]):
         print(__doc__)
         return 2

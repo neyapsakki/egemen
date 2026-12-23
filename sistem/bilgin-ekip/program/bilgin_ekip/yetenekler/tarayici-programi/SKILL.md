@@ -30,6 +30,10 @@ Sade, liste düzeni, resmî görünüm; oyuncak gibi renk / simge yığını yok
 ## 5. Denetle
 `bilgin_denetle cikti.html` sayfayı telefon + bilgisayar boyunda, internet kapalı açar; hata, taşma, boş sayfa arar, bütün düğmelere basar, `BILGIN_TEST`i çalıştırır. Sonra `python -m bilgin_ekip.uzman.html resim cikti.html` ve PNG'lere `bilgin_resme_bak` ile bak.
 
+**Sonra kullanıcı gibi dene (zorunlu, betik yazma):** isteğin her cümlesini bir adıma çevir, ilk açılıştaki BOŞ hâlden başla, sonunda `yenile` ile kaydın durduğuna bak:
+`python -m bilgin_ekip.uzman.html dene cikti.html "yaz=mkdir firin" "tus=Enter" "yaz=ls" "tus=Enter" "gor=firin" "yenile" "gor=firin"` · form: `"kutu=Ad|Ahmet" "tikla=Ekle" "gor=Ahmet"`.
+`BILGIN_TEST` geçip bu kalıyorsa program ÇALIŞMIYORDUR: deneme ayrı veritabanı / hazır başlangıç kullanıyor, gerçek sayfa boş başlıyor demektir (24.12.2026: dosya düzeninin kökü yalnız denemede kuruluyordu, sayfada `ls` bile çalışmıyordu).
+
 ## 6. Birden çok kişi AYNI veriyi kullanacaksa
 Tek dosya yetmez (her cihaz kendi verisini tutar). Bunu söyle ve küçük sunucu yap: Python `http.server` / Starlette + SQLite (WAL), değişikliklerde sürüm numarası (eski sürümün üstüne yazma → 409), `baslat.cmd`.
 
