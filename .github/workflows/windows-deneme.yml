@@ -12,3 +12,14 @@ jobs:
       - uses: actions/checkout@v4
       - shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\sanal_disk_dene.ps1
+  depo:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - shell: cmd
+        run: |
+          python -m pip install -q starlette httpx cryptography uvicorn python-multipart websockets numpy pillow
+          python -X utf8 sistem\testler\windows\asildisk_win.py

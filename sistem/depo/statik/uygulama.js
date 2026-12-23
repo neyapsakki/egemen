@@ -237,7 +237,7 @@
   function yonlendir() {
     SAYFA_NO++; menuKapat(); egKapat();
     var hs = decodeURIComponent(location.hash.slice(1) || 'notlar'), p = hs.split('/'), s = p[0];
-    var gezS = { not: 'notlar', yazi: 'blog', ara: 'notlar', hatirlatmalar: 'notlar', cikti: 'notlar', tanitim: 'ayarlar', takip: 'araclar', celiski: 'araclar', fisler: 'araclar', fis: 'araclar', uygulamalar: 'araclar', uygulama: 'araclar', sozler: 'araclar', telefon: 'araclar', olcer: 'araclar', ogren: 'araclar' }[s] || s;
+    var gezS = { not: 'notlar', yazi: 'blog', ara: 'notlar', hatirlatmalar: 'notlar', cikti: 'notlar', tanitim: 'ayarlar', takip: 'araclar', celiski: 'araclar', fisler: 'araclar', fis: 'araclar', uygulamalar: 'araclar', uygulama: 'araclar', sozler: 'araclar', telefon: 'araclar', olcer: 'araclar', ogren: 'araclar', asildisk: 'ayarlar' }[s] || s;
     if (ROL === 'uye' && (gezS === 'blog' || gezS === 'yedek' || gezS === 'video' || gezS === 'ekip' || gezS === 'egemen')) { location.hash = '#notlar'; return; }
     gezCiz(gezS);
     yazmaKapat();
@@ -263,6 +263,7 @@
     if (s === 'uygulama') return uygulamaCiz(+p[1]);
     if (s === 'sozler') return sozlerCiz();
     if (s === 'telefon') return telefonCiz();
+    if (s === 'asildisk' && ROL !== 'uye') return asilDiskCiz();
     if (s === 'olcer') return p[1] ? olcerAyrinti(+p[1]) : olcerCiz();
     if (s === 'ogren') return p[1] === 'karisik' ? karisikCiz() : p[1] === 'kavram' ? kavramCiz(+p[2]) : p[1] ? dersCiz(+p[1]) : ogrenCiz();
     if (s === 'tanitim') return tanitimCiz();
@@ -2776,6 +2777,39 @@
       $('#gecD').onclick = function () { location.hash = '#gecmis'; }; $('#copD').onclick = function () { location.hash = '#cop'; };
     }).catch(hataGoster);
   }
+  // ------------------------------------------------------------ 2.4.1: Asıl bilgisayarın bu diskteki alanı
+  function asilDiskSatiri(yer) {      /* Ayarlar → Kullanıcılar listesinin altında; alan açılmadıysa görünmez */
+    api('GET', '/api/asildisk').then(function (d) {
+      if (!d.var) return;
+      var r = el('<div class="anahtar"><span class="kucuk" style="min-width:0;overflow-wrap:anywhere"><b>Asıl bilgisayar</b>' + (d.istek ? ' <span class="rozet sari">doluyor</span>' : '') +
+        '<br><span class="soluk">oyun ve program alanı</span><br><span class="soluk">' + (d.bagli ? Math.round(d.dolu_gb) + ' GB / ' + Math.round(d.sinir_gb) + ' GB' : 'henüz bağlanmadı') + '</span></span><button class="dugme">Düzenle</button></div>');
+      r.querySelector('button').onclick = function () { location.hash = '#asildisk'; };
+      yer.appendChild(r);
+    }).catch(function () { });
+  }
+  function asilDiskCiz() {
+    ustBaslik('Asıl\'ın alanı', function () { location.hash = '#ayarlar'; });
+    var sn_ = SAYFA_NO;
+    function goster(d) {
+      if (sn_ !== SAYFA_NO) return;
+      icerik.innerHTML = '';
+      if (!d.var) { icerik.appendChild(el('<div class="bos"><p>Henüz açılmadı.</p></div>')); return; }
+      var s = Math.round(d.sinir_gb || 0), y = d.bagli && s ? Math.min(100, Math.round(d.dolu_gb * 100 / s)) : 0;
+      var k = el('<div class="kart ic"><b style="font-size:20px">' + (d.bagli ? Math.round(d.dolu_gb) + ' GB dolu' : 'Henüz bağlanmadı') + '</b><div class="disk-cubuk"><i style="width:' + y + '%"></i></div>' +
+        '<p class="soluk kucuk">Sınır ' + s + ' GB. Diskte ' + Math.round(d.disk_bos_gb) + ' GB boş yer var; en çok ' + d.en_cok_gb + ' GB verilebilir.</p></div>');
+      if (d.bekleyen) k.appendChild(el('<p class="kucuk"><b>' + Math.round(d.istenen_gb) + ' GB</b> olacak. Asıl bilgisayar açıkken 5 dakika içinde uygulanır.</p>'));
+      if (d.hata) k.appendChild(el('<p class="kucuk" style="color:var(--kirmizi,#c0392b)">' + h(d.hata) + '</p>'));
+      icerik.appendChild(k);
+      function yaz(g) { return api('POST', '/api/asildisk', g).then(function (j) { bildir('Kaydedildi.'); goster(j); }).catch(function (e) { hataGoster(e); asilDiskCiz(); }); }
+      var v = el('<div class="kart ic"><h2 style="font-size:16px;margin:0 0 8px">' + (d.istek ? 'Alan doluyor. Daha yer verilsin mi?' : 'Sınırı değiştir') + '</h2><div class="dugmeler" style="justify-content:flex-start;flex-wrap:wrap"></div></div>'), b = v.querySelector('.dugmeler');
+      var temel = d.bekleyen ? Math.round(d.istenen_gb) : s;
+      [250, 500].forEach(function (n) { if (temel + n > d.en_cok_gb) return; var t = el('<button class="dugme ana-d">' + n + ' GB daha ver</button>'); ikiDokun(t, function () { t.disabled = true; yaz({ gb: temel + n }); }); b.appendChild(t); });
+      var e = el('<button class="dugme">Elle yaz</button>'); e.onclick = function () { sor('Sınır kaç GB olsun?', temel).then(function (x) { if (x) yaz({ gb: x }); }); }; b.appendChild(e);
+      if (d.istek) { var y_ = el('<button class="dugme">Hayır, böyle kalsın</button>'); y_.onclick = function () { yaz({ islem: 'hayir' }); }; b.appendChild(y_); }
+      icerik.appendChild(v);
+    }
+    api('GET', '/api/asildisk').then(goster).catch(hataGoster);
+  }
   // ------------------------------------------------------------ 1.6: kullanıcılar (yalnız yönetici)
   function alanYazi(d) {
     var k = d.kullanim, s = d.kota_gb;
@@ -2796,7 +2830,7 @@
         k.querySelector('#minBos').value = j.min_bos_gb;
         var l = k.querySelector('#kulL'); l.innerHTML = '';
         var uyeler = j.kullanicilar.filter(function (u) { return u.rol === 'uye'; });
-        if (!uyeler.length) { l.innerHTML = '<p class="soluk kucuk">Henüz kullanıcı yok.</p>'; return; }
+        if (!uyeler.length) l.innerHTML = '<p class="soluk kucuk">Henüz kullanıcı yok.</p>';
         uyeler.forEach(function (u) {
           var alan = (u.kullanim != null ? boyutYaz(u.kullanim) : '?') + (u.kota_gb ? ' / ' + u.kota_gb + ' GB' : ' · sınırsız');
           var r = el('<div class="anahtar"><span class="kucuk" style="min-width:0;overflow-wrap:anywhere"><b>' + h(u.ad) + '</b>' + (u.durum !== 'acik' ? ' <span class="rozet kirmizi">durduruldu</span>' : '') +
@@ -2804,6 +2838,7 @@
           r.querySelector('button').onclick = function () { kullaniciMenu(this, u, yukle); };
           l.appendChild(r);
         });
+        asilDiskSatiri(l);
       }).catch(hataGoster);
     }
     k.querySelector('#kulEkle').onclick = function () { kullaniciEkle(yukle); };
@@ -2866,7 +2901,7 @@
 
   var ISLEM_AD = { not_olustur: 'Not oluşturuldu', not_ad: 'Not adı değişti', not_sil: 'Not silindi', satir_ekle: 'Satır eklendi', satir_duzelt: 'Satır düzeltildi', satir_sil: 'Satır silindi',
     satir_tasi: 'Satır taşındı', yazi_olustur: 'Blog yazısı oluşturuldu', yayimla: 'Yayımlandı', yayindan_kaldir: 'Yayından kaldırıldı', blok_ekle: 'Blog bölümü eklendi', tasi: 'Dosya taşındı / adı değişti',
-    kopyala: 'Kopyalandı', cop: 'Çöpe taşındı', cop_geri: 'Çöpten geri alındı', yukle: 'Dosya yüklendi', klasor_ac: 'Klasör açıldı', giris: 'Giriş yapıldı', uye_ekle: 'Kullanıcı eklendi', uye_degistir: 'Kullanıcı ayarı değişti', uye_sil: 'Kullanıcı silindi', uye_min_bos: 'Disk boş yer sınırı değişti', geri_al: 'Geri alındı', yedek_saatleri: 'Yedek saatleri değişti' };
+    kopyala: 'Kopyalandı', cop: 'Çöpe taşındı', cop_geri: 'Çöpten geri alındı', yukle: 'Dosya yüklendi', klasor_ac: 'Klasör açıldı', giris: 'Giriş yapıldı', uye_ekle: 'Kullanıcı eklendi', uye_degistir: 'Kullanıcı ayarı değişti', uye_sil: 'Kullanıcı silindi', uye_min_bos: 'Disk boş yer sınırı değişti', asil_disk: 'Asıl bilgisayarın alan sınırı değişti', geri_al: 'Geri alındı', yedek_saatleri: 'Yedek saatleri değişti' };
   function gecmisCiz() {
     ustBaslik('Geçmiş', function () { history.back(); });
     var sn_ = SAYFA_NO; api('GET', '/api/gecmis').then(function (j) { if (sn_ !== SAYFA_NO) return;      /* 1.8.4: bu arada başka sayfaya geçildiyse dokunma */

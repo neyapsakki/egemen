@@ -70,6 +70,7 @@ function DiskBagla($b) {      # $b: sunucu, paylasim, dosya, hesap, anahtar, har
 }
 function SinirUygula($b, $harf) {      # Depo'nun istediği sınırı uygular (disk açıkken, programlar kapanmadan) ve doluluğu yazar
   $kok = '\\' + $b.sunucu + '\' + $b.paylasim; $hata = $null; $y = Join-Path $kok 'durum.json'
+  if (-not (Test-Path -LiteralPath (Join-Path $kok 'sinir.json'))) { try { [void](New-SmbMapping -RemotePath $kok -UserName "$($b.sunucu)\$($b.hesap)" -Password $b.anahtar -Persistent $false) } catch { } }
   try { $ist = [double]([IO.File]::ReadAllText((Join-Path $kok 'sinir.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json).gb } catch { $ist = 0 }
   $p = Get-Partition -DriveLetter $harf; $degisti = $false
   if ($ist -ge 1 -and [Math]::Abs($p.Size - $ist * 1GB) -gt 1GB) {
