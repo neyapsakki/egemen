@@ -23,12 +23,12 @@ try {
     if ((Get-FileHash -LiteralPath ($f + '.yarim') -Algorithm SHA256).Hash -ine $oz) { Remove-Item ($f + '.yarim'); throw 'Dosya bozuk indi. Yeniden deneyin.' }; Move-Item -LiteralPath ($f + '.yarim') -Destination $f -Force
   }
   Bildir "$($v.name) hazır, sağlam." 'Green'; [void](Kos @('start-server') 40)
-  $son = ''; $kim = $null; $b = Get-Date
+  $onceki = ''; $kim = $null; $b = Get-Date
   while (-not $kim) {
     $l = @((Kos @('devices') 20) -split "`r?`n" | Where-Object { $_ -match "^\S+\s+(device|unauthorized|offline)\s*$" }); $hz = @($l | Where-Object { $_ -match '\sdevice\s*$' })
     if ($hz.Count -eq 1) { $kim = ($hz[0] -split '\s+')[0]; break }
     $du = $(if ($hz.Count -gt 1) { 'COK' } elseif ($l -match 'unauthorized') { 'IZIN' } elseif ($l -match 'offline') { 'UYKU' } else { 'YOK' })
-    if ($du -ne $son) { $son = $du; switch ($du) {
+    if ($du -ne $onceki) { $onceki = $du; switch ($du) {
       'YOK' { Bildir 'Telefon bekleniyor. Kabloyu takın; telefonda «USB hata ayıklama» açık olsun.' 'Yellow' }
       'IZIN' { Bildir 'Telefon görüldü. Telefonun ekranındaki «USB hata ayıklamasına izin verilsin mi?» sorusuna «İzin ver» deyin.' 'Yellow' }
       'UYKU' { Bildir 'Telefon cevap vermiyor. Ekranını açın, olmazsa kabloyu çıkarıp takın.' 'Yellow' }
