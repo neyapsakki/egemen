@@ -7,11 +7,11 @@
 ## Şu an ne oluyor
 
 - **Asıl'da kurulum tamam (23.12 17:47):** Bilgin Ekip 2.5.2, üretim stüdyosunun 12 alanının hepsi kurulup denendi, dokuz kabiliyet çalışıyor. 2.5.3 makrolu Excel denemesinin çökmesini giderir (K37).
-- **Sunucu'da Depo 2.4.0 kuruldu (23.12 20:54):** 1.8.4'ten geçti; 5 not, 41 satır, 3 kullanıcı kendi PostgreSQL'ine birebir taşındı. 2.4.3 telefondaki «Güncelle» ile kurulacak: Asıl'ın disk alanı (2.4.1, K38) ve ev Wi-Fi'sindeyken bağlanan telefona dışarıda da çalışan adresin verilmesi (2.4.2), sohbetin uzun işi beklememesi (2.4.3, K39).
-- **Egemen telefon uygulaması** 1.0.7: ekran yardımcısı (K30) ve Türkçe. https://github.com/neyapsakki/egemen/releases/tag/v1.0.7
+- **Sunucu'da Depo 2.4.0 kuruldu (23.12 20:54):** 1.8.4'ten geçti; 5 not, 41 satır, 3 kullanıcı kendi PostgreSQL'ine birebir taşındı. 2.4.4 telefondaki «Güncelle» ile kurulacak: Asıl'ın disk alanı (2.4.1, K38) ve ev Wi-Fi'sindeyken bağlanan telefona dışarıda da çalışan adresin verilmesi (2.4.2), sohbetin uzun işi beklememesi (2.4.3, K39), sohbetin iş yaptırması (2.4.4, K40).
+- **Egemen telefon uygulaması** 1.0.8: ekran yardımcısı (K30) ve Türkçe. https://github.com/neyapsakki/egemen/releases/tag/v1.0.8
 - **Asıl, Sunucu'daki diski kullanıyor (23.12 22:55):** H: diski, sınırı 500 GB. İlk ölçüm okuma 68, yazma 52 MB/sn; beklenen 110'du, nedeni bakılacak.
 - **Asıl, Depo'ya bağlandı (23.12 ~23:00).** İlk sorular 28 dakika bekledi; nedeni bulundu (K39), Ekip 2.5.4 ile giderilecek.
-- **Sırada:** Asıl'a Ekip 2.5.4, Sunucu'ya Depo 2.4.3; telefona Egemen 1.0.8 kabloyla (Google Play Protect, erişilebilirlik izni olan uygulamanın tarayıcıdan kurulmasını engelliyor).
+- **Sırada:** Asıl'a Ekip 2.5.4, Sunucu'ya Depo 2.4.4; telefona Egemen 1.0.8 kabloyla (Google Play Protect, erişilebilirlik izni olan uygulamanın tarayıcıdan kurulmasını engelliyor).
 
 ---
 

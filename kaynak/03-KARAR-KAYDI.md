@@ -406,3 +406,14 @@ Egemen'e «telefonu kullanma + ekranı görme» kararı (22.12)
   - «Durdur» 4 saniyede bir sorulur; model susarken de işler.
   - Zamanlanmış iş, saatinden 3 saatten çok geçtiyse o gün atlanır.
 - **Denenmeyen:** güvenli ayar gerçek ekran kartında; hangi pencerenin sığacağı Asıl'da belli olacak.
+
+## K40 · Egemen sohbeti iş de yaptırır (Depo 2.4.4)
+- **Tarih:** 23.12.2026 23:38 · **Kim:** Furkan Bey («sanırım çok büyük bir şey eksik»)
+- **Bulgu:** Sohbet yalnız konuşuyordu; internette arama ve dosya hazırlama Asistan'da, telefonu kullanma uygulamadaydı. Model elindeki imkânları bilmediği için «yapamam» diyordu.
+- **Karar:**
+  - Bir şey yaptırmak ya da güncel bilgi istendiğinde sohbet, işi Asıl'daki ekibe verir; sonuç aynı mesaja yazılır.
+  - Model işareti koymayı unutup «yapamam» derse, istenen şey yine iş olarak açılır.
+  - «YouTube'da / Google'da / haritada … ara» yapay zekâsız, anında; dokununca telefonda açılır.
+  - Ekrandaki yazıyla çalışan yol iş açtıramaz (ekrandaki yabancı bir yazı Asıl'a iş verdiremesin).
+- **Denenmeyen:** gerçek modelin işareti ne kadar doğru koyduğu; Asıl'da görülecek.
+- **Telefon uygulaması 1.0.8:** «Bu telefonu bağla» sohbeti de bağlar. Tarayıcıdan kurulumu Google Play Protect engelliyor (erişilebilirlik izni); kablo ile kurulur: `sistem/kurulum/EGEMEN-TELEFONA-KUR.cmd`.

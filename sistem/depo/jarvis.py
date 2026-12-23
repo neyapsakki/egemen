@@ -316,11 +316,71 @@ def _bas(v):
 SISTEM = ("Sen Egemen'sin: Furkan Bilgin'in kişisel asistanı. Her zaman Türkçe, kısa ve net cevap ver (en çok 5–6 cümle; cevap sesli de okunuyor). "
           "Bilmediğin şeyi uydurma; emin değilsen «emin değilim» de. Liste gerekiyorsa en çok 5 madde. Hitapta «abi» kullanma. "
           "Bugünün tarihi: %s.")
+# Yalnız sohbette: ekrandaki yazıyla çalışan yol (ekran.py) bunu almaz; ekrandaki bir yazı iş açtıramaz.
+SISTEM_SOHBET = (SISTEM.replace(" Bugünün tarihi: %s.", "") + "\nELİNDEKİ İMKÂNLAR: Asıl bilgisayardaki ekip senin elin kolundur: internette arar ve sayfa okur, tarayıcı kullanır, Word / Excel / PDF / sunum / resim / program hazırlar, dosyalarla çalışır. "
+          "Kullanıcı bir şey YAPMANI isterse ya da cevap güncel bilgi istiyorsa (haber, hava, fiyat, kur, maç, yeni ürün, «araştır», «bul») «yapamam», «erişemiyorum» DEME ve uydurma: "
+          "yalnız tek satır yaz, başka hiçbir şey ekleme: [[IS]] işin tam ve anlaşılır açıklaması. İş yapılınca sonucu kullanıcıya kendiliğinden gelir. "
+          "Bildiğin, sohbetle cevaplanacak sorularda [[IS]] kullanma, doğrudan cevap ver. "
+          "Telefonun içinde bir şey isterse (uygulama açma, mesaj yazma, ekrana dokunma): bunu Egemen telefon uygulamasının ekran kenarındaki düğmesine basıp söyleyerek yaptırabileceğini kısaca söyle. "
+          "Önceki cevaplarında «yapamam» dediysen yanlıştı. "
+          "Bugünün tarihi: %s.")
+
+# ---- 2.4.4: sohbet artık iş de yaptırır (işletme sahibi 23.12.2026: «sanırım çok büyük bir şey eksik»)
+_IS_ISARET = re.compile(r"\[\[\s*[İIiı][ŞSşs]\s*\]\]\s*[:\-–]?\s*(.+)", re.S)
+_YAPAMAM = re.compile(r"(?i)(eriş(emiyorum|emem|imim yok)|(aç|yap|ara|indir|oluştur|hazırla)(y?a|y?e)?m(am|em|ıyorum|iyorum)\b|internete (bağlı değil|bağlanam|çıkam)|güncel (bilgi|veri)\w* (yok|sahip değil|ulaşam))")
+_EYLEM = re.compile(r"\b(araştır|arat|arar|ara\b|bul|hazırla|oluştur|yap\b|yapar|yaz\b|yazar|çiz|indir|karşılaştır|listele|aç\b|açar|açıp|haber|hava|fiyat|kur\b|kaç para)", re.I)
+_SITE = [(re.compile(r"\byou\s?tube\w*(?:['’]?\w+)?"), "YouTube", "https://www.youtube.com/results?search_query=", "https://www.youtube.com/"),
+         (re.compile(r"\bgoogle\s+(?:harita|maps)\w*(?:['’]?\w+)?|\bharita(?:da|lar|larda|yı|dan)?\b"), "Harita", "https://www.google.com/maps/search/?api=1&query=", "https://www.google.com/maps"),
+         (re.compile(r"\bgoogle\w*(?:['’]?\w+)?"), "Google", "https://www.google.com/search?q=", "https://www.google.com/")]
+_SITE_FIIL = re.compile(r"\b(aç|açar|açıp|açıver|ara|arar|arat|aratır|aratıp|arayıp|bul|bulur|yaz|yazar|yazıp|yazıver|gir|girip|git|gidip|göster|oynat|izlet|çal)\b")
+_SITE_DOLGU = re.compile(r"\b(aç|açar|açıp|açıver|ara|arar|arat|aratır|aratıp|arayıp|bul|bulur|yaz|yazar|yazıp|yazıver|gir|girip|git|gidip|göster|gösterir|oynat|oynatır|izlet|çal|çalar|mısın|misin|musun|müsün|bana|benim|bizim|için|lütfen|şimdi|"
+                         r"hemen|orada|oradan|arama|yerine|kısmına|kutusuna|ve|sonra|diye|kelimesini|adını|telefonumdan|telefondan|telefonda|telefonumda|bilgisayardan|bilgisayarda|bunu|becerebilir|yapabilir|şunu|bir)\b")
+
+
+def site_ac(metin):
+    """«YouTube'u açıp Furkan yazar mısın?» → dokununca açılan adres (telefonda YouTube uygulaması açılır). Uymuyorsa None. Yapay zekâ gerekmez."""
+    import urllib.parse
+    t = kucuk(" ".join(str(metin or "").split()))
+    for rx, ad, ara, ana in _SITE:
+        m = rx.search(t)
+        if not m:
+            continue
+        if not _SITE_FIIL.search(t) or len(t) > 160 or re.search(r"\b(nasıl|neden|niye|nedir|kim|özetle|araştır|indir|karşılaştır|rapor)\b", t):
+            return None
+        kalan = rx.sub(" ", t)
+        kalan = re.sub(r"['’]\w+", "", _SITE_DOLGU.sub(" ", kalan))
+        kalan = re.sub(r"[\s,.;:!?«»\"]+", " ", kalan).strip()
+        if kalan:      # yazıldığı gibi (büyük harfler) geri alınır
+            ham = {kucuk(w.strip(",.;:!?«»\"'")): w.strip(",.;:!?«»\"'") for w in str(metin).split()}
+            kalan = " ".join(ham.get(w, w) for w in kalan.split())
+            return "%s'da «%s» araması hazır, dokununca açılır:\n%s%s" % (ad, kalan, ara, urllib.parse.quote_plus(kalan)) if ad != "Google" else "Google'da «%s» araması hazır, dokununca açılır:\n%s%s" % (kalan, ara, urllib.parse.quote_plus(kalan))
+        return "%s hazır, dokununca açılır:\n%s" % (ad, ana)
+    return None
+
+
+def is_cikar(cevap, soru):
+    """Modelin cevabı aslında bir iş mi? Döner: işin açıklaması ya da None. «Yapamam» derse ve kullanıcı bir şey yaptırmak istemişse sorunun kendisi iş olur."""
+    m = _IS_ISARET.search(cevap or "")
+    if m:
+        return (m.group(1).strip().split("\n\n")[0].strip() or str(soru or ""))[:3000]
+    if soru and len(cevap or "") < 900 and _YAPAMAM.search(cevap or "") and _EYLEM.search(kucuk(soru)):
+        return str(soru)[:3000]
+    return None
+
+
+def _is_ver(is_metin, soru, kim):
+    """Döner: (iş no, kullanıcıya söylenecek)."""
+    from . import ekip as EP
+    ek = "" if not soru or kucuk(soru) in kucuk(is_metin) else "\n\n(Kullanıcının kendi sözü: %s)" % str(soru)[:1500]
+    iid = EP.is_ekle(is_metin + ek, "otomatik", kim)
+    p = _pc_durum()
+    return iid, "🛠 İşe koyuldum: %s\n%s" % (is_metin[:300], "Bitince sonucu buraya yazacağım (iş %d)." % iid if p["cevrimici"] else
+                                              "Asıl bilgisayar kapalı; açılınca başlayacak (iş %d). «Bilgisayarı uyandır» diyebilirsiniz." % iid)
 
 
 def bulut_sor(gecmis, en_cok=700, sure=40, sistem=None):
     v = bulut_ayar()
-    m = [{"role": "system", "content": sistem or SISTEM % time.strftime("%d.%m.%Y")}] + json.loads(json.dumps(gecmis))      # kopya: kayıtlı konuşma değişmesin
+    m = [{"role": "system", "content": sistem or SISTEM_SOHBET % time.strftime("%d.%m.%Y")}] + json.loads(json.dumps(gecmis))      # kopya: kayıtlı konuşma değişmesin
     g = gizli.govde({"messages": m})      # 2.4: sayfadan / ekrandan gelen yazının içine saklanmış görünmez talimat beyne ulaşmaz
     if g:
         defter("ekran", "gizli_yazi", " · ".join(g)[:300])
@@ -348,6 +408,12 @@ def mesaj_yaz(oturum, rol, metin, beyin=None, is_id=None, sesli=False):
 def mesaj_guncelle(mid, metin, beyin):
     with vt.Islem() as c:
         c.execute("UPDATE jarvis_mesaj SET metin = ?, beyin = ? WHERE id = ?", (str(metin)[:20000], beyin, int(mid)))
+
+
+@_ana
+def mesaj_is_bagla(mid, metin, iid):
+    with vt.Islem() as c:
+        c.execute("UPDATE jarvis_mesaj SET metin = ?, beyin = 'bekliyor', is_id = ? WHERE id = ?", (str(metin)[:20000], int(iid), int(mid)))
 
 
 @_ana
@@ -551,12 +617,20 @@ def soru_sor(metin, oturum, kim, sesli=False, beyin_iste=None):
     f = _fis_cevabi(metin)
     if f:
         return _cevap(oturum, f["cevap"], "fis", sesli, fisler=f["fisler"])
+    s = site_ac(metin)
+    if s:
+        return _cevap(oturum, s, "komut", sesli)
     neden = kisisel_mi(metin)
     pc = _pc_durum()
     bulut_olur = not neden and beyin_iste != "pc" and bulut_acik_mi()
     if bulut_olur:
         try:
             c, model = bulut_sor(gecmis_mesajlar(oturum))
+            g = is_cikar(c, metin) if pc["var"] else None
+            if g:
+                iid, soz = _is_ver(g, metin, "Egemen · " + kim)
+                mid = mesaj_yaz(oturum, "jarvis", soz, "bekliyor", is_id=iid, sesli=sesli)
+                return {"cevap": soz, "beyin": "bekliyor", "mesaj_id": mid, "is_id": iid, "pc_cevrimici": pc["cevrimici"], "is_verildi": True}
             return _cevap(oturum, c, "bulut", sesli, model=model)
         except Exception as h:      # noqa: BLE001  kota / ağ hatası: Asıl bilgisayara geç
             defter("jarvis", "bulut_hata", str(h)[:300])
@@ -572,7 +646,7 @@ def _pc_ye_gonder(metin, oturum, kim, sesli, neden, pc):
     if neden == "notlarınız / dosyalarınız":      # notlara / dosyalara bakmak araç ister: tam ekip işi (not uzmanı)
         iid = EP.is_ekle(metin, "not", "Egemen · " + kim)
     else:
-        yuk = json.dumps({"soru": metin, "gecmis": gecmis_mesajlar(oturum)[-8:], "sistem": SISTEM % time.strftime("%d.%m.%Y")}, ensure_ascii=False)
+        yuk = json.dumps({"soru": metin, "gecmis": gecmis_mesajlar(oturum)[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y")}, ensure_ascii=False)
         iid = EP.is_ekle(yuk, "sohbet", "Egemen · " + kim)
     if pc["cevrimici"]:
         bekle = "Asıl bilgisayar düşünüyor…" + (" (Kişisel bilgi içerdiği için yalnız Asıl bilgisayarda işleniyor.)" if neden else "")
@@ -596,6 +670,18 @@ def cevaplari_topla(oturum):
             c = (x.get("sonuc") or "").strip() or "Asıl bilgisayar cevap üretemedi."
             if x["durum"] in ("basarisiz", "iptal"):
                 c = "Asıl bilgisayar bu soruyu cevaplayamadı: " + c[:500]
+            elif x["tur"] == "sohbet":      # cevap aslında bir işse: iş açılır, aynı mesaj onun sonucunu bekler
+                try:
+                    soru = json.loads(x["metin"]).get("soru") or ""
+                except (ValueError, AttributeError):
+                    soru = ""
+                g = is_cikar(c, soru)
+                if g:
+                    iid, soz = _is_ver(g, soru, x.get("kim") or "Egemen")
+                    mesaj_is_bagla(m["id"], soz, iid)
+                    l.append({"mesaj_id": m["id"], "cevap": soz, "beyin": "bekliyor", "is_id": iid})
+                    defter("jarvis", "is_verildi", g[:200], {"is_id": iid})
+                    continue
             mesaj_guncelle(m["id"], c, "pc")
             l.append({"mesaj_id": m["id"], "cevap": c, "beyin": "pc"})
             defter("jarvis", "pc_cevap", c[:200], {"is_id": m["is_id"], "durum": x["durum"]})
@@ -689,6 +775,10 @@ def _onay_kapat(oid, durum):
         c.execute("UPDATE jarvis_onay SET durum = ? WHERE id = ?", (durum, int(oid)))
 
 
+class _IsVar(Exception):
+    pass
+
+
 def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
     """Telefondan gelen sohbet → (cevap metni, beyin). Uzun sürerse (Asıl bilgisayar) bekler; durdur() True olursa vazgeçer."""
     t0 = time.time()
@@ -727,12 +817,22 @@ def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
         if f:
             beyin = "fis"
             return f["cevap"], beyin
+        s = site_ac(metin)
+        if s:
+            beyin = "komut"
+            return s, beyin
         neden = kisisel_mi(metin)
+        ver = None
         if not neden and bulut_acik_mi():
             try:
                 c, model = bulut_sor(gecmis)
+                ver = is_cikar(c, metin) if _pc_durum()["var"] else None
+                if ver:
+                    raise _IsVar()
                 beyin = "bulut"
                 return c, beyin
+            except _IsVar:
+                pass
             except Exception as h:      # noqa: BLE001
                 defter("telefon", "bulut_hata", str(h)[:300])
                 _BULUT_DURUM.update(zaman=time.time(), acik=False, hata=str(h)[:200])
@@ -745,10 +845,13 @@ def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
             beyin = "yok"
             return ("Asıl bilgisayar kapalı" + (" ve soru kişisel bilgi içerdiği için buluta gönderilmedi" if neden else "") +
                     ". «Bilgisayarı uyandır» diyebilir ya da telefondaki modelle devam edebilirsiniz."), beyin
-        if neden == "notlarınız / dosyalarınız":
+        soz = ""
+        if ver:
+            iid, soz = _is_ver(ver, metin, kim)
+        elif neden == "notlarınız / dosyalarınız":
             iid = EP.is_ekle(metin, "not", kim)
         else:
-            yuk = json.dumps({"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM % time.strftime("%d.%m.%Y")}, ensure_ascii=False)
+            yuk = json.dumps({"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y")}, ensure_ascii=False)
             iid = EP.is_ekle(yuk, "sohbet", kim)
         while time.time() - t0 < bekle_sn:
             if durdur and durdur():
@@ -759,9 +862,15 @@ def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
             if x["durum"] in EP.BITMIS:
                 beyin = "pc"
                 c = (x.get("sonuc") or "").strip() or "Asıl bilgisayar cevap üretemedi."
+                g = is_cikar(c, metin) if x["tur"] == "sohbet" and x["durum"] not in ("basarisiz", "iptal") else None
+                if g:
+                    iid, soz = _is_ver(g, metin, kim)
+                    continue
                 return (c if x["durum"] not in ("basarisiz", "iptal") else "Asıl bilgisayar bu soruyu cevaplayamadı: " + c[:400]), beyin
             time.sleep(1.0)
         beyin = "pc-gec"
+        if soz:
+            return "🛠 İşe koyuldum, sürüyor (iş %d). Sonucu Depo'daki Asistan sayfasında görünecek." % iid, beyin
         return "Asıl bilgisayar hâlâ çalışıyor (iş %d). Cevap gelince Depo'daki Asistan sayfasında görünecek." % iid, beyin
     except Exception as h:      # noqa: BLE001
         hata = "%s: %s" % (type(h).__name__, h)

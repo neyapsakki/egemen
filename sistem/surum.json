@@ -1,10 +1,12 @@
 {
-"depo": "2.4.3",
+"depo": "2.4.4",
 "ekip": "2.5.4",
 "yenilikler": [
-"Uzun bir iş sürerken de Egemen sorularınıza hemen cevap verir",
+"Egemen'e bir iş söyleyince Asıl bilgisayara yaptırır, sonucu aynı sohbete yazar",
+"YouTube, Google ve haritada arama: söyleyin, dokununca açılsın",
+"Uzun bir iş sürerken de sorularınıza hemen cevap verir",
 "Telefonu evdeki Wi-Fi'deyken bağlasanız da Egemen uygulaması dışarıda çalışır",
-"Asıl bilgisayarın disk alanı: ne kadar dolu, sınırı kaç; dolmaya yaklaşınca telefona «daha yer verilsin mi?» diye sorar"
+"Asıl bilgisayarın disk alanı ve sınırı"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "9ec17b5fb00ca8dd7ad430f5c2f69d19833de7a25bf6a57e4073d792f68748eb",
@@ -13,7 +15,7 @@
 "depo/aktar.py": "8e2e19b6cf191621a3c7bf77534e19e126a2c309f30c53870941ee4aa54cd29d",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "e89dc672bac71cb81451da7ba6a6dafe35288c55264b1f9737eda1d3fd84b40c",
+"depo/ayar.py": "4e4db8bbe42f134eb612b9102f5be85a8fa36011f73e67d3e4439b4997b3fa12",
 "depo/bildirim.py": "ab8c868fde32e4211136c01b67702feaf26c9d06505a6415cb904e19796a3b08",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -28,7 +30,7 @@
 "depo/gizli.py": "1afd7604e63cdc4c6a6cb808c8e2eb66574067644588d2e02e5513b6f9f3e6cf",
 "depo/guncelle.py": "2d4f8c83957aae311a2323c24371645f31f6816e3c5ec0325986d017f9568872",
 "depo/guvenli_adres.py": "612e2067e45b1e1b600672ce2cf57bb8d443062490445ebc56a1909f8f6eb0c1",
-"depo/jarvis.py": "c970486badab2a223052ad32bf25ddd5161a4329aff9b5b0123381b00924df3e",
+"depo/jarvis.py": "01a2013457922529bfbaaf8c0bfb0ad95dc52d8e6027b34683e9bb0726e446ba",
 "depo/kesin.py": "87a732a56bff4619946763704295b639fbee273a54e711fe9daff150f6b64e7b",
 "depo/kimlik.py": "d53607d3d5cc1e8f52fa499aeecb1103dec586e18a8043e3586d78552bd6f32f",
 "depo/kisi_sesi.py": "db0d588abb6b11b9231282c3d0bab00511fb2ce54ff53c9d63bf7c856815883b",
@@ -74,9 +76,9 @@
 "depo/statik/tanitim/7-telefon-otomatik.mp4": "0d3f68eeac5e298978a739097c9bdc66cc4b3a98483a082677172979dc28e518",
 "depo/statik/tanitim/ozellikler.json": "5389fdd3f6b9fb02315b96d01927180c19384268c967c4f4cdeb1b9b3b3b8c3f",
 "depo/statik/uc.js": "2a3d68f4bafec6dee836785d6176116837f9f2429ba5ac3105bb6df72f5192ec",
-"depo/statik/uygulama.css": "0714ec581ea1b6f114a4aaa423fcbd713e0229d3ccd659227b496ad3b6401a1f",
-"depo/statik/uygulama.html": "b4b5af1dad1e111fa2d7cbd168ef68b7a7e62a710380afdf33572d1e387d1f15",
-"depo/statik/uygulama.js": "491d76febc9ae8e0b07c0ed901191194c2f1253ad0e751bdbb789efd6e47fdc1",
+"depo/statik/uygulama.css": "4cbb0b3c12e650a19973eb32f584e0be5679b2e37e26737a6b6e7b7534f93d82",
+"depo/statik/uygulama.html": "ddc8f90de2f68c6a335a46fb6a40d702797e3bf4bdfd3f58311df1790325c642",
+"depo/statik/uygulama.js": "2ea41dfc7ed7d35676019729b073a83ff84dcc488c2136a1f29a5f3219483e25",
 "depo/takip.py": "25fc56d23629833079e17a14105f37648aa35c3d1ae18d5aac12a69022c358b7",
 "depo/tarayici_linux.py": "01d9dab4a9b35adaa0d6688786f458b49a220b189623f4d4c1a35e47b50e7720",
 "depo/telefon.py": "75ad39ea8ce758e07c680694c54206b78a48f38fc066c0b6b70b1b7bd98c6888",

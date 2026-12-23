@@ -350,22 +350,32 @@
     p.textContent = 'PC ' + (!pc.var ? 'yok' : pc.cevrimici ? (pc.mesgul ? 'meşgul' : 'açık') : 'kapalı'); p.title = 'Asıl bilgisayar ' + (!pc.var ? 'bağlı değil' : pc.cevrimici ? (pc.mesgul ? 'başka iş yapıyor' : 'açık') : 'kapalı');
   }
   function egAkisSon() { var a = $('#egAkis'); if (a) a.scrollTop = a.scrollHeight; }
+  /* 2.4.4: cevaptaki adresler dokununca açılır (metin hiçbir zaman HTML sayılmaz) */
+  function egMetinYaz(e, metin) {
+    e.textContent = '';
+    String(metin == null ? '' : metin).split(/(https?:\/\/[^\s<>"«»]+[^\s<>"«».,;:!?)\]])/).forEach(function (p, i) {
+      if (!(i % 2)) return e.appendChild(document.createTextNode(p));
+      var a = document.createElement('a'); a.href = p; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'eg-bag';
+      a.textContent = /youtube\.com/.test(p) ? "▶ YouTube'da aç" : /google\.com\/maps/.test(p) ? '📍 Haritada aç' : /google\.com\/search|google\.com\/$/.test(p) ? "🔎 Google'da aç" : p.length > 60 ? p.slice(0, 57) + '…' : p; e.appendChild(a);
+    });
+  }
   function egBalon(kim, metin, beyin, id) {
     var a = $('#egAkis'); if (!a) return null;
     var rozet = kim === 'o' && beyin && EG_BEYIN[beyin] ? '<span class="eg-beyin ' + h(beyin) + '">' + h(EG_BEYIN[beyin]) + '</span>' : '';
     var b = el('<div class="eg-balon ' + kim + (beyin === 'bekliyor' ? ' bekliyor' : '') + '"' + (id ? ' data-id="' + id + '"' : '') + '>' + rozet + '<div class="eg-metin"></div></div>');
-    b.querySelector('.eg-metin').textContent = metin;
+    egMetinYaz(b.querySelector('.eg-metin'), metin);
     a.appendChild(b); egAkisSon();
     return b;
   }
   function egBalonGuncelle(id, metin, beyin) {
     var b = document.querySelector('.eg-balon[data-id="' + id + '"]'); if (!b) return false;
-    b.classList.remove('bekliyor'); b.querySelector('.eg-metin').textContent = metin;
+    b.classList.toggle('bekliyor', beyin === 'bekliyor'); egMetinYaz(b.querySelector('.eg-metin'), metin);
     var r = b.querySelector('.eg-beyin'); if (r) { r.className = 'eg-beyin ' + beyin; r.textContent = EG_BEYIN[beyin] || ''; }
+    var a = $('#egAkis'); if (a && a.lastElementChild === b) egAkisSon();
     return true;
   }
   function egYeniler(l) {
-    (l || []).forEach(function (m) { delete EG.bekleyen[m.mesaj_id]; if (egBalonGuncelle(m.mesaj_id, m.cevap, m.beyin)) { egKonus(m.cevap); egDurumAyarla('hazir'); } });
+    (l || []).forEach(function (m) { if (m.beyin === 'bekliyor') { EG.bekleyen[m.mesaj_id] = 1; egBalonGuncelle(m.mesaj_id, m.cevap, m.beyin); egDurumAyarla('dusunuyor', 'İş yapılıyor…'); return; } delete EG.bekleyen[m.mesaj_id]; if (egBalonGuncelle(m.mesaj_id, m.cevap, m.beyin)) { egKonus(m.cevap); egDurumAyarla('hazir'); } });
   }
   function egBekle() {
     var sn = SAYFA_NO;
@@ -388,7 +398,7 @@
       dusun.remove();
       var b = egBalon('o', j.cevap, j.beyin, j.mesaj_id);
       if (j.onay) return egOnayKarti(b, j.onay);
-      if (j.beyin === 'bekliyor') { EG.bekleyen[j.mesaj_id] = 1; egDurumAyarla('dusunuyor', j.pc_cevrimici ? 'Asıl bilgisayar düşünüyor…' : 'Sırada bekliyor'); egBekle(); return; }
+      if (j.beyin === 'bekliyor') { EG.bekleyen[j.mesaj_id] = 1; egDurumAyarla('dusunuyor', j.is_verildi ? 'İş yapılıyor…' : j.pc_cevrimici ? 'Asıl bilgisayar düşünüyor…' : 'Sırada bekliyor'); egBekle(); return; }
       egDurumAyarla('hazir'); egKonus(j.cevap);
     }).catch(function (e) { dusun.remove(); egDurumAyarla('hazir'); hataGoster(e); });
   }
@@ -447,7 +457,8 @@
   /* yazı → ses (telefonun kendi Türkçe sesi); cümle cümle okunur */
   function egSus() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} EG.konusma = false; if (EG.durum === 'konusuyor') egDurumAyarla('hazir'); }
   function egKonus(metin) {
-    if (!egSesAcik() || !window.speechSynthesis || !metin || EG.sayfa !== SAYFA_NO) return;
+    metin = String(metin || '').replace(/https?:\/\/\S+/g, '');
+    if (!egSesAcik() || !window.speechSynthesis || !metin.trim() || EG.sayfa !== SAYFA_NO) return;
     try {
       speechSynthesis.cancel();
       var ses = (speechSynthesis.getVoices() || []).filter(function (v) { return /^tr/i.test(v.lang); })[0];
