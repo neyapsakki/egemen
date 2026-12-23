@@ -5,10 +5,16 @@ on:
 permissions:
   contents: read
 jobs:
-  telefon:
+  gecis:
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
       - shell: cmd
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\telefona_kur_dene.ps1
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - shell: cmd
+        run: |
+          python -m pip install -q httpx
+          python -X utf8 sistem\testler\windows\gecis_dene.py sistem\eski.zip

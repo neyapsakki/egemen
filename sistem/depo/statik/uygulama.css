@@ -601,7 +601,7 @@ body.v-acik .bildirim { z-index: 280; }
   display: flex; flex-direction: column; height: calc(100dvh - 92px); min-height: 420px; background: radial-gradient(ellipse at 50% 18%, #0d1c26 0%, var(--eg-zemin) 62%);
   color: var(--eg-yazi); border: 1px solid var(--eg-cizgi); border-radius: 18px; overflow: hidden; position: relative; }
 .eg-ust { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--eg-cizgi); flex-wrap: wrap; min-width: 0; }
-.eg-ad { font-weight: 700; letter-spacing: .32em; font-size: 13px; color: var(--eg-vurgu); margin-right: 4px; }
+.eg-ad { white-space: nowrap; flex-shrink: 0; font-weight: 700; letter-spacing: .32em; font-size: 13px; color: var(--eg-vurgu); margin-right: 4px; }
 .eg-rozet { font-size: 11.5px; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--eg-cizgi); color: var(--eg-soluk); white-space: nowrap; }
 .eg-rozet::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; background: currentColor; vertical-align: 1px; }
 .eg-rozet.acik { color: #39c48f; } .eg-rozet.mesgul { color: var(--eg-kehribar); } .eg-rozet.kapali { color: #6d7a92; }
@@ -617,6 +617,7 @@ body.v-acik .bildirim { z-index: 280; }
 .eg-balon { max-width: 86%; padding: 9px 12px; border-radius: 12px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 .eg-balon.sen { align-self: flex-end; background: #13202c; border: 1px solid var(--eg-cizgi); }
 .eg-balon.o { align-self: flex-start; background: var(--eg-yuzey); border: 1px solid var(--eg-cizgi); border-left: 2px solid var(--eg-vurgu); }
+.eg-bag { display: inline-block; margin: 6px 0 2px; color: var(--eg-vurgu); font-weight: 600; text-decoration: underline; overflow-wrap: anywhere; }
 .eg-balon.bekliyor .eg-metin { color: var(--eg-soluk); }
 .eg-beyin { display: block; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--eg-soluk); margin-bottom: 3px; }
 .eg-beyin.bulut { color: #7fb6ff; } .eg-beyin.pc { color: #39c48f; } .eg-beyin.komut, .eg-beyin.onay { color: var(--eg-kehribar); }

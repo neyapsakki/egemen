@@ -1324,9 +1324,12 @@ async def api_egemen_cihaz(r):
             await asyncio.to_thread(J.cihaz_kaldir, int(g["kaldir"]), r.state.kul["ad"])
             return JSONResponse({"ok": True, "cihazlar": await asyncio.to_thread(J.cihazlar)})
         cid, anahtar = await asyncio.to_thread(J.cihaz_ekle, g.get("ad"))
+        ev = (r.headers.get("host") or "").split(":")[0].lower()
         koken = "https://" + (r.headers.get("host") or ayar.TUNEL_AD)
-        if (r.headers.get("host") or "").split(":")[0] in ("127.0.0.1", "localhost"):
+        if ev in ("127.0.0.1", "localhost"):
             koken = "http://" + r.headers.get("host")
+        elif ev == ayar.YEREL_AD.lower():      # 2.4.2: ev Wi-Fi'sindeyken bağlanan telefon dışarıda da çalışsın; ev adresi dışarıdan açılmaz
+            koken = ayar.TUNEL_KOKEN
         adres = koken + "/v1"
         return JSONResponse({"ok": True, "id": cid, "adres": adres, "anahtar": anahtar, "qr": adres + "#anahtar=" + anahtar,
                              "cihazlar": await asyncio.to_thread(J.cihazlar)})
@@ -1727,7 +1730,8 @@ async def api_isci_is_ekle(r):
 
 @isci_gerekli
 async def api_isci_al(r):
-    return JSONResponse({"ok": True, "is": await asyncio.to_thread(EP.sonraki_is, r.state.isci)})
+    g = await govde(r)
+    return JSONResponse({"ok": True, "is": await asyncio.to_thread(EP.sonraki_is, r.state.isci, g.get("yalniz"))})
 
 
 @isci_gerekli
