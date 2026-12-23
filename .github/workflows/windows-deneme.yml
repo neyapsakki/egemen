@@ -5,14 +5,10 @@ on:
 permissions:
   contents: read
 jobs:
-  misafir:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, windows-11-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+  disk:
+    runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - shell: cmd
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\misafir_dene.ps1
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\sanal_disk_dene.ps1
