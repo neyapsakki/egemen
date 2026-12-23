@@ -72,7 +72,7 @@ def kos(a, cwd=None, sure=600, env=None, girdi=None):
         return 124, "%d saniyede bitmedi" % sure
     except OSError as h:
         return 127, str(h)
-    return r.returncode, (r.stdout.decode("utf-8", "replace") + "\n" + r.stderr.decode("utf-8", "replace")).strip()
+    return r.returncode, (r.stdout.decode("utf-8", "replace") + "\n" + r.stderr.decode("utf-8", "replace")).replace("\r\n", "\n").strip()
 
 
 def indir(u, h, ozet=None, tur="sha256"):
@@ -567,14 +567,27 @@ def denetle(d):
     if ad == "platformio.ini":
         if not py("gomulu").is_file():
             return None, "«gomulu» paketi kurulu değil"
-        kd, o = kos([py("gomulu"), "-m", "platformio", "run", "-d", d.parent], sure=2400, env={"PLATFORMIO_CORE_DIR": str(klasor("gomulu") / "pio"), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
+        y = d.parent
+        if not str(y.resolve()).isascii():      # kartların bağlayıcısı (ld) Türkçe harfli klasörde dosyayı bulamıyor: kopyası sade yolda derlenir, sonuç geri konur
+            y = klasor("gomulu") / "is" / hashlib.sha1(str(y.resolve()).encode("utf-8")).hexdigest()[:12]
+            for x in (y.iterdir() if y.is_dir() else ()):
+                if x.name != ".pio":      # derleme önbelleği kalsın, silinmiş dosya kalmasın
+                    shutil.rmtree(x, ignore_errors=True) if x.is_dir() else x.unlink()
+            shutil.copytree(d.parent, y, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".pio", ".git", "derlenen"))
+        kd, o = kos([py("gomulu"), "-m", "platformio", "run", "-d", y], sure=2400, env={"PLATFORMIO_CORE_DIR": str(klasor("gomulu") / "pio"), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
         m = re.findall(r"(?m)^(?:RAM|Flash):.*$", o)
-        return (True, "✔ Derlendi. " + " ".join(re.sub(r"\s+", " ", x) for x in m)) if kd == 0 else (False, "✘ Derlenmedi:\n" + "\n".join(re.findall(r"(?m)^.*error.*$", o, re.I)[:12] or [o[-500:]]))
+        if kd == 0 and y != d.parent:
+            for x in y.glob(".pio/build/*/firmware.*"):
+                if x.suffix in (".bin", ".hex", ".elf"):
+                    (d.parent / "derlenen").mkdir(exist_ok=True)
+                    shutil.copy2(x, d.parent / "derlenen" / x.name)
+            m.append("(Klasör adında Türkçe harf olduğundan sade adlı kopyada derlendi; sonuç «derlenen» klasöründe.)")
+        return (True, "✔ Derlendi. " + " ".join(re.sub(r"\s+", " ", x) for x in m)) if kd == 0 else (False, "✘ Derlenmedi:\n" + "\n".join(re.findall(r"(?mi)^.*(?:error|undefined reference|cannot (?:open|find)|no such file).*$", o)[:12] or [o[-500:]]))
     if ad in ("settings.gradle", "settings.gradle.kts"):
         if not gradle():
             return None, "«android» paketi kurulu değil"
         gw = d.parent / ("gradlew.bat" if WIN else "gradlew")
-        kd, o = kos([gradle() if not gw.is_file() else gw, "assembleDebug", "--no-daemon", "-q"], cwd=d.parent, sure=2400, env=android_ortam())
+        kd, o = kos([gradle() if not gw.is_file() else gw, "assembleDebug", "--no-daemon", "-q", "-Pandroid.overridePathCheck=true"], cwd=d.parent, sure=2400, env=android_ortam())
         a = sorted(d.parent.glob("**/outputs/apk/debug/*.apk"), key=lambda x: x.stat().st_mtime)
         return (True, "✔ Android uygulaması derlendi: %s (%.1f MB)" % (a[-1].name, a[-1].stat().st_size / 1e6)) if kd == 0 and a else (False, "✘ Android derlemesi olmadı:\n" + "\n".join(re.findall(r"(?m)^(?:e: |.*error:|.*FAILED|\* What went wrong).*$", o)[:12] or [o[-600:]]))
     if u in (".c", ".cpp", ".cc"):

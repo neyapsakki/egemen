@@ -17,13 +17,3 @@ jobs:
           $env:PYTHONUTF8='1'; $env:PYTHONPATH="$PWD\sistem\bilgin-ekip\program"; $env:BILGIN_EKIP_KOK="C:\ck"; mkdir C:\ck | Out-Null
           python -m pip install -q -r sistem\bilgin-ekip\program\gereksinimler.txt
           python sistem\testler\windows\ekip25_dene.py; exit $LASTEXITCODE
-  studyo:
-    runs-on: windows-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.13' }
-      - shell: powershell
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File sistem\testler\windows\studyo_kur_dene.ps1; exit $LASTEXITCODE

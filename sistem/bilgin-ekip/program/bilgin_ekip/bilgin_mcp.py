@@ -55,12 +55,12 @@ def profil_araclari(profil):
 # görünmeyenler «diger_arac» ile aynı anda çağrılabilir.
 KISA_EN_COK = 9
 TEMEL = {"kod": ["satir_oku", "satir_duzenle", "cikti_oku", "denetle", "beceri_ac"], "belge": ["dosya_oku", "cikti_oku", "denetle", "beceri_ac"], "arastirma": ["web_ara", "web_oku", "cikti_oku", "denetle", "beceri_ac"],
-         "medya": ["dosya_oku", "resme_bak", "cikti_oku", "denetle", "beceri_ac"], "genis": ["dosya_oku", "web_ara", "cikti_oku", "denetle", "beceri_ac"]}
+         "medya": ["dosya_oku", "resme_bak", "resim_uret", "video_isle", "cikti_oku", "denetle", "beceri_ac"], "genis": ["dosya_oku", "web_ara", "cikti_oku", "denetle", "beceri_ac"]}
 TETIK = {"plan_yap": r"plan|çizelge|sırala|rota|vardiya|program[ıi]?\s+(çıkar|yap)|takvim|optimi", "sema_ciz": r"şema|diyagram|akış|çizim|kroki", "tablo_hesapla": r"tablo|csv|xlsx?|excel|topla|ciro|hesap|ortalama",
-         "studyo": r"stüdyo|studyo|bilgin_studyo|devre|arduino|oyun|godot|android|apk|kicad|benzet|animasyon|\bstep\b|dayanım|\bc\+\+|c#|\.net|molek", "resim_uret": r"resim|görsel|illüstr|afiş|logo", "video_isle": r"video|klip|altyazı",
+         "studyo": r"stüdyo|studyo|bilgin_studyo|devre|arduino|oyun|godot|android|apk|kicad|benzet|animasyon|\bstep\b|dayanım|\bc\+\+|c#|\.net|molek", "resim_uret": r"resim|resm|görsel|illüstr|afiş|poster|logo|tabela|kapak|çiz", "video_isle": r"video|klip|altyazı",
          "video_ozetle": r"video.{0,30}özet|özetle.{0,30}video", "youtube_ozetle": r"youtu", "seslendir": r"seslendir|sesli|oku(t|yarak)", "notlarda_ara": r"\bnot(\b|lar\w*|um\w*|a\b|u\b|unu\b)|depo", "not_oku": r"\bnot(lar\w*|um\w*|u\b)", "nota_ekle": r"\bnot(a|lara|uma)\b|kaydet",
          "hafizada_ara": r"geçen|daha önce|hatırla|önceki|hafıza", "belge_ara": r"linux|bash|systemd|virtualbox|sanal bilgisayar|vikipedi", "belge_oku": r"linux|bash|systemd|virtualbox|vikipedi", "tarayici": r"site|tıkla|giriş yap|form|tarayıcı", "kod_haritasi": r"proje|depo|kod taban|modül|refactor",
-         "resme_bak": r"resim|fotoğraf|ekran görüntü|png|jpe?g|html|sayfa|arayüz", "celiski_bul": r"çeliş|tutars", "dosya_oku": r"pdf|docx?|xlsx?|pptx?|belge|dosya", "web_ara": r"internet|araştır|güncel|fiyat|sürüm", "web_oku": r"https?://|internet|araştır|belgeleri"}
+         "resme_bak": r"resim|resm|fotoğraf|ekran görüntü|png|jpe?g|html|sayfa|arayüz", "celiski_bul": r"çeliş|tutars", "dosya_oku": r"pdf|docx?|xlsx?|pptx?|belge|dosya", "web_ara": r"internet|araştır|güncel|fiyat|sürüm", "web_oku": r"https?://|internet|araştır|belgeleri"}
 
 
 def kisa_liste(profil, metin):

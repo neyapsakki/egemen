@@ -26,7 +26,9 @@ sys.path.insert(0, str(Path.cwd() / "sistem")); os.environ["DEPO_KOK"] = r"C:\dk
 kay = (Path.cwd() / "sistem/depo/olcer.py").read_text(encoding="utf-8"); al = {}; exec(kay[kay.index("def arduino("):], al)
 m = k / "olcer"; (m / "src").mkdir(parents=True); (m / "src/main.cpp").write_text("#include <Arduino.h>\n" + al["arduino"]("https://ornek.com", "olc_deneme"), encoding="utf-8")
 (m / "platformio.ini").write_text("[env:kart]\nplatform = espressif32\nboard = esp32dev\nframework = arduino\nlib_deps =\n  paulstoffregen/OneWire\n  milesburton/DallasTemperature\n", encoding="utf-8")
-t = time.time(); r = S.denetle(m / "platformio.ini"); d("Depo'nun verdiği ESP32 sıcaklık programı gerçekten derlendi (%d sn)" % (time.time() - t), r[0], r); print("SNC  ", str(r[1])[-300:].replace("\n", " | "))
+t = time.time(); r = S.denetle(m / "platformio.ini"); d("Depo'nun verdiği ESP32 sıcaklık programı gerçekten derlendi (%d sn)" % (time.time() - t), r[0], r); print("SNC  ", str(r[1])[-300:].replace("\n", " | "), [x.name for x in m.glob("derlenen/*")])
+S.kur("masaustu", lambda m: None); (k / "ölçü.c").write_text('#include <stdio.h>\nint main(void) { puts("şükür"); return 0; }\n', encoding="utf-8"); r = S.denetle(k / "ölçü.c"); d("Türkçe adlı C dosyası derlendi", r[0], r)
+(k / "requirements.txt").write_text("jinja2==2.4.1\n"); r = S.guvenlik(k / "requirements.txt"); d("pip-audit Türkçe klasörde", r[0] is False and "jinja2" in r[1].lower(), r)
 for b in ("ekip25_test.py", "studyo25_test.py"):
     r = subprocess.run([sys.executable, "sistem/testler/yeni25/" + b, "--ag"], capture_output=True, text=True, encoding="utf-8", errors="replace"); o = [x for x in (r.stdout + r.stderr).splitlines() if x.startswith(("✘", "SONUÇ", "Traceback")) or "Error" in x]; d(b, r.returncode == 0, "\n".join(o)); print("SNC  ", (o or [""])[-1])
 print("SNC WINDOWS:", "HATASIZ" if not H else "HATA %d" % H); sys.exit(bool(H))
