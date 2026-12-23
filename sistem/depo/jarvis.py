@@ -193,7 +193,10 @@ def zaman_coz(metin, simdi=None):
 _HATIRLAT = re.compile(r"(hatırlat|hatırla|alarm|beni uyandır|haber ver)")
 _NOT = re.compile(r"^(?:lütfen\s+)?(?:bunu\s+)?(not al|not et|nota ekle|notlarıma ekle|notuma ekle|not düş|kaydet|yaz)\b[:,]?\s*(.*)$", re.S)
 _NOT2 = re.compile(r"^(.*?)\s*(?:diye\s+)?(not al|not et|notlarıma ekle|notuma ekle|nota ekle|kaydet)\.?$", re.S)
-_UYANDIR = re.compile(r"(bilgisayar\w*|pc\w*|asıl bilgisayar\w*)\s+(uyandır|aç)\b|^(uyandır|aç)\s+(bilgisayar\w*|pc\w*)")
+# 2.4.6: «aç» yalnız cümlenin TAMAMI buysa uyandırmadır (24.12.2026: «bağlı olduğun bilgisayarda aç, YouTube yaz» uyandırma sanılmıştı)
+_UYANDIR = re.compile(r"(bilgisayar\w*|pc\w*)\s+uyandır|^uyandır\w*\s+(asıl\s+)?(bilgisayar\w*|pc\w*)|^(?:lütfen\s+|şu\s+|benim\s+|evdeki\s+)*(?:asıl\s+)?(?:bilgisayar|pc)[a-zıüçşğö'’]*\s+aç(?:ar mısın|ıver|sana)?(?:\s+lütfen)?$|^aç\s+(?:asıl\s+)?(?:bilgisayar|pc)[a-zıüçşğö'’]*$")
+_PC_DE = re.compile(r"\b(?:(?:asıl|benim|senin|kendi|şu an|şu|o)\s+)*(?:bağlı\s+(?:olduğun|bulunduğun)\s+)?(?:asıl\s+)?(?:bilgisayar|pc|laptop|masaüstü)(?:ım|ımız|ın|um|n)?\s?['’]?(?:n?da|n?dan|n?de|n?den|ta|tan)(?:ki)?\b")
+_PC_SORU = re.compile(r"\b(nasıl|neden|niye|nedir|ne zaman|kaç|hangi|ne kadar)\b|\b(açık|kapalı|bağlı|çalışıyor|hazır|var|yok) m[ıiuü]\b")
 _UYUT = re.compile(r"(bilgisayar\w*|pc\w*|asıl bilgisayar\w*)\s+(uyut|kapat|uykuya al)\b")
 _HSIL = re.compile(r"(son\s+)?hatırlatma\w*\s+(sil|iptal|kaldır)")
 _NSIL = re.compile(r"(son\s+)?(eklediğin|yazdığın|aldığın)?\s*not\w*\s+(sil|kaldır|geri al)")
@@ -225,6 +228,8 @@ def niyet(metin, simdi=None):
     if _UYANDIR.search(t):
         return {"tur": "uyandir", "degistirir": False}
     m = _IS.search(t)
+    if not m and _PC_DE.search(t) and (_EYLEM.search(t) or _SITE_FIIL.search(t)) and not _PC_SORU.search(t) and not _HATIRLAT.search(t):
+        return {"tur": "pc_is", "metin": ham, "degistirir": False}      # «bilgisayarımdan YouTube'u aç, Furkan yaz»
     if m:
         is_metin = ham[-len(m.group(1) or m.group(2)):].strip()
         return {"tur": "is", "metin": is_metin, "degistirir": True}
@@ -321,7 +326,8 @@ SISTEM_SOHBET = (SISTEM.replace(" Bugünün tarihi: %s.", "") + "\nELİNDEKİ İ
           "Kullanıcı bir şey YAPMANI isterse ya da cevap güncel bilgi istiyorsa (haber, hava, fiyat, kur, maç, yeni ürün, «araştır», «bul») «yapamam», «erişemiyorum» DEME ve uydurma: "
           "yalnız tek satır yaz, başka hiçbir şey ekleme: [[IS]] işin tam ve anlaşılır açıklaması. İş yapılınca sonucu kullanıcıya kendiliğinden gelir. "
           "Bildiğin, sohbetle cevaplanacak sorularda [[IS]] kullanma, doğrudan cevap ver. "
-          "Telefonun içinde bir şey isterse (uygulama açma, mesaj yazma, ekrana dokunma): bunu Egemen telefon uygulamasının ekran kenarındaki düğmesine basıp söyleyerek yaptırabileceğini kısaca söyle. "
+          "Telefonun içinde bir şey isterse (uygulama açma, mesaj yazma, ekrana dokunma): ekranın kenarındaki MAVİ HALKAYA dokunup 🎤 ile söylemesinin yeterli olduğunu tek cümleyle belirt; sesli konuşma da oradan yapılır (bu sohbet ekranı telefonun ekranını görmez, o panel görür). "
+          "Kullanıcının bildiğini ona anlatma, uzatma, «başka nasıl yardımcı olabilirim» gibi boş söz ekleme. "
           "Önceki cevaplarında «yapamam» dediysen yanlıştı. "
           "Bugünün tarihi: %s.")
 
@@ -335,6 +341,48 @@ _SITE = [(re.compile(r"\byou\s?tube\w*(?:['’]?\w+)?"), "YouTube", "https://www
 _SITE_FIIL = re.compile(r"\b(aç|açar|açıp|açıver|ara|arar|arat|aratır|aratıp|arayıp|bul|bulur|yaz|yazar|yazıp|yazıver|gir|girip|git|gidip|göster|oynat|izlet|çal)\b")
 _SITE_DOLGU = re.compile(r"\b(aç|açar|açıp|açıver|ara|arar|arat|aratır|aratıp|arayıp|bul|bulur|yaz|yazar|yazıp|yazıver|gir|girip|git|gidip|göster|gösterir|oynat|oynatır|izlet|çal|çalar|mısın|misin|musun|müsün|bana|benim|bizim|için|lütfen|şimdi|"
                          r"hemen|orada|oradan|arama|yerine|kısmına|kutusuna|ve|sonra|diye|kelimesini|adını|telefonumdan|telefondan|telefonda|telefonumda|bilgisayardan|bilgisayarda|bunu|becerebilir|yapabilir|şunu|bir)\b")
+
+
+def durum_sozu():
+    """2.4.6: beyin nerede olduğunu bilsin (24.12.2026: Asıl bilgisayarın üstünde çalışırken «bilgisayarına bağlanma imkânım yok» demişti)."""
+    p = _pc_durum()
+    if not p["var"]:
+        return ""
+    if not p["cevrimici"]:
+        return " ŞU ANKİ DURUM: Asıl bilgisayar kapalı ya da uykuda; orada iş ancak açılınca yapılır."
+    return (" ŞU ANKİ DURUM: Kullanıcının «Asıl bilgisayar»ı AÇIK ve bağlı; sen şu an onun üzerinde çalışıyorsun. «Bilgisayarım», «bağlı olduğun bilgisayar» dediği odur. "
+            "Orada tarayıcı açabilir, program çalıştırabilir, dosya hazırlayabilirsin; «bilgisayara erişemiyorum» ya da «kapalı» DEME.")
+
+
+def pc_isi(metin, oturum, kim, sesli=False):
+    """Asıl bilgisayarda yapılacak iş. Yalnız bir site / arama açılacaksa ekip işine gerek yok: bilgisayar adresi hemen açar."""
+    from . import ekip as EP
+    t = kucuk(metin)
+    c_ = [x for x in re.split(r"(?<=[.!?])\s+", t) if any(r[0].search(x) for r in _SITE) or _SITE_FIIL.search(x)]      # «yanlış yerdesin», «öyle değil» gibi cümleler aranacak söz sanılmasın
+    sade = re.sub(r"\b(ben\s+)?(sana\s+)?(diyorum|dedim|istiyorum|yapıyorum|söylüyorum)( ki)?\b|\btarayıcı(yı|dan|da|ya)?\b", " ", _PC_DE.sub(" ", " ".join(c_)))
+    s, i = site_bul(sade), (EP.durum().get("isciler") or [{}])[0]
+    if s and i.get("cevrimici") and len(s[1].split()) <= 6 and not re.search(r"\b(ilk|sonuç\w*|indir|kaydet|yorum|oynat|izle|listele|sonra)\b", t) and [int(x) for x in re.findall(r"\d+", str(i.get("surum") or "0"))[:3]] >= [2, 5, 5]:
+        ham = {kucuk(w.strip(",.;:!?«»\"'")): w.strip(",.;:!?«»\"'") for w in str(metin).split()}
+        iid = EP.is_ekle(json.dumps({"soru": metin, "ac": {"ad": s[0], "aranan": " ".join(ham.get(w, w) for w in s[1].split()), "adres": s[2]}}, ensure_ascii=False), "sohbet", kim)
+        t0 = time.time()
+        while time.time() - t0 < 20:
+            x = EP.is_al(iid)
+            if x["durum"] in EP.BITMIS:
+                return _cevap(oturum, (x.get("sonuc") or "Açıldı.").strip(), "pc", sesli)
+            time.sleep(.12)
+    iid, soz = _is_ver(metin, metin, kim)
+    return _cevap(oturum, soz, "komut", sesli, is_id=iid)
+
+
+def site_bul(metin):
+    """(site adı, aranan, adres) ya da None."""
+    import urllib.parse
+    s = site_ac(metin)
+    if not s:
+        return None
+    adres = s.rsplit("\n", 1)[1]
+    m = re.search(r"«(.*?)» araması", s)
+    return s.split("'")[0].split(" hazır")[0], m.group(1) if m else "", adres if adres.startswith("https://") else "https://" + urllib.parse.quote(adres)
 
 
 def site_ac(metin):
@@ -380,7 +428,7 @@ def _is_ver(is_metin, soru, kim):
 
 def bulut_sor(gecmis, en_cok=700, sure=40, sistem=None):
     v = bulut_ayar()
-    m = [{"role": "system", "content": sistem or SISTEM_SOHBET % time.strftime("%d.%m.%Y")}] + json.loads(json.dumps(gecmis))      # kopya: kayıtlı konuşma değişmesin
+    m = [{"role": "system", "content": sistem or SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu()}] + json.loads(json.dumps(gecmis))      # kopya: kayıtlı konuşma değişmesin
     g = gizli.govde({"messages": m})      # 2.4: sayfadan / ekrandan gelen yazının içine saklanmış görünmez talimat beyne ulaşmaz
     if g:
         defter("ekran", "gizli_yazi", " · ".join(g)[:300])
@@ -535,6 +583,10 @@ def yap(n, oturum, kim, sesli=False):
         ek = " Sayfa fiyatını açıkça belirtmiyor, bu sayı tahmin; yanlışsa Araçlar → Takip'ten silin." if x["yontem"] == "yazi" else ""
         return _cevap(oturum, "Takibe aldım: «%s», şu an %s. %s%s" % (x["ad"], x["yazi"], ("%s fiyatına inince haber vereceğim." % x["hedef_yazi"]) if x["hedef"] else "Değişince haber vereceğim.", ek), "komut", sesli,
                       yapilan={"tur": "takip", "id": tid})
+    if t == "uyandir" and _pc_durum()["cevrimici"]:
+        return _cevap(oturum, "Asıl bilgisayar zaten açık ve bağlı; şu an onunla konuşuyorsunuz. Orada ne yapmamı istersiniz?", "komut", sesli)
+    if t == "pc_is":
+        return pc_isi(n["metin"], oturum, kim, sesli)
     if t == "uyandir":
         try:
             u = EP.uyandir()
@@ -646,7 +698,7 @@ def _pc_ye_gonder(metin, oturum, kim, sesli, neden, pc):
     if neden == "notlarınız / dosyalarınız":      # notlara / dosyalara bakmak araç ister: tam ekip işi (not uzmanı)
         iid = EP.is_ekle(metin, "not", "Egemen · " + kim)
     else:
-        yuk = json.dumps({"soru": metin, "gecmis": gecmis_mesajlar(oturum)[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y")}, ensure_ascii=False)
+        yuk = json.dumps({"soru": metin, "gecmis": gecmis_mesajlar(oturum)[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu()}, ensure_ascii=False)
         iid = EP.is_ekle(yuk, "sohbet", "Egemen · " + kim)
     if pc["cevrimici"]:
         bekle = "Asıl bilgisayar düşünüyor…" + (" (Kişisel bilgi içerdiği için yalnız Asıl bilgisayarda işleniyor.)" if neden else "")
@@ -851,7 +903,7 @@ def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
         elif neden == "notlarınız / dosyalarınız":
             iid = EP.is_ekle(metin, "not", kim)
         else:
-            yuk = json.dumps({"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y")}, ensure_ascii=False)
+            yuk = json.dumps({"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu()}, ensure_ascii=False)
             iid = EP.is_ekle(yuk, "sohbet", kim)
         while time.time() - t0 < bekle_sn:
             if durdur and durdur():
@@ -867,7 +919,7 @@ def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
                     iid, soz = _is_ver(g, metin, kim)
                     continue
                 return (c if x["durum"] not in ("basarisiz", "iptal") else "Asıl bilgisayar bu soruyu cevaplayamadı: " + c[:400]), beyin
-            time.sleep(1.0)
+            time.sleep(.15)
         beyin = "pc-gec"
         if soz:
             return "🛠 İşe koyuldum, sürüyor (iş %d). Sonucu Depo'daki Asistan sayfasında görünecek." % iid, beyin

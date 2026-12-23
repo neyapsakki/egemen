@@ -3,6 +3,7 @@
 Girişsiz açık olanlar: blog ana sayfası (yalnız YAYINDAKİ yazılar), yayındaki yazı, o yazının dosyaları, giriş sayfası, sabit dosyalar.
 Geri kalan her şey girişli. Yazma istekleri ayrıca «X-Depo: 1» başlığı ister (başka siteden gelen sahte istek çalışmaz)."""
 import asyncio
+import concurrent.futures
 import contextvars
 import json
 import os
@@ -22,6 +23,10 @@ from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, ce
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
+
+
+# 2.4.6: beyinden cevap bekleyen istekler kendi kolunda durur. Ortak kolda beklerken cevabı getirecek isteğe yer kalmıyordu (20 kişi aynı anda sorunca herkes 4 dk bekledi)
+_BEYIN_KOLU = concurrent.futures.ThreadPoolExecutor(max_workers=64, thread_name_prefix="beyin")
 
 
 def istemci_ip(r):
@@ -1167,7 +1172,7 @@ async def v1_sohbet(r):
 
     if not akis:
         try:
-            metin, beyin = await asyncio.to_thread(calis)
+            metin, beyin = await asyncio.get_running_loop().run_in_executor(_BEYIN_KOLU, calis)
         except J.Hata as e:
             return JSONResponse({"error": {"message": str(e)}}, status_code=400)
         return JSONResponse({"id": kimlik, "object": "chat.completion", "created": int(time.time()), "model": "egemen",
@@ -1179,7 +1184,7 @@ async def v1_sohbet(r):
                                       "choices": [{"index": 0, "delta": delta, "finish_reason": bitis}]}, ensure_ascii=False) + "\n\n"
 
     async def uret():
-        gorev = asyncio.get_running_loop().run_in_executor(None, calis)
+        gorev = asyncio.get_running_loop().run_in_executor(_BEYIN_KOLU, calis)
         yield parca({"role": "assistant"})
         try:
             while True:
@@ -1276,7 +1281,7 @@ async def v1_egemen(r):
             if ne == "kisi":
                 i = await asyncio.to_thread(KS.kaydet, urllib.parse.unquote(r.query_params.get("ad") or ""), x, kim, r.query_params.get("id"))
                 return JSONResponse({"ok": True, "id": i, "kisiler": await asyncio.to_thread(KS.liste)})
-            p, k = await asyncio.gather(S.cevir(x, kesin=True), asyncio.to_thread(_kim, x))
+            p, k = await asyncio.gather(S.cevir(x, kesin=True, onceki="YouTube'u aç, Google'da ara, WhatsApp, Instagram, Chrome, Haritalar, Ayarlar, geri dön, aşağı in, bunu not al, hatırlat."), asyncio.to_thread(_kim, x))
             return JSONResponse({"ok": True, "metin": " ".join(t for _, _, t in p if t).strip(), "kim": k})
         g = await govde(r) if r.method == "POST" else {}
         g = g if isinstance(g, dict) else {}
@@ -1293,7 +1298,7 @@ async def v1_egemen(r):
     dur, dm = threading.Event(), {"m": ""}
 
     async def uret():
-        gorev = asyncio.get_running_loop().run_in_executor(None, (lambda: ER.adim(c, g, lambda m: dm.update(m=m), dur.is_set)) if ne == "adim" else (lambda: ER.sor(c, g, resim, lambda m: dm.update(m=m), dur.is_set)))
+        gorev = asyncio.get_running_loop().run_in_executor(_BEYIN_KOLU, (lambda: ER.adim(c, g, lambda m: dm.update(m=m), dur.is_set)) if ne == "adim" else (lambda: ER.sor(c, g, resim, lambda m: dm.update(m=m), dur.is_set)))
         son, t = "", time.time()
         while not gorev.done():
             await asyncio.wait({gorev}, timeout=.25)
@@ -1731,7 +1736,15 @@ async def api_isci_is_ekle(r):
 @isci_gerekli
 async def api_isci_al(r):
     g = await govde(r)
-    return JSONResponse({"ok": True, "is": await asyncio.to_thread(EP.sonraki_is, r.state.isci, g.get("yalniz"))})
+    son = time.time() + min(25.0, max(0.0, float(g.get("bekle") or 0)))      # 2.4.6: iş yoksa istek açık tutulur; telefonda her adım ~2 sn kısalır
+    while True:
+        n = EP.YENI_IS
+        x = await asyncio.to_thread(EP.sonraki_is, r.state.isci, g.get("yalniz"))
+        if x or time.time() >= son:
+            return JSONResponse({"ok": True, "is": x})
+        t = min(son, time.time() + 5)      # sayaç kaçsa bile 5 sn'de bir bakılır
+        while EP.YENI_IS == n and time.time() < t:
+            await asyncio.sleep(.06)
 
 
 @isci_gerekli

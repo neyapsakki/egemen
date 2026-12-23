@@ -154,7 +154,7 @@ def nabiz(isci, surum, bilgi, ip=None):
             komut = json.loads(k["deger"])
         except ValueError:
             komut = None
-    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "komut": komut, "ayarlar": _dugmeler(), "sohbet_ayri": True}
+    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "komut": komut, "ayarlar": _dugmeler(), "sohbet_ayri": True, "sohbet_bekle": 20}
 
 
 def _dugmeler():
@@ -251,7 +251,12 @@ def is_ekle(metin, tur, kim, ek_bekle=False, kritik=False, gece=False, secenek=N
                   (iid, vt.simdi(), "Ekler yükleniyor…" if ek_bekle else ("🌙 Geceye bırakıldı; %s'da başlayacak." % zaman[11:16]) if zaman else "İş sıraya alındı."))
     if not ek_bekle and not zaman:
         _uyandir_arka()
+    global YENI_IS
+    YENI_IS += 1
     return iid
+
+
+YENI_IS = 0      # 2.4.6: bekleyen işçi yeni işi saniyenin onda birinde alsın (api_isci_al), 2 sn'de bir sormasın
 
 
 # ------------------------------------------------------------------ 2.3: geceye bırakma ve iş gelince kendiliğinden uyandırma

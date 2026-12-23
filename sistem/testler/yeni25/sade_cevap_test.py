@@ -1,0 +1,22 @@
+"""2.5.5: düzeltme turlarından sonra kullanıcıya sade sonuç yazılır; uydurma sayı / kod / hata olursa eskisi kalır."""
+import os, sys, tempfile, types; os.environ["BILGIN_EKIP_KOK"] = tempfile.mkdtemp(); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../bilgin-ekip/program"))
+from bilgin_ekip import motor
+hata = 0
+def d(ad, k, e=""):
+    global hata; hata += not k; print("✔" if k else "✘", ad, "" if k else e)
+M = motor.Motor(None, None); C = [""]; IST = []
+class Md:
+    def sohbet(s, m, **k):
+        IST.append(m)
+        if C[0] is None: raise RuntimeError("model yok")
+        return types.SimpleNamespace(icerik=C[0])
+M.model = Md(); M._uretilenler = lambda b, o: ["/x/un_takibi.xlsx", "/x/dogrula.py"]
+is_ = {"metin": "Haftalık un takibi için Excel hazırla"}; K = {"gecti": True, "maddeler": [{"metin": "Geçerli Excel"}]}; E = "Yakalanan sorun cevabımda: dogrula.py üç maddeyi geçti, 214 hücre."
+f = lambda n=2, p="belge", k=K, i=is_: (lambda ky: (M._sade_cevap(i, None, ky, k, E, {}), ky))({"denemeler": [1] * n, "profil": p})
+C[0] = "Un takibi dosyanız hazır: un_takibi.xlsx. Her gün kullandığınız unu yazınca haftalık toplam kendiliğinden çıkar."; r, ky = f(); d("sade söz yazıldı, eskisi kayıtta", r == C[0] and ky["son_ham"] == E, r)
+d("betik adı modele hazır dosya diye verilmedi", "HAZIR DOSYALAR: un_takibi.xlsx\n" in IST[-1][1]["content"], IST[-1][1]["content"][:200])
+C[0] = "Dosyada 9999 satır var, hepsi hazır ve kullanıma uygun."; d("uydurma sayı: eskisi kalır", f()[0] == E)
+C[0] = "```python\nprint(1)\n``` böyle çalıştırın lütfen"; d("kod içeren: eskisi kalır", f()[0] == E)
+C[0] = None; d("model yoksa: eskisi kalır", f()[0] == E)
+C[0] = "Dosyanız hazır, açıp kullanabilirsiniz efendim."; n = len(IST); d("tek denemede, araştırmada, kalan işte, sınavda dokunulmaz", all(x[0] == E for x in (f(1), f(2, "arastirma"), f(2, "belge", dict(K, gecti=False)), f(2, "belge", K, dict(is_, _sinav=True)))) and len(IST) == n)
+print("SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))

@@ -417,3 +417,14 @@ Egemen'e «telefonu kullanma + ekranı görme» kararı (22.12)
   - Ekrandaki yazıyla çalışan yol iş açtıramaz (ekrandaki yabancı bir yazı Asıl'a iş verdiremesin).
 - **Denenmeyen:** gerçek modelin işareti ne kadar doğru koyduğu; Asıl'da görülecek.
 - **Telefon uygulaması 1.0.8:** «Bu telefonu bağla» sohbeti de bağlar. Tarayıcıdan kurulumu Google Play Protect engelliyor (erişilebilirlik izni); kablo ile kurulur: `sistem/kurulum/EGEMEN-TELEFONA-KUR.cmd`.
+
+## K41 · Telefonda ilk gerçek kullanımın düzeltmeleri (24.12.2026 gecesi · Ekip 2.5.5, Depo 2.4.6, Egemen 1.0.9)
+
+Furkan Bey'in ilk gece denemesinde çıkanlar ve kararlar:
+
+- **İki iş 10'ar dakika dondu.** Windows'ta standart girişi okuyan iş parçacığı beklerken yüklenen OCR kitaplığı takılıyordu; ardından «resme bak» gözü olmayan modele gidiyordu. Araç sunucusu artık kendi özel kanalını kullanır, resim gerekince ana süreçten gören modeli ister, aracın süresi sınırlıdır.
+- **«Yapamam» cevapları.** Kalıba uyan söz hemen yapılır; uymayanı beyin iş sayar (`[[YAP]]` telefonda, `[[BILGISAYAR]]` bilgisayarda). Yapılan iş HER ZAMAN kullanıcının kendi sözüdür; ekrandaki yazı iş açtıramaz.
+- **Beyin nerede olduğunu bilir:** Asıl bilgisayar açıkken uyandırma göndermez, kendi düğmelerini tanır, kullanıcının gördüğünü ona anlatmaz.
+- **Hız:** işçi yeni soruyu açık istekle anında alır; telefon adımlar arasında körlemesine beklemez; YouTube / Google / harita araması bilgisayara sorulmadan açılır. Telefonun içindeki küçük modele geçilmedi: bekleme modelden değil aradaki boşluklardandı (ölçüm: 14 sn'nin ~2 sn'si düşünme).
+- Düzeltme turlarından sonra sonuç kullanıcıya sade yazılır; denetçiye yazılan metin kayıtta kalır.
+- Asıl'da sınırsız komut kapısı KURULMAZ; uzun denemeler işlerin ekibe verilmesiyle yapılır.
