@@ -371,7 +371,7 @@ class Isci:
     def model_bekcisi(self):
         while not self._dur.wait(2):
             try:
-                s = self.sunucu.bekci_bak()
+                s = self.sunucu.bekci_bak() or (self.sunucu.hiz_bak() if hasattr(self.sunucu, "hiz_bak") else "")
                 if s:
                     self.model_durum = "hazır" if self.sunucu.calisiyor_mu() else "hata: " + s[-150:]
                     log.warning(s)

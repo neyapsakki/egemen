@@ -198,20 +198,25 @@ _UYANDIR = re.compile(r"(bilgisayar\w*|pc\w*)\s+uyandır|^uyandır\w*\s+(asıl\s
 _PC_DE = re.compile(r"\b(?:(?:asıl|benim|senin|kendi|şu an|şu|o)\s+)*(?:bağlı\s+(?:olduğun|bulunduğun)\s+)?(?:asıl\s+)?(?:bilgisayar|pc|laptop|masaüstü)(?:ım|ımız|ın|um|n)?\s?['’]?(?:n?da|n?dan|n?de|n?den|ta|tan)(?:ki)?\b")
 _PC_SORU = re.compile(r"\b(nasıl|neden|niye|nedir|ne zaman|kaç|hangi|ne kadar)\b|\b(açık|kapalı|bağlı|çalışıyor|hazır|var|yok) m[ıiuü]\b")
 # 2.4.8 (24.12.2026 02:14): «bilgisayarım şu an ne yapıyor», «bilgisayarımdaki ekranın resmini gönder», «bilgisayarın sesini kıs» — yapay zekâsız, sıraya girmeden
-_NE_YAPIYOR = re.compile(r"\b(?:bilgisayar|asıl|ekip|pc)\w*\b.{0,70}?\b(?:ne(?:ler)?\s+(?:yapıyor|yapmakta|yaptığı|durumda|iş yapıyor)|neyle\s+uğraşıyor|hangi\s+(?:iş|görev)|meşgul m[üu])\w*"
-                         r"|\bne(?:ler)?\s+yapıyor\w*\b.{0,30}\b(?:bilgisayar|asıl)|\b(?:iş|görev)(?:ler|im|lerim|ler?in)?\s+(?:ne durumda|nasıl gidiyor|ne oldu|bitti mi|ne âlemde|ne alemde)"
-                         r"|\bsırada\s+(?:ne|hangi|kaç)\b|\b(?:bilgisayar|asıl|pc)\w*\b.{0,30}\b(?:ne(?:ler)?\s+açık|hangi\s+(?:pencere|program|uygulama|sayfa)\w*\s+açık)|\bhangi\s+(?:iş|görev)\w*\s+yapıyor|^(?:sen\s+)?(?:şu an(?:da)?\s+|şimdi\s+)?ne(?:ler)?\s+yapıyorsun(?:\s+(?:şu an(?:da)?|şimdi))?$")
-_EKRAN_R = re.compile(r"\b(?:ekran|masaüstü|monitör)\w*\b.*\b(?:resm|resim|görüntü|foto|göster|göreyim)\w*|\b(?:resm|resim|görüntü|foto)\w*\b.*\b(?:ekran|masaüstü|monitör)\w*")
-_EKRAN_PC = re.compile(r"\b(?:bilgisayar|asıl|pc|masaüstü|monitör)\w*|\b(?:gönder|yolla|at|göster|getir|göreyim|iste)(?:ir|er|ar|ır)?\b")
-_EKRAN_DEGIL = re.compile(r"\bnot(?:a|lar|um)\w*\b|\btelefon\w*|\bnasıl\b|\bbu ekran\w*\b.*\b(?:ne|kim)\b|\b(?:uygulama|program|sayfa)\w*\b.*\b(?:yap|hazırla)\b")
-_HIZLI = [(re.compile(r"\bses\w*\s+(?:biraz\s+|iyice\s+)?(?:kıs|azalt|düşür)\w*"), "ses_kis", "Ses kısıldı."), (re.compile(r"\bses\w*\s+(?:biraz\s+|iyice\s+)?(?:aç|yükselt|artır|arttır)\w*"), "ses_ac", "Ses açıldı."),
-          (re.compile(r"\bses\w*\s+(?:kapat|sustur|kes)\w*|\bsessize al\w*"), "ses_kapat", "Ses kapatıldı (yeniden söyleyince açılır)."), (re.compile(r"\b(?:sonraki|öteki|diğer)\s+(?:şarkı|parça|video)\w*|\b(?:şarkı|parça)\w*\s+geç"), "sonraki", "Sonrakine geçildi."),
-          (re.compile(r"\b(?:müziğ|müzik|video|şarkı|film)\w*\s+(?:durdur|duraklat|devam|oynat|başlat)\w*"), "oynat", "Oynat / duraklat tuşuna basıldı."), (re.compile(r"\bmasaüstünü\s+göster\w*|\bpencereleri\s+(?:küçült|indir)\w*"), "masaustu", "Masaüstü gösterildi."),
-          (re.compile(r"\bnot defteri\w*['’]?\w*\s+aç\w*"), "ac:notepad", "Not Defteri açıldı."), (re.compile(r"\bhesap makinesi\w*\s+aç\w*"), "ac:calc", "Hesap Makinesi açıldı."), (re.compile(r"\b(?:dosya gezgini|dosyalar|bilgisayarım simgesi)\w*\s+aç\w*"), "ac:explorer", "Dosyalar açıldı.")]
+_NE_YAPIYOR = re.compile(r"\b(?:bilgisayar|asil|ekip|pc)\w*\b.{0,70}?\b(?:ne(?:ler)?\s+(?:yapiyor|yapmakta|yaptigi|durumda|is yapiyor)|neyle\s+ugrasiyor|hangi\s+(?:is|gorev)|mesgul m[uu])\w*"
+                         r"|\bne(?:ler)?\s+yapiyor\w*\b.{0,30}\b(?:bilgisayar|asil)|\b(?:is|gorev)(?:ler|im|lerim|ler?in)?\s+(?:ne durumda|nasil gidiyor|ne oldu|bitti mi|ne alemde|ne alemde)"
+                         r"|\bsirada\s+(?:ne|hangi|kac)\b|\b(?:bilgisayar|asil|pc)\w*\b.{0,30}\b(?:ne(?:ler)?\s+acik|hangi\s+(?:pencere|program|uygulama|sayfa)\w*\s+acik)|\bhangi\s+(?:is|gorev)\w*\s+yapiyor|^(?:sen\s+)?(?:su an(?:da)?\s+|simdi\s+)?ne(?:ler)?\s+yapiyorsun(?:\s+(?:su an(?:da)?|simdi))?$")
+_EKRAN_R = re.compile(r"\b(?:ekran|masaustu|monitor)\w*\b.*\b(?:resm|resim|goruntu|foto|goster|goreyim)\w*|\b(?:resm|resim|goruntu|foto)\w*\b.*\b(?:ekran|masaustu|monitor)\w*")
+_EKRAN_PC = re.compile(r"\b(?:bilgisayar|asil|pc|masaustu|monitor)\w*|\b(?:gonder|yolla|at|goster|getir|goreyim|iste)(?:ir|er|ar|ir)?\b")
+_EKRAN_DEGIL = re.compile(r"\bnot(?:a|lar|um)\w*\b|\btelefon\w*|\bnasil\b|\bbu ekran\w*\b.*\b(?:ne|kim)\b|\b(?:uygulama|program|sayfa)\w*\b.*\b(?:yap|hazirla)\b")
+_HIZLI = [(re.compile(r"\bses\w*\s+(?:biraz\s+|iyice\s+)?(?:kis|azalt|dusur)\w*"), "ses_kis", "Ses kısıldı."), (re.compile(r"\bses\w*\s+(?:biraz\s+|iyice\s+)?(?:ac|yukselt|artir|arttir)\w*"), "ses_ac", "Ses açıldı."),
+          (re.compile(r"\bses\w*\s+(?:kapat|sustur|kes)\w*|\bsessize al\w*"), "ses_kapat", "Ses kapatıldı (yeniden söyleyince açılır)."), (re.compile(r"\b(?:sonraki|oteki|diger)\s+(?:sarki|parca|video)\w*|\b(?:sarki|parca)\w*\s+gec"), "sonraki", "Sonrakine geçildi."),
+          (re.compile(r"\b(?:muzig|muzik|video|sarki|film)\w*\s+(?:durdur|duraklat|devam|oynat|baslat)\w*"), "oynat", "Oynat / duraklat tuşuna basıldı."), (re.compile(r"\bmasaustunu\s+goster\w*|\bpencereleri\s+(?:kucult|indir)\w*"), "masaustu", "Masaüstü gösterildi."),
+          (re.compile(r"\bnot defteri\w*['’]?\w*\s+ac\w*"), "ac:notepad", "Not Defteri açıldı."), (re.compile(r"\bhesap makinesi\w*\s+ac\w*"), "ac:calc", "Hesap Makinesi açıldı."), (re.compile(r"\b(?:dosya gezgini|dosyalar|bilgisayarim simgesi)\w*\s+ac\w*"), "ac:explorer", "Dosyalar açıldı.")]
+
+
+def duz(t):
+    """Türkçe harfsiz yazılsa da anlaşılsın («ne yapiyor» = «ne yapıyor»)."""
+    return kucuk(t).translate(str.maketrans("çğıöşüâî", "cgiosuai"))
 
 
 def _hizli_mi(t):
-    if not re.search(r"\b(?:bilgisayar|asıl|pc)\w*", t) or len(t.split()) > 12 or re.search(r"\b(?:yaz|hazırla|nasıl|neden|sonra)\b", t):
+    if not re.search(r"\b(?:bilgisayar|asil|pc)\w*", t) or len(t.split()) > 12 or re.search(r"\b(?:yaz|hazirla|nasil|neden|sonra)\b", t):
         return None
     return next(((k, m) for rx, k, m in _HIZLI if rx.search(t)), None)
 
@@ -291,11 +296,12 @@ def niyet(metin, simdi=None):
     if _NSIL.search(t) and not _HATIRLAT.search(t):
         return {"tur": "not_sil", "degistirir": True}
     if not _HATIRLAT.search(t):
-        if _EKRAN_R.search(t) and _EKRAN_PC.search(t) and not _EKRAN_DEGIL.search(t):
+        td = duz(t)
+        if _EKRAN_R.search(td) and _EKRAN_PC.search(td) and not _EKRAN_DEGIL.search(td):
             return {"tur": "pc_ekran", "metin": ham, "degistirir": False}
-        if _NE_YAPIYOR.search(t):
+        if _NE_YAPIYOR.search(td):
             return {"tur": "pc_durum", "metin": ham, "degistirir": False}
-        z = _hizli_mi(t)
+        z = _hizli_mi(td)
         if z:
             return {"tur": "pc_hizli", "ne": z[0], "soz": z[1], "metin": ham, "degistirir": False}
     if _UYUT.search(t):

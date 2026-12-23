@@ -98,7 +98,7 @@ try:
     # ---- soru (yazıyla), klavye
     ornek(); time.sleep(1.5); CEV[0] = "Bu ekranda bir liste var."; dok("Egemen"); dok("Konuş / sor"); gor("panel"); dok("Soru kutusu"); time.sleep(1.5); time.sleep(1.5); d("klavye açıldı", any(re.search(r"mInputShown=true|mImeWindowVis=[1-9]|isInputViewShown=true|mWindowVisible=true", sh("dumpsys input_method")) or time.sleep(1) for _ in range(8))); sh("input text 'burada%sne%svar'"); time.sleep(1); gor("klavye"); gx = bul("Gönder", 3, True); d("panel klavyenin üstünde", gx and gx["y"] < sz[1] * .72, gx); BUL.clear(); dok("Gönder"); r = bul("Cevap: Bu ekranda bir liste", 25); gor("cevap"); d("ekranı görerek cevap verdi", r and BUL and "Satir 3" in BUL[-1]["messages"][-1]["content"] and "burada ne var" in BUL[-1]["messages"][-1]["content"], (BUL[-1:] and BUL[-1]["messages"][-1]["content"][:300], [z["m"][:50] for z in dokum()])); d("şifre kutusunun içi beyne gitmedi", "gizliparola" not in json.dumps(BUL))
     n0 = len(notlar()); dok("Bunu not al"); d("«Bunu not al» ekranı nota yazdı", bul("notuna ekledim", 20) and len(notlar()) > n0, notlar()[-1:])
-    def yaz(m): dok("Soru kutusu"); time.sleep(.8); sh("input text '%s'" % m.replace(" ", "%s")); time.sleep(.5); dok("Gönder")
+    def yaz(m): dok("Soru kutusu"); time.sleep(1.8); sh("input text '%s'" % m.replace(" ", "%s")); time.sleep(.5); dok("Gönder")
     # ---- telefonu kullanma
     CEV[0] = lambda ic: json.dumps({"eylem": "bitti", "metin": "Videolar acildi."} if "Videolar» düğmesine" in ic.split("<ekran>")[0] else {"eylem": "tikla", "n": int(re.search(r"\[(\d+)\] Videolar", ic)[1])}); yaz("videolar dugmesine bas")
     d("söyleyince düğmeye kendisi bastı", bul("Videolar acildi", 30) and "Videolar basildi" in dokum(True)["yazi"], (dokum(True)["yazi"][:200], [z["m"][:60] for z in dokum()])); gor("yonetti")
@@ -119,6 +119,30 @@ try:
     if not bul("Konuş", 2, True): dok("Egemen"); dok("Konuş / sor")
     dok("Konuş"); time.sleep(1.2); m1 = [z["t"] for z in dokum() if z["m"] == "Durum" or "inliyorum" in z["m"]]; time.sleep(10); m2 = [z["t"] for z in dokum() if z["m"] == "Durum"]; d("mikrofon başka uygulamanın üstündeyken açılıyor (Android susturmuyor)", any("Dinliyorum" in q for q in m1) and not any("mikrofonu vermedi" in q for q in m2), (m1, m2)); gor("mikrofon")
     dok("Paneli kapat", tam=True)
+    # ---- 1.0.10: bilgisayarın ekranı panelde; «Ahmet'i ara»
+    try:
+        import io; from PIL import Image as _I; _b = io.BytesIO(); _I.new("RGB", (640, 360), "steelblue").save(_b, "JPEG")
+        IK = httpx.Client(base_url="http://127.0.0.1:5800", timeout=40); IK.headers.update({"X-Depo": "1"}); IK.headers["X-Ekip-Anahtar"] = IK.post("/api/ekip/isci/eslestir", json={"kod": P("/api/ekip/kod", {}).json()["kod"], "ad": "Asıl", "mac": "aa:bb:cc:dd:ee:09", "ip": "10.0.2.3", "bilgi": {}}).json()["anahtar"]
+        IK.post("/api/ekip/isci/nabiz", json={"surum": "2.5.6", "bilgi": {"model_durum": "hazır"}, "ip": "10.0.2.3"}); ISB = []
+        def pc():      # bilgisayardaki ekibin yerine: yalnız «hızlı» isteklere cevap verir
+            while not ISB:
+                try: x = IK.post("/api/ekip/isci/al", json={"yalniz": "sohbet", "bekle": 3}).json().get("is")
+                except Exception: time.sleep(1); continue
+                if not x: continue
+                ne = json.loads(x["metin"]).get("hizli")
+                if ne == "ekran": IK.post("/api/ekip/isci/is/%d/dosya?ad=ekran.jpg" % x["id"], content=_b.getvalue(), headers={"Content-Type": "application/octet-stream"})
+                IK.post("/api/ekip/isci/is/%d" % x["id"], json={"islem": "bitir", "durum": "cevap", "sonuc": "Ekranda önde «YouTube» var.", "dogrulama": "", "dogrulama_gecti": False})
+        threading.Thread(target=pc, daemon=True).start()
+        ornek(); time.sleep(1.5); dok("Egemen"); dok("Konuş / sor"); yaz("bilgisayar su an ne yapiyor"); d("bilgisayarın ne yaptığını söyledi", bul("YouTube", 20), [z["m"][:60] for z in dokum()]); gor("pc-durum")
+        yaz("bilgisayarin ekran resmini gonder"); d("bilgisayarın ekranı panelde göründü", bul("Bilgisayarın ekranı", 25, True), [z["m"][:60] for z in dokum()]); time.sleep(1); gor("pc-ekran"); dok("Bilgisayarın ekranı"); d("dokununca büyür", bul("Büyük resim", 6)); gor("pc-ekran-buyuk"); dok("Büyük resim, kapatmak için dokunun")
+        for ad_, no_ in (("Ahmet Yilmaz", "05321112233"), ("Veli Demir", "05334445566"), ("Veli Kaya", "05337778899")):
+            sh("content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:"); rid = re.findall(r"_id=(\d+)", sh("content query --uri content://com.android.contacts/raw_contacts --projection _id"))[-1]
+            sh("content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:%s --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:'%s'" % (rid, ad_)); sh("content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:%s --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:%s" % (rid, no_))
+        sh("pm grant %s android.permission.READ_CONTACTS" % PK); yaz("ahmeti ara"); d("rehberden bulup sordu", bul("Ahmet Yilmaz aransın mı", 10), [z["m"][:60] for z in dokum()]); gor("rehber-tek"); dok("Vazgeç"); d("vazgeçince aramadı", bul("Aramadım", 6))
+        yaz("veliyi ara"); d("iki kişi varsa seçtirir", bul("Hangisi aransın", 10) and len([z for z in dokum() if z["m"].startswith("📞 Veli")]) == 2, [z["m"][:60] for z in dokum()]); gor("rehber-iki"); dok([z["m"] for z in dokum() if z["m"].startswith("📞 Veli Demir")][0]); time.sleep(3)
+        w = sh("dumpsys activity activities | grep -i -m3 'ResumedActivity'"); d("arama ekranı numarayla açıldı (izin yokken kendisi aramaz)", "dial" in w.lower() or "phone" in w.lower() or "contacts" in w.lower(), w[:300]); gor("arama-ekrani"); sh("input keyevent HOME"); dok("Paneli kapat", tam=True) if bul("Paneli kapat", 2, True) else None
+        ISB.append(1)
+    except Exception: d("bilgisayar ekranı / rehber", False, traceback.format_exc()[-700:])
     # ---- hemen gönder, menüdeki Nota gönder, ayar sayfası
     sh("am start -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT 'Menuden%sgelen%syazi' -n %s/com.bilgin.egemen.ekran.NotaActivity" .replace("%s/com", PK + "/com").replace("%s", " ").replace("Menuden gelen yazi", "MenudenGelenYazi")); d("seçme menüsündeki «Nota gönder»", notta("MenudenGelenYazi", 12), notlar()[-2:])
     sh("am start -W -n %s/com.bilgin.egemen.ekran.AyarActivity" % PK); time.sleep(3); gor("ayar-sayfasi")
@@ -137,7 +161,7 @@ try:
             x = gorunen(m, sn)
             if not x: raise AssertionError("ekranda yok: " + m)
             sh("input tap %d %d" % x[1:]); time.sleep(1.5)
-        ayar_ = lambda: (sh("am start -W --activity-clear-task --activity-new-task -n %s/com.bilgin.egemen.ekran.AyarActivity" % PK), time.sleep(3), [gorunen("Uygulama sürümü", 1) or (sh("input swipe 500 1500 500 1000 300"), time.sleep(1.2)) for _ in range(6)], sh("input swipe 500 1400 500 1150 300"), time.sleep(1.5))
+        ayar_ = lambda: (sh("am start -W -f 0x10008000 -n %s/com.bilgin.egemen.ekran.AyarActivity" % PK), time.sleep(3), [gorunen("Uygulama sürümü", 1) or (sh("input swipe 500 1500 500 1000 300"), time.sleep(1.2)) for _ in range(6)], sh("input swipe 500 1400 500 1150 300"), time.sleep(1.5))
         yay("--es yayin http://10.0.2.2:5901/yayin"); YAYIN.update(tag_name="v1", assets=[dict(AS, digest="sha256:" + oz)]); ayar_(); bas("Yeni sürüm var mı"); d("aynı sürümde güncelleme önermez", gorunen("En yeni sürüm kurulu", 10)); gor("guncel")
         YAYIN.update(tag_name="v2.0", assets=[dict(AS, digest="sha256:" + "0" * 64)]); ayar_(); d("yeni sürüm görünür", gorunen("Yeni: 2.0", 10)); sh("appops set %s REQUEST_INSTALL_PACKAGES deny" % PK); bas("Güncelle"); d("izin yoksa anlatır", gorunen("Bir kereliğine izin", 8)); gor("izin"); bas("Vazgeç")
         sh("appops set %s REQUEST_INSTALL_PACKAGES allow" % PK); bas("Güncelle"); d("özeti tutmayan dosya kurulmaz", gorunen("bozuk indi", 40) and srm() == "1"); gor("bozuk")
