@@ -18,8 +18,7 @@ for a in ("bilim", "guvenlik", "csharp", "oyun", "gomulu"):
     d("%s kuruldu (%d sn)" % (a, time.time() - t), S.hazir(a))
 k = Path(os.environ["BILGIN_EKIP_KOK"]) / "iş klasörü"; k.mkdir(exist_ok=True)
 ad = S.csharp_iskelet(k / "sayac", "Fırın Sayacı"); r = S.denetle(k / "sayac" / (ad + ".csproj")); d("C# programı derlendi", r[0], r)
-t = time.time(); e = S.csharp_yayinla(k / "sayac"); d("tek dosya .exe çıktı (%d sn)" % (time.time() - t), str(e).endswith(".exe") and Path(e).is_file() or ".exe" in str(e), e); print("SNC  ", e)
-x = next((k / "sayac").rglob("publish/*.exe"), None) or next(k.rglob("%s.exe" % ad), None)
+t = time.time(); x = S.csharp_yayinla(k / "sayac" / (ad + ".csproj"), k / "cikti"); d("tek dosya .exe çıktı (%d sn)" % (time.time() - t), x.is_file(), x)
 if x:
     g = subprocess.Popen([str(x)]); time.sleep(8); o = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-Process -Id %d).MainWindowTitle" % g.pid], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip(); d("pencere açıldı ve açık kaldı (%.0f MB, başlık «%s»)" % (x.stat().st_size / 1e6, o), g.poll() is None, g.returncode); g.kill()
 import importlib.util
