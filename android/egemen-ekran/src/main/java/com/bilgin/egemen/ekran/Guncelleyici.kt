@@ -28,8 +28,6 @@ object Guncelleyici {
     var izle: (() -> Unit)? = null
 
     fun surumum(c: Context): String = c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "0"
-    fun sayilar(s: String) = Regex("\\d+").findAll(s).map { it.value.toLong() }.take(4).toList()
-    fun yeniMi(a: String, b: String): Boolean { val x = sayilar(a); val y = sayilar(b); for (i in 0 until maxOf(x.size, y.size)) { val p = x.getOrElse(i) { 0 }; val q = y.getOrElse(i) { 0 }; if (p != q) return p > q }; return false }
     private fun yayin(c: Context) = if (c.packageName.endsWith(".deneme")) c.getSharedPreferences("deneme", 0).getString("yayin", YAYIN)!! else YAYIN
 
     private fun ac(u: String): HttpURLConnection {
@@ -53,7 +51,7 @@ object Guncelleyici {
     /** Yeni sürüm varsa verir, yoksa null; hata yazısı ikinci değerde. */
     fun bak(c: Context, son: (Surum?, String) -> Unit) = Thread {
         var s: Surum? = null; var h = ""
-        try { s = coz(JSONObject(ac(yayin(c)).inputStream.bufferedReader().use { it.readText() })) ?: throw IllegalStateException("Yayın bilgisi okunamadı."); if (!yeniMi(s.ad, surumum(c))) s = null }
+        try { s = coz(JSONObject(ac(yayin(c)).inputStream.bufferedReader().use { it.readText() })) ?: throw IllegalStateException("Yayın bilgisi okunamadı."); if (!Komut.yeniMi(s.ad, surumum(c))) s = null }
         catch (e: Exception) { s = null; h = if (e is IllegalStateException) e.message ?: "" else "İnternete ulaşılamadı." }
         ana.post { son(s, h) }
     }.start()

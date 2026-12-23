@@ -4,6 +4,9 @@ import java.util.Locale
 
 /** Söylenenin ne olduğuna karar veren kesin kurallar (model yok, anında). */
 object Komut {
+    /** Sürüm karşılaştırması (güncelleyici kullanır). */
+    fun sayilar(s: String) = Regex("\\d+").findAll(s).map { it.value.toLong() }.take(4).toList()
+    fun yeniMi(a: String, b: String): Boolean { val x = sayilar(a); val y = sayilar(b); for (i in 0 until maxOf(x.size, y.size)) { val p = x.getOrElse(i) { 0 }; val q = y.getOrElse(i) { 0 }; if (p != q) return p > q }; return false }
     sealed class K
     object Soru : K()
     object Kapat : K()

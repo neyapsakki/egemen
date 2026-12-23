@@ -42,5 +42,5 @@ for m_, a_, h_ in (("Şunun fiyatını takip et https://x.com/a-p-1", "https://x
     print("OK" if n_["tur"] == "takip" and n_["adres"] == a_ and n_["hedef"] == h_ else "HATA", "takip niyeti", n_)
 n_ = J.niyet("https://x.com/d sayfasını özetle"); print("OK" if n_["tur"] == "soru" else "HATA", "bağlantılı soru takip sanılmıyor", n_["tur"])
 J_ = J
-for a_, b_, s_ in (("Bilmiyorum abi, kayıt yok.", "Bilmiyorum, kayıt yok.", ""), ("Abi, dosya hazır.", "Dosya hazır.", ""), ("Ahmet abi yarın gelecek.", "Ahmet abi yarın gelecek.", ""), ("Tamam Ahmet abi, ayırdım.", "Tamam Ahmet abi, ayırdım.", "Buna kısa bir cevap yaz"), ("Tamam abi.", "Tamam abi.", "abi bir bakar mısın"), ("Merhaba, hoş geldiniz.", "Merhaba, hoş geldiniz.", "")):
+for a_, b_, s_ in (("Bilmiyorum abi, kayıt yok.", "Bilmiyorum, kayıt yok.", ""), ("Abi, dosya hazır.", "Dosya hazır.", ""), ("Ahmet abi yarın gelecek.", "Ahmet abi yarın gelecek.", ""), ("Tamam Ahmet abi, ayırdım.", "Tamam Ahmet abi, ayırdım.", "Buna kısa bir cevap yaz"), ("Tamam abi.", "Tamam.", "abi bir bakar mısın"), ("Merhaba, hoş geldiniz.", "Merhaba, hoş geldiniz.", "")):
     print("OK" if J_.hitapsiz(a_, s_) == b_ else "HATA", "hitap", repr(J_.hitapsiz(a_, s_)))

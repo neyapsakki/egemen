@@ -397,8 +397,8 @@ _HITAP = re.compile(r"(?i)(?:(?<=[.!?:\n])\s*|^\s*|,\s*|\s+)(?:abi(?:cim|ciğim|
 
 
 def hitapsiz(cevap, soru=""):
-    """2.4.8: istemde «kullanma» denmesine rağmen iki cevapta «abi» geçti (gece denemesi, 24.12.2026). Yalnız hitap olarak duran söz atılır; kullanıcı kendisi söylediyse dokunulmaz."""
-    if not cevap or _HITAP.search(soru or "") or re.search(r"(?i)cevap yaz|mesaj|mektup|yazar m[ıi]s[ıi]n", soru or ""):      # başkasına yazılacak metindeki «Ahmet abi» kalır
+    """2.4.8: istemde «kullanma» denmesine rağmen iki cevapta «abi» geçti (gece denemesi, 24.12.2026). Yalnız hitap olarak duran söz atılır."""
+    if not cevap or re.search(r"(?i)cevap yaz|mesaj|mektup|yazar m[ıi]s[ıi]n", soru or ""):      # başkasına yazılacak metindeki «Ahmet abi» kalır
         return cevap
     y = re.sub(r"[ \t]+([,.!?;:])", r"\1", _HITAP.sub("", cevap)).strip()
     y = re.sub(r"^[,;:\s]+", "", y)
