@@ -454,6 +454,32 @@ class Isci:
         from .motor import Motor
         return Motor(self.sunucu if self.model_yonet else None, self.model).calistir(is_, b)
 
+    def _hemen(self, is_):
+        """2.5.9: yapay zekâ gerektirmeyen iki istek: «X programını aç» (birkaç saniye) ve «kilidi aç» (yapılamaz; dürüstçe söylenir). Uymuyorsa None: iş her zamanki yoldan yürür."""
+        from . import guvenlik, masa
+        t0 = time.time()
+        if is_.get("tur") == "toplanti" or is_.get("ekler") or is_.get("talimat") or len(is_["metin"]) > 160:
+            return None
+        try:
+            if guvenlik.kilit_istegi(is_["metin"]):
+                g, soz = False, guvenlik.KILIT_SOZ
+            else:
+                r = masa.hemen(is_["metin"]) if oturumda_mi() else None
+                if not r:
+                    return None
+                g, soz = r
+        except Exception:      # noqa: BLE001 — hızlı yol olmazsa her zamanki yol
+            log.warning("hızlı yol", exc_info=True)
+            return None
+        s = {"durum": "cevap" if g else "basarisiz", "sonuc": soz, "dogrulama": "Program açık pencerelere baktı (%.1f sn)" % (time.time() - t0) if g else "", "dogrulama_gecti": g, "danisma": None, "dosyalar": []}
+        try:
+            k = ayar.ISLER / str(is_["id"])
+            k.mkdir(parents=True, exist_ok=True)
+            (k / "kayit.json").write_text(json.dumps({"id": is_["id"], "metin": guvenlik.sir_ort(is_["metin"]), "durum": s["durum"], "cevap": soz, "sure_sn": round(time.time() - t0, 1), "motor": {"profil": "hemen", "denemeler": []}, "kapi": {"gecti": g, "eksikler": [], "maddeler": []}}, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+        return s
+
     def is_yap(self, is_):
         iid = is_["id"]
         if is_.get("tur") == "sohbet":
@@ -467,7 +493,10 @@ class Isci:
         uyku_engelle(True)
         log.info("iş %s alındı: %s", iid, is_["metin"][:100])
         try:
-            if not self.model_ac():
+            sonuc = self._hemen(is_)
+            if sonuc:
+                pass
+            elif not self.model_ac():
                 sonuc = {"durum": "basarisiz", "sonuc": "Yerel model başlatılamadı: %s\n\nAyrıntı: Asıl bilgisayarda BilginEkip\\gunluk\\model-sunucu.log"
                          % self.model_durum, "dogrulama": "", "dogrulama_gecti": False, "danisma": None}
             else:

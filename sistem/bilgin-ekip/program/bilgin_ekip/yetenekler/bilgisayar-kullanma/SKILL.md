@@ -21,7 +21,8 @@ oncelik: 60
 | Ses, oynat / durdur | `python -m bilgin_ekip.masa tus ses_kis` (ses_ac, ses_kapat, oynat, sonraki, masaustu) |
 | Not Defteri'ne yaz (kaydetmeden, açık kalsın) | `python -m bilgin_ekip.masa not-yaz "Yarın 40 çuval un gelecek"` (tek komut; tıklama, yazma aracı kullanma) |
 | Not Defteri'nde dosya aç | `python -m bilgin_ekip.masa baslat notepad not.txt` |
-| Program aç | `python -m bilgin_ekip.masa baslat excel` (yanına dosya da verilebilir; Başlat menüsündeki adı da olur). `Start-Process` ile açılan pencere iş bitince KAPANIR, kullanma |
+| Program aç | `python -m bilgin_ekip.masa baslat excel` (yanına dosya da verilebilir; Başlat menüsündeki adı da olur, mağaza uygulamaları dahil: `baslat claude`). «zaten açıktı» derse kullanıcıya da öyle söyle, «açtım» deme. `Start-Process` ile açılan pencere iş bitince KAPANIR, kullanma |
+| Komut dosyası / betik çalıştır (.cmd, .bat, .ps1, .exe) | `python -m bilgin_ekip.masa calistir "E:\klasör\dosya.cmd"` — kendi klasöründe BİR kez çalıştırır ve ekrana yazdığını verir. O çıktı kanıttır; ikinci kez çalıştırma, kopyalama |
 | Yavaş mı, bellek, işlemci, ısı, disk, yönetici miyim | `python -m bilgin_ekip.masa durum` (hepsi tek seferde, 2 saniye) |
 | En çok yer kaplayanlar | `python -m bilgin_ekip.masa buyuk E:\` (ya da bir klasör) |
 | Klasörde ne var, kaç dosya, en büyükleri | `python -m bilgin_ekip.masa klasor indirilenler` (masaüstü, belgeler, resimler ya da bir yol) |

@@ -167,6 +167,81 @@ def _yana_tasan(p):
         return []
 
 
+KALAN_RX = re.compile(r"kalan|bakiye|devir|devreden|mevcut|güncel stok|stok durumu|eldeki", re.I)
+CIKAN_RX = re.compile(r"kullan|çıkan|çıkış|satılan|gider|ödeme|ödenen|fire|harcanan|verilen", re.I)
+
+
+def _devir_sorusu(p):
+    """2.5.8 (iş 99): un takibinde «kalan» üçüncü haftadan sonra yanlıştı (SUM(E$4:E5) bütün eski kalanları üst üste topluyordu); formül hatasız göründüğü için «SORUN YOK» denmişti.
+    Satırdan satıra devreden sütunları bulur, ilk yedi satıra deneme sayısı yazdırır. Döner: [{"yer", "satir", "yaz", "oku", "x"}]."""
+    import openpyxl
+    from openpyxl.utils import get_column_letter as H
+    l = []
+    for s in openpyxl.load_workbook(p).worksheets:
+        for su in range(1, min(s.max_column, 40) + 1):
+            k = H(su)
+            fr = [c.row for c in s[k] if isinstance(c.value, str) and c.value.startswith("=")]
+            if len(fr) < 7 or fr[6] != fr[0] + 6:
+                continue
+            bas = next((str(s.cell(r, su).value) for r in range(fr[0] - 1, max(0, fr[0] - 4), -1) if isinstance(s.cell(r, su).value, str)), "")
+            f = str(s.cell(fr[2], su).value).upper()
+            r3 = fr[2]
+            if not KALAN_RX.search(bas) or re.search(r"SUMIF|LOOKUP|INDEX|FILTER|OFFSET|INDIRECT", f) or not re.search(r"\$?[A-Z]{1,2}\$?(?:%s)(?!\d)" % "|".join(str(x) for x in range(fr[0], r3)), f):
+                continue      # her satırı kendi başına hesaplanan (sipariş − ödenen gibi) sütun devretmez
+            gir = [g for g in dict.fromkeys(re.findall(r"(?<![A-Z!'$])\$?([A-Z]{1,2})\$?%d(?!\d)" % r3, f)) if g != k and not str(s["%s%d" % (g, r3)].value or "").startswith("=")]
+            if not 1 <= len(gir) <= 3:
+                continue
+            yaz, x = {}, []
+            for i, r in enumerate(fr[:7]):
+                y = []
+                for j, g in enumerate(gir):
+                    b = next((str(s["%s%d" % (g, q)].value) for q in range(fr[0] - 1, max(0, fr[0] - 4), -1) if isinstance(s["%s%d" % (g, q)].value, str)), "")
+                    v = [7, 3, 11, 5, 2, 13, 4][(i * (j + 2) + j) % 7] + (0 if CIKAN_RX.search(b) else 40)
+                    yaz["%s!%s%d" % (s.title, g, r)] = v
+                    y.append(v)
+                x.append(y)
+            l.append({"yer": "%s!%s" % (s.title, k), "baslik": bas, "satir": fr[0], "formul": str(s.cell(r3, su).value), "yaz": yaz, "oku": ["%s!%s%d" % (s.title, k, r) for r in fr[:7]], "x": x})
+    return l[:4]
+
+
+def _devretmeyen(p):
+    """Haftalık / günlük takipte her satırı yalnız «gelen − kullanılan» yazan kalan sütunu (iş 58): geçen haftadan kalan kayboluyor. Ürün ürün tutulan listede doğrudur, karışılmaz."""
+    import openpyxl
+    l = []
+    for s in openpyxl.load_workbook(p).worksheets:
+        for r in range(1, min(s.max_row, 12)):
+            b = {c.column_letter: str(c.value) for c in s[r] if isinstance(c.value, str)}
+            z = next(iter(b.values()), "")
+            k = next((h for h, v in b.items() if KALAN_RX.search(v)), None)
+            if not k or not re.search(r"hafta|gün|tarih|\bay\b", z, re.I) or not any(re.search(r"gelen|giren|alınan", v, re.I) for v in b.values()) or not any(re.search(r"kullanılan|çıkan|satılan", v, re.I) for v in b.values()):
+                continue
+            f = [(q, str(s["%s%d" % (k, q)].value or "").upper().replace("$", "")) for q in range(r + 2, r + 8)]
+            if all(re.fullmatch(r"=(?:IF\(.*,)?\(?[A-Z]{1,2}%d-[A-Z]{1,2}%d\)*" % (q, q), x) for q, x in f):
+                l.append("%s!%s «%s»: her satır yalnız kendi gelen − kullanılanını yazıyor, önceki haftadan kalan devretmiyor. Doğrusu: =Baslangic+SUM(B$%d:B%d)-SUM(C$%d:C%d) gibi" % (s.title, k, b[k], r + 1, r + 2, r + 1, r + 2))
+            break
+    return l
+
+
+def _devir_tutarli(k, x):
+    """Kalan her satırda yalnız o satırın girdisi kadar değişiyor mu (oranı ne olursa olsun)? Küçük doğrusal çözüm; numpy gerekmez."""
+    try:
+        d = [float(k[i]) - float(k[i - 1]) for i in range(1, len(k))]
+    except (TypeError, ValueError):
+        return None
+    x, n = x[1:], len(x[0])
+    a = [[sum(r[i] * r[j] for r in x) for j in range(n)] + [sum(r[i] * y for r, y in zip(x, d))] for i in range(n)]
+    for i in range(n):
+        p = max(range(i, n), key=lambda q: abs(a[q][i]))
+        if abs(a[p][i]) < 1e-9:
+            return None
+        a[i], a[p] = a[p], a[i]
+        a[i] = [v / a[i][i] for v in a[i]]
+        for q in range(n):
+            if q != i:
+                a[q] = [v - a[q][i] * w for v, w in zip(a[q], a[i])]
+    return all(abs(sum(r[j] * a[j][n] for j in range(n)) - y) < 0.05 for r, y in zip(x, d))
+
+
 def denetle(p, sure=180):
     """Kesin denetim: (geçti mi, [sorun], [bilgi]). Hesap motoru yoksa yalnız durgun kurallar."""
     ok, sorun, bilgi = _denetle(p, sure)
@@ -185,7 +260,12 @@ def _denetle(p, sure=180):
         makrolar = ["%s.SelfTest" % a for a, k in md.items() if re.search(r"(?im)^\s*(public\s+)?function\s+selftest\s*\(\s*\)", k)]
         if not makrolar and any(v.strip() for v in md.values()):
             bilgi.append("makrolarda SelfTest yok; makro denenmedi")
-    r = calistir(p, [{"tara": 1}], sure=sure)
+    try:
+        devir = _devir_sorusu(p)
+        sorun += _devretmeyen(p)
+    except Exception:      # noqa: BLE001 — ek denetim; okunamayan yapı işi düşürmez
+        devir = []
+    r = calistir(p, [{"tara": 1}] + [y for x in devir for y in ({"yaz": x["yaz"]}, {"oku": x["oku"]})], sure=sure)
     if r is None:
         return True, [], bilgi + ["LibreOffice yok; formüller yeniden hesaplanamadı"]
     if not r["tamam"]:
@@ -199,6 +279,17 @@ def _denetle(p, sure=180):
         ipucu = " — dosyada tablo başvurusu tam yazılmalı: Tablo[[#This Row],[Sütun]]" if re.search(r"#this row", h["formul"], re.I) and "507" in str(h["hata"]) else ""
         sorun.append("%s!%s %s ← %s" % (h["sayfa"], h["hucre"], h["hata"], h["formul"][:100]) + ipucu)
     bilgi.append("%d formül yeniden hesaplandı" % t["formul"])
+    for i, x in enumerate(devir):
+        try:
+            o = r["adimlar"][2 + 2 * i]["oku"]
+            u = _devir_tutarli([o[a] for a in x["oku"]], x["x"])
+        except (KeyError, IndexError, TypeError):
+            continue
+        if u is False:
+            sorun.append("%s «%s» satırdan satıra yanlış devrediyor: ilk yedi satıra deneme sayısı yazılınca kalan %s çıktı; her satır yalnız kendi gelen / kullanılanı kadar değişmeli. "
+                         "Formül: %s. Doğrusu: =IF(AND(B5=\"\",C5=\"\"),\"\",Baslangic+SUM(B$4:B5)-SUM(C$4:C5)) (kalan sütununu TOPLAMA)" % (x["yer"], x["baslik"], ", ".join("%g" % float(o[a]) for a in x["oku"]), x["formul"][:90]))
+        elif u:
+            bilgi.append("«%s» yedi satır doldurularak denendi, doğru devrediyor" % x["baslik"])
     if atlanan:
         bilgi.append("%d formül yalnız yeni Excel'de çalışır (365 / 2021+); burada denenemedi" % atlanan)
     for a in (makro_dene(p, makrolar, sure) or []) if makrolar else []:

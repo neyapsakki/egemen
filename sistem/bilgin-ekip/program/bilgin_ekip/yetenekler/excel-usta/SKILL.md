@@ -32,7 +32,7 @@ Kaynak dosyanın ÜSTÜNE yazma; yeni adla kaydet. Sonuçta neyi değiştirdiği
 | Stok / kasa takibi (haftalar, günler alt alta) | ilk satır `=Baslangic+B4-C4`, sonrakiler `=D4+B5-C5` |
 | Vade geçti mi | `=AND(D2<TODAY(),E2="")` |
 
-**Stok, un, kasa, borç gibi takiplerde «kalan» bir sonraki satıra DEVREDER.** Her satırda yalnız `gelen - kullanılan` yazmak yanlıştır (geçen haftadan kalan kaybolur). Üstte sarı bir «Başlangıç» hücresi (adı `Baslangic`) olsun; henüz doldurulmamış satırda kalan boş görünsün: `=IF(AND(B5="",C5=""),"",…)` — o zaman devir için bir önceki satır yerine toplamı kullan: `=IF(AND(B5="",C5=""),"",Baslangic+SUM(B$4:B5)-SUM(C$4:C5))`.
+**Stok, un, kasa, borç gibi takiplerde «kalan» bir sonraki satıra DEVREDER.** Her satırda yalnız `gelen - kullanılan` yazmak yanlıştır (geçen haftadan kalan kaybolur). Üstte sarı bir «Başlangıç» hücresi (adı `Baslangic`) olsun; henüz doldurulmamış satırda kalan boş görünsün: `=IF(AND(B5="",C5=""),"",…)` — o zaman devir için bir önceki satır yerine toplamı kullan: `=IF(AND(B5="",C5=""),"",Baslangic+SUM(B$4:B5)-SUM(C$4:C5))`. Formülde kalan sütununun KENDİSİNİ toplama (`SUM(E$4:E5)` üçüncü satırdan sonra yanlış çıkar); ilk satır dahil bütün satırlarda aynı formül olsun. `denetle` yedi satır doldurup bunu dener.
 
 ## 3. Görünüm
 Sayfa sırası: Pano / Özet → Veri → Ayarlar. Başlık satırı dondurulur (`freeze_panes`), süzgeç açık. Tarih `dd.mm.yyyy`, para `#,##0.00 "₺"`, yüzde `0.0%`; tarih ve sayı METİN olarak yazılmaz. Sütun genişliği içeriğe göre (`#####` görünmesin). Girilecek hücreler açık sarı, formüller normal. Seçim listesi: `data_validation` list. Yazdırma: `fit_to_pages(1,0)`, `repeat_rows(0)`, A4.

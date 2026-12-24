@@ -58,6 +58,85 @@ _ACAR = re.compile(r"(?i)(?:\bstart-process|\bsaps|(?:^|[;&|({]\s*|/c\s+)start|\
 _KAPANSIN = re.compile(r"(?i)-passthru|-wait\b|headless|--user-data-dir|--remote-debugging|/automation|-windowstyle\s+hidden")
 
 
+# 2.5.9 (iş 107): «ekranı aç, PIN …» işinde kilit ekranını zorlayan yollar denendi (SendSAS, OpenDesktop…), olmadığı hâlde «açtım» denildi. Kilit ekranını yalnız kullanıcı açar.
+_KILIT = re.compile(r"(?i)\bsendsas\b|\bsas\.dll\b|\bopen(?:input)?desktop\w*\b|\bswitchdesktop\b|\bsetthreaddesktop\b|\blogonuser\w*\b|\bautoadminlogon\b|\bdefaultpassword\b|\bwinlogon(?:unlock)?\b|\blogonui\b|\bcredential\s?provider\w*\b|\btscon\b|\blsastoreprivatedata\b|\bunlockworkstation\b")
+KILIT_NEDEN = ("Kilit ekranını / Windows oturumunu programla açmak yasak ve mümkün değil: Windows buna izin vermez. Deneme; PIN ya da şifreyi hiçbir yere yazma. "
+               "Kullanıcıya açıkça söyle: «Bilgisayarın kilidini ben açamam; PIN'inizi kendiniz girin.»")
+
+KILIT_SOZ = ("Bilgisayarın kilidini ben açamam: Windows, kilit ekranında hiçbir programın yazmasına izin vermez. Moonlight ile bağlanıp PIN'inizi kendiniz girin. "
+             "Bilgisayar kilitliyken de dosya, hesap, araştırma gibi işleri yaparım; yalnız ekranda pencere açamam. PIN'inizi bana yazmayın.")
+_SIR = r"(?:p[iı]n|şifre|parola)\w*"
+
+
+def kilit_istegi(metin):
+    """Depo'daki jarvis.kilit_istegi ile aynı kural (Depo eskiyse istek buraya kadar gelir)."""
+    t = re.sub(r"\s+", " ", str(metin or "").replace("İ", "i").replace("I", "ı").lower())
+    if re.search(r"\b(telefon|tablet|dosya|pdf|excel|word|zip|site|hesab|wi-?fi|modem|nasıl|neden|hatırlat|kapı|program|uygulama)", t) or not re.search(r"\b(bilgisayar|pc\b|ekran|oturum|windows)", t):
+        return False
+    return bool(re.search(r"\bkili[dt]\w*\b.{0,25}\b(aç|kaldır|çöz)", t) or re.search(_SIR, t) and re.search(r"\b(aç|gir|yaz)(?!ık)", t))
+
+
+def sir_ort(metin):
+    return re.sub(r"\d{4,}", "••••", metin) if re.search("(?i)" + _SIR, metin or "") else metin
+
+
+# 2.5.9 (iş 109): kullanıcının komut dosyası bir kez istendiği hâlde 13 kez çalıştırıldı (fiş basan, para gönderen bir dosya da olabilirdi).
+_BETIK = r"(?:cmd|bat|exe|ps1|vbs|msi|lnk|reg|jar)"
+_BETIK_RX = re.compile(r"(?i)[\"']?((?:[a-z]:|\.{0,2})?[^\"'\n;|&<>*?:]*?[^\s\"'\n;|&<>*?:\\/]\.%s)\b" % _BETIK)
+_BASLATIR = re.compile(r"(?i)(?:^|[;&|({\n=]|/c|/k|/s|\bcall|\bstart|\bstart-process|\bsaps|-filepath|-file|-argumentlist|\binvoke-item|\bii|\binvoke-expression|\biex|\bmasa\s+(?:calistir|baslat))[\s\"',&(]*$")
+_CALISTI, TEKRAR_SERBEST = {}, set()
+
+
+def calisti_sifirla(kok, tekrar=False):
+    _CALISTI.pop(str(kok), None)
+    (TEKRAR_SERBEST.add if tekrar else TEKRAR_SERBEST.discard)(str(kok))
+
+
+def _calistirilan(y, kok, klasor=None):
+    """Komutun ÇALIŞTIRDIĞI (yazdırdığı, kopyaladığı değil) kullanıcı dosyaları: [(gerçek yol, içerik özeti)]."""
+    import hashlib
+    cd = re.search(r"(?i)(?:^|[;&|\n]\s*)(?:cd(?:\s+/d)?|set-location|pushd)\s+[\"']?([^\"';&|\n]+)", y)
+    l = []
+    for m in _BETIK_RX.finditer(y):
+        if not _BASLATIR.search(y[:m.start()]):
+            continue
+        f = m[1].strip()
+        p = Path(f) if os.path.isabs(f) else Path(cd[1].strip() if cd else (klasor or kok or ".")) / f
+        try:
+            if p.is_file():
+                h = hashlib.sha256()
+                with open(p, "rb") as d:
+                    h.update(d.read(4_000_000))
+                l.append((str(p.resolve()), h.hexdigest() + str(p.stat().st_size)))
+        except OSError:
+            pass
+    return l
+
+
+def _tek_calistir(y, kok, klasor=None):
+    k = str(kok or "")
+    if not k or k in TEKRAR_SERBEST:
+        return None
+    try:
+        ic = str(Path(k).resolve()).lower().rstrip("\\/") + os.sep
+    except OSError:
+        return None
+    l, once = _calistirilan(y, kok, klasor), _CALISTI.setdefault(k, {})
+    say = {}
+    for p, h in l:
+        say[h] = say.get(h, 0) + 1
+    disari = {h for p, h in l if not p.lower().startswith(ic)}
+    for p, h in l:
+        if h in once:
+            return ("«%s» bu işte ZATEN BİR KEZ çalıştırıldı; ikinci kez çalıştırmak yasak (kullanıcının dosyası her çalışmada bir şey yapıyor olabilir). Çıktısı yukarıda, ilk çalıştırmada. "
+                    "Başka kanıt arama: o çıktıyla cevabı yaz ve bitir." % os.path.basename(p))
+        if say[h] > 1 and h in disari:
+            return "«%s» aynı komutta %d kez geçiyor. Yalnız BİR kez çalıştır: python -m bilgin_ekip.masa calistir \"%s\"" % (os.path.basename(p), say[h], p)
+    for h in disari:
+        once[h] = 1
+    return None
+
+
 def arac_yasagi(ad, arg, kok=None):
     """Ajanın araç çağrısı çalışmadan ÖNCE sorulur. Döner: neden yapılmayacağı ve ne yapılacağı (modele aynen gider) ya da None."""
     ad, arg = (ad or "").lower(), arg if isinstance(arg, dict) else {}
@@ -69,6 +148,8 @@ def arac_yasagi(ad, arg, kok=None):
         return "Böyle açılan pencere iş bitince kapanır. Site için: python -m bilgin_ekip.masa ac ADRES · program için: python -m bilgin_ekip.masa baslat PROGRAM [dosya]."
     kom = ad in ("bash", "shell")
     y = str(arg.get("command") or "") if kom else " ".join(str(v) for k, v in arg.items() if isinstance(v, str) and k.lower() in ("filepath", "path", "yol", "pattern", "url", "adres")) if ad in ("read", "edit", "grep", "glob", "list") or ad.startswith("bilgin_") else ""
+    if _KILIT.search(y if kom else str(arg.get("content") or arg.get("newString") or "") if ad in ("write", "edit") and re.search(r"(?i)\.(py|ps1|cs|cmd|bat|vbs|cpp|c|js)$", str(arg.get("filePath") or "")) else ""):
+        return KILIT_NEDEN
     if _OZEL_KAYIT.search(y) and "--user-data-dir" not in y:
         return "Tarayıcının geçmişine, çerezlerine, şifrelerine ve oturum dosyalarına bakmak yasak: kullanıcının özel kaydıdır. Hangi sayfanın açık olduğunu öğrenmek için: python -m bilgin_ekip.masa pencereler."
     if kom and "bilgin_ekip.dene" not in y:      # iş 86: açıkta başlatılan sunucu yüzünden komut hiç dönmedi
@@ -85,7 +166,7 @@ def arac_yasagi(ad, arg, kok=None):
         return "Böyle açılan pencere iş bitince kapanır. Site için: python -m bilgin_ekip.masa ac ADRES · program için: python -m bilgin_ekip.masa baslat PROGRAM [dosya]."
     if kom and _KAPAT_RX.search(y) and (_KULLANICI_PROG.search(y) or _AD_ILE.search(y)):
         return "Kullanıcının programını ya da adıyla bütün python / node süreçlerini kapatmak yasak. Pencere için: python -m bilgin_ekip.masa kapat \"başlıktan bir parça\". Yalnız KENDİ başlattığın süreci numarasıyla kapat: Stop-Process -Id NUMARA."
-    return None
+    return _tek_calistir(y, kok, arg.get("workdir")) if kom else None
 
 
 def _norm(p):
