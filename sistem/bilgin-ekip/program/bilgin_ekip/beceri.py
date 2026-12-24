@@ -83,7 +83,7 @@ def katalog():
             if not d.get("description"):
                 continue      # standart: açıklamasız beceri yüklenmez (model ne zaman kullanacağını bilemez)
             k[ad] = {"ad": ad, "aciklama": d["description"][:1024], "yol": p, "klasor": p.parent, "tur": "klasor",
-                     "lisans": d.get("license", ""), "tetik": d.get("tetik", ""), "oncelik": int(d.get("oncelik") or 0) if str(d.get("oncelik") or "0").isdigit() else 0,
+                     "lisans": d.get("license", ""), "tetik": d.get("tetik", ""), "ek": str(d.get("ek") or "").lower() in ("evet", "true", "1"), "oncelik": int(d.get("oncelik") or 0) if str(d.get("oncelik") or "0").isdigit() else 0,
                      "yerine": [x.strip() for x in (d.get("yerine") or "").split(",") if x.strip()]}
     return k
 
@@ -145,8 +145,9 @@ def sec(metin, n=2, k=None):
             continue
         if b:
             adaylar.append((x["oncelik"], len(b), ad))
-    for _, _, ad in sorted(adaylar, key=lambda a: (-a[0], -a[1], a[2])):
-        if len(secili) >= n:
+    # 2.5.7: «ek» beceri kısa bir bilgi kartıdır (işletme kuralları); işi yaptıran beceriyi dışarıda bırakmaz, sona eklenir
+    for ek, _, _, ad in sorted(((bool(k[a[2]].get("ek")),) + a for a in adaylar), key=lambda a: (a[0], -a[1], -a[2], a[3])):
+        if len(secili) >= n + ek:
             break
         if any(ad in k[s].get("yerine", []) for s in secili):
             continue

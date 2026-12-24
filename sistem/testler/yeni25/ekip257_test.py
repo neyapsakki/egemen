@@ -33,7 +33,7 @@ except Exception as e: c = type(e).__name__
 d("yabancı sitede hâlâ onay ister, onay yolu çökmez", c == "Reddedildi" and b.depo.l == ["/api/ekip/isci/is/61"], (c, b.depo.l)); TB.kapat()
 # ek denetçi yalnız hakem
 Ç = []
-def cagir(m, mesaj, aile, tohum, sure=900):
+def cagir(m, mesaj, aile, tohum, sure=900, butce=0):
     Ç.append((aile or "ana", len(mesaj[1]["content"]), sure)); e = [True, True] if aile else {101: [True, True], 102: [True, not FARK]}[tohum]
     return {"maddeler": [{"no": "M%d" % (i + 1), "karsilandi": v, "alinti": "Haftalık rapor hazır"} for i, v in enumerate(e)]}
 D._cagir, D._ek_kurulu, D._ek_denetci = cagir, lambda: True, lambda: "gemma"; M = [{"no": "M1", "metin": "a"}, {"no": "M2", "metin": "b"}]; C = "Haftalık rapor hazır " * 900
@@ -49,6 +49,11 @@ r = MS.saglik_sozu(Z); d("durum: sorunlar başta, kendi beynini tanır", r.start
 d("durum: sorun yoksa söyler", MS.saglik_sozu(dict(Z, bellek={"toplam_mb": 65536, "bos_mb": 40000}, disk=[("C", 930, 400)], acik_saat=5)).startswith("Yavaşlatan belirgin bir şey görünmüyor."))
 b_ = Path(T) / "b"; (b_ / "x/y").mkdir(parents=True); (b_ / "z").mkdir(); (b_ / "x/y/1").write_bytes(b"0" * 5000000); (b_ / "z/2").write_bytes(b"0" * 1000000); os.symlink(b_ / "x", b_ / "z/bag")
 r = MS.buyukler(b_); d("büyük klasörler: sıra doğru, bağ iki kez sayılmaz", [x[0] for x in r] == ["x", "z"] and abs(r[1][1] * 1024 ** 3 - 1000000) < 10, r)
+# işletme kuralları becerisi
+from bilgin_ekip import beceri as BC
+for m_, b_s in (("Telefondan kullanacağım bir gün sonu sayfası yap, kasa.html: sabahki para, nakit satış, kart", {"telefon-uygulamasi", "tarayici-programi", "isletme-hesabi"}), ("Haftalık un takibi için Excel hazırla", {"excel-usta", "isletme-hesabi"}), ("Windows için pencereli stok uygulaması yap", {"windows-programi", "isletme-hesabi"}),
+                ("Müşteri kartı uygulaması yap", {"telefon-uygulamasi"}), ("İzmir'de kasaba gezisi yaz", set()), ("Firefox'u anlat, zamanım az", set()), ("Vardiyalı ekip programı yap", {"planlama", "isletme-hesabi"})):
+    s_ = set(BC.is_istemi(m_)[1]); d("beceri seçimi: " + m_[:45], s_ == b_s, s_)
 # Excel
 import xlsxwriter
 p = str(Path(T) / "un.xlsx"); k = xlsxwriter.Workbook(p); w = k.add_worksheet("Un"); w.write("C1", 10); k.define_name("Baslangic", "=Un!$C$1")

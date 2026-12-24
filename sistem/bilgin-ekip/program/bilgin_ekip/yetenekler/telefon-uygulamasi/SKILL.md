@@ -1,7 +1,7 @@
 ---
 name: telefon-uygulamasi
 description: Telefonda açılan küçük uygulama — hesap makinesi, sayaç, liste, kontrol listesi, kayıt formu. Tek HTML dosyası; Depo'da «Uygulamalarım»a eklenir, girilen bilgiler Depo'da saklanır.
-tetik: \b(küçük|telefon\w*|cep\w*)\b.{0,30}\b(uygulama|program|araç)\w*|\buygulama\s+yap\w*|\bhesap(layan|layıcı| makinesi)\w*|\b(takip|kontrol|kayıt)\s+(listesi|formu|programı|uygulaması)\w*.{0,20}\byap
+tetik: \b(küçük|telefon\w*|cep\w*)\b.{0,30}\b(uygulama|program|araç)\w*|^(?!.*\b(windows|masaüstü|pencereli|android|apk|c#|\.net|exe)\b)(?s:.*?)\b(uygulama\w*\s+(yap|hazırla|istiyorum|oluştur|lazım)\w*|telefon\w*(dan|da)\s+(kullan|aç)\w*)|\bhesap(layan|layıcı| makinesi)\w*|\b(takip|kontrol|kayıt)\s+(listesi|formu|programı|uygulaması)\w*.{0,20}\byap
 oncelik: 45
 ---
 # Telefon uygulaması (tek .html dosyası)

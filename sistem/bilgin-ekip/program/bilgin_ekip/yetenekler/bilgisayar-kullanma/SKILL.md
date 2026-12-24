@@ -1,7 +1,7 @@
 ---
 name: bilgisayar-kullanma
 description: Bu bilgisayarın masaüstünü kullanma ve durumuna bakma — site / program açma, neden yavaş, disk ve bellek, arama yapma, pencere kapatma, ekran resmi, ses, Not Defteri'ne yazma, ayar bakma. «bilgisayarımda … aç / ara / yaz / kapat» isteklerinde kullan.
-tetik: \b(yavaş|kasıyor|donuyor|disk\w*|bellek|belleğ\w*|ram|işlemci\w*|yönetici|indirilenler)\b|(bilgisayar(ım|ımda|ımdan|da|dan)?|masaüstü|ekran(ım|ımda|da)?|tarayıcı(yı|dan|da)?|chrome|edge|firefox|pencere|sekme|not defteri)\b.{0,80}\b(aç|ara|yaz|gir|kapat|göster|başlat|oynat|bak)\w*|\b(youtube|haber|google)\S*.{0,40}\b(aç|gir|ara)\w*
+tetik: ^(?!.*\b(ubuntu|debian|linux|sunucu\w*|telefon\w*)\b)(?s:.*?)\b(yavaş|kasıyor|donuyor|disk\w*|bellek|belleğ\w*|ram|işlemci\w*|yönetici|indirilenler)\b|(bilgisayar(ım|ımda|ımdan|da|dan)?|masaüstü|ekran(ım|ımda|da)?|tarayıcı(yı|dan|da)?|chrome|edge|firefox|pencere|sekme|not defteri)\b.{0,80}\b(aç|ara|yaz|gir|kapat|göster|başlat|oynat|bak)\w*|\b(youtube|haber|google)\S*.{0,40}\b(aç|gir|ara)\w*
 oncelik: 60
 ---
 # Bilgisayarı kullanma
