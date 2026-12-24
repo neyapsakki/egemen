@@ -19,4 +19,10 @@ C[0] = "Dosyada 9999 satır var, hepsi hazır ve kullanıma uygun."; d("uydurma 
 C[0] = "```python\nprint(1)\n``` böyle çalıştırın lütfen"; d("kod içeren: eskisi kalır", f()[0] == E)
 C[0] = None; d("model yoksa: eskisi kalır", f()[0] == E)
 C[0] = "Dosyanız hazır, açıp kullanabilirsiniz efendim."; n = len(IST); d("tek denemede, araştırmada, sınavda dokunulmaz", all(x[0] == E for x in (f(1), f(2, "arastirma"), f(2, "belge", K, dict(is_, _sinav=True)))) and len(IST) == n); r, ky = f(2, "belge", dict(K, gecti=False, eksikler=["M3 Toplam satırı: «x» yok"])); d("kalan işte de sade söz; olmayan modele açıkça verilir", r == C[0] and "OLMAYANLAR" in IST[-1][1]["content"] and "Toplam satırı" in IST[-1][1]["content"] and "TAM bitmedi" in IST[-1][0]["content"], IST[-1])
+# 2.5.7 (F1, 24.12.2026): tek .py dosyalı işte denetçiye yazılmış rapor kullanıcıya gitmesin
+E = "Kontrol edildi, her madde karşılanıyor:\n\n- **M2**: Dört sayı komut satırından alınır. Kanıt: `python cuma.py 100 200 300 400`"
+M._uretilenler = lambda b, o: ["/x/cuma.py", "/x/dogrula.py"]
+C[0] = "Ekmek hesabı hazır: cuma.py. Dört haftanın satışını yazınca pişirilecek ekmeği söyler."; r, _ = f(1, "kod"); d("tek denemede de rapor sadeleşir, .py adı verilir", r == C[0] and "HAZIR DOSYALAR: cuma.py\n" in IST[-1][1]["content"], r)
+C[0] = "```python\nprint(1)\n``` böyle çalıştırın"; r, _ = f(1, "kod"); d("model sadeleştiremezse kısa kesin söz", r.startswith("Hazır ve denendi: cuma.py.") and "M2" not in r, r)
+E = "Program hazır: cuma.py. Dört sayı yazın, sonucu söyler."; n = len(IST); d("zaten sade yazıya dokunulmaz", f(1, "kod")[0] == E and len(IST) == n)
 print("SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))

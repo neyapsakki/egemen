@@ -8,7 +8,7 @@ import numpy as np
 from bilgin_ekip import gorusme as g, okunus
 H = [0]
 def bak(ad, k): print(("OK   " if k else "HATA ") + ad, flush=True); H[0] += not k
-from piper import PiperVoice
+from piper_tts import PiperVoice, SynthesisConfig
 from faster_whisper import WhisperModel
 SES = Path("/home/claude/film")
 ben = o_ = PiperVoice.load(str(SES / "tr_TR-dfki-medium.onnx"))
@@ -16,7 +16,7 @@ w = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=2)
 def cev(s, hz):
     p, _ = w.transcribe(g.yeniden_ornekle(s, hz, 16000).astype(np.float32) / 32768, language="tr", beam_size=1, condition_on_previous_text=False, without_timestamps=True)
     return " ".join(q.text.strip() for q in p)
-def agiz(m): return np.concatenate([np.frombuffer(c.audio_int16_bytes, np.int16) for c in ben.synthesize(okunus.cevir(m))]), ben.config.sample_rate
+def agiz(m): return np.concatenate([np.frombuffer(c.audio_int16_bytes, np.int16) for c in ben.synthesize(okunus.cevir(m), syn_config=SynthesisConfig(length_scale=1.12))]), ben.config.sample_rate
 def kisi(m, hz=8000): return (g.yeniden_ornekle(np.concatenate([np.frombuffer(c.audio_int16_bytes, np.int16) for c in o_.synthesize(m)]), int(o_.config.sample_rate * .88), hz) * .5).astype(np.int16)
 
 class Kart:
@@ -58,7 +58,7 @@ class M:
     n = 0
     def sohbet(s, m, **k):
         i = m[-1]["content"]
-        if "Yalnız JSON ver: {\"konu\"" in i: y = '{"konu": "Yarın sabahki ekmek siparişinizi teyit etmek istiyordum.", "kime": "Ahmet Bey"}'
+        if "{\"konu\"" in i: y = '{"konu": "Yarın sabahki ekmek siparişinizi teyit etmek istiyordum.", "kime": "Ahmet Bey"}'
         elif "Yalnız konuşmada" in i: s.ozet = i; y = '{"sonuc": "Siparişi yetmiş ekmeğe çıkardı.", "kesinlesen": ["Yarın 70 ekmek"], "sizden_beklenen": []}'
         else: s.n += 1; y = ["Elli ekmek olarak yazmışım, doğru mu?", "Yetmiş ekmek olarak not aldım. Teşekkür ederim, iyi günler. [BİTTİ]"][min(s.n - 1, 1)]
         return type("C", (), {"icerik": y})()

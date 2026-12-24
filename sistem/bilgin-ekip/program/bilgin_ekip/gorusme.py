@@ -180,10 +180,12 @@ Kurallar:
 - Yapay zekâ mısın diye sorarlarsa «Evet, yapay zekâyım» de. İnsan olduğunu asla söyleme.
 - Kart, şifre, kimlik, kod gibi bilgiler ne istenir ne verilir.
 - Rahatsız oldularsa ya da konuşmak istemiyorlarsa özür dile ve bitir.
-- Arama nedenindeki iş bitince sonucu tek cümleyle tekrar edip teşekkür et ve yanıtının sonuna [BİTTİ] yaz. Vedalaşırlarsa da [BİTTİ] yaz.
+- Arama nedenindeki iş bitince ve karşındaki bunu onaylayınca sonucu tek cümleyle tekrar edip teşekkür et, yanıtının sonuna [BİTTİ] yaz. Vedalaşırlarsa da [BİTTİ] yaz.
+- Sade, düzgün Türkçe konuş; yabancı kelime kullanma. «Merhaba» ve kendini tanıtma söylendi, yineleme.
 Yalnız söyleyeceğin sözü yaz."""
 _INSANIM = re.compile(r"(?i)\b(yapay zek[âa] değil|robot değilim|ben (bir )?insanım|gerçek (bir )?(kişi|insan)(yim|ım))\b")
 _SORU_YZ = re.compile(r"(?i)\b(robot|yapay zek|makine|bilgisayar|bant kayd|gerçek (kişi|insan)|insan mısın)")
+_YABANCI = re.compile(r"(?i)\b(the|and|suitable|available|appointment|order|confirm\w*|please|sorry|okay|call|message|sure|you|your|is|are|not sure|time)\b|[\u0400-\u04ff\u4e00-\u9fff]")
 _KAPANIS = re.compile(r"(?i)^\W*(tamam )?(hoşça ?kal(ın)?|iyi günler|iyi akşamlar|görüşürüz|kolay gelsin|allah'?a ısmarladık|güle güle)\W*$")
 
 
@@ -193,7 +195,7 @@ def numara_duzelt(n):
 
 
 def acilis(kim, konu):
-    return "Merhaba, ben %s'in yapay zekâ yardımcısıyım; onun adına arıyorum. %s" % (kim, konu.strip())
+    return "Merhaba, ben yapay zekâ yardımcısıyım. %s adına arıyorum. %s" % (kim, konu.strip())      # kısa cümleler: telefonda ad anlaşılsın
 
 
 class Gorusme:
@@ -277,7 +279,7 @@ class Gorusme:
             time.sleep(.02)
         self._bekleyen.clear()
         self._yaz("Egemen", ilk, mesaj, self._soyle(ilk))      # açılış kesilmez: kim olduğu duyulmalı
-        neden, sus, sorma = "", time.time(), 0
+        neden, sus, sorma, veda = "", time.time(), 0, 0
         while True:
             if dur():
                 neden = "durduruldu"
@@ -290,6 +292,9 @@ class Gorusme:
                 break
             if self._araya_girdi(kulak):
                 sus = time.time()
+            if veda and not self._bekleyen and not kulak.soz and time.time() - sus > 2.2:      # veda edildi, karşıdaki bir şey eklemedi
+                neden = "görüşme tamamlandı"
+                break
             if not self._bekleyen:
                 if time.time() - sus > 8:
                     sorma += 1
@@ -311,11 +316,13 @@ class Gorusme:
             sorma = 0
             self._yaz("Karşı taraf", soz, mesaj)
             y = self._yanit(mesaj, soz)
-            bitti = "[BİTTİ]" in y or bool(_KAPANIS.match(soz))
+            kapandi = bool(_KAPANIS.match(soz)) or (veda and len(soz.split()) <= 3)      # «iyi günler» dedi; ya da vedadan sonra «sağ olun»
+            bitti = "[BİTTİ]" in y or kapandi
             y = re.sub(r"\s*\[[^\]]*\]\s*", " ", y).strip() or "İyi günler."
             self._yaz("Egemen", y, mesaj, self._soyle(y, None if bitti else kulak))
             sus = time.time()
-            if bitti:
+            veda = veda + 1 if bitti else 0
+            if kapandi or veda > 2:
                 neden = "görüşme tamamlandı"
                 break
         self.k.komut("kapat")
@@ -329,6 +336,8 @@ class Gorusme:
     def _yanit(self, mesaj, soz):
         try:
             y = (self.beyin(mesaj) or "").strip()
+            if _YABANCI.search(y):      # model arada İngilizce kelime kaçırıyor; telefonda düzeltme şansı yok
+                y = (self.beyin(mesaj + [{"role": "assistant", "content": y}, {"role": "user", "content": "(Yönetici: aynı sözü yalnız Türkçe kelimelerle yeniden yaz.)"}]) or y).strip()
         except Exception as e:  # noqa: BLE001 — model düştü: karşıdaki sessizlikte kalmasın
             self.olay("⚠ Model yanıt vermedi: %s" % e)
             return "Kusura bakmayın, şu an yanıt veremiyorum; %s sizi arayacak. İyi günler. [BİTTİ]" % self.kim
@@ -361,8 +370,13 @@ KART_KIMLIK = {(0x10C4, 0xEA60), (0x1A86, 0x7523), (0x1A86, 0x55D4), (0x1A86, 0x
 KART_YOK = ("Telefonla konuşma için küçük bir köprü kartı (ESP32) gerekiyor; şu an bu bilgisayara takılı değil. "
             "Kart takılınca TELEFON-KOPRUSU.cmd dosyasına bir kez çift tıklamak yeterli.")
 _NO = re.compile(r"(?<![\d.,])(?:\+?90|0)?[\s(]*[2-5]\d{2}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}(?![\d])")
-_ARA = re.compile(r"(?i)\b(ara|arayıp|arayarak|arar mısın|arasın|arayıver|telefon et|telefon edip|konuş)\b")
-_KONUS = re.compile(r"(?i)\b(söyle\w*|sor\w*|konuş\w*|iste|teyit\w*|öğren\w*|randevu\w*|sipariş\w*|bildir\w*|haber ver\w*|ilet\w*|de\b|rica\w*|hatırlat\w*|davet\w*|iptal\w*|onayla\w*)")
+_ARA = re.compile(r"\b(ara|arayip|arayarak|arar misin|arasin|arayiver|telefon et|telefon edip|konus)\b")
+_KONUS = re.compile(r"\b(soyle\w*|sor\w*|konus\w*|iste|teyit\w*|ogren\w*|randevu\w*|siparis\w*|bildir\w*|haber ver\w*|ilet\w*|de\b|rica\w*|hatirlat\w*|davet\w*|iptal\w*|onayla\w*)")
+
+
+def _duz(s):
+    """Türkçe harfsiz yazılsa da anlaşılsın («soyle» = «söyle»)."""
+    return s.replace("İ", "i").replace("I", "i").lower().translate(str.maketrans("çğıöşüâî", "cgiosuai"))
 
 
 def is_mi(metin):
@@ -371,9 +385,9 @@ def is_mi(metin):
     no = {numara_duzelt(x) for x in _NO.findall(m)} - {""}
     if len(no) != 1 or len(m) > 1500:
         return ""
-    k = _NO.sub(" ", m)
+    k = _duz(_NO.sub(" ", m))
     a = _ARA.search(k)
-    return no.pop() if a and _KONUS.search(k[:a.start()] + " " + (a.group(0) if a.group(0).lower() == "konuş" else "") + " " + k[a.end():]) else ""
+    return no.pop() if a and _KONUS.search(k[:a.start()] + " " + (a.group(0) if a.group(0) == "konus" else "") + " " + k[a.end():]) else ""
 
 
 def kart_bul():
@@ -414,9 +428,11 @@ def ses_ac():
 
     from . import ayar, medya, okunus
     try:
-        from piper_tts import PiperVoice
+        from piper_tts import PiperVoice, SynthesisConfig
     except ImportError:
         from piper import PiperVoice
+        from piper.config import SynthesisConfig
+    agir = SynthesisConfig(length_scale=1.12)      # telefon hattında biraz ağır konuşmak daha iyi anlaşılıyor
     ad = (ayar.oku().get("medya") or {}).get("whisper_gorusme", "small")
     w = WhisperModel(ad, device="cpu", compute_type="int8", cpu_threads=max(2, (os.cpu_count() or 8) // 2), download_root=str(ayar.KOK / "modeller" / "whisper"))
     v = PiperVoice.load(str(medya._piper_model()))
@@ -427,15 +443,16 @@ def ses_ac():
         return " ".join(q.text.strip() for q in p if q.no_speech_prob < .8)
 
     def agiz(m):
-        return np.concatenate([np.frombuffer(c.audio_int16_bytes, np.int16) for c in v.synthesize(okunus.cevir(m))]), v.config.sample_rate
+        return np.concatenate([np.frombuffer(c.audio_int16_bytes, np.int16) for c in v.synthesize(okunus.cevir(m), syn_config=agir)]), v.config.sample_rate
     agiz("Merhaba.")
     yazi(np.zeros(8000, np.int16), 8000)
     return yazi, agiz
 
 
-KONU = """Bir kişi, yapay zekâ yardımcısından onun adına telefon etmesini istiyor. İsteği:
+KONU = """{kim}, yapay zekâ yardımcısından onun adına telefon etmesini istiyor. İsteği:
 «{istek}»
-Yalnız JSON ver: {{"konu": "telefonu açan kişiye, neden arandığını söyleyen TEK kısa ve kibar cümle (siz diliyle; istekte olmayan bir şey ekleme)", "kime": "aranan kişinin adı ya da boş"}}"""
+Yardımcı kendini tanıttı; şimdi arama nedenini söyleyecek. İstekteki «ben» {kim}'dir: «gelemeyeceğimi söyle» → «{kim} yarın gelemeyecek, bunu iletmek istedim.» · «50 ekmeği teyit et» → «Elli ekmeklik siparişinizi teyit etmek istiyordum.» · «randevu al» → «{kim} için cumartesi saat ikiye randevu almak istiyordum.»
+Yalnız JSON ver: {{"konu": "karşıdakine söylenecek TEK kısa, kibar cümle; «Merhaba» yok, istekte olmayan bir şey yok", "kime": "aranan kişinin adı ya da boş"}}"""
 
 
 def is_calistir(is_, b, model, kart=None, ses=None, kim="Furkan Bilgin"):
@@ -462,12 +479,13 @@ def is_calistir(is_, b, model, kart=None, ses=None, kim="Furkan Bilgin"):
                 return son("basarisiz", "Köprü kartı takılı ama telefon bağlı değil. Telefonun Bluetooth'u açık ve bilgisayara yakın olmalı; sonra yeniden isteyin. Kimse aranmadı.")
         b.olay("🎙 Ses hazırlanıyor")
         yazi, agiz = ses or ses_ac()
-        y = beyin([{"role": "user", "content": KONU.format(istek=istek)}])
+        y = beyin([{"role": "user", "content": KONU.format(istek=istek, kim=kim)}])
         try:
             j = json.loads(re.search(r"\{.*\}", y, re.S).group(0))
-            konu, kime = str(j.get("konu") or "").strip(), str(j.get("kime") or "").strip()
+            konu, kime = re.sub(r"(?i)^\s*(merhaba(lar)?|iyi günler|selam)[\s,.!]+", "", str(j.get("konu") or "")).strip(), str(j.get("kime") or "").strip()
         except Exception:  # noqa: BLE001
             konu, kime = "", ""
+        konu = konu[:1].replace("i", "İ").upper() + konu[1:]
         g = Gorusme(k, yazi, beyin, agiz, kim=kim, olay=b.olay)
         r = g.ara(no, konu or "Size bir şey soracaktım.", istek, ek, dur=lambda: bool(getattr(b, "iptal", False)))
         kime = kime or no

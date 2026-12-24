@@ -114,6 +114,9 @@ def kullanici_gibi(dosyalar, kanitlar):
     return l
 
 
+_DENETCIYE = re.compile(r"\bM\d{1,2}\b\W{0,4}(:|\[|→|-|–)|\bKanıt:|denetçi|her madde karşılan|## (Objective|Work State)")
+
+
 def yalin_yazi(parcalar, son_arac=0):
     """Ajanın yazdıklarından işin sahibine gidecek olanı: iç özetler atılır; son araçtan SONRAKİ yazı asıl cevaptır
     («şimdi şunu deneyeyim» gibi ara sözler değil). Son yazı çok kısa, öncekiler doluysa (önce rapor, sonra «bitti») hepsi verilir."""
@@ -1012,12 +1015,15 @@ class Motor:
     def _sade_cevap(self, is_, b, kayit, k_, son_cevap, once):
         """2.5.5: düzeltme turlarından sonra son yazı işin sahibine değil denetçiye yazılmış oluyor («M4 üç kez reddedildi, dogrula.py…»).
         Dosya / masaüstü işlerinde kullanıcıya kısa, sade bir söz yazılır; asıl yazı kayıtta kalır. Olmazsa eskisi gösterilir."""
-        if (k_["gecti"] and len(kayit.get("denemeler") or []) < 2) or kayit.get("profil") == "arastirma" or is_.get("_sinav") or callable(is_.get("_gizli_test")):
+        ic = bool(_DENETCIYE.search(son_cevap or ""))      # 2.5.7: «M2: … Kanıt: python cuma.py …» gibi rapor, tek dosyalık programda da kullanıcıya gitmez
+        if (k_["gecti"] and len(kayit.get("denemeler") or []) < 2 and not ic) or kayit.get("profil") == "arastirma" or is_.get("_sinav") or callable(is_.get("_gizli_test")):
             return son_cevap
         try:
             dosya = [os.path.basename(p) for p in self._uretilenler(b, once) if not str(p).endswith((".py", ".json"))]
-            if not dosya and kayit.get("profil") not in ("medya", "genis", "belge"):
+            if not dosya and kayit.get("profil") not in ("medya", "genis", "belge") and not ic:
                 return son_cevap
+            kod = [] if dosya else [os.path.basename(p) for p in self._uretilenler(b, once) if not re.match(r"(dogrula|test_|deneme|kayit)", os.path.basename(str(p)))]
+            dosya = dosya or kod
             from . import ozet
             eksik = [str(x).split(": ")[0][:200] for x in k_.get("eksikler") or []][:4]      # 2.5.6: tamamlanmamış işte de sade söz; eksik saklanmaz
             kaynak = "İSTEK: %s\n\nHAZIR DOSYALAR: %s\n\nSAĞLANAN MADDELER:\n%s\n\n%sEKİBİN SON NOTU:\n%s" % (
@@ -1025,7 +1031,7 @@ class Motor:
                 "OLMAYANLAR (bunu açıkça söyle):\n%s\n\n" % "\n".join("- " + x for x in eksik) if eksik and not k_["gecti"] else "", (son_cevap or "")[-5000:])
             m = [{"role": "system", "content":
                   ("İş bitti." if k_["gecti"] else "İş TAM bitmedi; bunu ilk cümlede söyle.") + " İşi isteyen kişiye (bilgisayardan anlamaz) sonucu yaz: 2-4 kısa ve sade Türkçe cümle. Ne hazır, nerede / nasıl kullanılır, bilmesi gereken bir eksik varsa o. "
-                  "Yalnız sana verilen bilgiyi kullan; vermediğimi ekleme, övme, hitap sözü (abi vb.) kullanma. Komut, kod, JSON, madde numarası, denetçi, kanıt, betik (.py) adı YAZMA."},
+                  "Yalnız sana verilen bilgiyi kullan; vermediğimi ekleme, övme, hitap sözü (abi vb.) kullanma. Komut, kod, JSON, madde numarası, denetçi, kanıt%s YAZMA." % ("" if kod else ", betik (.py) adı")},
                  {"role": "user", "content": kaynak}]
             for n in range(2):
                 c = self._model().sohbet(m, dusunme="off", en_cok=600, sure=90).icerik.strip()
@@ -1033,10 +1039,17 @@ class Motor:
                     kayit["son_ham"] = (son_cevap or "")[:6000]
                     return c
                 m = m + [{"role": "assistant", "content": c[:1500]}, {"role": "user", "content": "Olmadı: verilmeyen bir sayı, kod ya da madde numarası var. Sayı yazmadan, iki üç cümleyle yeniden yaz."}]
-            return son_cevap
+            return self._yedek_soz(son_cevap, dosya, k_) if ic else son_cevap
         except Exception:      # noqa: BLE001 — özet yazılamadıysa iş yine teslim edilir
             log.warning("sade cevap", exc_info=True)
             return son_cevap
+
+    @staticmethod
+    def _yedek_soz(son_cevap, dosya, k_):
+        """Model sade yazamadıysa denetçi raporu yerine kısa, kesin söz (dosya yoksa eski yazı kalır; bilgi kaybolmaz)."""
+        if not dosya:
+            return son_cevap
+        return "%s: %s. Bilgisayardaki «Yapılanlar» sayfasından açabilirsiniz." % ("Hazır ve denendi" if k_["gecti"] else "Hazır ama tam bitmedi, bakılması gerek", ", ".join(dosya[:5]))
 
     def _ders_al(self, is_, b, kayit, ilk_kapi, k_):
         """Sayaçlar ve yeni ders YALNIZ kesin kontrol sonucuyla (deneme / sınav işleri deftere girmez)."""

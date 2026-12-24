@@ -283,17 +283,17 @@ def konusma_kendiliginden(soru, cevap, kim):
 
 # 2.4.9: «0532 … numarasını ara, yarın gelemeyeceğimi söyle» → görüşmeyi Asıl'daki ekip yapar (köprü kartıyla). Kural gorusme.is_mi ile aynıdır.
 _NUMARA = re.compile(r"(?<![\d.,])(?:\+?90|0)?[\s(]*[2-5]\d{2}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}(?![\d])")
-_TEL_ARA = re.compile(r"(?i)\b(ara|arayıp|arayarak|arar mısın|arasın|arayıver|telefon et|telefon edip|konuş)\b")
-_TEL_KONUS = re.compile(r"(?i)\b(söyle\w*|sor\w*|konuş\w*|iste|teyit\w*|öğren\w*|randevu\w*|sipariş\w*|bildir\w*|haber ver\w*|ilet\w*|de\b|rica\w*|hatırlat\w*|davet\w*|iptal\w*|onayla\w*)")
+_TEL_ARA = re.compile(r"\b(ara|arayip|arayarak|arar misin|arasin|arayiver|telefon et|telefon edip|konus)\b")
+_TEL_KONUS = re.compile(r"\b(soyle\w*|sor\w*|konus\w*|iste|teyit\w*|ogren\w*|randevu\w*|siparis\w*|bildir\w*|haber ver\w*|ilet\w*|de\b|rica\w*|hatirlat\w*|davet\w*|iptal\w*|onayla\w*)")
 
 
 def telefon_isi_mi(m):
     no = {re.sub(r"[^\d+]", "", x) for x in _NUMARA.findall(m or "")}
     if len(no) != 1 or len(m) > 1500:
         return ""
-    k = _NUMARA.sub(" ", m)
+    k = duz(_NUMARA.sub(" ", m))
     a = _TEL_ARA.search(k)
-    return no.pop() if a and _TEL_KONUS.search(k[:a.start()] + " " + (a.group(0) if a.group(0).lower() == "konuş" else "") + " " + k[a.end():]) else ""
+    return no.pop() if a and _TEL_KONUS.search(k[:a.start()] + " " + (a.group(0) if a.group(0) == "konus" else "") + " " + k[a.end():]) else ""
 
 
 def niyet(metin, simdi=None):

@@ -69,7 +69,7 @@ bak("acil ve bozuk numara aranmaz", not any(map(g.numara_duzelt, ("112", "155", 
 # olağan görüşme
 r, k, a = kos(["Efendim, evet", "Elli tane olsun"], ["Elli ekmek için teyit alabilir miyim?", "Elli ekmek not alındı, teşekkürler. [BİTTİ]"])
 bak("görüşme baştan sona, kendisi kapattı", r["sonuc"] == "görüşüldü" and r["neden"] == "görüşme tamamlandı" and k.komutlar[-1] == "kapat")
-bak("ilk söz yapay zekâ olduğunu ve kimin adına aradığını söyler", "yapay zekâ yardımcısıyım" in a[0] and "Furkan Bilgin" in a[0])
+bak("ilk söz yapay zekâ olduğunu ve kimin adına aradığını söyler", "yapay zekâ yardımcısıyım" in a[0] + a[1] and "Furkan Bilgin" in a[0] + a[1])
 bak("dört söz sırayla yazıldı, [BİTTİ] okunmadı", [x[0] for x in r["dokum"]] == ["Egemen", "Karşı taraf"] * 2 + ["Egemen"] and not any("BİTTİ" in x for x in a))
 print("     yanıt gecikmesi (model hariç)", r["yanit_sn"])
 r, k, a = kos(["Sen robot musun?", "İyi günler"], ["Yarınki siparişi soruyorum.", "İyi günler."])
@@ -93,6 +93,10 @@ def gir():
 threading.Thread(target=gir, daemon=True).start()
 r = o.ara("05321112233", "Selam.", "x"); kp.kapat()
 bak("araya girince susar, kartta kalan ses de silinir", k.kes >= 1 and any(x[1].endswith("—") for x in r["dokum"]))
+r, k, a = kos(["Efendim", "Bir de yirmi simit ekleyin", "Sağ olun"], ["Yarın gelemeyeceğini iletmek istedim. İyi günler. [BİTTİ]", "Yirmi simidi not aldım. İyi günler. [BİTTİ]", "İyi günler."])
+bak("vedadan sonra bir şey eklerse dinler, not alır; sonra kapatır", r["neden"] == "görüşme tamamlandı" and any("simidi not" in x for x in a) and len([x for x in r["dokum"] if x[0] != "Egemen"]) == 3)
+r, k, a = kos(["Dörtte boş var", "Güle güle"], ["Dört saatini not aldım, suitable mi bakalım.", "Saat dördü not aldım.", "İyi günler."])
+bak("araya İngilizce söz kaçarsa yeniden yazdırır", "Saat dördü not aldım." in a and not any("suitable" in x for x in a))
 kp = g.Kopru(SahteKart([])); time.sleep(.1); kp.bagli = False
 bak("kart telefona bağlı değilse aramaz", g.Gorusme(kp, None, None, None).ara("05321112233", "a", "b")["sonuc"] == "aranmadı")
 print("HATA %d" % H[0] if H[0] else "HATASIZ"); sys.exit(bool(H[0]))

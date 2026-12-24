@@ -98,7 +98,7 @@ d("resim girişsiz alınamaz", httpx.get(U + "/api/ekip/is/%s/dosya/ekran.jpg" %
 j, t = ek("ekran", soru="Bu resimde ne görüyorsun, kim bu?", resim=RS, **E); d("iş sürerken resimli soru beklemedi, gören model açılmadı (%.1f sn)" % t, t < 4 and j["cevap"] and not i.sunucu.goz_acik, j)
 j, t = ek("ekran", soru="Bu ne resmi?", resim=RS, uygulama="Galeri", paket="x.galeri", yazi=""); d("yazısız resimde neden bekleneceğini söyler (%.1f sn)" % t, t < 12 and "başka iş yapıyor" in j["cevap"], j)
 j, t = ek("ekran", soru="bilgisayarımın sesini kıs", **E); d("ses kısıldı", TS == ["ses_kis"] and "kısıldı" in j["cevap"], (j, TS))
-j, t = ek("ekran", soru="Dün akşamki iş nasıldı sence?", telefon={"pil": 36, "surum": "1.0.10", "ag": "5G"}, **E); q = son()[0]["content"]; d("beyin kendi durumunu biliyor (iş, saat, pil, sürüm)", all(x in q for x in ("KENDİ DURUMUN", "sipariş uygulaması", "pil yüzde 36", "2.4.8", "2.5.6")), q[-2500:])
+j, t = ek("ekran", soru="Dün akşamki iş nasıldı sence?", telefon={"pil": 36, "surum": "1.0.10", "ag": "5G"}, **E); q = son()[0]["content"]; d("beyin kendi durumunu biliyor (iş, saat, pil, sürüm)", all(x in q for x in ("KENDİ DURUMUN", "sipariş uygulaması", "pil yüzde 36", __import__("re").search(r'SURUM = "(.+?)"', open(__import__("os").path.join(__import__("os").path.dirname(__file__), "../../depo/ayar.py"), encoding="utf-8").read())[1], "2.5.6")), q[-2500:])
 d("durum bilgisi buluta giden yazıda yok", "oz_bilgi" not in open(P + "/../../depo/ekran.py", encoding="utf-8").read().split("yuk = json.dumps")[0])
 BIT.set(); bekle(lambda: not i.calisan, 20); BIT.clear(); KS_.clear(); dp2 = DP.Depo()
 GN = dp2.is_ekle("Deneme işi: uzun", "otomatik", "deneme"); GI = None; time.sleep(5)
