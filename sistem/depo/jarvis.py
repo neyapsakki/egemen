@@ -884,6 +884,13 @@ def durum():
     return {"pc": _pc_durum(), "bulut": dict(bulut_gorunur(), acik=bulut_acik_mi()), "onay_sure": ONAY_SURE}
 
 
+def saat_de(sa):
+    """«06:00» → «06:00'da», «07:00» → «07:00'de», «08:40» → «08:40'ta» (okunuşa göre)."""
+    s_, d_ = int(sa[:2]), int(sa[3:5])
+    n = d_ or s_
+    return sa + "'" + ({1: "de", 2: "de", 3: "te", 4: "te", 5: "te", 6: "da", 7: "de", 8: "de", 9: "da"}[n % 10] if n % 10 else {0: "da", 10: "da", 20: "de", 30: "da", 40: "ta", 50: "de"}[n])
+
+
 def yap(n, oturum, kim, sesli=False):
     """Onaylanmış ya da onay gerektirmeyen bir komutu yapar."""
     from . import bildirim as BL
@@ -899,9 +906,9 @@ def yap(n, oturum, kim, sesli=False):
         z = datetime.strptime(n["zaman"], "%Y-%m-%d %H:%M")
         gun = "bugün" if z.date() == datetime.now().date() else "yarın" if z.date() == datetime.now().date() + timedelta(days=1) else z.strftime("%d.%m.%Y")
         if n.get("tekrar"):
-            return _cevap(oturum, "Tamam. %s saat %s'de hatırlatacağım: «%s». İlki %s. Kaldırmak için «hatırlatmayı sil» deyin." % (
-                BL.tekrar_yazi(n["tekrar"]).capitalize(), z.strftime("%H:%M"), n["metin"], gun), "komut", sesli, yapilan={"tur": "hatirlatma", "id": hid})
-        return _cevap(oturum, "Tamam. %s saat %s'de hatırlatacağım: «%s»." % (gun.capitalize(), z.strftime("%H:%M"), n["metin"]), "komut", sesli,
+            return _cevap(oturum, "Tamam. %s saat %s hatırlatacağım: «%s». İlki %s. Kaldırmak için «hatırlatmayı sil» deyin." % (
+                BL.tekrar_yazi(n["tekrar"]).capitalize(), saat_de(z.strftime("%H:%M")), n["metin"], gun), "komut", sesli, yapilan={"tur": "hatirlatma", "id": hid})
+        return _cevap(oturum, "Tamam. %s saat %s hatırlatacağım: «%s»." % (gun.capitalize(), saat_de(z.strftime("%H:%M")), n["metin"]), "komut", sesli,
                       yapilan={"tur": "hatirlatma", "id": hid})
     if t == "not":
         nid = _not_bul_ya_da_ac(kim)
@@ -1024,7 +1031,20 @@ def _fis_cevabi(metin):
         return None
 
 
+def _kur_cevabi(metin):
+    """2.5.0: «dolar ne kadar?» — Merkez Bankası listesinden, tarihiyle, yapay zekâsız."""
+    from . import kur
+    try:
+        return kur.cevapla(duz(metin))
+    except Exception as h:      # noqa: BLE001 — kur bölümü bozulsa da sohbet sürer
+        defter("jarvis", "kur_hata", str(h)[:300])
+        return None
+
+
 def soru_sor(metin, oturum, kim, sesli=False, beyin_iste=None):
+    d = _kur_cevabi(metin)
+    if d:
+        return _cevap(oturum, d, "komut", sesli)
     f = _fis_cevabi(metin)
     if f:
         return _cevap(oturum, f["cevap"], "fis", sesli, fisler=f["fisler"])
@@ -1242,6 +1262,10 @@ def _telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
                 if n["tur"] == "pc_ekran":
                     return re.sub(r"\n?⟦ekran:\d+⟧", "\n(Resmi görmek için mavi halkadan isteyin ya da Depo → Egemen'i açın.)", d["cevap"]), beyin
                 return d["cevap"], beyin
+        d_ = _kur_cevabi(metin)
+        if d_:
+            beyin = "komut"
+            return d_, beyin
         f = _fis_cevabi(metin)
         if f:
             beyin = "fis"

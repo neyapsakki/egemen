@@ -235,6 +235,10 @@ def kur(metin, zaman, kim, not_id=None, satir_id=None, tekrar=None):
         raise Hata("Hatırlatma metni boş.")
     tablolar()
     tekrar = tekrar_duzelt(tekrar)
+    if tekrar:      # aynı tekrar ikinci kez kurulmasın (her sabah iki bildirim gelirdi)
+        x = vt.tek("SELECT id FROM hatirlatma WHERE metin = ? AND tekrar = ? AND durum = 'bekliyor' AND SUBSTR(zaman, 12) = ?", metin, tekrar, _zaman(zaman)[11:])
+        if x:
+            return x["id"]
     with vt.Islem() as c:
         c.execute("INSERT INTO hatirlatma (metin, zaman, not_id, satir_id, olusturma, kim, tekrar) VALUES (?, ?, ?, ?, ?, ?, ?)",
                   (metin, _zaman(zaman), not_id, satir_id, vt.simdi(), kim, tekrar))

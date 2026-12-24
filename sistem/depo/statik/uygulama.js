@@ -357,7 +357,9 @@
     if (er) { metin = metin.replace(er[0], ''); setTimeout(function () { var g = new Image(); g.className = 'eg-ekran'; g.alt = 'Bilgisayarın ekranı'; g.onload = egAkisSon; g.onerror = function () { g.remove(); }; g.onclick = function () { window.open(g.src, '_blank', 'noopener'); }; g.src = '/api/ekip/is/' + er[1] + '/dosya/ekran.jpg'; e.appendChild(g); }, 0); }
     String(metin == null ? '' : metin).split(/(https?:\/\/[^\s<>"«»]+[^\s<>"«».,;:!?)\]])/).forEach(function (p, i) {
       if (!(i % 2)) return e.appendChild(document.createTextNode(p));
-      var a = document.createElement('a'); a.href = p; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'eg-bag';
+      var a = document.createElement('a'), ek = /\/#(ekip(?:\/\d+)?)$/.exec(p); a.className = 'eg-bag';
+      if (ek) { a.href = '#' + ek[1]; a.textContent = ek[1] === 'ekip' ? '📂 Bütün işleri aç' : '📂 İşi ve dosyalarını aç'; e.appendChild(a); return; }      // 2.5.0: kendi işimiz yeni sekmede değil, burada açılır
+      a.href = p; a.target = '_blank'; a.rel = 'noopener noreferrer';
       a.textContent = /youtube\.com/.test(p) ? "▶ YouTube'da aç" : /google\.com\/maps/.test(p) ? '📍 Haritada aç' : /google\.com\/search|google\.com\/$/.test(p) ? "🔎 Google'da aç" : p.length > 60 ? p.slice(0, 57) + '…' : p; e.appendChild(a);
     });
   }

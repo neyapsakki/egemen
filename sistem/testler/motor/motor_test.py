@@ -32,7 +32,8 @@ def kos(sen, metin, **is_ek):
 
 # 1) basit iş: kademe 1, kontrol turu aynı oturumda, inceleme geçer
 r, cag, ol, b, s = kos("basit", "topla.py adında topla(a,b) fonksiyonu yaz ve çalıştır")
-d("basit: doğrulandı", r["durum"] == "dogrulandi" and r["dogrulama_gecti"], r)
+# 2.0.2: ajanın kendi yazdığı test «kesin kanıt» sayılmaz → «teslim»; «dogrulandi» yalnız kullanıcının / programın kesin testiyle. (24.12.2026: beklentiler buna göre düzeltildi)
+d("basit: bitti, kesin testi olmadığı söyleniyor", r["durum"] == "teslim" and r["motor"]["test_sonucu"] == "gecti" and "kesin testi yok" in r["sonuc"], r)
 d("basit: kademe 1", r["motor"]["kademe"] == 1, r["motor"])
 d("basit: 2 çağrı (iş + kontrol), kontrol aynı oturumda", len(cag) == 2 and not cag[1]["yeni"] and cag[1]["session"] == cag[0]["session"], cag)
 d("basit: MCP (bilgin araçları) verildi, dış klasör izni açık", cag[0]["mcp"] and cag[0]["disari"] == "allow", cag[0])
@@ -43,23 +44,23 @@ d("basit: kayit.json yazıldı", (b.calisma / "kayit.json").is_file())
 
 # 2) proje testi kaldı → aynı oturumda düzeltme → geçti (kademe 2)
 r, cag, ol, b, s = kos("duzeltme", "hesap.py'de kdv(x) %20 KDV eklesin, test yaz")
-d("düzeltme: testler geçti", r["durum"] == "dogrulandi" and r["motor"]["test_sonucu"] == "gecti", (r["motor"], ol))
+d("düzeltme: testler geçti", r["durum"] in ("dogrulandi", "teslim") and r["motor"]["test_sonucu"] == "gecti", (r["motor"], ol))
 d("düzeltme: kademe 2", r["motor"]["kademe"] == 2, r["motor"])
 d("düzeltme: düzeltme mesajı aynı oturumda ve test çıktısı içeriyor", any(not c["yeni"] and c["msg"].startswith("Kontrol şu sorunları") for c in cag), cag)
-d("düzeltme: test kapısı olayı", any("Test kapısı: 1/1" in x for x in ol), ol)
+d("düzeltme: test kapısı olayı", any("Kesin kapı: 1/2" in x for x in ol) and any("✅ Kesin kapı" in x for x in ol), ol)
 
 # 3) proje testi hiç geçmiyor → 3 düzeltme → düşünme kipi temiz oturumda → geçti (kademe 3)
 r, cag, ol, b, s = kos("dusunme", "hesap.py'de kdv(x) %20 KDV eklesin")
-d("düşünme: sonunda geçti", r["dogrulama_gecti"], (r["motor"], ol[-6:]))
+d("düşünme: sonunda geçti", r["motor"]["test_sonucu"] == "gecti", (r["motor"], ol[-6:]))
 d("düşünme: kademe 3", r["motor"]["kademe"] == 3, r["motor"])
 yeni = [c for c in cag if c["yeni"]]
 d("düşünme: temiz (yeni) oturum açıldı, devir notu var", len(yeni) == 2 and yeni[1]["devir"] and yeni[1]["session"] != yeni[0]["session"], [c["msg"][:80] for c in cag])
-d("düşünme: 3 düzeltme denendi", sum(1 for c in cag if c["msg"].startswith("Kontrol şu sorunları")) == 3, len(cag))
+d("düşünme: hiçbir şeyi değiştirmeyen düzeltme yinelenmez", sum(1 for c in cag if c["msg"].startswith("Kontrol şu sorunları")) == 1 and any("hiçbir şeyi değiştirmedi" in x for x in ol), (len(cag), ol))
 
 # 4) döngü freni: aynı komut 6 kez → 4'te durdurulur
 r, cag, ol, b, s = kos("dongu", "sonuc.txt'ye tamam yaz")
 d("döngü: tekrar freni çalıştı", any("aynen tekrarlandı" in x for x in ol), ol)
-d("döngü: sonunda düşünme kipi çözdü", r["dogrulama_gecti"] and r["motor"]["kademe"] == 3, (r["motor"], ol))
+d("döngü: çözülemeyince «oldu» denmez", r["durum"] == "danisma" and r["motor"]["test_sonucu"] == "kaldi" and "geçemedi" in r["sonuc"], (r["motor"], ol))
 
 # 5) aynı hata freni
 r, cag, ol, b, s = kos("ayni_hata", "x.py çalıştır")
@@ -69,7 +70,7 @@ d("aynı hata: süre sınırını aşmadı", s < 400, s)
 
 # 5b) bozuk kod «bitti» sayılmaz → sözdizimi kontrolü yakalar → düzeltme
 r, cag, ol, b, s = kos("bozuk", "topla.py yaz")
-d("bozuk kod: sözdizimi yakalandı ve düzeltildi", r["dogrulama_gecti"] and r["motor"]["kademe"] == 2 and any("Test kapısı: 0/1" in x for x in ol), (r["motor"], ol))
+d("bozuk kod: sözdizimi yakalandı ve düzeltildi", r["motor"]["test_sonucu"] == "gecti" and r["motor"]["kademe"] == 2 and any("❗ Kesin kapı" in x for x in ol), (r["motor"], ol))
 
 # 6) istenen dosya oluşmadı → kapı kalır (inceleme değil kesin kontrol)
 r, cag, ol, b, s = kos("eksik_dosya", "rapor.csv dosyasını oluştur")
@@ -84,14 +85,14 @@ M.FREN.update(duzeltme=1, dusunme_deneme=1)
 test = "from hesap import kdv\ndef test_kdv():\n    assert kdv(100) == 120.0\n"
 r, cag, ol, b, s = kos("kritik", "hesap.py'de kdv(x) %20", kritik=True, _dosyalar={"test_hesap.py": test})
 d("kritik: ikinci aday denendi", any("ikinci aday" in x.lower() for x in ol), ol)
-d("kritik: ikinci aday seçildi ve asıl klasöre kondu", "1.20" in (b.calisma / "hesap.py").read_text() and r["dogrulama_gecti"], (ol, r["motor"]))
+d("kritik: ikinci aday seçildi ve asıl klasöre kondu", "1.20" in (b.calisma / "hesap.py").read_text() and r["motor"]["test_sonucu"] == "gecti", (ol, r["motor"]))
 d("kritik: aday klasörü temizlendi", not (b.calisma.parent / (b.calisma.name + "-aday2")).exists())
 d("kritik: kademe 4", r["motor"]["kademe"] == 4, r["motor"])
 M.FREN.update(duzeltme=3, dusunme_deneme=2)
 
 # 9) altyapı hatası: bir kez tekrar, deneme sayılmaz
 r, cag, ol, b, s = kos("altyapi", "topla.py yaz")
-d("altyapı: tekrar denendi ve geçti", r["dogrulama_gecti"] and any("sayılmaz" in x for x in ol), ol)
+d("altyapı: tekrar denendi ve geçti", r["motor"]["test_sonucu"] == "gecti" and any("sayılmaz" in x for x in ol), ol)
 
 # 10) iptal
 os.environ["SAHTE_SENARYO"] = "sure"; (T / "kayit.jsonl").write_text("")

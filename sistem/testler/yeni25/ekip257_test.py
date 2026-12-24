@@ -1,6 +1,6 @@
 """Ekip 2.5.7 (24.12.2026 gecesi, iş 58 ve 61): SVG ad alanı kaynak sanılmaz; kendi sayfasındaki «Kaydet» onay istemez ve onay yolu çökmez; ek denetçi yalnız hakem;
 Excel denemesi yazım biçimine takılmaz; teslimde deneme kopyası yok."""
-import os, sys, tempfile, types; T = tempfile.mkdtemp(); os.environ["BILGIN_EKIP_KOK"] = T; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../bilgin-ekip/program"))
+import os, sys, tempfile, time, types; T = tempfile.mkdtemp(); os.environ["BILGIN_EKIP_KOK"] = T; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../bilgin-ekip/program"))
 from pathlib import Path
 from bilgin_ekip import kontrol as K, tarayici as TB, bilgin_mcp as BM, denetci as D
 from bilgin_ekip.uzman import excel as X
@@ -87,7 +87,29 @@ c_, _ = izle2([hy_(i_, i_ % 4 == 0) for i_ in range(16)]); d("olağan dene-düze
 MO.FREN["zorlanma_sn"] = _es
 c_, _ = izle2([hy_(i_) for i_ in range(14)]); d("ilk beş dakikada kesilmez", c_.durma == "", c_.durma)
 G = lambda **k: dict({"gecti": False, "test_var": True, "gecen": 2, "toplam": 2, "maddeler": [{"durum": "denetci_kaldi"}, {"durum": "kesin_gecti"}]}, **k)
-d("yalnız denetçi görüşü kaldıysa ayırt edilir", MO.Motor._yalniz_gorus(G()) and not MO.Motor._yalniz_gorus(G(gecen=1)) and not MO.Motor._yalniz_gorus(G(maddeler=[{"durum": "kesin_kaldi"}, {"durum": "denetci_kaldi"}])) and not MO.Motor._yalniz_gorus(G(test_var=False)))
+d("yalnız denetçi görüşü kaldıysa ayırt edilir", MO.Motor._yalniz_gorus(G()) and not MO.Motor._yalniz_gorus(G(gecen=1)) and not MO.Motor._yalniz_gorus(G(maddeler=[{"durum": "kesin_kaldi"}, {"durum": "denetci_kaldi"}])) and MO.Motor._yalniz_gorus(G(test_var=False)) and not MO.Motor._yalniz_gorus(G(test_var=False, maddeler=[{"durum": "denetci_kaldi"}, {"durum": "belirsiz"}, {"durum": "denetci_gecti"}])))
+_c = "## Cevap\n\n**Ayda 7.776 lira** tutar.\n\n### Hesap\n- Toplam güç: 3 × 4,5 = 13,5 kW\n- C# ile #1 numara"
+d("başlık işaretleri atılır, yazı kalır", MO.duz_yazi(_c) == "**Ayda 7.776 lira** tutar.\n\nHesap:\n- Toplam güç: 3 × 4,5 = 13,5 kW\n- C# ile #1 numara", MO.duz_yazi(_c))
+d("kod ve başlıksız yazı değişmez", all(MO.duz_yazi(x) == x for x in ("```\n# yorum\n```", "Düz cevap.", "", None)))
+_y, _k = Path(T) / "dis.py", Path(T) / "dis_yedek.py"; _y.write_text("a=1"); _k.write_text("a=1"); _x = {"vardi": True, "yol": str(_y), "yedek": str(_k)}
+d("yalnız çalıştırılan dış dosya «dokunuldu» sayılmaz", MO.Motor._aynen_duruyor(_x)); _y.write_text("a=2"); d("aynı boyda değişen dosya uyarılır", not MO.Motor._aynen_duruyor(_x)); _y.unlink(); d("silinen dosya uyarılır", not MO.Motor._aynen_duruyor(_x))
+d("yedeği olmayan dış dosya uyarılır", not MO.Motor._aynen_duruyor({"vardi": True, "yol": str(_k), "yedek": None}))
+for _s, _b in (("Kontrol ettiği sorunlar önceki yanıtımdaki metin hataları", 1), ("**Tüm maddeler doğrulandı.** x", 1), ('{"kanitlar":[', 1), ("Doğrulama scripti: E:/x", 1), ("Etiket sayfası hazır.", 0), ("Sözleşmenin tüm maddeleri kısaca şöyle: kira 3 yıl.", 0), ("Bütün ekmekler sayıldı, geçen yıla göre artış var.", 0)):
+    d("iç konuşma süzgeci: " + _s[:30], bool(MO._DENETCIYE.search(_s)) == bool(_b))
+_ca = []
+def _opc(b, mesaj, *a, **k): c = MO.Calisma(); c.vekil = {"tekrar_kesildi": 1, "tekrar_parca": "aynı şey aynı şey"}; c.oturum = "o"; c.araclar = [{"arac": "bash", "hata": False, "hedef": "x", "cikti": ""}]; _ca.append(mesaj); return c
+_eo, MO.opencode = MO.opencode, _opc; _mo = MO.Motor.__new__(MO.Motor); _mo.sunucu = types.SimpleNamespace(durdur=lambda: 0, baslat=lambda *a: 1, hangisi="ana"); _mo._kesim = _mo._tazeleme = 0
+_kt = {"kademe": 1, "denemeler": [], "devir": 0, "dis_etki": [], "tikanma": [], "vekil": {}}; _bb = types.SimpleNamespace(iptal=False, degisiklik=[], kanitlar=[], calisma=Path(T), olay=lambda m, t="": OL.append(m) and False)
+try:
+    for _ in range(6):
+        if _mo._sure_bitti(time.time() + 9e5): break
+        _cc = _mo._calistir_guvenli(_bb, "iş", "o", "duzeltme", time.time() + 9e5, _kt, {"metin": "x"}, "medya")
+    d("kendini tekrarlayan model beşinci kesilmede bırakılır", len(_ca) == 5 and _cc.durma == "model_tekrar" and any("boşa uğraşılmıyor" in x for x in OL), (len(_ca), _cc.durma, _kt["denemeler"]))
+    d("önce model tazelenir", _mo._tazeleme >= 1, _mo._tazeleme)
+finally: MO.opencode = _eo
+import bilgin_ekip.bilgin_mcp as BM
+_l = BM.kisa_liste("medya", "Siparişin telefonla alınmasından teslimata kadar olan adımları gösteren sade bir akış şeması çiz, resim olarak ver."); d("resim olarak istenen şemada şema aracı görünür", "sema_ciz" in _l and len(_l) <= 12, _l)
+_l = BM.kisa_liste("medya", "Tezgâhtaki ekmeklerin gerçekçi resmini yap"); d("resim işinde şema aracı kalabalık etmez", "sema_ciz" not in _l and "resim_uret" in _l, _l)
 # Excel
 import xlsxwriter
 p = str(Path(T) / "un.xlsx"); k = xlsxwriter.Workbook(p); w = k.add_worksheet("Un"); w.write("C1", 10); k.define_name("Baslangic", "=Un!$C$1")

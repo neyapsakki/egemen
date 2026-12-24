@@ -42,7 +42,7 @@ log = logging.getLogger("ekip.motor")
 
 FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 2400, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
         "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 3, "baglam_orani": 0.70, "komut_sn": 300,
-        "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
+        "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5, "gorus_sn": 240, "kesim": 5}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
 TALIMAT = """Sen kullanıcının kişisel bilgisayarında çalışan yardımcısın. Her zaman Türkçe yaz. İşi gerçekten yap; soru sorma, onay bekleme.
 Kurallar:
@@ -115,7 +115,46 @@ def kullanici_gibi(dosyalar, kanitlar):
     return l
 
 
-_DENETCIYE = re.compile(r"\*\*M\d|(?i:doğrulama komutu|her madde için)|\bM\d{1,2}\b\W{0,4}(:|\[|→|-|–)|\bKanıt:|denetçi|her madde karşılan|## (Objective|Work State)")
+_DENETCIYE = re.compile(r"\*\*M\d|(?i:doğrulama komutu|her madde için)|\bM\d{1,2}\b\W{0,4}(:|\[|→|-|–)|\bKanıt:|denetçi|her madde karşılan|## (Objective|Work State)"
+                        r"|\"kanitlar\"\s*:|(?i:\b(?:tüm|bütün|her) madde\w* (?:doğrulan|karşılan|geç|tamam)|önceki yanıtım|temiz bir yanıt|doğrulama (?:script|betiğ|betik))")
+
+
+def kodlama_duzelt(yollar):
+    """2.5.7 (iş 78): PowerShell / Not Defteri kodlamasıyla (cp1254, UTF-16) yazılmış YENİ yazı dosyası UTF-8'e çevrilir; yoksa telefonda ve tarayıcıda «ı, ş, ğ» bozuk görünür.
+    Kullanıcının önceden var olan dosyasına dokunulmaz (çağıran ayıklar). Döner: çevrilenler."""
+    l = []
+    for p in yollar:
+        p = Path(p)
+        if p.suffix.lower() not in (".md", ".txt", ".html", ".htm", ".csv", ".json", ".css", ".js", ".py", ".svg", ".srt", ".xml"):
+            continue
+        try:
+            h = p.read_bytes()
+            if len(h) > 20_000_000:
+                continue
+            if h[:2] in (b"\xff\xfe", b"\xfe\xff"):
+                t = h.decode("utf-16")
+            else:
+                try:
+                    h.decode("utf-8")
+                    continue
+                except UnicodeDecodeError:
+                    t = h.decode("cp1254")
+                if "\x00" in t or not re.search("[ıİşŞğĞçÇöÖüÜ]", t):
+                    continue
+            p.write_bytes(t.encode("utf-8-sig" if p.suffix.lower() == ".csv" else "utf-8"))
+            l.append(str(p))
+        except (OSError, UnicodeError):
+            continue
+    return l
+
+
+def duz_yazi(c):
+    """2.5.7 (iş 70): «## Cevap / ### Hesap:» gibi başlık işaretleri telefonda sesli okunuyor ve çirkin duruyor. Yazıya dokunmaz, yalnız işareti atar; kod varsa hiç dokunmaz."""
+    if not c or "```" in c or not re.search(r"(?m)^#{1,6} ", c):
+        return c
+    c = re.sub(r"(?im)^#{1,6} *\**(?:cevap|yanıt|sonuç|özet)\**:? *$\n*", "", c)
+    c = re.sub(r"(?m)^#{1,6} +(.+?) *#* *$", lambda m: m.group(1) if m.group(1).endswith((":", ".", "?", "!")) else m.group(1) + ":", c)
+    return re.sub(r"\n{3,}", "\n\n", c).strip()
 
 
 _DENEME_ADI = re.compile(r"(?i)^(test|deneme|kopya|gecici|geçici|tmp|temp)[_-]?\d*\.(xlsx|xlsm|docx|pptx|pdf|csv|txt|png|jpg|html)$|-gorunum-\d+\.png$|^cikis\.txt$|^hata\.txt$")
@@ -523,7 +562,7 @@ class EnIyi:
 
 # ------------------------------------------------------------------ motor
 class Motor:
-    _tazeleme = 0
+    _tazeleme = _kesim = 0
 
     def __init__(self, sunucu=None, model=None):
         self.sunucu = sunucu
@@ -708,9 +747,13 @@ class Motor:
 
     @staticmethod
     def _yalniz_gorus(k_):
-        """Programın kendi (kesin) kontrolleri geçti, geriye yalnız yapay zekâ denetçisinin görüşü kaldı mı?"""
+        """Programın kendi (kesin) kontrolleri geçti, geriye yalnız yapay zekâ denetçisinin görüşü kaldı mı? Kesin testi olmayan işte (grafik, resim, yazı)
+        maddelerin çoğu uygun bulunduysa yine «görüş» sayılır (iş 72: grafik 1. dakikada hazırdı, görüş için 9,6 dakika daha uğraşıldı, sonuç güzelleşmedi)."""
         mad = k_.get("maddeler") or []
-        return bool(not k_["gecti"] and k_["test_var"] and k_["gecen"] == k_["toplam"] and any(x["durum"] == "denetci_kaldi" for x in mad)
+        iyi = sum(str(x["durum"]).endswith("_gecti") for x in mad)
+        if not k_["test_var"]:
+            return bool(not k_["gecti"] and mad and iyi * 2 >= len(mad) and any(x["durum"] == "denetci_kaldi" for x in mad) and not any(x["durum"] == "kesin_kaldi" for x in mad))
+        return bool(not k_["gecti"] and k_["gecen"] == k_["toplam"] and any(x["durum"] == "denetci_kaldi" for x in mad)
                     and not any(x["durum"] == "kesin_kaldi" for x in mad))
 
     def _madde_kontrol(self, k, b, t0):
@@ -803,6 +846,8 @@ class Motor:
             return ""
         if profil == "belge" and len(k_.get("kanit") or []) >= 2:
             return ""      # 2.5.7 (iş 58): Excel / Word dosyasını motor zaten açıp yeniden hesapladı; ajan kendi denetim betiğindeki yanlışla 2 dakika uğraşıyordu. Denetçi belgeyi görür.
+        if profil == "medya" and any(re.search(r"(?:Ses|Video) «", str(x)) for x in k_.get("kanit") or []):
+            return ""      # iş 75: sesi / videoyu motor baştan sona çözdü (süre, sessizlik, siyah kare); ajan aynı şeyi kendi betiğiyle 6,7 dakikada yapıyordu
         bitis = min(bitis, time.time() + FREN["hedefli_sn"])
         b.olay("🔎 Kanıtı bulunamayan %d madde için hedefli kontrol…" % len(kanitsiz))
         c = self._calistir_guvenli(b, HEDEFLI % "\n".join("%s. %s" % (x["no"], x["metin"]) for x in kanitsiz), oturum, "ajan", bitis, kayit,
@@ -908,7 +953,7 @@ class Motor:
         from .enerji import Olcer
         t0 = time.time()
         olcer = Olcer()
-        self._tazeleme = 0
+        self._tazeleme = self._kesim = 0
         self._adimlar = []
         kritik = bool(is_.get("kritik"))
         bitis = t0 + FREN["kritik_is_sn" if kritik else "is_sn"]
@@ -1005,16 +1050,18 @@ class Motor:
             # temiz sayfa açılmaz. Hiçbir dosyayı değiştirmeyen düzeltme de yinelenmez.
             while not k_["gecti"] and n < (1 if self._yalniz_gorus(k_) and not kritik else FREN["duzeltme"]) and not self._sure_bitti(bitis) and oturum:
                 n += 1
+                bitis_d = min(bitis, time.time() + FREN["gorus_sn"]) if self._yalniz_gorus(k_) and not kritik else bitis
                 onceki, eski_eksik = _anlik(b.calisma), list(k_["eksikler"])
                 kayit["kademe"] = 2
                 b.olay("🔁 Düzeltme %d/%d (derin düşünme)…" % (n, FREN["duzeltme"]))
                 c = self._calistir_guvenli(b, "Kontrol şu sorunları buldu; düzelt, kendin yeniden dene:\n%s\n\nKanıt:\n%s" % (
-                    "\n".join("- " + e for e in k_["eksikler"]), "\n".join(k_["kanit"])[-3000:]), oturum, "duzeltme", bitis, kayit, is_, profil,
+                    "\n".join("- " + e for e in k_["eksikler"]), "\n".join(k_["kanit"])[-3000:]), oturum, "duzeltme", bitis_d, kayit, is_, profil,
                     kilit_blok, durum=durum)
                 oturum = c.oturum or oturum
                 profil = self._profil_genislet(b, profil, kayit)
                 son_cevap = c.yazi() or son_cevap
                 k_ = self._kapi_tam(is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor)
+                son_cevap = k_.pop("_cevap", son_cevap)
                 if not k_["gecti"] and k_["eksikler"] == eski_eksik and onceki and _anlik(b.calisma) == onceki:
                     b.olay("⏹ Son düzeltme hiçbir şeyi değiştirmedi; aynı yolla yeniden denenmiyor.")
                     break
@@ -1030,6 +1077,7 @@ class Motor:
                 profil = self._profil_genislet(b, profil, kayit)
                 son_cevap = c.yazi() or son_cevap
                 k_ = self._kapi_tam(is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor)
+                son_cevap = k_.pop("_cevap", son_cevap)
             # ---------------------------------------------- Kademe 4: kritik + testli → bağımsız ikinci aday
             if kritik and k_["test_var"] and not (k_["gecti"] and k_["gecen"] == k_["toplam"]) and not self._sure_bitti(bitis):
                 kayit["kademe"] = 4
@@ -1069,6 +1117,8 @@ class Motor:
             self._ders_al(is_, b, kayit, ilk_kapi, k_)
             self._yontem_al(is_, b, kayit, ilk_kapi, k_, son_cevap)
             son_cevap = self._sade_cevap(is_, b, kayit, k_, son_cevap, once)
+            if kayit.get("profil") != "arastirma":
+                son_cevap = duz_yazi(son_cevap)
             return self._son(b, is_, k_, son_cevap, t0, kayit, once, olcer=olcer)
         except Iptal:
             kayit["durma_nedeni"] = "iptal"
@@ -1155,6 +1205,8 @@ class Motor:
     def _kapi_tam(self, is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor, ilk=False):
         """Kesin kapı → (kesin hata yoksa) hedefli tur [yalnız ilk kez] → kesin kapı yeniden → denetçi → en iyi hâl kaydı."""
         self._kabul_duzeltmesi(b, maddeler)
+        kodlama_duzelt([p for p in self._uretilenler(b, once) if p not in (once.get("_ozet") or {})])
+        son_cevap = self._turkcelestir(is_, son_cevap)
         k_ = self._kapi_olay(b, self.kapi(is_, b, t0, son_cevap, once, maddeler, durum))
         if k_["gecti"] and k_["kanitsiz"] and ilk and self._uretilenler(b, once):      # bilgi işinde komutla kanıt aranmaz
             metin = self.hedefli(b, is_, oturum, k_, maddeler, bitis, kayit, profil, kilit_blok)
@@ -1170,6 +1222,23 @@ class Motor:
             kayit.setdefault("rekor", []).append(list(k_["puan"]))
         k_["_cevap"] = son_cevap
         return k_
+
+    def _turkcelestir(self, is_, c):
+        """2.5.7 (iş 78): rapor 2. dakikada hazırdı; sohbet cevabına kaçan TEK Çince harf yüzünden düzeltme turları açıldı, harf modele geri gösterildikçe model onu yineledi
+        ve iş «olmadı» diye bitti. Cevaptaki yabancı harf artık düzeltme turu açmaz: yazı bir kez yeniden yazdırılır, olmazsa harfler atılır."""
+        from .govde import YABANCI, yabanci_harf, yabanci_serbest
+        if not c or not ayar.duzenek("yabanci_yazi") or not yabanci_harf(c) or yabanci_serbest(is_.get("metin"), is_.get("talimat")):
+            return c
+        sade = re.sub(r"[ \t]{2,}", " ", re.sub(r"[`«\"'(\[]*(?:%s[-\s]?)+[`»\"')\]]*" % YABANCI.pattern, " ", c)).strip()
+        try:
+            from . import ozet
+            y = self._model().sohbet([{"role": "system", "content": "Verilen yazıyı AYNI anlam, aynı düzen, aynı sayılar ve aynı adreslerle yalnız Türkçe yaz. Eksik kalmış sözcüğü cümleye uyan Türkçe sözcükle tamamla. Açıklama ekleme."},
+                                      {"role": "user", "content": sade[:12000]}], dusunme="off", en_cok=3000, sure=90).icerik.strip()
+            if .5 * len(sade) <= len(y) <= 1.6 * len(sade) and not yabanci_harf(y) and ozet.sayilar(y) == ozet.sayilar(sade) and set(re.findall(r"https?://[^\s)>\]]+", y)) == set(re.findall(r"https?://[^\s)>\]]+", sade)):
+                return y
+        except Exception:      # noqa: BLE001 — model cevap vermezse harfleri atılmış hâli yeter
+            log.warning("türkçeleştirme", exc_info=True)
+        return sade
 
     def _profil_genislet(self, b, profil, kayit):
         p = kabul.kilit_klasoru(b) / "arac_istegi.json"
@@ -1233,6 +1302,8 @@ class Motor:
                     max(0, int((bitis - time.time()) / 60)), sonraki[:300], once["_kok"]))
 
     def _sure_bitti(self, bitis):
+        if getattr(self, "_kesim", 0) >= FREN["kesim"]:
+            return True
         return time.time() >= bitis - 30
 
     def _calistir_guvenli(self, b, mesaj, oturum, adim, bitis, kayit, is_, profil="genis", kilit_blok="", durum=None):
@@ -1284,6 +1355,13 @@ class Motor:
                     self.sunucu.baslat(self.sunucu.hangisi or "ana")
                 kayit["denemeler"][-1]["durma"] = "altyapi_hatasi"
                 continue
+            if c.vekil.get("tekrar_kesildi"):      # 2.5.7 (iş 79): model her 36 saniyede bir aynı şeyi yazıp kesildi, on dakika böyle döndü
+                self._kesim += 1
+                if self._kesim == FREN["kesim"]:
+                    b.olay("⏹ Model %d kez üst üste kendini tekrarladı; boşa uğraşılmıyor, iş burada bırakıldı." % self._kesim)
+                if self._kesim >= FREN["kesim"]:
+                    kayit["denemeler"][-1]["durma"] = c.durma = "model_tekrar"
+                    break
             pc = str(c.vekil.get("tekrar_parca") or "").strip()
             if c.vekil.get("tekrar_kesildi") and self.sunucu and self._tazeleme < 2 and (len(set(pc)) <= 2 or tekrar_n >= 1):
                 # 2.5.6 (24.12.2026 02:46, iş 50): model önbelleği bozulunca HER istek tek harf yazıp kesildi; 14 deneme boşa gitti. Model tazelenince düzeliyor.
@@ -1423,11 +1501,21 @@ class Motor:
         return l
 
     # ---------------------------------------------------------------- sonuç
+    @staticmethod
+    def _aynen_duruyor(x):
+        """2.5.7 (iş 76): yedek, komutta adı geçen her dış dosya için alınır (betiği yalnız ÇALIŞTIRMAK da dahil). İş sonunda dosya yedeğiyle bire bir aynıysa dokunulmamıştır."""
+        try:
+            if not x.get("vardi") or not x.get("yedek") or os.path.getsize(x["yol"]) != os.path.getsize(x["yedek"]):
+                return False
+            return Path(x["yol"]).read_bytes() == Path(x["yedek"]).read_bytes()
+        except OSError:
+            return False      # silinmiş ya da okunamıyor: uyarı kalır
+
     def _son(self, b, is_, k_, cevap, t0, kayit, once, durum=None, olcer=None):
         sure = time.time() - t0
         degisen = self._degisenler(once)
         mad = k_.get("maddeler") or []
-        dis = [x for x in kayit.get("dis_etki") or []]
+        dis = [x for x in kayit.get("dis_etki") or [] if not self._aynen_duruyor(x)]
         geri_alinamaz = any(x.get("vardi") for x in dis)      # iş klasörü dışında var olan bir dosyaya dokunuldu
         kanit = "kesin" if k_.get("kesin_tam") else ("destek" if any(x["durum"] in ("destek_gecti", "denetci_gecti") for x in mad) or
                                                      k_.get("destek") else "yok")

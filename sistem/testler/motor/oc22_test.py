@@ -36,7 +36,8 @@ d("ajan çalıştı", "tamam" in "".join(c.metin), (c.metin, c.hatalar, c.stderr
 sis = json.dumps(ar[0]["messages"][0], ensure_ascii=False) if ar else ""
 d("uzmanlık sistem mesajında", ar and ar[0]["messages"][0]["role"] == "system" and "EXCEL USTASI METNİ" in sis and "KİLİT" in sis, sis[-300:])
 ad = {t["function"]["name"] for t in ar[0]["tools"]} if ar else set()
-d("yeni araçlar ajanın listesinde", {"bilgin_denetle", "bilgin_beceri_ac", "bilgin_belge_ara", "bilgin_belge_oku", "bilgin_web_ara"} <= ad, ad)
+d("yeni araçlar ajanın listesinde", {"bilgin_denetle", "bilgin_beceri_ac", "bilgin_satir_duzenle", "bilgin_diger_arac"} <= ad, ad)      # 2.5: belge_ara, web_ara… «diger_arac» arkasında (istem kısa kalsın)
+import bilgin_ekip.bilgin_mcp as _BM; _t = open(_BM.__file__, encoding="utf-8").read(); d("az kullanılanlar «diger_arac» ile çağrılır", all('"%s"' % x in _t for x in ("belge_ara", "belge_oku", "web_ara")))
 d("araç çağrısı gerçekten çalıştı", any("Böyle beceri yok" in json.dumps(j, ensure_ascii=False) for j in gelen))
 d("araçsız (başlık) istekte uzmanlık yok", all("EXCEL USTASI" not in json.dumps(j, ensure_ascii=False) for j in gelen if not j.get("tools")))
 gelen.clear()

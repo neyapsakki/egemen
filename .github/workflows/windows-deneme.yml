@@ -8,10 +8,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q python-docx reportlab python-pptx pypdf pypdfium2 pillow openpyxl xlsxwriter opencv-python-headless playwright httpx lxml
+      - run: pip install -q python-docx reportlab python-pptx pypdf pypdfium2 pillow openpyxl xlsxwriter opencv-python-headless playwright httpx lxml "zxing-cpp>=2.2,<4"
       - run: playwright install chromium
-      - run: python sistem/testler/yeni25/evrak_test.py
+      - run: python sistem/testler/yeni25/kur_test.py
       - if: always()
-        run: python sistem/testler/yeni25/sunuculu_test.py
+        run: python sistem/testler/yeni25/yabanci_test.py
       - if: always()
-        run: python sistem/testler/yeni25/elektronik_test.py
+        run: python sistem/testler/yeni25/barkod_test.py

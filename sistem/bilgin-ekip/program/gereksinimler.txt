@@ -27,3 +27,4 @@ rtree>=1.4
 fonttools>=4.60
 zstandard>=0.25
 duckdb>=1.4,<3
+zxing-cpp>=2.2,<4
