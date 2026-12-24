@@ -117,6 +117,7 @@ def kullanici_gibi(dosyalar, kanitlar):
     return l
 
 
+_ANLATIM = re.compile(r"(?i)\b(açıkla\w*|anlat\w*|teslim\w* (?:metn|yazı|söz)\w*|cevap\w*|ne işe yara\w*|dikkat ed\w*|gerekçe\w*|neden (?:böyle|bu şekilde)|bilgi ver\w*|söylen\w*|belirtil\w*)")
 _DENETCIYE = re.compile(r"\*\*M\d|(?i:doğrulama komutu|her madde için)|\bM\d{1,2}\b\W{0,4}(:|\[|→|-|–)|\bKanıt:|denetçi|her madde karşılan|## (Objective|Work State)"
                         r"|\"kanitlar\"\s*:|(?i:kabul listesi)|\bM\d{1,2}\b[^\n]{0,80}[✓✔✅]|(?i:\b(?:tüm|bütün|her) madde\w* (?:doğrulan|karşılan|geç|tamam)|önceki yanıtım|temiz bir yanıt|doğrulama (?:script|betiğ|betik))")
 
@@ -967,7 +968,7 @@ class Motor:
             return ""      # 2.5.7 (iş 58): Excel / Word dosyasını motor zaten açıp yeniden hesapladı; ajan kendi denetim betiğindeki yanlışla 2 dakika uğraşıyordu. Denetçi belgeyi görür.
         if profil == "medya" and any(re.search(r"(?:Ses|Video) «", str(x)) for x in k_.get("kanit") or []):
             return ""      # iş 75: sesi / videoyu motor baştan sona çözdü (süre, sessizlik, siyah kare); ajan aynı şeyi kendi betiğiyle 6,7 dakikada yapıyordu
-        if any(re.search(r"^\W*(?:Stüdyo denetimi|Excel derin denetim|3 boyut denetimi|Tarayıcıda deneme|PDF|Word belgesi|Belge denetimi)\b.{0,3}«", str(x)) and "denenemedi" not in str(x) for x in k_.get("kanit") or []):
+        if any(re.search(r"^\W*(?:Stüdyo denetimi|Sahne denetimi|Excel derin denetim|3 boyut denetimi|Tarayıcıda deneme|PDF|Word belgesi|Belge denetimi)\b.{0,3}«", str(x)) and "denenemedi" not in str(x) for x in k_.get("kanit") or []):
             return ""      # 2.6.0 (iş 113, 135): dosyayı program kendi denetçisiyle zaten açıp denedi; ajan aynı şeyi kendi betiğiyle 35-150 saniyede yineliyordu. Anlamı denetçi değerlendirir.
         if profil == "kod" and self._program_kosuldu(b):
             return ""      # iş 85: program 24. saniyede hazırdı ve ajan onu gerçekten çalıştırmıştı; kanıt betiği yazmaya 210 saniye ve 107 adım daha gitti. O çıktıları denetçi artık doğrudan görür.
@@ -1223,7 +1224,7 @@ class Motor:
                 onceki, eski_eksik = _anlik(b.calisma), list(k_["eksikler"])
                 kayit["kademe"] = 2
                 b.olay("🔁 Düzeltme %d/%d (derin düşünme)…" % (n, FREN["duzeltme"]))
-                c = self._calistir_guvenli(b, "Kontrol şu sorunları buldu; düzelt, kendin yeniden dene:\n%s\n\nKanıt:\n%s" % (
+                c = self._calistir_guvenli(b, "Kontrol şu sorunları buldu; düzelt, kendin yeniden dene. Son yazın yalnız bu düzeltmeyi değil, işin TAMAMINI anlatsın (ne hazır, ne işe yarar, nasıl kullanılır):\n%s\n\nKanıt:\n%s" % (
                     "\n".join("- " + e for e in k_["eksikler"]), "\n".join(k_["kanit"])[-3000:]), oturum, "duzeltme", bitis_d, kayit, is_, profil,
                     kilit_blok, durum=durum)
                 oturum = c.oturum or oturum
@@ -1314,6 +1315,9 @@ class Motor:
         ic = bool(_DENETCIYE.search(son_cevap or ""))      # 2.5.7: «M2: … Kanıt: python cuma.py …» gibi rapor, tek dosyalık programda da kullanıcıya gitmez
         if (k_["gecti"] and len(kayit.get("denemeler") or []) < 2 and not ic) or kayit.get("profil") == "arastirma" or is_.get("_sinav") or callable(is_.get("_gizli_test")):
             return son_cevap
+        anlat = bool(re.search(r"(?i)\b(anlat|açıkla|ne işe yara|neden böyle|nasıl çalış|nasıl kullan|neye dikkat)\w*", is_["metin"]))      # 2.7: açıklama istendiyse 2-4 cümleye kırpılmaz
+        if anlat and k_["gecti"] and not ic and 120 <= len(son_cevap or "") <= 3500 and "```" not in son_cevap:
+            return son_cevap
         try:
             dosya = [os.path.basename(p) for p in teslimlik(self._uretilenler(b, once), is_.get("metin")) if not str(p).endswith((".py", ".json"))]
             if not dosya and kayit.get("profil") not in ("medya", "genis", "belge") and not ic:
@@ -1328,13 +1332,13 @@ class Motor:
                 is_["metin"][:3000], ", ".join(dosya) or "(dosya yok)", "\n".join("- " + x["metin"][:300] for x in k_.get("maddeler") or [] if not str(x.get("durum")).endswith("_kaldi")),
                 "OLMAYANLAR (bunu açıkça söyle):\n%s\n\n" % "\n".join("- " + x for x in eksik) if eksik and not k_["gecti"] else "", (son_cevap or "")[-5000:])
             m = [{"role": "system", "content":
-                  ("İş bitti." if k_["gecti"] else "İş TAM bitmedi; bunu ilk cümlede söyle.") + " İşi isteyen kişiye (bilgisayardan anlamaz) sonucu yaz: 2-4 kısa ve sade Türkçe cümle. Ne hazır, nerede / nasıl kullanılır, bilmesi gereken bir eksik varsa o. " +
+                  ("İş bitti." if k_["gecti"] else "İş TAM bitmedi; bunu ilk cümlede söyle.") + " İşi isteyen kişiye (bilgisayardan anlamaz) sonucu yaz: " + ("6-12 kısa ve sade Türkçe cümle. Ne hazır, ne işe yarar, nasıl çalışır, neden böyle, nasıl kullanılır, neye dikkat edilir. " if anlat else "2-4 kısa ve sade Türkçe cümle. Ne hazır, nerede / nasıl kullanılır, bilmesi gereken bir eksik varsa o. ") +
                   ("" if dosya else "Bir şey SORULDUYSA ilk cümle sorunun cevabıdır; sayıları ve adları aynen ver. ") +
                   "Yalnız sana verilen bilgiyi kullan; vermediğimi ekleme, övme, hitap sözü (abi vb.) kullanma. Komut, kod, JSON, madde numarası, denetçi, kanıt%s YAZMA." % ("" if kod else ", betik (.py) adı")},
                  {"role": "user", "content": kaynak}]
             for n in range(2):
-                c = self._model().sohbet(m, dusunme="off", en_cok=600, sure=90).icerik.strip()
-                if 20 <= len(c) <= 1500 and "```" not in c and not re.search(r"\bM\d+\b", c) and ozet.sayilar(c) <= ozet.sayilar(kaynak):
+                c = self._model().sohbet(m, dusunme="off", en_cok=1300 if anlat else 600, sure=90).icerik.strip()
+                if 20 <= len(c) <= (3500 if anlat else 1500) and "```" not in c and not re.search(r"\bM\d+\b", c) and ozet.sayilar(c) <= ozet.sayilar(kaynak):
                     kayit["son_ham"] = (son_cevap or "")[:6000]
                     return c
                 m = m + [{"role": "assistant", "content": c[:1500]}, {"role": "user", "content": "Olmadı: verilmeyen bir sayı, kod ya da madde numarası var. Sayı yazmadan, iki üç cümleyle yeniden yaz."}]
@@ -1396,10 +1400,42 @@ class Motor:
             d = self.denetle(is_, b, maddeler, once, son_cevap, k_)
             kayit["denetci"] = d
             k_ = self._ozetle(k_)
+            if not k_["gecti"]:
+                son_cevap, k_ = self._cevabi_tamamla(is_, b, maddeler, once, son_cevap, k_, kayit)
         if rekor.dene(k_["puan"], json.loads(json.dumps(k_, default=str)), son_cevap):
             kayit.setdefault("rekor", []).append(list(k_["puan"]))
         k_["_cevap"] = son_cevap
         return k_
+
+    def _cevabi_tamamla(self, is_, b, maddeler, once, son_cevap, k_, kayit):
+        """2.7 (iş 138): kart hazırdı, kural denetimi temizdi; yalnız «ne işe yaradığını anlat» cevapta eksikti ve iş 3,5 dakikalık düzeltmeye gidip yine kaldı.
+        Dosyalar tamam, eksik olan yalnız SÖZSE ajan yeniden çalıştırılmaz: teslim yazısı gerçek dosyalara bakılarak bir kez yazılır, denetçi yeniden okur."""
+        eksik = [x for x in maddeler if x["durum"] in ("denetci_kaldi", "belirsiz")]
+        baska = [e for e in k_["eksikler"] if not any(str(e).startswith(x["no"] + " ") for x in eksik)]
+        if not eksik or baska or not all(_ANLATIM.search(x["metin"]) for x in eksik) or is_.get("_sinav") or kayit.get("cevap_tamam", 0) >= 2:
+            return son_cevap, k_
+        kayit["cevap_tamam"] = kayit.get("cevap_tamam", 0) + 1
+        try:
+            gercek, _ = self._denetci_girdisi(b, once, son_cevap, " ".join(x["metin"] for x in eksik), is_["metin"])
+            y = self._model().sohbet([{"role": "system", "content": "Dosyalar hazır. Sen yalnız kullanıcıya verilecek TESLİM YAZISINI yazıyorsun. Okuyan bilgisayardan anlamaz. Sade, doğru Türkçe; 5-12 kısa cümle ya da madde. "
+                "Sırayla: ne hazır (dosya adları), ne işe yarar, nasıl çalışır, neden böyle yapıldı, nasıl kullanılır / bağlanır, neye dikkat edilir. İstenmeyen başlığı atla. "
+                "Yalnız aşağıdaki GERÇEKLERDEN yaz; dosyada olmayan sayı, parça, özellik uydurma. Kod, komut, madde numarası, «denetçi» sözü yazma."},
+                {"role": "user", "content": "İSTEK:\n%s\n\nYAZIDA EKSİK BULUNANLAR (hepsi açıkça yer alsın):\n%s\n\nGERÇEKLER:\n%s" % (is_["metin"][:3000], "\n".join("- " + x["metin"] for x in eksik), gercek[:26000])}],
+                dusunme="off", en_cok=1400, sure=120).icerik.strip()
+            if not 80 <= len(y) <= 6000 or "```" in y or _DENETCIYE.search(y):
+                return son_cevap, k_
+            b.olay("✍ Dosyalar tamam; yalnız açıklaması eksikti, yeniden yazıldı.")
+            for x in eksik:
+                x["durum"], x["kanit"] = "kanitsiz", ""
+            k_["gecti"], k_["eksikler"] = True, []
+            self.denetle(is_, b, maddeler, once, y, k_)
+            k_ = self._ozetle(k_)
+            return y, k_
+        except Exception:      # noqa: BLE001 — yazılamadıysa eski yol (düzeltme turu) sürer
+            log.warning("cevabı tamamlama", exc_info=True)
+            for x in eksik:
+                x["durum"] = x["durum"] if x["durum"] != "kanitsiz" else "denetci_kaldi"
+            return son_cevap, self._ozetle(k_)
 
     def _masa_kaniti(self):
         """Bilgisayar işinde (site aç, pencere kapat) programın KENDİ gördüğü: komutun çıktısı + şu an gerçekten açık olan pencereler. Denetçi sözle değil bununla karar verir (iş 89)."""

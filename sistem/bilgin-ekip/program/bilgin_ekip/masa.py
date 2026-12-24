@@ -13,6 +13,18 @@ PROGRAM = {"notepad": "notepad.exe", "calc": "calc.exe", "explorer": "explorer.e
 GIZLE = ("Program Manager", "Microsoft Text Input Application", "Windows Input Experience", "Egemen gece denemesi", "Windows Shell Experience")
 
 
+def bosta_sn():
+    """Fare / klavyeye en son ne zaman dokunuldu (saniye)."""
+    import ctypes
+
+    class S(ctypes.Structure):
+        _fields_ = [("n", ctypes.c_uint), ("t", ctypes.c_uint)]
+    s = S(ctypes.sizeof(S), 0)
+    if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(s)):
+        raise OSError("son dokunuş okunamadı")
+    return ((ctypes.windll.kernel32.GetTickCount() - s.t) & 0xFFFFFFFF) / 1000
+
+
 def ekran_resmi(hedef, en=1600):
     from PIL import ImageGrab
     r = ImageGrab.grab(all_screens=False).convert("RGB")
