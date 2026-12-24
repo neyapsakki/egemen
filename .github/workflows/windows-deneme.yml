@@ -15,4 +15,4 @@ jobs:
       - if: always()
         run: python sistem/testler/yeni25/dusunce_test.py
       - if: always()
-        run: python sistem/testler/yeni25/nobet_test.py
+        run: python sistem/testler/yeni25/takilma_test.py

@@ -10,8 +10,8 @@ oncelik: 52
 
 1. `bilgin_studyo(islem="android_iskelet", dosya="uygulama", ek=["Uygulama Adı"])` → derlenen boş proje.
 2. `MainActivity.kt` ve gerekiyorsa yeni Kotlin dosyalarını yaz. Ekranı kodla kur (LinearLayout, ScrollView…); ek kütüphane ekleme, gerekirse sürümünü sabitle. En az Android 8, hedef 36. Yalnız gereken izinleri iste, neden istediğini yaz.
-3. `bilgin_studyo(islem="denetle", dosya="uygulama/settings.gradle")` → derler. Hata çıkarsa düzelt, yeniden derle.
+3. `bilgin_studyo(islem="denetle", dosya="uygulama/settings.gradle")` → derler, birim denemelerini koşar ve uygulamayı SANAL ORTAMDA AÇAR: açık, koyu ve yan görünümün resmini `uygulama/ekran/` klasörüne koyar, alanlar boşken ve doluyken her düğmeye basar. «kapanıyor», «altında kalıyor», «sığmıyor» diye yazdığını düzelt, yeniden denetle. Sonra `ekran/acilis.png` ve `ekran/kullanim.png` resimlerine bak (`bilgin_resme_bak`): çirkin, boş ya da anlaşılmaz görünüyorsa düzelt.
 4. APK'yı (`app/build/outputs/apk/debug/*.apk`) çalışma klasörüne Türkçe harfsiz adla kopyala.
 
-Yazılar taşmasın (`setSingleLine` + `ellipsize` ya da kaydırma), döndürünce veri kaybolmasın (`onSaveInstanceState` ya da SharedPreferences), titreşim kullanma. Hesap yapan kısmı `Hesap.kt`'ye koy, kurallarını `app/src/test/…/HesapTest.kt`'de dene (JUnit 4, dosya adı `…Test.kt`): denetim bunları koşar, biri kalırsa iş «bitti» olmaz.
-Cevapta: ne yapar, APK adı, kurulum («bilinmeyen kaynaklara izin»), sanal ya da gerçek telefonda DENENMEDİĞİ.
+Yazılar taşmasın (`setSingleLine` + `ellipsize` ya da kaydırma), döndürünce veri kaybolmasın (`onSaveInstanceState` ya da SharedPreferences), boş alanda düğmeye basınca kapanmasın (`toIntOrNull()`), iskeletteki `Tema` ve `setOnApplyWindowInsetsListener` kalsın (yoksa Android 15'te yazı saatin altında kalır), titreşim kullanma. Hesap yapan kısmı `Hesap.kt`'ye koy, kurallarını `app/src/test/…/HesapTest.kt`'de dene (JUnit 4, dosya adı `…Test.kt`): denetim bunları koşar, biri kalırsa iş «bitti» olmaz.
+Cevapta: ne yapar, APK adı, kurulum («bilinmeyen kaynaklara izin»), denetim «sanal ortamda açıldı» yazdıysa öyle söyle; GERÇEK telefonda denenmediğini de yaz.

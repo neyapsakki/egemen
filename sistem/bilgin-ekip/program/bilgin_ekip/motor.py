@@ -536,7 +536,7 @@ def opencode(b, mesaj, klasor, oturum=None, dusun=False, sure=900, sinav=False, 
         vekil.kapat()
     c.sure = time.time() - t0
     c.vekil = dict(vekil.ist)
-    c.son_dusunce = max(list(vekil.dusunceler.values())[-4:], key=len, default="")      # 2.9.7: devir notuna girer
+    c.son_dusunce = (sorted(list(vekil.dusunceler.values())[-4:], key=len) or [""])[-1]      # 2.9.7: devir notuna girer
     return c
 
 

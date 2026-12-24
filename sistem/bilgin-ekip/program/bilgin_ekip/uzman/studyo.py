@@ -421,8 +421,10 @@ def android_iskelet(k, ad, paket):
     (k / "build.gradle").write_text("plugins { id 'com.android.application' version '8.13.0' apply false; id 'org.jetbrains.kotlin.android' version '2.2.0' apply false }\n")
     (k / "gradle.properties").write_text("android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2g\n")
     (k / "app/build.gradle").write_text("plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }\nandroid {\n    namespace '%s'; compileSdk 36\n    defaultConfig { applicationId '%s'; minSdk 26; targetSdk 36; versionCode 1; versionName '1.0' }\n    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }\n    kotlinOptions { jvmTarget = '17' }\n}\ndependencies { testImplementation 'junit:junit:4.13.2' }\n" % (paket, paket))
-    (k / "app/src/main/AndroidManifest.xml").write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n  <application android:label="%s" android:theme="@android:style/Theme.DeviceDefault.DayNight">\n    <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>\n  </application>\n</manifest>\n' % ad.replace("&", "").replace("<", "").replace('"', ""), "utf-8")
-    (j / "MainActivity.kt").write_text("package %s\n\nimport android.app.Activity\nimport android.os.Bundle\nimport android.widget.TextView\n\nclass MainActivity : Activity() {\n    override fun onCreate(b: Bundle?) { super.onCreate(b); setContentView(TextView(this).apply { text = \"Merhaba\"; textSize = 24f }) }\n}\n" % paket, "utf-8")
+    (k / "app/src/main/AndroidManifest.xml").write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n  <application android:label="%s" android:theme="@style/Tema">\n    <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>\n  </application>\n</manifest>\n' % ad.replace("&", "").replace("<", "").replace('"', ""), "utf-8")
+    (k / "app/src/main/res/values").mkdir(parents=True, exist_ok=True)
+    (k / "app/src/main/res/values/tema.xml").write_text('<resources><style name="Tema" parent="@android:style/Theme.DeviceDefault.DayNight"><item name="android:windowActionBar">false</item><item name="android:windowNoTitle">true</item></style></resources>\n', "utf-8")
+    (j / "MainActivity.kt").write_text("package %s\n\nimport android.app.Activity\nimport android.os.Bundle\nimport android.widget.LinearLayout\nimport android.widget.ScrollView\nimport android.widget.TextView\n\nclass MainActivity : Activity() {\n    override fun onCreate(b: Bundle?) {\n        super.onCreate(b)\n        val bosluk = (16 * resources.displayMetrics.density).toInt()\n        val kok = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }\n        // Android 15'ten beri ekran, saat ve gezinme çubuğunun altına uzanır; içerik altında kalmasın\n        kok.setOnApplyWindowInsetsListener { v, i ->\n            @Suppress(\"DEPRECATION\")\n            v.setPadding(bosluk + i.systemWindowInsetLeft, bosluk + i.systemWindowInsetTop, bosluk + i.systemWindowInsetRight, bosluk + i.systemWindowInsetBottom); i\n        }\n        kok.setPadding(bosluk, bosluk, bosluk, bosluk)\n        kok.addView(TextView(this).apply { text = \"Merhaba\"; textSize = 24f })\n        setContentView(ScrollView(this).apply { isFillViewport = true; addView(kok) })\n    }\n}\n" % paket, "utf-8")
     (j / "Hesap.kt").write_text("package %s\n\n/** Ekranı ilgilendirmeyen hesap burada durur ki birim denemesi yapılabilsin. */\nobject Hesap {\n    fun topla(a: Double, b: Double): Double = a + b\n}\n" % paket, "utf-8")
     t = k / "app/src/test/java" / Path(*paket.split("."))
     t.mkdir(parents=True, exist_ok=True)
@@ -546,6 +548,63 @@ def _sade(k, paket, *haric):
     return y
 
 
+ACILIS_ADI = {"acilis": "açılış", "koyu": "koyu görünüm", "yan": "yan çevrilmiş", "kullanim": "kullanırken"}
+
+
+def android_acilis(k):
+    """2.9.7: APK derlenmesi açılacağı anlamına gelmiyordu. Uygulama gerçek Android koduyla (Robolectric 4.18.1, Apache/MIT, Android 15) bilgisayarda açılır: açık / koyu / yan görünümün resmi alınır,
+    alanlar boşken ve doluyken her düğmeye basılır, ekran yeniden kurulur. Resimler projenin «ekran» klasörüne konur. Döner: (True | False | None yapılamadı, yazı)."""
+    k = Path(k)
+    m = next((x for x in sorted(k.glob("*/build.gradle*")) if "com.android.application" in x.read_text("utf-8", "replace") and (x.parent / "src/main/AndroidManifest.xml").is_file()), None)
+    if m is None or not gradle():
+        return None, ""
+    kaynak = [x for x in sorted(k.rglob("*")) if x.is_file() and not {"build", ".gradle", ".kotlin", "ekran", "derlenen", ".git"} & set(x.relative_to(k).parts[:-1]) and "test" not in x.relative_to(k).parts and x.suffix not in (".apk", ".md")]
+    deneme = Path(__file__).with_name("kit") / "EgemenAcilisDenemesi.java"
+    oz = hashlib.sha1(b"".join(x.relative_to(k).as_posix().encode() + x.read_bytes() for x in kaynak) + deneme.read_bytes()).hexdigest()
+    y = klasor("android") / "acilis" / hashlib.sha1(str(k.resolve()).encode("utf-8")).hexdigest()[:12]
+    son = y / "egemen-son.json"
+    try:
+        j = json.loads(son.read_text("utf-8"))
+        if j["oz"] == oz and (k / "ekran/acilis.png").is_file():
+            return j["ok"], j["yazi"]
+    except (OSError, ValueError, KeyError):
+        pass
+    for kok, dl, dosyalar in os.walk(y) if y.is_dir() else ():
+        dl[:] = [x for x in dl if x not in ("build", ".gradle", ".kotlin")]
+        for x in dosyalar:
+            os.unlink(os.path.join(kok, x))
+    for x in kaynak:
+        h = y / x.relative_to(k)
+        h.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(x, h)
+    r = y / "egemen-resim"
+    r.mkdir(parents=True, exist_ok=True)
+    t = y / m.parent.name / "src/test/java/egemen/acilis"
+    t.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(deneme, t / deneme.name)
+    kts = m.name.endswith(".kts")
+    ek = ('\nandroid { testOptions { unitTests { isIncludeAndroidResources = true; all { it.systemProperty("egemen.resim", "%s"); it.maxHeapSize = "2g" } } } }\n' if kts else
+          "\nandroid { testOptions { unitTests { includeAndroidResources = true; all { t -> t.systemProperty('egemen.resim', '%s'); t.maxHeapSize = '2g' } } } }\n") % r.as_posix()
+    with open(y / m.parent.name / m.name, "a", encoding="utf-8") as f:
+        f.write(ek + 'dependencies { add("testImplementation", "junit:junit:4.13.2"); add("testImplementation", "org.robolectric:robolectric:4.18.1") }\n')
+    kd, o = kos([gradle(), "testDebugUnitTest", "--tests", "egemen.acilis.*", "--no-daemon", "-q", "-Pandroid.overridePathCheck=true"], cwd=y, sure=1500, env=android_ortam())
+    try:
+        s = [x.split("\t", 1) for x in (r / "sonuc.txt").read_text("utf-8").splitlines() if "\t" in x]
+    except OSError:
+        return None, " · açılış denemesi yapılamadı (%s)" % (re.findall(r"(?m)^(?:e: |\s*> |.*error:).*$", o)[-1:] or [o.strip()[-160:]])[0].strip()[:200]
+    (k / "ekran").mkdir(exist_ok=True)
+    res = [x for x in ACILIS_ADI if (r / (x + ".png")).is_file()]
+    for x in res:
+        shutil.copy2(r / (x + ".png"), k / "ekran" / (x + ".png"))
+    kotu, tam = [b for a, b in s if a == "HATA"], next((b for a, b in s if a == "TAMAM"), None)
+    ok = False if kotu else True if tam is not None else None
+    yazi = ("✘ Uygulama derlendi ama açılıp denenince sorun çıktı (resimler «ekran» klasöründe):\n" + "\n".join("- " + x for x in kotu[:10])) if kotu else \
+        " · uygulama sanal ortamda açıldı, düğmelere %s kez basıldı, kapanma yok; resimler «ekran» klasöründe (%s)" % (tam, ", ".join(ACILIS_ADI[x] for x in res)) if tam is not None else \
+        " · açılış denemesi tamamlanamadı (%s)" % "; ".join(b for _, b in s[:2])[:200]
+    son.write_text(json.dumps({"oz": oz, "ok": ok, "yazi": yazi}, ensure_ascii=False), "utf-8")
+    return ok, yazi
+
+
 def _geri(k, l):
     (k / "derlenen").mkdir(exist_ok=True)
     for x in l:
@@ -666,7 +725,10 @@ def denetle(d):
         n = sum(int(m) for x in y.glob("*/build/test-results/**/*.xml") for m in re.findall(r'<testsuite [^>]*?tests="(\d+)"', x.read_text("utf-8", "replace")))
         if kd == 0 and dn and not n:
             return False, "✘ Birim denemesi dosyası var ama hiçbir deneme koşmadı (@Test eksik olabilir)."
-        return (True, "✔ Android uygulaması derlendi: %s (%.1f MB)%s%s" % (a[-1].name, a[-1].stat().st_size / 1e6, " · %d birim denemesi geçti" % n if n else " (birim denemesi yok)", " " + _geri(d.parent, a[-1:]) if y != d.parent else "")) if kd == 0 and a else (False, "✘ Android derlemesi olmadı:\n" + "\n".join(re.findall(r"(?m)^(?:e: |.*error:|.*FAILED|\* What went wrong).*$", o)[:12] or [o[-600:]]))
+        ac, ay = android_acilis(d.parent) if kd == 0 and a and ayar.duzenek("android_acilis") else (None, "")
+        if ac is False:
+            return False, ay
+        return (True, "✔ Android uygulaması derlendi: %s (%.1f MB)%s%s" % (a[-1].name, a[-1].stat().st_size / 1e6, (" · %d birim denemesi geçti" % n if n else " (birim denemesi yok)") + ay, " " + _geri(d.parent, a[-1:]) if y != d.parent else "")) if kd == 0 and a else (False, "✘ Android derlemesi olmadı:\n" + "\n".join(re.findall(r"(?m)^(?:e: |.*error:|.*FAILED|\* What went wrong).*$", o)[:12] or [o[-600:]]))
     if u in (".c", ".cpp", ".cc"):
         g = gcc("g++" if u != ".c" else "gcc")
         if not g:
