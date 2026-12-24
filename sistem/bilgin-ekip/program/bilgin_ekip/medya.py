@@ -91,12 +91,106 @@ def ocr(yol_, en_az=0.6):
     return satirlar
 
 
+_AI = {"01": ("ürün numarası (GTIN)", 14), "17": ("son kullanma tarihi", 6), "15": ("tavsiye edilen tüketim tarihi", 6), "11": ("üretim tarihi", 6), "10": ("parti no", 0), "21": ("seri no", 0)}
+
+
+def gs1(m):
+    """İlaç / gıda karekodundaki GS1 alanları → [(ad, değer)]. Biçim tutmuyorsa [] (tahmin yok)."""
+    m = re.sub(r"^\](?:d2|C1|Q3|e0)", "", str(m or "")).replace("<GS>", "\x1d").lstrip("\x1d")
+    if not re.match(r"(?:01\d{14}|\(01\)\d{14})", m):
+        return []
+    m, l = re.sub(r"\((\d\d)\)", lambda x: "\x1d" + x[1], m).lstrip("\x1d"), []
+    while m:
+        a = _AI.get(m[:2])
+        if not a:
+            break
+        d = m[2:2 + a[1]] if a[1] else m[2:].split("\x1d", 1)[0][:20]
+        m = m[2 + len(d):].lstrip("\x1d")
+        if a[1] == 6:
+            y, ay, g = d[:2], d[2:4], d[4:]
+            if not (d.isdigit() and 1 <= int(ay) <= 12 and int(g) <= 31):
+                return []
+            d = ("%s.%s.20%s" % (g, ay, y)) if g != "00" else "%s.20%s" % (ay, y)
+        elif a[1] and not d.isdigit():
+            return []
+        l.append((a[0], d))
+    return l
+
+
+def barkod(yol_):
+    """Resimdeki barkod ve karekodlar, harfi harfine: [(tür, içerik)]. Okuyucu kurulu değilse None. Çevrimdışı; adres açılmaz, ürün adı TAHMİN EDİLMEZ."""
+    from PIL import Image, ImageOps
+    try:
+        with Image.open(yol_) as r:
+            g = ImageOps.exif_transpose(r).convert("L")
+            g.thumbnail((3000, 3000))
+            g.load()
+    except Exception:      # noqa: BLE001 — açılamayan resim zaten sonraki adımda söylenir
+        return []
+    try:
+        import zxingcpp
+        l = []
+        for x in (g, ImageOps.autocontrast(g.resize((g.width * 2, g.height * 2)))) if max(g.size) < 1500 else (g,):
+            l = [(str(y.format).split(".")[-1], y.text) for y in zxingcpp.read_barcodes(x) if y.text]
+            if l:
+                break
+        return list(dict.fromkeys(l))[:12]
+    except ImportError:
+        pass
+    except Exception as e:      # noqa: BLE001
+        log.warning("barkod okunamadı (%s): %s", yol_, e)
+        return []
+    try:      # yedek: rapidocr ile gelen OpenCV (QR ve market barkodu; ilaç karekodunu okuyamaz)
+        import cv2
+        import numpy as np
+        a, l = np.asarray(g), []
+        t = cv2.QRCodeDetector().detectAndDecode(a)[0]
+        l += [("QRCode", t)] if t else []
+        ok, ic, tur, _k = cv2.barcode.BarcodeDetector().detectAndDecodeWithType(a)
+        return l + [(str(u), i) for i, u in zip(ic or [], tur or [], strict=False) if ok and i]
+    except Exception:      # noqa: BLE001
+        return None
+
+
+def barkod_yazi(l):
+    y = []
+    for tur, ic in (l or []):
+        k = gs1(ic)
+        y.append("%s: %s" % (tur, "; ".join("%s %s" % x for x in k) if k else re.sub(r"[\x00-\x1f]", " ", ic)[:500]))
+    return y
+
+
+def bulanik(yol_):
+    """Netlik ölçüsü düşükse True (yazı / hap / etiket için yeniden çekim istenir). Ölçülemezse False."""
+    try:
+        import cv2
+        import numpy as np
+        from PIL import Image, ImageOps
+        with Image.open(yol_) as r:
+            g = ImageOps.exif_transpose(r).convert("L")
+            g.thumbnail((1000, 1000))
+        a = np.asarray(g)
+        if min(a.shape) < 60 or a.std() < 4:
+            return False      # düz renk / simge: bulanıklık sorulmaz
+        h, w = a.shape[0] // 4 or 1, a.shape[1] // 4 or 1      # en net parça bile bulanıksa: arka planı flu, konusu net fotoğraf yanlış yakalanmasın
+        en = max(cv2.Laplacian(a[i * h:(i + 1) * h, j * w:(j + 1) * w], cv2.CV_64F).var() for i in range(4) for j in range(4))
+        return bool(en < 25)
+    except Exception:      # noqa: BLE001
+        return False
+
+
 def resme_bak(b, model, yol, soru=""):
     p = Path(yol) if os.path.isabs(str(yol)) else b.calisma / str(yol)
     if not p.is_file():
         return "Resim yok: %s" % p
     yazilar = ocr(p)
+    kodlar = barkod_yazi(barkod(p))
+    flu = bulanik(p)
     ocr_yazi = ("\n\nResimdeki yazılar (OCR, harfi harfine):\n" + "\n".join("  " + x for x in yazilar)) if yazilar else ""
+    if kodlar:
+        ocr_yazi += "\n\nBarkod / karekod (makineyle okundu, kesin):\n" + "\n".join("  " + x for x in kodlar)
+    if flu:
+        ocr_yazi += "\n\n⚠ Fotoğraf bulanık: okunamayan yeri söyle, daha net ve yakın bir fotoğraf iste."
     if not goz_var():
         if yazilar is None:
             return "Bu kurulumda modelin «göz» dosyası (mmproj) yok; resim okunamıyor. KUR.cmd'yi yeniden çalıştırınca eklenir."
@@ -106,6 +200,11 @@ def resme_bak(b, model, yol, soru=""):
     except Exception as e:      # noqa: BLE001
         return "Resim açılamadı (%s): %s" % (p.name, e)
     ipucu = ("\nOtomatik yazı okuyucu bu resimde şunları okudu (doğruluğu yüksek; yazıları buna göre aktar):\n" + "\n".join(yazilar)) if yazilar else ""
+    if kodlar:
+        ipucu += "\nBarkod / karekod okuyucu şunları KESİN okudu (değiştirme; ürün adını bundan tahmin etme):\n" + "\n".join(kodlar)
+    if flu:
+        ipucu += "\nFotoğraf bulanık ölçüldü: emin olmadığını açıkça söyle ve daha net fotoğraf iste."
+    ipucu += "\nKutusu ya da üzerinde yazısı görünmeyen hapın adını SÖYLEME (benzer haplar çoktur): yalnız rengini ve şeklini anlat, kutusunu iste, eczacıya sorulmasını söyle."  if re.search(r"(?i)\bhap|ilaç|ilac|tablet|kapsül", soru or "") else ""
     h = gozu_hazirla()
     if h:
         return "Gören model açılamadı: %s%s" % (h, ocr_yazi)

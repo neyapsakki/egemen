@@ -4,7 +4,8 @@
 "yenilikler": [
 "Kendi işlerinin farkında: «dün gece neler yaptın», «yaptığın X'i aç», «dur», «devam et», «bitince haber ver» hemen cevaplanır",
 "Tekrarlayan hatırlatma: her gün, haftanın günleri, ayın günü; «her sabah 6'da uyandır»",
-"Hatırlatmalar sayfası telefonda düzgün okunuyor"
+"Hatırlatmalar sayfası telefonda düzgün okunuyor",
+"«Dolar ne kadar», «100 euro kaç lira»: Merkez Bankası kuru, tarihiyle"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "eb78cd5a431b8063c35ab44db96a4171c1afabf495cbbe9e6790a21532823809",
@@ -29,10 +30,11 @@
 "depo/gizli.py": "1afd7604e63cdc4c6a6cb808c8e2eb66574067644588d2e02e5513b6f9f3e6cf",
 "depo/guncelle.py": "2d4f8c83957aae311a2323c24371645f31f6816e3c5ec0325986d017f9568872",
 "depo/guvenli_adres.py": "612e2067e45b1e1b600672ce2cf57bb8d443062490445ebc56a1909f8f6eb0c1",
-"depo/jarvis.py": "b7822c8b41f956ee6e9570fb538fc92b19990978e36d7d57623752edc1837fa6",
+"depo/jarvis.py": "390e0179998d5589e332d9ea770c500b0c5ffdac1b38c5a020951e2a28ed7767",
 "depo/kesin.py": "87a732a56bff4619946763704295b639fbee273a54e711fe9daff150f6b64e7b",
 "depo/kimlik.py": "d53607d3d5cc1e8f52fa499aeecb1103dec586e18a8043e3586d78552bd6f32f",
 "depo/kisi_sesi.py": "db0d588abb6b11b9231282c3d0bab00511fb2ce54ff53c9d63bf7c856815883b",
+"depo/kur.py": "6640fa8cbf8c9e4ec98bc9b0411b9fd041d567f7023b46011ed7d645bce97fc9",
 "depo/kurtarma.py": "c920c868077ac288da069d6e09b5387d6fe37d722c6611660236510ddb53e351",
 "depo/linux.html": "475cf15ac29325b302317ff534f3cdd43125fda39752728382c80b0f44c188ec",
 "depo/linuxs.py": "ce6bfaa2669f2ed756ac1281b32e2c67dbbf13b68ede72dac34a26349480cb18",

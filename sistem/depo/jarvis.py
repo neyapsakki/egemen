@@ -1031,7 +1031,20 @@ def _fis_cevabi(metin):
         return None
 
 
+def _kur_cevabi(metin):
+    """2.5.0: «dolar ne kadar?» — Merkez Bankası listesinden, tarihiyle, yapay zekâsız."""
+    from . import kur
+    try:
+        return kur.cevapla(duz(metin))
+    except Exception as h:      # noqa: BLE001 — kur bölümü bozulsa da sohbet sürer
+        defter("jarvis", "kur_hata", str(h)[:300])
+        return None
+
+
 def soru_sor(metin, oturum, kim, sesli=False, beyin_iste=None):
+    d = _kur_cevabi(metin)
+    if d:
+        return _cevap(oturum, d, "komut", sesli)
     f = _fis_cevabi(metin)
     if f:
         return _cevap(oturum, f["cevap"], "fis", sesli, fisler=f["fisler"])
@@ -1249,6 +1262,10 @@ def _telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
                 if n["tur"] == "pc_ekran":
                     return re.sub(r"\n?⟦ekran:\d+⟧", "\n(Resmi görmek için mavi halkadan isteyin ya da Depo → Egemen'i açın.)", d["cevap"]), beyin
                 return d["cevap"], beyin
+        d_ = _kur_cevabi(metin)
+        if d_:
+            beyin = "komut"
+            return d_, beyin
         f = _fis_cevabi(metin)
         if f:
             beyin = "fis"
