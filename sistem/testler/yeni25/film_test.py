@@ -68,5 +68,24 @@ t = time.time()
 try: C._kos([sys.executable, "-c", "import time; time.sleep(30)"], 60, lambda: time.time() - t > 1); d("bırakma", False)
 except R.Hata: d("bırakılınca motor kapanır (%.1f sn)" % (time.time() - t), time.time() - t < 4)
 d("yüzde", C.yuzde() == 0); d("inen dosya yokken kurulu değil", not C.kurulu())
+# parçalı indirme: kopar, sürer, özet tutar
+import hashlib, http.server, threading
+VER = os.urandom(5_300_000); SY = {"n": 0, "kes": 3}
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(s, *a): pass
+    def do_GET(s):
+        a, z = map(int, re.match(r"bytes=(\d+)-(\d+)", s.headers["Range"]).groups()); SY["n"] += 1; v = VER[a:z + 1]
+        s.send_response(206); s.send_header("Content-Length", str(len(v))); s.end_headers()
+        if SY["kes"] > 0: SY["kes"] -= 1; s.wfile.write(v[:1000]); s.connection.close(); return
+        s.wfile.write(v)
+sv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=sv.serve_forever, daemon=True).start(); u = "http://127.0.0.1:%d/x" % sv.server_address[1]
+C.PARCA = 1 << 20; C.MODEL = {"alt/m.bin": (u, hashlib.sha256(VER).hexdigest(), len(VER))}; DUR = [False]
+def yz(m): DUR[0] = "%3" in m or "%5" in m
+try: C.indir("alt/m.bin", yz, kol=1, dur=lambda: DUR[0]); d("yarıda durur", False)
+except R.Hata as e: d("yarıda durunca biten parçalar kalır", 0 < C.yuzde() < 100, (C.yuzde(), e))
+SY["n"] = 0; C.kur(lambda m: None); d("kaldığı yerden sürer, özet tutar", C.kurulu() and (C.KLASOR / "alt/m.bin").read_bytes() == VER and SY["n"] <= 5 and not (C.KLASOR / "alt/m.bin.parcalar").exists(), SY)
+C.MODEL = {"alt/b.bin": (u, "0" * 64, len(VER))}
+try: C.kur(lambda m: None); d("bozuk dosya", False)
+except R.Hata as e: d("bozuk dosya kabul edilmez", "bozuk" in str(e) and not (C.KLASOR / "alt/b.bin").exists())
 big = K / "b.mp4"; big.write_bytes(f.read_bytes()); d("küçük film olduğu gibi gider", F.telefona(big, 10) == big)
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))

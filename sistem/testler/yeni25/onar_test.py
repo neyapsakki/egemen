@@ -48,6 +48,9 @@ d("modele yer, beceri, araç dizini, şikâyet gider", all(x in m.g[0] for x in 
 r = O.onar(Mo("NEDEN: denetçi yanlış\nDOSYA: motor.py\nDEĞİŞİKLİK: .xyz eklensin\nKONTROL: YOK"), 152, kl, Y._json(kl / "kayit.json", {}))
 d("çekirdek dosya: öneri yazılır, değişmez", not r["ok"] and "öneri" in r["soz"] and any(Y.kl("oneri").glob("*/oneri.md")), r)
 d("kod suçlu değilse dokunmaz", not O.onar(Mo("NEDEN: bilgi eksik\nDOSYA: YOK"), 152, kl, {})["ok"] and not Y.bekleyen_var())
+# yama denemeden geçse de eldeki yanlış teslim hâlâ geçiyorsa kabul edilmez (iş 170)
+BOS = '=== BUL\n        return None, "«gomulu» paketi kurulu değil"\n    y = d.read_text("utf-8", "replace")\n=== KOY\n        return False, "✘ paket yok"\n    y = d.read_text("utf-8", "replace")\n=== DENEME\nimport tempfile\nfrom pathlib import Path\nfrom bilgin_ekip.uzman import studyo\nk = Path(tempfile.mkdtemp()) / "a.ino"; k.write_text("x")\nassert studyo.denetle(k)[0] is False\n=== SON'
+kayit(156); mo = Mo(YERC, BOS, KOD); r = O.onar(mo, 156, ayar.ISLER / "156", Y._json(ayar.ISLER / "156/kayit.json", {}), "tek .ino istiyordum"); d("eldeki yanlış teslimi geri çevirmeyen yama reddedilir", r["ok"] and "ASIL yanlış teslimin" in mo.g[2], (r, mo.g[2:])); shutil.rmtree(Y.kl("bekleyen"), ignore_errors=True)
 # uçtan uca: düzelt → koy → aynı işi yeniden yap
 class I:
     def __init__(s, mo, yap): s.model, s.yap, s.n = mo, yap, 0

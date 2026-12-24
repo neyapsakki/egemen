@@ -18,7 +18,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from .. import ayar
+from .. import ayar, surec
 
 KOK = Path(os.environ.get("BILGIN_STUDYO") or ayar.KOK / "studyo")
 KIT = Path(__file__).resolve().parent / "kit"
@@ -71,12 +71,12 @@ def kos(a, cwd=None, sure=600, env=None, girdi=None):
     if "w64devkit" in str(a[0]):      # gcc, yanındaki as / ld'yi PATH'ten arıyor (Asıl, 23.12: «cannot execute 'as'»)
         e["PATH"] = str(Path(a[0]).parent) + os.pathsep + e.get("PATH", "")
     try:
-        r = subprocess.run([str(x) for x in a], cwd=cwd, capture_output=True, timeout=sure, env=e, input=girdi, stdin=None if girdi is not None else subprocess.DEVNULL, creationflags=BAYRAK)
+        kod, o, h_ = surec.kos(a, cwd, sure, e, girdi, BAYRAK)
     except subprocess.TimeoutExpired:
         return 124, "%d saniyede bitmedi" % sure
     except OSError as h:
         return 127, str(h)
-    return r.returncode, (r.stdout.decode("utf-8", "replace") + "\n" + r.stderr.decode("utf-8", "replace")).replace("\r\n", "\n").strip()
+    return kod, (o.decode("utf-8", "replace") + "\n" + h_.decode("utf-8", "replace")).replace("\r\n", "\n").strip()
 
 
 def indir(u, h, ozet=None, tur="sha256"):

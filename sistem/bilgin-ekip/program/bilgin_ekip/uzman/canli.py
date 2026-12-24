@@ -7,6 +7,7 @@ sesli, hareketli sahne; hepsi bu bilgisayarda, ücretsiz. Motor, resim üretmede
 
 Her sahne üretildikten sonra ölçülür: kamera hareketi çıkarılınca geriye hareket kalmıyorsa «video» sayılmaz, başka tohumla yeniden üretilir.
 Lisans: LTX-2 Community (yıllık geliri 10 milyon doların altındaki işletmeye ticari kullanım serbest). Yapmaz: çıplaklık, gerçek kişinin yüzüyle oynama."""
+import http.client
 import json
 import os
 import random
@@ -15,9 +16,10 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
-from .. import ayar
+from .. import ayar, surec
 from . import resim
 
 KLASOR = ayar.KOK / "canli"
@@ -46,20 +48,90 @@ def kurulu():
     return bool(resim.motor() and all(_tamam(a) for a in MODEL))
 
 
+PARCA = 32 << 20
+
+
+def _durum(a):
+    """Parça parça inen dosyanın biten parçaları."""
+    try:
+        return set(json.loads((KLASOR / (a + ".parcalar")).read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return set()
+
+
 def yuzde():
     """İnen kısım (telefonda «% kaç» için)."""
     t = sum(b for _, _, b in MODEL.values())
-    v = 0
-    for a, (_, _, b) in MODEL.items():
-        for p in (KLASOR / a, *((KLASOR / a).parent.glob(Path(a).name + ".*") if (KLASOR / a).parent.is_dir() else ())):
-            if p.is_file():
-                v += min(b, p.stat().st_size)
-                break
-    return int(100 * v / t)
+    return int(100 * sum(b if _tamam(a) else min(b, len(_durum(a)) * PARCA) for a, (_, _, b) in MODEL.items()) / t)
 
 
-def kur(yaz=print):
-    from .iso import indir_dogrula
+def indir(a, yaz=print, kol=8, dur=lambda: False):
+    """Sekiz koldan, 32 MB'lık parçalarla (24.12: tek kol saniyede 0,85 MB geliyordu, 28 GB dokuz saat sürerdi). Kesilirse biten parçalar durur; sonunda özet denetlenir."""
+    import threading
+    from .iso import UA, _ozet
+    adres, oz, boy = MODEL[a]
+    h = KLASOR / a
+    y, dp = h.with_name(h.name + ".iniyor"), KLASOR / (a + ".parcalar")
+    h.parent.mkdir(parents=True, exist_ok=True)
+    h.with_name(h.name + ".yarim").unlink(missing_ok=True)
+    bitti = _durum(a) if y.is_file() and y.stat().st_size == boy else set()
+    if not y.is_file() or y.stat().st_size != boy:
+        with open(y, "wb") as f:
+            f.truncate(boy)
+    n = -(-boy // PARCA)
+    kalan, kilit, hata, t0, inen = [i for i in range(n) if i not in bitti], threading.Lock(), [0, ""], time.time(), [0]
+
+    def isci():
+        while True:
+            with kilit:
+                if not kalan or hata[0] > 60 or dur():
+                    return
+                i = kalan.pop(0)
+            bas, son = i * PARCA, min(boy, (i + 1) * PARCA)
+            try:
+                r = urllib.request.urlopen(urllib.request.Request(adres, headers=dict(UA, Range="bytes=%d-%d" % (bas, son - 1))), timeout=60)
+                if r.status != 206:
+                    raise OSError("parçalı indirme desteklenmiyor (%s)" % r.status)
+                yer = bas
+                with r, open(y, "r+b") as f:
+                    f.seek(bas)
+                    for v in iter(lambda: r.read(1 << 18), b""):
+                        if dur():
+                            raise OSError("durduruldu")
+                        f.write(v)
+                        yer += len(v)
+                        inen[0] += len(v)
+                if yer != son:
+                    raise OSError("parça eksik geldi")
+                with kilit:
+                    bitti.add(i)
+                    g = dp.with_name(dp.name + ".yeni")
+                    g.write_text(json.dumps(sorted(bitti)), encoding="utf-8")
+                    os.replace(g, dp)
+                    hata[0] = max(0, hata[0] - 2)
+                    yaz("%s %%%d (%.1f MB/sn)" % (h.name, 100 * len(bitti) / n, inen[0] / 1e6 / max(1, time.time() - t0)))
+            except (OSError, http.client.HTTPException) as e:
+                with kilit:
+                    kalan.append(i)
+                    hata[0] += 1
+                    hata[1] = str(e)
+                time.sleep(min(20, 1 + hata[0]))
+    l = [threading.Thread(target=isci, daemon=True) for _ in range(kol)]
+    for x in l:
+        x.start()
+    for x in l:
+        x.join()
+    if len(bitti) < n:
+        raise Hata("indirme yarım kaldı (%%%d): %s; kaldığı yerden sürer" % (100 * len(bitti) / n, hata[1][:150]))
+    if _ozet(y) != oz:
+        y.unlink()
+        dp.unlink(missing_ok=True)
+        raise Hata("%s bozuk indi (özet tutmadı); silindi, baştan inecek" % h.name)
+    os.replace(y, h)
+    dp.unlink(missing_ok=True)
+
+
+def kur(yaz=print, dur=lambda: False):
     if not resim.motor():
         resim.kur(yaz)
     kalan = [a for a in MODEL if not _tamam(a)]
@@ -69,10 +141,9 @@ def kur(yaz=print):
     KLASOR.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(str(KLASOR)).free < sum(MODEL[a][2] for a in kalan) + 20 * 1024 ** 3:
         raise Hata("diskte yer az; %.0f GB boş yer gerekli" % (sum(MODEL[a][2] for a in kalan) / 1024 ** 3 + 20))
-    for a in kalan:
+    for a in sorted(kalan, key=lambda x: MODEL[x][2]):      # küçükler önce
         yaz("• %s iniyor (%.1f GB)" % (Path(a).name, MODEL[a][2] / 1e9))
-        (KLASOR / a).parent.mkdir(parents=True, exist_ok=True)
-        indir_dogrula(MODEL[a][0], MODEL[a][1], KLASOR / a, yaz)
+        indir(a, yaz, dur=dur)
     yaz("✔ hareketli video hazır")
 
 
@@ -134,7 +205,8 @@ def _kos(k, sure, iptal=lambda: False):
     ayar.GUNLUK.mkdir(parents=True, exist_ok=True)
     g, t0 = ayar.GUNLUK / "canli.log", time.time()
     with open(g, "wb") as f:
-        p = subprocess.Popen(k, stdout=f, stderr=subprocess.STDOUT, creationflags=resim.PENCERESIZ, cwd=str(resim.motor().parent), stdin=subprocess.DEVNULL)
+        su = surec.Surec(k, stdout=f, stderr=subprocess.STDOUT, creationflags=resim.PENCERESIZ, cwd=str(resim.motor().parent), stdin=subprocess.DEVNULL)
+        p = su.p
         try:
             while p.poll() is None:
                 if iptal():
@@ -143,9 +215,8 @@ def _kos(k, sure, iptal=lambda: False):
                     raise Hata("Sahne %d dakikada bitmedi." % (sure / 60))
                 time.sleep(.3)
         finally:
-            if p.poll() is None:
-                p.kill()
-                p.wait(30)
+            su.bitir()
+            p.wait(30)
     return p.returncode, g.read_text(encoding="utf-8", errors="replace")[-60000:]
 
 

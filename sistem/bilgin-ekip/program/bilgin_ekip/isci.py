@@ -629,6 +629,10 @@ class Isci:
             log.error("Başka bir Bilgin Ekip zaten çalışıyor; bu kopya kapanıyor.")
             return 2
         log.info("Bilgin Ekip %s başladı (%s). Kök: %s", SURUM, ayar.windows_surum(), ayar.KOK)
+        from . import surec
+        art = surec.artik_temizle(ayar.KOK)
+        if art:
+            log.info("önceki işten kalan süreçler kapatıldı: %s", ", ".join(art[:10]))
         for n in ayar.goc():      # 2.1: kurulumun eski sürümde yazdığı model bayrakları yenilenir (gunluk/goc-2.1.txt)
             log.info("2.1 geçişi: %s", n)
         if not ayar.gizli_oku("isci.anahtar"):
@@ -785,13 +789,13 @@ class Isci:
             y = canli.yuzde()
             if y >= son[0] + 5:
                 son[0] = y
-                log.info("hareketli video modeli iniyor: %%%d", y)
+                log.info("hareketli video modeli iniyor: %%%d · %s", y, m)
         while ayar.WINDOWS and not self._dur.wait(90):
             try:
                 if canli.kurulu():
                     return
                 if resim.kurulu():
-                    canli.kur(yaz)
+                    canli.kur(yaz, self._dur.is_set)
                     log.info("hareketli video modeli hazır")
                     return
             except Exception as h:      # noqa: BLE001 — internet kesildi, disk doldu: sonra yine denenir
