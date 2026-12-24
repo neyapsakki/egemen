@@ -1,19 +1,10 @@
-name: Windows deneme
-on:
-  push:
-    branches: [windows-deneme]
-permissions:
-  contents: read
+name: windows-deneme
+on: { push: { branches: [windows-deneme] } }
 jobs:
-  resme:
-    runs-on: windows-latest
-    timeout-minutes: 15
+  kicad:
+    strategy: { fail-fast: false, matrix: { im: ["kicad/kicad:9.0", "kicad/kicad:10.0"] } }
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.13' }
-      - shell: cmd
-        run: |
-          python -m pip install -q "mcp<2" rapidocr onnxruntime pillow httpx numpy openpyxl
-          echo SNC ==== masa 2.5.6
-          python -X utf8 sistem\testler\yeni25\masa_windows.py
+      - run: |
+          docker run --rm -v "$PWD:/w" ${{ matrix.im }} bash -c 'kicad-cli version; cd /w && HOME=/tmp python3 sistem/testler/yeni25/elektronik_test.py'
