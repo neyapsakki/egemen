@@ -48,6 +48,9 @@ d("modele yer, beceri, araç dizini, şikâyet gider", all(x in m.g[0] for x in 
 r = O.onar(Mo("NEDEN: denetçi yanlış\nDOSYA: motor.py\nDEĞİŞİKLİK: .xyz eklensin\nKONTROL: YOK"), 152, kl, Y._json(kl / "kayit.json", {}))
 d("çekirdek dosya: öneri yazılır, değişmez", not r["ok"] and "öneri" in r["soz"] and any(Y.kl("oneri").glob("*/oneri.md")), r)
 d("kod suçlu değilse dokunmaz", not O.onar(Mo("NEDEN: bilgi eksik\nDOSYA: YOK"), 152, kl, {})["ok"] and not Y.bekleyen_var())
+# yama denemeden geçse de eldeki yanlış teslim hâlâ geçiyorsa kabul edilmez (iş 170)
+BOS = '=== BUL\n        return None, "«gomulu» paketi kurulu değil"\n    y = d.read_text("utf-8", "replace")\n=== KOY\n        return False, "✘ paket yok"\n    y = d.read_text("utf-8", "replace")\n=== DENEME\nimport tempfile\nfrom pathlib import Path\nfrom bilgin_ekip.uzman import studyo\nk = Path(tempfile.mkdtemp()) / "a.ino"; k.write_text("x")\nassert studyo.denetle(k)[0] is False\n=== SON'
+kayit(156); mo = Mo(YERC, BOS, KOD); r = O.onar(mo, 156, ayar.ISLER / "156", Y._json(ayar.ISLER / "156/kayit.json", {}), "tek .ino istiyordum"); d("eldeki yanlış teslimi geri çevirmeyen yama reddedilir", r["ok"] and "ASIL yanlış teslimin" in mo.g[2], (r, mo.g[2:])); shutil.rmtree(Y.kl("bekleyen"), ignore_errors=True)
 # uçtan uca: düzelt → koy → aynı işi yeniden yap
 class I:
     def __init__(s, mo, yap): s.model, s.yap, s.n = mo, yap, 0
@@ -59,6 +62,10 @@ i = I(Mo(YERC, KOD, "YOK\ntemiz"), lambda p: (p / "z.ino").write_text("x")); SOY
 ok, soz = G.duzelt(i, "152", "tek .ino istiyordum", soyle=SOY.append)
 d("düzeltir, yerine koyar, aynı işle kanıtlar", ok and i.n == 1 and i.is_["metin"] == MET and "Arduino Uno için tek .ino" in (Y.PROG / "uzman/studyo.py").read_text("utf-8") and "KANITLANDI" in Y.kl("gunluk.txt").read_text("utf-8"), soz)
 d("yeni kod hemen geçerli (yeniden açılmadan)", studyo.denetle(kl / "platformio.ini")[0] is False, studyo.denetle(kl / "platformio.ini")); print(soz); print(SOY)
+dm = b'from bilgin_ekip.uzman import studyo\nimport sys\nassert studyo.kos([sys.executable, "-c", "import time; time.sleep(50)"])[0] == 0\nassert "yepyeni" in (studyo.__doc__ or "")\n'
+ys = (Y.PROG / "uzman/studyo.py").read_text("utf-8"); ys = ys.replace('"""', '"""yepyeni ', 1); t = time.time(); ol = Y.sinama("uzman/studyo.py", ys.encode(), dm, kati=True); d("onarım denemesi derleme beklemez (%.0f sn)" % (time.time() - t), ol[0] and time.time() - t < 25, ol)
+# eski Depo: bekleyen işin kimin olduğu bilinmiyor
+G._D.update(b=N(iptal=False), hemen=True); G.birak(False); bir = G._D["b"].iptal; G.birak(True); d("deneme işi bekliyor diye onarım kesilmez, kullanıcı beklerse kesilir", not bir and G._D["b"].iptal); G._D.update(b=None, hemen=False)
 # hiç çağrılmayan işlev ekleyip kendi işlevini deneyen yama geçmez (iş 165)
 OLU = '=== BUL\ndef _ino(d):\n=== KOY\ndef _celiski(d):\n    return False\n\n\ndef _ino(d):\n=== DENEME\nfrom bilgin_ekip.uzman import studyo\nassert studyo._celiski("x") is False\n=== SON'
 v = O.uygula((Y.PROG / "uzman/studyo.py").read_text("utf-8"), O.parcala(OLU)[0])[0]; ol = Y.sinama("uzman/studyo.py", v.encode(), O.parcala(OLU)[1].encode(), kati=True)

@@ -27,6 +27,10 @@ NE YANLIŞ OLDU: {sikayet}
 
 ORTAYA ÇIKAN DOSYALAR: {dosyalar}
 
+TESLİMDE KOŞAN DENETİMLER NE DEDİ (denetle işlevlerinin sonucu): {kapi}
+
+BU BİLGİSAYARDA KURULU STÜDYO PAKETLERİ: {paket}
+
 YAPTIĞIN ADIMLAR (özet):
 {adim}
 
@@ -72,7 +76,7 @@ import json, tempfile
 from pathlib import Path
 from {modul} import {ad}
 k = Path(tempfile.mkdtemp())
-Dosyaları k içinde kendin kur (iş klasöründe her zaman kayit.json bulunur: {{"metin": "<iş metni>"}}). İnternete çıkma, derleyici ya da program çalıştırmaya dayanma: kurulu olmayabilir. Yalnız dosyada ZATEN VAR olan işlevi (işte kullanılanı, ör. studyo.denetle) çağır; yeni eklediğin işlevi doğrudan çağırma. Bozulmaması gereken bir durumu da bir assert ile dene.>
+Dosyaları k içinde kendin kur (iş klasöründe her zaman kayit.json bulunur: {{"metin": "<iş metni>"}}). İnternete çıkma. Bu denemede stüdyonun dış programları (derleyici, benzetim) çalıştırılmaz, «sorunsuz bitti» sayılır; denemen onların çıktısına dayanmasın. Yalnız dosyada ZATEN VAR olan işlevi (işte kullanılanı, ör. studyo.denetle) çağır; yeni eklediğin işlevi doğrudan çağırma. Bozulmaması gereken bir durumu da bir assert ile dene.>
 """
 
 
@@ -95,6 +99,14 @@ def _dizin(once_gelen=()):
                 f.append(n.name + "(" + ", ".join(x.arg for x in n.args.args) + ")" + (" — " + d if d else "")) if tam else f.append(n.name)
         l.append("uzman/%s — %s%s" % (p.name, bas, ("\n    " + "\n    ".join(f)) if tam else (" · " + ", ".join(f[:14]))))
     return "\n".join(l)
+
+
+def _paketler():
+    try:
+        from .uzman import studyo
+        return ", ".join(x["paket"] for x in studyo.liste() if x["hazir"]) or "yok"
+    except Exception:      # noqa: BLE001
+        return "bilinmiyor"
 
 
 def adim_ozeti(k, en_cok=16):
@@ -205,7 +217,7 @@ def onar(model, no, klasor, k, sikayet="", onceki="", iptal=lambda: False, soyle
     kul = {p.stem for p in (PROG / "uzman").glob("*.py") if re.search(r"\bbilgin_%s\b|uzman[./\\]+%s\b" % (p.stem, p.stem), adimlar)} | {"studyo"}
     dosyalar = [str(p.relative_to(klasor)).replace("\\", "/") for p in klasor.rglob("*") if p.is_file()][:40] if klasor.is_dir() else []
     eksik = "; ".join(str(x)[:300] for x in (k.get("kapi") or {}).get("eksikler") or [])
-    m1 = YER.format(metin=metin_al(k)[:1800], sikayet=sikayet or eksik or "Sonuç geçti ama %.0f dakika sürdü; neyin peşinde boşa uğraştığını bul." % (float(k.get("sure_sn") or 0) / 60), dosyalar=", ".join(dosyalar) or "yok",
+    m1 = YER.format(metin=metin_al(k)[:1800], sikayet=sikayet or eksik or "Sonuç geçti ama %.0f dakika sürdü; neyin peşinde boşa uğraştığını bul." % (float(k.get("sure_sn") or 0) / 60), dosyalar=", ".join(dosyalar) or "yok", kapi="; ".join(str(x)[:160] for x in (k.get("kapi") or {}).get("kanit") or []) or "denetim koşmadı", paket=_paketler(),
                     adim=adim_ozeti(k), beceri="\n".join(b) or "yok", adlar=", ".join(sorted(p.name for p in (PROG / "yetenekler").iterdir() if p.is_dir())), dizin=_dizin(kul),
                     once="\nDAHA ÖNCE DENEDİĞİN VE İŞE YARAMAYAN DÜZELTME: %s\nBu kez başka bir yol seç.\n" % onceki if onceki else "")
     soyle("🔎 Yanlışımın nedenini kendi kodumda arıyorum…")
@@ -245,7 +257,11 @@ def onar(model, no, klasor, k, sikayet="", onceki="", iptal=lambda: False, soyle
             ok = yeni is not None
             if ok:
                 ok, soz = iyilestir.sinama(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, kati=True)
-        log.info("onarım %s, %d. tur (%.0f sn): %s %s", no, tur, time.time() - t0, "✔" if ok else "✘", soz[:300])
+                if ok and r.startswith("uzman/") and kontrol_et(kural, klasor):      # yanlış teslim elimizde: yeni kod onu gerçekten geri çeviriyor mu?
+                    g = iyilestir.eski_teslim(r, yeni.encode("utf-8"), klasor)
+                    if g:
+                        ok, soz = False, "Denemen geçti ama ASIL yanlış teslimin (dosyalar: %s) yeni kodunla da denetimden geçiyor: %s. Yani aynı yanlış yine teslim edilir. Teslimde bu dosyalar için çağrılan denetle işlevi bunu görüp False ve doğrusunu söyleyen bir yazı döndürmeli." % (", ".join(dosyalar), "; ".join(g)[:400])
+        log.info("onarım %s, %d. tur (%.0f sn): %s %s", no, tur, time.time() - t0, "✔" if ok else "✘", soz[:120] + " … " + soz[-180:] if len(soz) > 300 else soz)
         if ok:
             iyilestir.birak(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, neden, str(no))
             return son(True, soz, rel=r, neden=neden, kontrol=kural, degisiklik=deg)

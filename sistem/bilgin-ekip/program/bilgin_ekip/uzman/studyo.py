@@ -18,7 +18,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from .. import ayar
+from .. import ayar, surec
 
 KOK = Path(os.environ.get("BILGIN_STUDYO") or ayar.KOK / "studyo")
 KIT = Path(__file__).resolve().parent / "kit"
@@ -64,17 +64,19 @@ def py(p):
 
 def kos(a, cwd=None, sure=600, env=None, girdi=None):
     """(kod, çıktı)"""
+    if os.environ.get("BILGIN_DISSIZ") == "1":      # 2.8: kendini düzeltme denemesi (iyilestir.py) derleme beklemez
+        return 0, "(denemede dış program çalıştırılmadı)"
     e = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8", **(env or {}))
     e.pop("PYTHONPATH", None) if not (env or {}).get("PYTHONPATH") else None
     if "w64devkit" in str(a[0]):      # gcc, yanındaki as / ld'yi PATH'ten arıyor (Asıl, 23.12: «cannot execute 'as'»)
         e["PATH"] = str(Path(a[0]).parent) + os.pathsep + e.get("PATH", "")
     try:
-        r = subprocess.run([str(x) for x in a], cwd=cwd, capture_output=True, timeout=sure, env=e, input=girdi, stdin=None if girdi is not None else subprocess.DEVNULL, creationflags=BAYRAK)
+        kod, o, h_ = surec.kos(a, cwd, sure, e, girdi, BAYRAK)
     except subprocess.TimeoutExpired:
         return 124, "%d saniyede bitmedi" % sure
     except OSError as h:
         return 127, str(h)
-    return r.returncode, (r.stdout.decode("utf-8", "replace") + "\n" + r.stderr.decode("utf-8", "replace")).replace("\r\n", "\n").strip()
+    return kod, (o.decode("utf-8", "replace") + "\n" + h_.decode("utf-8", "replace")).replace("\r\n", "\n").strip()
 
 
 def indir(u, h, ozet=None, tur="sha256"):

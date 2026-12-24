@@ -249,10 +249,9 @@ class Isci:
             j = self.depo.nabiz(self.bilgi())
             self.sohbet_ayri = bool(j.get("sohbet_ayri"))
             self.sohbet_bekle = min(25, int(j.get("sohbet_bekle") or 0))
-            kisi = j.get("bekleyen_kisi", j.get("bekleyen"))
-            if kisi or isinstance(j.get("guncelle"), dict):      # 2.7: kendini geliştirme, kullanıcının işinin önüne geçmez (2.7.7: deneme işleri onu kesmez)
+            if j.get("bekleyen_kisi", j.get("bekleyen")) or isinstance(j.get("guncelle"), dict):      # 2.7: kendini geliştirme, kullanıcının işinin önüne geçmez (2.7.7: deneme işleri onu kesmez)
                 from . import gelisim
-                gelisim.birak()
+                gelisim.birak("bekleyen_kisi" in j or isinstance(j.get("guncelle"), dict))
             if j.get("bekleyen_kisi") and self.calisan and getattr(self, "_deneme", None) is not None:      # 2.7.7: kullanıcının işi deneme işinin bitmesini beklemez
                 self._deneme.iptal = True
                 log.info("kullanıcının işi için deneme işi bırakılıyor: %s", self.calisan)
@@ -630,6 +629,10 @@ class Isci:
             log.error("Başka bir Bilgin Ekip zaten çalışıyor; bu kopya kapanıyor.")
             return 2
         log.info("Bilgin Ekip %s başladı (%s). Kök: %s", SURUM, ayar.windows_surum(), ayar.KOK)
+        from . import surec
+        art = surec.artik_temizle(ayar.KOK)
+        if art:
+            log.info("önceki işten kalan süreçler kapatıldı: %s", ", ".join(art[:10]))
         for n in ayar.goc():      # 2.1: kurulumun eski sürümde yazdığı model bayrakları yenilenir (gunluk/goc-2.1.txt)
             log.info("2.1 geçişi: %s", n)
         if not ayar.gizli_oku("isci.anahtar"):
@@ -786,13 +789,13 @@ class Isci:
             y = canli.yuzde()
             if y >= son[0] + 5:
                 son[0] = y
-                log.info("hareketli video modeli iniyor: %%%d", y)
+                log.info("hareketli video modeli iniyor: %%%d · %s", y, m)
         while ayar.WINDOWS and not self._dur.wait(90):
             try:
                 if canli.kurulu():
                     return
                 if resim.kurulu():
-                    canli.kur(yaz)
+                    canli.kur(yaz, self._dur.is_set)
                     log.info("hareketli video modeli hazır")
                     return
             except Exception as h:      # noqa: BLE001 — internet kesildi, disk doldu: sonra yine denenir

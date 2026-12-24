@@ -40,9 +40,9 @@ def suruyor():
     return _D["suruyor"]
 
 
-def birak():
-    """Yeni iş ya da soru geldi."""
-    if _D["b"] is not None:
+def birak(kesin=True):
+    """Yeni iş ya da soru geldi. kesin=False: bekleyen işin kimin olduğu bilinmiyor (eski Depo); birkaç dakikalık hemen-onarım kesilmez, boş zaman çalışması kesilir."""
+    if _D["b"] is not None and (kesin or not _D.get("hemen")):
         _D["b"].iptal, _D["birak"] = True, True
 
 
@@ -266,7 +266,7 @@ def hemen(isci):
     iyilestir._yaz(iyilestir.kl("gelisim.json"), d)
     from types import SimpleNamespace
     b = SimpleNamespace(iptal=False)
-    _D.update(suruyor=True, b=b, birak=False)
+    _D.update(suruyor=True, b=b, birak=False, hemen=True)
     eski = os.environ.get("BILGIN_GECE")
     os.environ["BILGIN_GECE"] = "1"
     try:
@@ -278,7 +278,7 @@ def hemen(isci):
     except Exception:      # noqa: BLE001
         log.warning("hemen onarım", exc_info=True)
     finally:
-        _D.update(suruyor=False, b=None)
+        _D.update(suruyor=False, b=None, hemen=False)
         os.environ.pop("BILGIN_GECE", None) if eski is None else os.environ.__setitem__("BILGIN_GECE", eski)
     return True
 
