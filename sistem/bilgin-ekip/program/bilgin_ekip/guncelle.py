@@ -99,7 +99,9 @@ def durum():
     if i:
         bitti = bool(s) and s.get("t", 0) >= i["t"] - 5
         d.update(hedef=i["hedef"], bitti=bitti, tamam=bitti and SURUM == i["hedef"], t=int(i["t"]))
-        if bitti and not d["tamam"]:
+        if bitti and not d["tamam"] and s.get("tamam") and s.get("hedef") == i["hedef"] and time.time() - i["t"] < 3600:
+            d.update(bitti=False, suruyor=True, asama="Kuruldu, yeniden açılıyor…")
+        elif bitti and not d["tamam"]:
             d["hata"] = " ".join(str(x) for x in s.get("sonuc") or [])[:300] or "Kurulum bitmedi."
         elif not bitti and not _D["suruyor"] and time.time() - i["t"] < 3600:
             d.update(suruyor=True, asama="Kuruluyor…")
