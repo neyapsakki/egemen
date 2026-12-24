@@ -237,6 +237,8 @@ class Isci:
             self.model_durum = "güvenli ayar aranıyor (1-3 dk)"
             try:
                 self.sunucu.guvenli_kur()
+                if hasattr(self.sunucu, "pencere_kur"):
+                    self.sunucu.pencere_kur()
             except Exception:      # noqa: BLE001
                 log.warning("güvenli ayar", exc_info=True)
         self.model_durum = "yükleniyor"

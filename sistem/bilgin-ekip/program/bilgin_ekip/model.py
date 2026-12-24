@@ -107,6 +107,7 @@ def _mtpsiz(bay):
 GUVENLI_SURUM = "2.5.4"
 GUVENLI_ADAY = [(65536, 512), (65536, 256), (49152, 512), (49152, 256), (40960, 256), (32768, 256)]      # (okuma penceresi, bir seferde okunan)
 GUVENLI_BOS_MB = 600
+PENCERE_SURUM, PENCERE_ADAY = "2.9.6", [81920, 73728, 65536]
 KATMAN_ADIM, KATMAN_EN_COK, KATMAN_MB = 3, 9, 400      # 2.5.6: kart dolunca kaç uzman katmanı işlemciye alınır; bir katman ~400 MB
 
 
@@ -369,6 +370,9 @@ class Sunucu:
                 if m.get("guvenli_surum") != GUVENLI_SURUM:
                     if self.guvenli_kur():
                         self.cokmeler = []
+                elif m.get("onceki"):      # 2.9.6: geniş pencereyle kart hatası olduysa eski, denenmiş ayara dönülür
+                    log.warning("geniş pencerede kart hatası oldu: eski pencereye (%s) dönülüyor", m["onceki"].get("baglam"))
+                    ayar.yaz({"model": {"bayraklar": m["onceki"]["bayraklar"], "baglam": m["onceki"]["baglam"], "onceki": None}})
                 elif sum(1 for x in self.cokmeler if x[1]) >= 2 and "draft-mtp" in (m.get("bayraklar") or []):
                     log.warning("güvenli ayarda da kart hatası oldu: hızlandırıcı (MTP) kapatılıyor")
                     ayar.yaz({"model": {"bayraklar": _mtpsiz(m["bayraklar"])}})
@@ -418,6 +422,46 @@ class Sunucu:
             ayar.yaz({"olcum": {"guvenli": denenen}})
             return None
 
+    def pencere_kur(self, bildir=None):
+        """2.9.6 (iş 206): 49.152'lik pencere 15 dosyalık bir projede üç dakikada doluyor, ajan yarıda kalıp baştan okuyordu. Okuma belleğinin yarısı 8 bite alınınca (hız ve doğruluk aynı kalmalı)
+        aynı yere daha geniş pencere sığar: sığan en geniş DENENİR, üç uzun metinle sınanır; hız %85'in altına düşerse ya da kart dolarsa eskisi kalır. Bir kez yapılır."""
+        bildir = bildir or log.info
+        a = ayar.oku()["model"]
+        if a.get("pencere_surum") == PENCERE_SURUM or not a.get("dosya") or not nvidia() or int(a.get("baglam") or 0) >= 65536 or a.get("guvenli_surum") != GUVENLI_SURUM:
+            return None
+        with self._kilit:
+            denenen, bay = [], list(a.get("bayraklar") or [])
+            eski = next((x for x in (ayar.oku().get("olcum") or {}).get("guvenli") or [] if x.get("uretim_tps")), {})
+            for c in PENCERE_ADAY:
+                b = _bayrak_yaz(bay, "-ctk", "q8_0")
+                x = {"baglam": c}
+                denenen.append(x)
+                bildir("geniş pencere deneniyor: %d" % c)
+                if not self.baslat("ana", bayraklar=b + ["-c", str(c)], bekle=240):
+                    x["hata"] = self.son_hata[-200:]
+                    continue
+                try:
+                    x["bos_mb"] = (nvidia() or {}).get("bos_mb", 0)
+                    if x["bos_mb"] < GUVENLI_BOS_MB:
+                        x["hata"] = "kartta yer kalmıyor"
+                        continue
+                    for i in range(3):
+                        x.update(_olc(self.adres(), 200, tekrar=1900, ek="%d. deneme %s. " % (i + 1, time.time())))
+                    if x["uretim_tps"] < .85 * (eski.get("uretim_tps") or 150):
+                        x["hata"] = "yavaş"
+                        continue
+                except Exception as h:      # noqa: BLE001
+                    x["hata"] = str(h)[:200]
+                    continue
+                bildir("geniş pencere seçildi: %d · üretim %.0f, okuma %.0f/sn · kartta %d MB boş" % (c, x["uretim_tps"], x.get("okuma_tps") or 0, x["bos_mb"]))
+                ayar.yaz({"model": {"bayraklar": b, "baglam": c, "pencere_surum": PENCERE_SURUM, "onceki": {"bayraklar": bay, "baglam": a.get("baglam")}}, "olcum": {"pencere": denenen}})
+                self.durdur()
+                return x
+            self.durdur()
+            log.warning("geniş pencere olmadı, eski ayar sürüyor: %s", json.dumps(denenen, ensure_ascii=False)[:900])
+            ayar.yaz({"model": {"pencere_surum": PENCERE_SURUM}, "olcum": {"pencere": denenen}})
+            return None
+
     def tasma(self, hizlar):
         """2.5 ekran kartı bekçisi: üretim, bu kartta ölçülen hızın %30'unun altına düştüyse VE model karttan taşmışsa (ya da kartta yer kalmadıysa) model tazelenir;
         ikinci kez olursa okuma penceresi küçültülür. Yalnız yavaşlık yetmez: uzun metin de yavaşlatır. Döner: kullanıcıya söylenecek söz ya da ''."""
@@ -439,7 +483,7 @@ class Sunucu:
         a = ayar.oku()["model"]
         ek = ""
         if self.tasma_n >= 2 and int(a.get("baglam") or 65536) > 40960:
-            ayar.yaz({"model": {"baglam": 49152 if int(a.get("baglam") or 65536) > 49152 else 40960}})
+            ayar.yaz({"model": {"baglam": 65536 if int(a.get("baglam") or 65536) > 65536 else 49152 if int(a.get("baglam") or 65536) > 49152 else 40960}})
             ek = " İkinci kez olduğu için okuma penceresi bir kademe küçültüldü."
         log.warning("kart taştı: hız %.0f / %.0f, paylaşılan +%s MB, boş %s MB", h, en, artis, g.get("bos_mb"))
         self.durdur()
