@@ -954,8 +954,6 @@ def yap(n, oturum, kim, sesli=False):
         ek = " Sayfa fiyatını açıkça belirtmiyor, bu sayı tahmin; yanlışsa Araçlar → Takip'ten silin." if x["yontem"] == "yazi" else ""
         return _cevap(oturum, "Takibe aldım: «%s», şu an %s. %s%s" % (x["ad"], x["yazi"], ("%s fiyatına inince haber vereceğim." % x["hedef_yazi"]) if x["hedef"] else "Değişince haber vereceğim.", ek), "komut", sesli,
                       yapilan={"tur": "takip", "id": tid})
-    if t == "uyandir" and _pc_durum()["cevrimici"]:
-        return _cevap(oturum, "Asıl bilgisayar zaten açık ve bağlı; şu an onunla konuşuyorsunuz. Orada ne yapmamı istersiniz?", "komut", sesli)
     if t == "pc_is":
         return pc_isi(n["metin"], oturum, kim, sesli)
     if t == "telefon":
@@ -978,7 +976,10 @@ def yap(n, oturum, kim, sesli=False):
         return _cevap(oturum, c + ("\n⟦ekran:%d⟧" % iid if iid else ""), "komut", sesli)
     if t == "uyandir":
         try:
+            acik = _pc_durum()["cevrimici"]      # 24.12.2026: yeni kapanan bilgisayar 90 sn daha «açık» görünüyor, uyandırma geri çevriliyordu; sinyal açık bilgisayara zarar vermez
             u = EP.uyandir()
+            if acik:
+                return _cevap(oturum, "Asıl bilgisayar zaten açık görünüyor; yeni kapattıysanız diye uyandırma sinyalini de gönderdim. Açıksa orada ne yapmamı istersiniz?", "komut", sesli)
             return _cevap(oturum, "Uyandırma sinyali gönderildi: %s. Açılması bir iki dakika sürebilir." % u["ad"], "komut", sesli)
         except EP.Hata as h:
             return _cevap(oturum, str(h), "komut", sesli)

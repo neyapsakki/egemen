@@ -50,7 +50,7 @@ d("beyin bilgisayarın açık olduğunu ve üstünde çalıştığını biliyor"
 M = "Yanlış yerdesin. Ben diyorum ki senin şu an bağlı bulunduğun bilgisayarda aç diyorum. Oradan YouTube yaz tarayıcı yapıyorum."
 j, t = ek("ekran", soru=M, **E); d("kullanıcının 01:09'daki cümlesi: bilgisayarda YouTube açıldı (%.1f sn)" % t, AC == ["https://www.youtube.com/"] and "Asıl bilgisayarda YouTube açıldı" in j["cevap"], (j, AC)); AC.clear()
 j, t = ek("ekran", soru="Asıl bilgisayarımdan tarayıcıyı aç, YouTube'a Furkan yaz", **E); d("bilgisayarda arama (%.1f sn)" % t, AC == ["https://www.youtube.com/results?search_query=furkan"] and "«Furkan»" in j["cevap"] and t < 3, (j, AC)); AC.clear()
-j, t = ek("ekran", soru="bilgisayarı aç", **E); d("açıkken uyandırma göndermez, açık olduğunu söyler", "zaten açık" in j["cevap"], j)
+j, t = ek("ekran", soru="bilgisayarı aç", **E); d("açıkken açık olduğunu söyler, yeni kapandıysa diye sinyali de gönderir", "zaten açık" in j["cevap"] and ("sinyal" in j["cevap"] or "adresi bilinmiyor" in j["cevap"]), j)
 n0 = len(c.get("/api/ekip/isler").json().get("isler", [])); j, t = ek("ekran", soru="bilgisayarımda bir Python programı yap", **E); d("büyük iş ekibe verildi", "İşe koyuldum" in j["cevap"], j)
 j, t = ek("ekran", soru="PCDE bir şey halletsene", **E); d("kalıba uymayan cümle: beyin «bilgisayar işi» dedi, iş kullanıcının sözüyle açıldı", "İşe koyuldum: PCDE bir şey halletsene" in j["cevap"], j)
 j, t = ek("ekran", soru="TELDE bir şey halletsene", yonet_olur=True, **E); d("yeni uygulama: telefonda yapılacak iş", j.get("yonet") is True, j); j, t = ek("ekran", soru="TELDE bir şey halletsene", **E); d("eski uygulamada işaret görünmez", "[[" not in j["cevap"] and not j.get("yonet"), j)
