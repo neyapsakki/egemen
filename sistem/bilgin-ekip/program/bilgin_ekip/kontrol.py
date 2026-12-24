@@ -46,10 +46,11 @@ def yabanci_yazi(dosyalar, cevap, istek, girdiler=""):
         t = _metin_oku(p) if u in METIN_UZANTI else (_docx_metni(p) if u == ".docx" else "")
         h = yabanci_harf(t)
         if h:
-            l.append(_k("yabancı harf «%s»" % Path(p).name, False, "Türkçe metne karışmış: %s" % h))
+            n = [str(i) for i, x in enumerate(t.splitlines(), 1) if yabanci_harf(x)][:8]      # harfin kendisi yazılmaz: modele gösterilince onu yineliyor (iş 78)
+            l.append(_k("yabancı harf «%s»" % Path(p).name, False, "%s satırda Türkçe olmayan (Çince / Kiril) harf var; o satırları yeniden, yalnız Türkçe yaz" % (", ".join(n) + ".")))
     h = yabanci_harf(cevap)
     if h:
-        l.append(_k("yabancı harf (cevap)", False, "Türkçe cevaba karışmış: %s" % h))
+        l.append(_k("yabancı harf (cevap)", False, "cevaba %d Türkçe olmayan harf karışmış; cevabı yalnız Türkçe yaz" % len(h)))
     return l
 
 

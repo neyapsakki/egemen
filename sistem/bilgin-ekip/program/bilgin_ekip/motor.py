@@ -119,6 +119,35 @@ _DENETCIYE = re.compile(r"\*\*M\d|(?i:doğrulama komutu|her madde için)|\bM\d{1
                         r"|\"kanitlar\"\s*:|(?i:\b(?:tüm|bütün|her) madde\w* (?:doğrulan|karşılan|geç|tamam)|önceki yanıtım|temiz bir yanıt|doğrulama (?:script|betiğ|betik))")
 
 
+def kodlama_duzelt(yollar):
+    """2.5.7 (iş 78): PowerShell / Not Defteri kodlamasıyla (cp1254, UTF-16) yazılmış YENİ yazı dosyası UTF-8'e çevrilir; yoksa telefonda ve tarayıcıda «ı, ş, ğ» bozuk görünür.
+    Kullanıcının önceden var olan dosyasına dokunulmaz (çağıran ayıklar). Döner: çevrilenler."""
+    l = []
+    for p in yollar:
+        p = Path(p)
+        if p.suffix.lower() not in (".md", ".txt", ".html", ".htm", ".csv", ".json", ".css", ".js", ".py", ".svg", ".srt", ".xml"):
+            continue
+        try:
+            h = p.read_bytes()
+            if len(h) > 20_000_000:
+                continue
+            if h[:2] in (b"\xff\xfe", b"\xfe\xff"):
+                t = h.decode("utf-16")
+            else:
+                try:
+                    h.decode("utf-8")
+                    continue
+                except UnicodeDecodeError:
+                    t = h.decode("cp1254")
+                if "\x00" in t or not re.search("[ıİşŞğĞçÇöÖüÜ]", t):
+                    continue
+            p.write_bytes(t.encode("utf-8-sig" if p.suffix.lower() == ".csv" else "utf-8"))
+            l.append(str(p))
+        except (OSError, UnicodeError):
+            continue
+    return l
+
+
 def duz_yazi(c):
     """2.5.7 (iş 70): «## Cevap / ### Hesap:» gibi başlık işaretleri telefonda sesli okunuyor ve çirkin duruyor. Yazıya dokunmaz, yalnız işareti atar; kod varsa hiç dokunmaz."""
     if not c or "```" in c or not re.search(r"(?m)^#{1,6} ", c):
@@ -1032,6 +1061,7 @@ class Motor:
                 profil = self._profil_genislet(b, profil, kayit)
                 son_cevap = c.yazi() or son_cevap
                 k_ = self._kapi_tam(is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor)
+                son_cevap = k_.pop("_cevap", son_cevap)
                 if not k_["gecti"] and k_["eksikler"] == eski_eksik and onceki and _anlik(b.calisma) == onceki:
                     b.olay("⏹ Son düzeltme hiçbir şeyi değiştirmedi; aynı yolla yeniden denenmiyor.")
                     break
@@ -1047,6 +1077,7 @@ class Motor:
                 profil = self._profil_genislet(b, profil, kayit)
                 son_cevap = c.yazi() or son_cevap
                 k_ = self._kapi_tam(is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor)
+                son_cevap = k_.pop("_cevap", son_cevap)
             # ---------------------------------------------- Kademe 4: kritik + testli → bağımsız ikinci aday
             if kritik and k_["test_var"] and not (k_["gecti"] and k_["gecen"] == k_["toplam"]) and not self._sure_bitti(bitis):
                 kayit["kademe"] = 4
@@ -1174,6 +1205,8 @@ class Motor:
     def _kapi_tam(self, is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor, ilk=False):
         """Kesin kapı → (kesin hata yoksa) hedefli tur [yalnız ilk kez] → kesin kapı yeniden → denetçi → en iyi hâl kaydı."""
         self._kabul_duzeltmesi(b, maddeler)
+        kodlama_duzelt([p for p in self._uretilenler(b, once) if p not in (once.get("_ozet") or {})])
+        son_cevap = self._turkcelestir(is_, son_cevap)
         k_ = self._kapi_olay(b, self.kapi(is_, b, t0, son_cevap, once, maddeler, durum))
         if k_["gecti"] and k_["kanitsiz"] and ilk and self._uretilenler(b, once):      # bilgi işinde komutla kanıt aranmaz
             metin = self.hedefli(b, is_, oturum, k_, maddeler, bitis, kayit, profil, kilit_blok)
@@ -1189,6 +1222,23 @@ class Motor:
             kayit.setdefault("rekor", []).append(list(k_["puan"]))
         k_["_cevap"] = son_cevap
         return k_
+
+    def _turkcelestir(self, is_, c):
+        """2.5.7 (iş 78): rapor 2. dakikada hazırdı; sohbet cevabına kaçan TEK Çince harf yüzünden düzeltme turları açıldı, harf modele geri gösterildikçe model onu yineledi
+        ve iş «olmadı» diye bitti. Cevaptaki yabancı harf artık düzeltme turu açmaz: yazı bir kez yeniden yazdırılır, olmazsa harfler atılır."""
+        from .govde import YABANCI, yabanci_harf, yabanci_serbest
+        if not c or not ayar.duzenek("yabanci_yazi") or not yabanci_harf(c) or yabanci_serbest(is_.get("metin"), is_.get("talimat")):
+            return c
+        sade = re.sub(r"[ \t]{2,}", " ", re.sub(r"[`«\"'(\[]*(?:%s[-\s]?)+[`»\"')\]]*" % YABANCI.pattern, " ", c)).strip()
+        try:
+            from . import ozet
+            y = self._model().sohbet([{"role": "system", "content": "Verilen yazıyı AYNI anlam, aynı düzen, aynı sayılar ve aynı adreslerle yalnız Türkçe yaz. Eksik kalmış sözcüğü cümleye uyan Türkçe sözcükle tamamla. Açıklama ekleme."},
+                                      {"role": "user", "content": sade[:12000]}], dusunme="off", en_cok=3000, sure=90).icerik.strip()
+            if .5 * len(sade) <= len(y) <= 1.6 * len(sade) and not yabanci_harf(y) and ozet.sayilar(y) == ozet.sayilar(sade) and set(re.findall(r"https?://[^\s)>\]]+", y)) == set(re.findall(r"https?://[^\s)>\]]+", sade)):
+                return y
+        except Exception:      # noqa: BLE001 — model cevap vermezse harfleri atılmış hâli yeter
+            log.warning("türkçeleştirme", exc_info=True)
+        return sade
 
     def _profil_genislet(self, b, profil, kayit):
         p = kabul.kilit_klasoru(b) / "arac_istegi.json"
