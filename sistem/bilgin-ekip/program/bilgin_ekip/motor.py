@@ -1038,6 +1038,8 @@ class Motor:
             dosya = [os.path.basename(p) for p in teslimlik(self._uretilenler(b, once), is_.get("metin")) if not str(p).endswith((".py", ".json"))]
             if not dosya and kayit.get("profil") not in ("medya", "genis", "belge") and not ic:
                 return son_cevap
+            if not dosya and not ic and k_["gecti"] and 0 < len(son_cevap or "") <= 1200 and not re.search(r"```|(?m:^#{1,3} )", son_cevap):
+                return son_cevap      # 2.5.7 (iş 63): kısa bilgi cevabı olduğu gibi kalır; «sadeleştirme» sayıları atıp içini boşaltıyordu
             kod = [] if dosya else [os.path.basename(p) for p in self._uretilenler(b, once) if not re.match(r"(dogrula|test_|deneme|kayit)", os.path.basename(str(p)))]
             dosya = dosya or kod
             from . import ozet
@@ -1046,7 +1048,8 @@ class Motor:
                 is_["metin"][:3000], ", ".join(dosya) or "(dosya yok)", "\n".join("- " + x["metin"][:300] for x in k_.get("maddeler") or [] if not str(x.get("durum")).endswith("_kaldi")),
                 "OLMAYANLAR (bunu açıkça söyle):\n%s\n\n" % "\n".join("- " + x for x in eksik) if eksik and not k_["gecti"] else "", (son_cevap or "")[-5000:])
             m = [{"role": "system", "content":
-                  ("İş bitti." if k_["gecti"] else "İş TAM bitmedi; bunu ilk cümlede söyle.") + " İşi isteyen kişiye (bilgisayardan anlamaz) sonucu yaz: 2-4 kısa ve sade Türkçe cümle. Ne hazır, nerede / nasıl kullanılır, bilmesi gereken bir eksik varsa o. "
+                  ("İş bitti." if k_["gecti"] else "İş TAM bitmedi; bunu ilk cümlede söyle.") + " İşi isteyen kişiye (bilgisayardan anlamaz) sonucu yaz: 2-4 kısa ve sade Türkçe cümle. Ne hazır, nerede / nasıl kullanılır, bilmesi gereken bir eksik varsa o. " +
+                  ("" if dosya else "Bir şey SORULDUYSA ilk cümle sorunun cevabıdır; sayıları ve adları aynen ver. ") +
                   "Yalnız sana verilen bilgiyi kullan; vermediğimi ekleme, övme, hitap sözü (abi vb.) kullanma. Komut, kod, JSON, madde numarası, denetçi, kanıt%s YAZMA." % ("" if kod else ", betik (.py) adı")},
                  {"role": "user", "content": kaynak}]
             for n in range(2):

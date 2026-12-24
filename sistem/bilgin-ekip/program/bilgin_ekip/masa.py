@@ -89,6 +89,8 @@ def yap(ne, klasor):
         except Exception:      # noqa: BLE001 — resim yeter
             s = ""
         return "cevap", ("Bilgisayarın ekranı, saat %s. %s" % (time.strftime("%H:%M"), s)).strip(), p
+    if ne == "saglik":
+        return "cevap", saglik_sozu(saglik()), None
     if ne in TUS or ne == "masaustu":
         tus(ne)
         return "cevap", "Yapıldı.", None
@@ -96,6 +98,124 @@ def yap(ne, klasor):
         subprocess.Popen([PROGRAM[ne[3:]]])
         return "cevap", "Açıldı.", None
     return "basarisiz", "Bunu tanımıyorum.", None
+
+
+# ------------------------------------------------------------------ 2.5.7: «bilgisayarım neden yavaş», «disk dolu mu»: yalnız bakar, hiçbir şeyi değiştirmez
+KENDIM = {"llama-server": "Egemen'in beyni", "opencode": "Egemen'in eli (kod ajanı)", "windows-mcp": "Egemen'in eli (masaüstü)", "python": "Egemen (Bilgin Ekip) ve Python", "pythonw": "Egemen (Bilgin Ekip) ve Python"}
+TANIDIK = {"chrome": "Chrome", "msedge": "Edge", "firefox": "Firefox", "steam": "Steam", "steamwebhelper": "Steam", "claude": "Claude", "explorer": "Dosya Gezgini / masaüstü", "dwm": "Windows ekran çizimi",
+           "msmpeng": "Windows Defender (virüs taraması)", "memory compression": "Windows bellek sıkıştırma", "svchost": "Windows hizmetleri", "system": "Windows", "searchindexer": "Windows arama dizini",
+           "tiworker": "Windows güncellemesi", "trustedinstaller": "Windows güncellemesi", "wuauclt": "Windows güncellemesi", "sunshine": "Apollo (ekran yayını)", "discord": "Discord", "vmmem": "sanal makine", "vmmemwsl": "sanal makine", "vmwp": "sanal makine"}
+_PS_SUREC = ("$a=@{};Get-Process|%{$a[$_.Id]=$_.CPU};Start-Sleep -Milliseconds 1200;"
+             "Get-Process|%{'{0}|{1}|{2}' -f $_.Name,$_.WorkingSet64,[math]::Round(1000*($_.CPU-$a[$_.Id]))}")
+
+
+def _surecler():
+    """[(ad, bellek MB, işlemci %)] — aynı adlılar toplanır. İşlemci: bütün çekirdeklerin yüzdesi."""
+    import os
+    if not ayar.WINDOWS:
+        return []
+    c = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _PS_SUREC], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=25, creationflags=0x08000000)
+    t = {}
+    for s in c.stdout.splitlines():
+        p = s.strip().split("|")
+        if len(p) == 3 and p[0].lower() != "idle":
+            ad = KENDIM.get(p[0].lower()) or TANIDIK.get(p[0].lower()) or p[0]
+            m, i = t.get(ad, (0, 0))
+            t[ad] = (m + int(p[1] or 0) / 1048576, i + float((p[2] or "0").replace(",", ".")) / 12 / (os.cpu_count() or 8))
+    return [(a, m, i) for a, (m, i) in t.items()]
+
+
+def yonetici_mi():
+    if not ayar.WINDOWS:
+        return False
+    import ctypes
+    return bool(ctypes.windll.shell32.IsUserAnAdmin())
+
+
+def saglik():
+    import os
+    import shutil
+
+    from . import model as M
+    d = {"bellek": M.bellek_mb(), "kart": M.nvidia(), "disk": [], "surec": [], "yonetici": yonetici_mi(), "acik_saat": None}
+    for h in "CDEFGH" if ayar.WINDOWS else "/":
+        y = h + ":\\" if ayar.WINDOWS else h
+        try:
+            if os.path.isdir(y):
+                k = shutil.disk_usage(y)
+                d["disk"].append((h, k.total / 1024 ** 3, k.free / 1024 ** 3))
+        except OSError:
+            pass
+    try:
+        d["surec"] = _surecler()
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    if ayar.WINDOWS:
+        import ctypes
+        ctypes.windll.kernel32.GetTickCount64.restype = ctypes.c_ulonglong
+        d["acik_saat"] = ctypes.windll.kernel32.GetTickCount64() / 3600000
+    return d
+
+
+def saglik_sozu(d):
+    n = lambda x: ("%.1f" % x if x < 10 else "%d" % round(x)).replace(".", ",")      # noqa: E731
+    b, s, uyari = d.get("bellek") or {}, d.get("surec") or [], []
+    l = []
+    if b:
+        y = 100 * (1 - b["bos_mb"] / b["toplam_mb"])
+        ust = sorted(s, key=lambda x: -x[1])[:3]
+        l.append("Bellek: yüzde %d dolu (%s GB'ın %s'i boş)%s." % (y, n(b["toplam_mb"] / 1024), n(b["bos_mb"] / 1024), "; en çok " + ", ".join("%s %s GB" % (a, n(m / 1024)) for a, m, _ in ust) if ust else ""))
+        if y >= 90:
+            uyari.append("bellek dolmak üzere; %s kapatılırsa rahatlar" % next((a for a, _, _ in ust if a not in KENDIM.values() and not a.startswith("Windows")), "açık programlardan biri"))
+    if s:
+        t = min(100, sum(x[2] for x in s))
+        ust = [x for x in sorted(s, key=lambda x: -x[2])[:3] if x[2] >= 1]
+        l.append("İşlemci: yüzde %d çalışıyor%s." % (t, "; en çok " + ", ".join("%s yüzde %d" % (a, i) for a, _, i in ust) if ust else ""))
+        if t >= 85 and ust:
+            uyari.append("işlemciyi %s yoruyor" % ust[0][0])
+    g = d.get("kart")
+    if g:
+        l.append("Ekran kartı: %s GB belleğin %s'i dolu, %d derece%s." % (n(g["toplam_mb"] / 1024), n((g["toplam_mb"] - g["bos_mb"]) / 1024), g["sicaklik"], " (büyük kısmı Egemen'in beyni; oyun açılınca yer açarım)" if any(a == "Egemen'in beyni" for a, _, _ in s) else ""))
+        if g["sicaklik"] >= 85:
+            uyari.append("ekran kartı çok ısınmış")
+    if d.get("disk"):
+        l.append("Diskler: " + ", ".join("%s: %s GB boş / %s" % (h, n(bos), n(top)) for h, top, bos in d["disk"]) + ".")
+        uyari += ["%s: diski dolmak üzere" % h for h, top, bos in d["disk"] if bos < max(10, top * .05)]
+    if d.get("acik_saat") and d["acik_saat"] > 24 * 10:
+        uyari.append("bilgisayar %d gündür hiç yeniden başlatılmadı" % (d["acik_saat"] / 24))
+    return ("Göze çarpan: " + "; ".join(uyari) + "." if uyari else "Yavaşlatan belirgin bir şey görünmüyor.") + "\n" + "\n".join("- " + x for x in l)
+
+
+def buyukler(kok, en_cok=10, sn=90):
+    """Bir klasörün doğrudan altındakilerin gerçek boyu, büyükten küçüğe. Döner: [(ad, GB, tam mı)]."""
+    import os
+    from concurrent.futures import ThreadPoolExecutor
+    son = time.time() + sn
+
+    def boy(y):
+        t, tam, kuy = 0, True, [y]
+        while kuy:
+            if time.time() > son:
+                return t, False
+            try:
+                with os.scandir(kuy.pop()) as it:
+                    for x in it:
+                        try:
+                            if x.is_symlink() or getattr(x.stat(follow_symlinks=False), "st_file_attributes", 0) & 0x400:      # bağ / kavşak: iki kez sayılmaz
+                                continue
+                            if x.is_dir(follow_symlinks=False):
+                                kuy.append(x.path)
+                            else:
+                                t += x.stat(follow_symlinks=False).st_size
+                        except OSError:
+                            tam = False
+            except OSError:
+                tam = False
+        return t, tam
+    l = [x for x in os.scandir(kok)]
+    with ThreadPoolExecutor(8) as h:
+        r = list(h.map(lambda x: (x.name,) + (boy(x.path) if x.is_dir(follow_symlinks=False) else (x.stat().st_size, True)), l))
+    return [(a, t / 1024 ** 3, tam) for a, t, tam in sorted(r, key=lambda x: -x[1])[:en_cok]]
 
 
 # ------------------------------------------------------------------ ekip için komutlar (python -m bilgin_ekip.masa …): 24.12.2026'da üç site açmak 12 dakika sürmüştü
@@ -176,6 +296,14 @@ def main(a):
         on, l = pencereler()
         print("Önde: %s\n%s" % (on or "-", "\n".join("- " + x for x in l)))
         return 0
+    if a[:1] == ["durum"]:
+        d = saglik()
+        print(saglik_sozu(d) + "\n- Yönetici yetkisi: %s." % ("var" if d["yonetici"] else "yok (sıradan kullanıcı olarak çalışılıyor)"))
+        return 0
+    if len(a) == 2 and a[0] == "buyuk":
+        for ad, gb, tam in buyukler(a[1]):
+            print("%8.2f GB  %s%s" % (gb, ad, "" if tam else "  (bir kısmı okunamadı; en az bu kadar)"))
+        return 0
     if len(a) == 2 and a[0] == "ekran":
         print("✔ " + str(ekran_resmi(Path(a[1]).resolve())))
         return 0
@@ -186,7 +314,7 @@ def main(a):
         tus(a[1])
         print("✔")
         return 0
-    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
+    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · durum · buyuk KLASÖR · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
     return 2
 
 

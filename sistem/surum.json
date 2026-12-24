@@ -2,8 +2,9 @@
 "depo": "2.4.9",
 "ekip": "2.5.7",
 "yenilikler": [
+"«Bilgisayarım neden yavaş», «ne kadar yer kaldı»: 2 saniyede ölçüp söyler",
 "Telefonla konuşma hazırlığı: «Ahmet'i ara, şunu sor» (küçük bir kart gerekir)",
-"Kart takılı mı, ne yapabiliyor: yapay zekâ kendisi biliyor"
+"Kendi durumunu ve ne yapabildiğini daha iyi biliyor"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "eb78cd5a431b8063c35ab44db96a4171c1afabf495cbbe9e6790a21532823809",
@@ -27,7 +28,7 @@
 "depo/gizli.py": "1afd7604e63cdc4c6a6cb808c8e2eb66574067644588d2e02e5513b6f9f3e6cf",
 "depo/guncelle.py": "2d4f8c83957aae311a2323c24371645f31f6816e3c5ec0325986d017f9568872",
 "depo/guvenli_adres.py": "612e2067e45b1e1b600672ce2cf57bb8d443062490445ebc56a1909f8f6eb0c1",
-"depo/jarvis.py": "104c76a62addf4533917ea96b94b37a565dc148897b8c311de7ece8d7760f494",
+"depo/jarvis.py": "c018da88f963374d18bfc95d290d967cd808c530240d9fd7cf9669b3e898447c",
 "depo/kesin.py": "87a732a56bff4619946763704295b639fbee273a54e711fe9daff150f6b64e7b",
 "depo/kimlik.py": "d53607d3d5cc1e8f52fa499aeecb1103dec586e18a8043e3586d78552bd6f32f",
 "depo/kisi_sesi.py": "db0d588abb6b11b9231282c3d0bab00511fb2ce54ff53c9d63bf7c856815883b",

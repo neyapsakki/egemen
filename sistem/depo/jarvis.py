@@ -215,7 +215,12 @@ def duz(t):
     return kucuk(t).translate(str.maketrans("çğıöşüâî", "cgiosuai"))
 
 
+_SAGLIK = re.compile(r"\b(?:yavas\w*|kasiyor|kasma\w*|donuyor|agirlas\w*|bellek|belleg\w*|ram(?:i|in|de)?|islemci\w*|disk\w*|isin\w*|sicak\w*|kac derece|yer(?:i)? (?:kald|var)\w*|bos yer\w*|dolu mu|saglig\w*)\b")
+
+
 def _hizli_mi(t):
+    if re.search(r"\b(?:bilgisayar|asil|pc)\w*", t) and len(t.split()) <= 12 and _SAGLIK.search(t) and not re.search(r"\b(?:yaz|hazirla|yap|temizle|sil|kapat|yer kapla\w*|klasor\w*|dosya\w*|al(?:sam|ayim|mali\w*)?|tak\w*|sonra|nasil)\b", t):
+        return "saglik", ""      # «bilgisayarım neden yavaş», «bilgisayarda ne kadar yer var»: ölçüp söyler (2.4.9)
     if not re.search(r"\b(?:bilgisayar|asil|pc)\w*", t) or len(t.split()) > 12 or re.search(r"\b(?:yaz|hazirla|nasil|neden|sonra)\b", t):
         return None
     return next(((k, m) for rx, k, m in _HIZLI if rx.search(t)), None)
@@ -316,7 +321,7 @@ def niyet(metin, simdi=None):
         td = duz(t)
         if _EKRAN_R.search(td) and _EKRAN_PC.search(td) and not _EKRAN_DEGIL.search(td):
             return {"tur": "pc_ekran", "metin": ham, "degistirir": False}
-        if _NE_YAPIYOR.search(td):
+        if _NE_YAPIYOR.search(td) and (_hizli_mi(td) or ("",))[0] != "saglik":
             return {"tur": "pc_durum", "metin": ham, "degistirir": False}
         z = _hizli_mi(td)
         if z:
@@ -580,8 +585,10 @@ def pc_hizli(n, kim):
         return "Bilgisayar kapalı ya da uykuda. «Bilgisayarı uyandır» diyebilirsiniz."
     if not _surum_en_az(2, 5, 6):
         return "Bunun için bilgisayardaki ekibin yeni sürümü (2.5.6) kurulmalı."
+    if n["ne"] == "saglik" and not _surum_en_az(2, 5, 7):
+        return "Bunun için bilgisayardaki ekibin yeni sürümü (2.5.7) kurulmalı."
     x = EP.hizli({"soru": n["metin"], "hizli": n["ne"]}, kim)
-    return "Bilgisayar cevap vermedi." if not x else n["soz"] if x["durum"] == "cevap" else (x.get("sonuc") or "Yapılamadı.")
+    return "Bilgisayar cevap vermedi." if not x else (n["soz"] or x.get("sonuc")) if x["durum"] == "cevap" else (x.get("sonuc") or "Yapılamadı.")
 
 
 def pc_isi(metin, oturum, kim, sesli=False):

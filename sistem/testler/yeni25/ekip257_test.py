@@ -41,6 +41,14 @@ FARK = False; r = D.incele("i", M, C, C, None); d("iki örnek anlaşınca ek den
 Ç.clear(); FARK = True; r = D.incele("i", M, C, C, None); d("anlaşamazlarsa hakem: yalnız o madde, kısa metin, 100 sn", [x[0] for x in Ç] == ["ana", "ana", "gemma"] and Ç[2][1] < 7500 and Ç[2][2] == 100 and r["maddeler"]["M2"]["karar"] == "karsilandi" and len(r["maddeler"]["M1"]["oylar"]) == 2, (Ç, r["maddeler"]))
 Ç.clear(); r = D.incele("i", M, C, C, None, tam=True); d("kritik işte üçü birden bakar", len(Ç) == 3 and r["ek_denetci"] == "var")
 Ç.clear(); r = D.incele("i", M, C, C, None, ornek=1); d("yalnız bilgi işinde tek bakış", len(Ç) == 1 and r["maddeler"]["M1"]["karar"] == "karsilandi", Ç)
+# bilgisayarın durumu
+from bilgin_ekip import masa as MS
+Z = {"bellek": {"toplam_mb": 65536, "bos_mb": 3000}, "kart": {"toplam_mb": 24564, "bos_mb": 1700, "sicaklik": 61}, "disk": [("C", 930, 120), ("E", 1860, 40)], "yonetici": False, "acik_saat": 300,
+     "surec": [("Egemen'in beyni", 21000, 6), ("Chrome", 9000, 30), ("Windows hizmetleri", 1200, 1)]}
+r = MS.saglik_sozu(Z); d("durum: sorunlar başta, kendi beynini tanır", r.startswith("Göze çarpan: bellek dolmak üzere; Chrome kapatılırsa rahatlar; E: diski dolmak üzere; bilgisayar 12 gündür") and "Egemen'in beyni 21 GB" in r and "61 derece" in r, r)
+d("durum: sorun yoksa söyler", MS.saglik_sozu(dict(Z, bellek={"toplam_mb": 65536, "bos_mb": 40000}, disk=[("C", 930, 400)], acik_saat=5)).startswith("Yavaşlatan belirgin bir şey görünmüyor."))
+b_ = Path(T) / "b"; (b_ / "x/y").mkdir(parents=True); (b_ / "z").mkdir(); (b_ / "x/y/1").write_bytes(b"0" * 5000000); (b_ / "z/2").write_bytes(b"0" * 1000000); os.symlink(b_ / "x", b_ / "z/bag")
+r = MS.buyukler(b_); d("büyük klasörler: sıra doğru, bağ iki kez sayılmaz", [x[0] for x in r] == ["x", "z"] and abs(r[1][1] * 1024 ** 3 - 1000000) < 10, r)
 # Excel
 import xlsxwriter
 p = str(Path(T) / "un.xlsx"); k = xlsxwriter.Workbook(p); w = k.add_worksheet("Un"); w.write("C1", 10); k.define_name("Baslangic", "=Un!$C$1")
