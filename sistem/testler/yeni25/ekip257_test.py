@@ -110,6 +110,8 @@ finally: MO.opencode = _eo
 import bilgin_ekip.bilgin_mcp as BM
 _l = BM.kisa_liste("medya", "Siparişin telefonla alınmasından teslimata kadar olan adımları gösteren sade bir akış şeması çiz, resim olarak ver."); d("resim olarak istenen şemada şema aracı görünür", "sema_ciz" in _l and len(_l) <= 12, _l)
 _l = BM.kisa_liste("medya", "Tezgâhtaki ekmeklerin gerçekçi resmini yap"); d("resim işinde şema aracı kalabalık etmez", "sema_ciz" not in _l and "resim_uret" in _l, _l)
+from bilgin_ekip.uzman import sema as SM; _sb = types.SimpleNamespace(calisma=Path(tempfile.mkdtemp()), degisiklik=[], kanitlar=[], olay=lambda *a, **k: 0)
+SM.arac(_sb, [{"id": "a", "ad": "Bir", "tur": "basla"}, {"id": "b", "ad": "İki", "tur": "bitir"}], [["a", "b"]], "Deneme", "asagi", "akis.png"); d("şema adı çift uzantılı olmaz", (_sb.calisma / "akis.svg").exists() and not list(_sb.calisma.glob("*-png*")), list(_sb.calisma.iterdir()))
 # Excel
 import xlsxwriter
 p = str(Path(T) / "un.xlsx"); k = xlsxwriter.Workbook(p); w = k.add_worksheet("Un"); w.write("C1", 10); k.define_name("Baslangic", "=Un!$C$1")
