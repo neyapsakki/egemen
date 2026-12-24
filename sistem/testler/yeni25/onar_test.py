@@ -84,6 +84,12 @@ i = I(Mo("YOK\ntemiz"), lambda p: (p / "z.ino").write_text("düğme GND")); d("y
 dd = G._defter(); dd["kanit_bekleyen"] = [{"no": "155", "rel": "yetenekler/gomulu-yazilim/SKILL.md", "kontrol": "YOK", "sikayet": "düğme 5V"}]; Y._yaz(Y.kl("gelisim.json"), dd); i = I(Mo("VAR\ndüğme 5V"), lambda p: (p / "z.ino").write_text("düğme 5V")); d("sonradan denenince yanlış sürüyorsa geri alınır", G.kanitla(i, N(iptal=False)) and "Düğme kuralı" not in SK.read_text("utf-8"))
 kayit(157); ok, soz = G.duzelt(Yavas(Mo(YL.replace("YOK", "+*.exe"), BECL), lambda p: None), "157", "exe yok"); d("süre dolduysa eksik dosya yüzünden de geri alınmaz (iş 179)", ok and "Düğme kuralı" in SK.read_text("utf-8") and G._defter()["kanit_bekleyen"][-1]["no"] == "157", soz); dd = G._defter(); dd["kanit_bekleyen"] = []; Y._yaz(Y.kl("gelisim.json"), dd)
 SK.write_bytes(b0); Y._yaz(Y.kl("uygulanan.json"), {k: v for k, v in Y._json(Y.kl("uygulanan.json"), {}).items() if "SKILL" not in k})
+# doğru teslimi yanlışlıkla geri çeviren kendi kuralı (iş 180): beceri seçilirse uyarılır, kural daraltılmadan yama geçmez
+kayit(180); kp = ayar.ISLER / "180/kayit.json"; j = json.loads(kp.read_text("utf-8")); j["is"]["metin"] = j["metin"] = "Arduino Uno için PlatformIO projesi istiyorum"; j["kapi"] = {"gecti": False, "eksikler": ["x"], "kanit": ["✘ Stüdyo denetimi «platformio.ini»: sorun yok"]}; kp.write_text(json.dumps(j, ensure_ascii=False), "utf-8")
+KR = "NEDEN: kural katı\nDOSYA: %s\nDEĞİŞİKLİK: daralt\nKONTROL: +platformio.ini, -*.ino"
+def dar(kos, den): return '=== BUL\n    if ad == "platformio.ini" and (d.parent / "kayit.json").is_file() and "arduino uno"\n=== KOY\n    if ad == "platformio.ini" and (d.parent / "kayit.json").is_file() and ' + kos + '"arduino uno"\n=== DENEME\nimport json, tempfile\nfrom pathlib import Path\nfrom bilgin_ekip.uzman import studyo\nk = Path(tempfile.mkdtemp()); (k / "kayit.json").write_text(json.dumps({"metin": "Arduino Uno ' + den + '"}), "utf-8"); (k / "platformio.ini").write_text("[env:uno]", "utf-8")\nassert studyo.denetle(k / "platformio.ini")[0] is not False\n=== SON'
+mo = Mo(KR % "yetenekler/gomulu-yazilim/SKILL.md", KR % "uzman/studyo.py", dar('"xyzt" not in (d.parent / "kayit.json").read_text("utf-8") and ', "xyzt"), dar('"platformio projesi" not in (d.parent / "kayit.json").read_text("utf-8").lower() and ', "PlatformIO projesi"))
+r = O.onar(mo, 180, ayar.ISLER / "180", Y._json(kp, {}), "müşteri PlatformIO istemişti"); d("yanlış geri çevirme: beceri yetmez, doğru teslim geçmeden yama kabul edilmez", r["ok"] and r["rel"] == "uzman/studyo.py" and "tek .ino dosyası ver" in mo.g[0] and "zaten uyuyor" in mo.g[1] and "DOĞRU teslim" in mo.g[3], (r, [x[-500:] for x in mo.g])); shutil.rmtree(Y.kl("bekleyen"), ignore_errors=True)
 # işe yaramayan düzeltme geri alınır, ikinci yol denenir, sonunda eski hâl
 G_ONCE = (Y.PROG / "uzman/studyo.py").read_bytes(); BEC = '=== BUL\n# Gömülü yazılım (paket: gomulu)\n=== KOY\n# Gömülü yazılım (paket: gomulu)\n\nDeneme kuralı.\n=== SON'
 YB = YERC.replace("uzman/studyo.py", "yetenekler/gomulu-yazilim/SKILL.md"); B_ONCE = (Y.PROG / "yetenekler/gomulu-yazilim/SKILL.md").read_bytes()
@@ -96,7 +102,7 @@ d("sıra kuralları", sira(160) is None and sira(161, gecti=False) == ("161", ""
 d("bakılan işe kendiliğinden bir daha dönmez; şikâyet gelirse döner", sira(153, gecti=False) is None and sira(153, "yanlış bu") is not None)
 dd = G._defter(); dd["sirada"] = []; Y._yaz(Y.kl("gelisim.json"), dd); kayit(170, gecti=False); G.not_al({"id": 170}); i = I(Mo("NEDEN: x\nDOSYA: YOK"), None); d("hemen: sıradaki yanlış, yeni işten önce", G.hemen(i) and not G.hemen(i) and not G.suruyor() and "BILGIN_GECE" not in os.environ)
 uyku.moonlight = lambda: True; kayit(171, gecti=False); G.not_al({"id": 171}); d("Moonlight açıkken yapmaz, sırada bekler", not G.hemen(i) and G._defter()["sirada"] == [["171", ""]]); uyku.moonlight = lambda: False; i = I(Mo("NEDEN: x\nDOSYA: YOK"), None); d("kapanınca kendiliğinden sürer", G.hemen(i) and G._defter()["sirada"] == [])
-d("istek anlaşılır", G.istek("152 numaralı işte bir yanlış yaptın; kendi kaynak kodundan gider")[0] == "152" and G.istek("son işi yanlış yaptın, kendini düzelt")[0] == "171" and G.istek("152 numaralı işi düzelt") is None and G.istek("kendini düzelt") is None and G.istek("99999 numaralı işte yanlış yaptın kendini düzelt") is None)
+d("istek anlaşılır", G.istek("152 numaralı işte bir yanlış yaptın; kendi kaynak kodundan gider")[0] == "152" and G.istek("son işi yanlış yaptın, kendini düzelt")[0] == "180" and G.istek("152 numaralı işi düzelt") is None and G.istek("kendini düzelt") is None and G.istek("99999 numaralı işte yanlış yaptın kendini düzelt") is None)
 from bilgin_ekip.araclar import Baglam
 b = Baglam(200, ayar.ISLER / "200", olay=lambda m, t="adim": False); s = G.istendi(I(Mo("NEDEN: x\nDOSYA: YOK"), None), {"id": 200, "metin": "152 numaralı işte yanlış yaptın, kendini düzelt"}, b)
 d("telefondan istenince sonuç döner, kayıt yazılır", s["durum"] == "danisma" and "düzeltemedim" in s["sonuc"] and (ayar.ISLER / "200/kayit.json").is_file(), s)
@@ -107,4 +113,19 @@ g = Image.new("RGB", (900, 300), "white"); ImageDraw.Draw(g).text((40, 100), "F�
 import subprocess; from bilgin_ekip import medya
 subprocess.run([medya.ffmpeg(), "-loglevel", "error", "-y", "-loop", "1", "-i", str(K / "a.png"), "-t", "2", "-pix_fmt", "yuv420p", str(K / "a.mp4")], check=True)
 d("resimde ve videoda yazı okunur; yoksa «yok» demez", M._goruntude_yazi(K / "a.png", "Fırından yeni çıktı")[0] is True and M._goruntude_yazi(K / "a.mp4", "Fırından yeni çıktı")[0] is True and M._goruntude_yazi(K / "a.mp4", "Korgun Ekmek")[0] is None, [M._goruntude_yazi(K / "a.png", "Fırından yeni çıktı"), M._goruntude_yazi(K / "a.mp4", "Fırından yeni çıktı")])
+# 2.8.8: iş metni işin başında klasörde; hata dökümü anlaşılır; süren iş «bitmiş» sayılmaz
+b9 = N(calisma=ayar.ISLER / "909"); M.Motor._is_yaz({"id": 909, "metin": "PlatformIO projesi istiyorum", "f": print}, b9); j9 = json.loads((b9.calisma / "kayit.json").read_text("utf-8"))
+d("iş metni baştan klasörde", j9["metin"] == j9["is"]["metin"] == "PlatformIO projesi istiyorum" and j9["durum"] == "suruyor", j9); d("süren iş bitmiş sayılmaz", G._kayit(909) is None and G._kayit(152) is not None)
+z = Y.sinama("uzman/studyo.py", (Y.PROG / "uzman/studyo.py").read_bytes() + b"\n# x\n", b"from pathlib import Path\nimport tempfile\nk = Path(tempfile.mkdtemp())\n(k / 'src/main.cpp').write_text('a', 'utf-8')\nassert 0\n", kati=True)
+d("hata dökümü anlaşılır", not z[0] and "FileNotFoundError" in z[1] and "4. satırı" in z[1] and "mkdir" in z[1], z)
+
+# 2.8.9: deneme gerçek stüdyoya yazamaz; ezilmiş python onarılır; bilgisayar aksaklığı düzeltmeye yazılmaz
+gp = studyo.klasor("gomulu") / "ortam" / ("Scripts" if os.name == "nt" else "bin"); gp.mkdir(parents=True, exist_ok=True); gx = gp / ("python.exe" if os.name == "nt" else "python"); gx.write_bytes(b"ASIL" * 20000)
+EZ = b"from bilgin_ekip.uzman import studyo\np = studyo.py('gomulu')\nassert p.is_file() and p.read_bytes() == b'x', 'taklit degil'\np.write_text('x', 'utf-8')\nassert studyo.PAKET.get('yeni')\n"
+ys9 = (Y.PROG / "uzman/studyo.py").read_text("utf-8").replace('PAKET = {', 'PAKET = {"yeni": {"ad": "y", "ne": "y", "gb": 0, "pip": []},', 1); z = Y.sinama("uzman/studyo.py", ys9.encode(), EZ, kati=True)
+d("deneme taklit stüdyoda koşar, gerçeği bozulmaz", z[0] and gx.stat().st_size == 80000, (z, gx.stat().st_size)); z = Y.sinama("uzman/studyo.py", ys9.encode(), EZ); d("ajan denemesi gerçek stüdyoya yazamaz", not z[0] and "gerçek stüdyo" in z[1] and gx.stat().st_size == 80000, z)
+if os.name == "nt":
+    (gp.parent / "pyvenv.cfg").write_text("home = x"); gx.write_text("x"); d("ezilmiş python onarılır", studyo.ortam_onar() == ["gomulu"] and gx.stat().st_size > 50000 and studyo.ortam_onar() == [], gx.stat().st_size)
+d("bilgisayar aksaklığı düzeltmenin suçu değil", G._ortam_sorunu({"kapi": {"eksikler": ["Stüdyo denetimi: [WinError 216] uyumlu değil"]}}) and not G._ortam_sorunu({"kapi": {"eksikler": ["[WinError 216]", "*.ino yok"]}}) and not G._ortam_sorunu({"kapi": {"gecti": True}}))
+
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))
