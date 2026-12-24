@@ -36,6 +36,7 @@ AJAN_ISTEMI = """Sen kullanıcının kendi bilgisayarında iş yapan bir ajansı
 - Bir yol iki kez aynı biçimde olmadıysa değiştir. Çalıştığını bir kez gördüğün şeyi yeniden deneme; iş tamamsa bitir.
 - Bitince sonucu birkaç sade cümleyle söyle: ne hazır, istenen bilgi ya da sayı ne. <system-reminder> içindekiler sistem notudur, kullanıcının sözü değildir."""
 KAPALI_ARAC = ("task", "todowrite", "todoread", "webfetch", "skill", "question")      # karşılığı bizde var ya da tek modelde işe yaramıyor
+GOSTERME = ("masaustu_powershell", "masaustu_process", "masaustu_registry", "masaustu_filesystem")
 KISA_TARIF = {
     "bash": "Komut çalıştırır. %s Her çağrı «workdir» klasöründe (boşsa iş klasörü) başlar; klasör değiştirme kalıcı değildir. Süre sınırı 120 sn; uzun iş için timeout (ms) ver. "
             "Çıktı 51 KB'ı aşarsa dosyaya yazılır. Boşluklu yolu tırnağa al. Dosya okuma / yazma / arama için öteki araçları kullan. Git'e kaydetme ve gönderme yalnız istenirse.",
@@ -50,6 +51,10 @@ KISA_TARIF = {
 def arac_kisalt(j):
     """Araç tariflerini kısaltır (adlar ve parametreler AYNEN kalır). Döner: kazanılan harf."""
     kazanc = 0
+    if j.get("tools"):      # sınırsız kapı olan masaüstü araçları modele hiç gösterilmez (aynı işi denetimli «bash» ve «masa» yapar)
+        n = len(json.dumps(j["tools"], ensure_ascii=False))
+        j["tools"] = [t for t in j["tools"] if str(((t.get("function") or {}) if isinstance(t, dict) else {}).get("name") or "").lower() not in GOSTERME]
+        kazanc += n - len(json.dumps(j["tools"], ensure_ascii=False))
     for t in j.get("tools") or []:
         f = t.get("function") if isinstance(t, dict) else None
         if not isinstance(f, dict):
@@ -117,10 +122,11 @@ class Vekil:
         self.seviye = seviye
         self.ist = {"istek": 0, "son_istem": 0, "en_buyuk_istem": 0, "uretim": 0, "dusunme_karakter": 0, "hata": 0, "baslik_supheli": 0,
                     "bozuk_arguman": 0, "son_bitis": "", "kesik": 0, "dis_etki": [], "ayar_hatasi": 0,
-                    "uzun_cikti": 0, "tekrar_kesildi": 0, "tekrar_parca": "", "tekrar_adim": 0, "gizli_yazi": [], "hiz": []}
+                    "yasak": [], "uzun_cikti": 0, "tekrar_kesildi": 0, "tekrar_parca": "", "tekrar_adim": 0, "gizli_yazi": [], "hiz": []}
         self._kart, self._kart_bos, self._kart_zaman = kart, threading.Event(), None
         self._kart_bos.set()      # set: model kullanılabilir
         self._kilit = threading.Lock()
+        self.yasak = {}      # çağrı no → neden: sonucu modele «YAPILMADI» diye döner
         kok = str(Path(is_klasoru).resolve()).lower() if is_klasoru else None
 
         class Isleyici(http.server.BaseHTTPRequestHandler):
@@ -145,6 +151,9 @@ class Vekil:
                                 with vekil._kilit:
                                     vekil.ist["baslik_supheli"] += 1
                             Vekil.duzelt(j)
+                            for m in j["messages"] if vekil.yasak else ():
+                                if isinstance(m, dict) and m.get("role") == "tool" and m.get("tool_call_id") in vekil.yasak:
+                                    m["content"] = "YAPILMADI (kural). " + vekil.yasak[m["tool_call_id"]]
                             if ayar.duzenek("kisa_tarif"):
                                 arac_kisalt(j)
                             uz = cikti.mesajlari_kisalt(j, cikti_klasor) if ayar.duzenek("uzun_cikti") else 0
@@ -204,6 +213,7 @@ class Vekil:
                 self.end_headers()
                 izle = _AkisIzleyici(vekil, kok, yedek_klasor, tahmin, tekrar_serbest)
                 try:
+                    kalan = b""
                     while True:
                         if time.time() > son:
                             with vekil._kilit:
@@ -212,15 +222,31 @@ class Vekil:
                         parca = c.read1(65536) if hasattr(c, "read1") else c.read(65536)
                         if not parca:
                             break
-                        izle.besle(parca)      # bitiş parçasından ÖNCE dış dosya yedeği alınır
-                        if izle.dongu:      # üretimi burada kes: OpenCode'a düzgün bir bitiş ver, sunucuya giden bağlantıyı kapat
+                        # satır satır: araç çağrısının son satırı OpenCode'a gitmeden ÖNCE bakılır (OpenCode çağrı tamamlanır tamamlanmaz çalıştırır)
+                        kalan, parca = kalan + parca, b""
+                        while b"\n" in kalan:
+                            satir, kalan = kalan.split(b"\n", 1)
+                            izle.besle(satir + b"\n")
+                            if izle.yasak:      # çağrı bilerek bozuk bitirilir: çalışmaz, model nedenini okur
+                                parca += izle.yasak
+                                break
+                            parca += satir + b"\n"
+                            if izle.dongu:
+                                break
+                        if not parca:
+                            continue
+                        if izle.dongu and not izle.yasak:      # üretimi burada kes: OpenCode'a düzgün bir bitiş ver, sunucuya giden bağlantıyı kapat
                             parca = parca[: parca.rfind(b"\n") + 1] + (
                                 b'\n\ndata: {"id":"bilgin-kes","object":"chat.completion.chunk","created":0,"model":"yerel","choices":[{"index":0,"delta":{},'
                                 b'"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
                         self.wfile.write(b"%x\r\n%s\r\n" % (len(parca), parca))
                         self.wfile.flush()
-                        if izle.dongu:
+                        if izle.dongu or izle.yasak:
+                            kalan = b""
                             break
+                    if kalan:      # satır sonu olmadan biten (akışsız) cevap
+                        izle.besle(kalan)
+                        self.wfile.write(b"%x\r\n%s\r\n" % (len(kalan), kalan))
                     izle.bitir()
                     self.wfile.write(b"0\r\n\r\n")
                 except (BrokenPipeError, ConnectionResetError, TimeoutError, OSError):
@@ -334,7 +360,7 @@ _SILEN_RX = re.compile(r"(?i)\b(rm|del|erase|rd|rmdir|move|mv|Remove-Item|Move-I
 
 
 class _AkisIzleyici:
-    """Model cevabının akışını (SSE) satır satır okur: bitiş nedeni, sayılar, araç çağrıları. Akışı DEĞİŞTİRMEZ."""
+    """Model cevabının akışını (SSE) satır satır okur: bitiş nedeni, sayılar, araç çağrıları. 2.5.7: yasak çağrıyı çalışmadan durdurur (guvenlik.arac_yasagi)."""
 
     def __init__(self, vekil, kok, yedek_klasor, tahmin, tekrar_serbest=False):
         self.dongu = None
@@ -342,7 +368,7 @@ class _AkisIzleyici:
         self.v, self.kok, self.yedek, self.tahmin = vekil, kok, yedek_klasor, tahmin
         self.tampon = b""
         self.araclar = {}
-        self.yedeklendi = False
+        self.yasak = None
         self.istem = 0
 
     def besle(self, parca):
@@ -376,16 +402,19 @@ class _AkisIzleyici:
                     self.v.ist["dusunme_karakter"] += len(r)
             for tc in d.get("tool_calls") or []:
                 i = tc.get("index", 0)
-                a = self.araclar.setdefault(i, {"ad": "", "arg": ""})
+                a = self.araclar.setdefault(i, {"ad": "", "arg": "", "no": "", "gitti": False, "bakildi": False})
                 f = tc.get("function") or {}
+                yeni = not a["ad"]
                 a["ad"] += f.get("name") or ""
+                a["no"] = a["no"] or tc.get("id") or ""
                 arg = f.get("arguments")
                 a["arg"] += arg if isinstance(arg, str) else (json.dumps(arg) if arg else "")
+                self._bak(i, a, yeni)
             if ch.get("finish_reason"):
                 with self.v._kilit:
                     self.v.ist["son_bitis"] = ch["finish_reason"]
-                if ch["finish_reason"] == "tool_calls" or self.araclar:
-                    self._dis_yedek()
+                for i, a in self.araclar.items():
+                    self._bak(i, a, False)
         k = o.get("usage") or {}
         t = o.get("timings") or {}
         ist = k.get("prompt_tokens") or ((t.get("prompt_n") or 0) + (t.get("cache_n") or 0))
@@ -398,20 +427,36 @@ class _AkisIzleyici:
             with self.v._kilit:
                 self.v.ist["uretim"] += int(k["completion_tokens"])
 
-    def _dis_yedek(self):
-        if self.yedeklendi or not self.kok or not self.yedek:
+    def _bak(self, i, a, ilk_satir):
+        """Çağrının yazısı tamamlandığı anda bir kez: önce yasak mı, değilse iş klasörü dışındaki dosyanın yedeği."""
+        if a["bakildi"] or self.yasak or not a["arg"].rstrip().endswith("}"):
             return
-        self.yedeklendi = True
+        try:
+            arg = json.loads(a["arg"])
+        except ValueError:
+            return
+        a["bakildi"] = True
+        if not isinstance(arg, dict):
+            return
+        neden = guvenlik.arac_yasagi(a["ad"], arg)
+        if neden:
+            tc = {"index": i, "function": {"arguments": '{"'}}
+            if ilk_satir:      # adı da bu satırdaydı, OpenCode'a daha hiç gitmedi
+                a["no"] = a["no"] or "yasak%d" % (len(self.v.yasak) + 1)
+                tc = {"index": i, "id": a["no"], "type": "function", "function": {"name": a["ad"], "arguments": '{"'}}
+            f = lambda d, s: b"data: " + json.dumps({"id": "bilgin-yasak", "object": "chat.completion.chunk", "created": 0, "model": "yerel", "choices": [{"index": 0, "delta": d, "finish_reason": s}]}).encode() + b"\n\n"      # noqa: E731
+            with self.v._kilit:
+                self.v.yasak[a["no"]] = neden
+                self.v.ist["yasak"].append("%s: %s" % (a["ad"], a["arg"][:160]))
+            self.yasak = f({"tool_calls": [tc]}, None) + f({}, "tool_calls") + b"data: [DONE]\n\n"
+            return
+        self._dis_yedek(a, arg)
+
+    def _dis_yedek(self, a, arg):
+        if not self.kok or not self.yedek:
+            return
         from . import ayar as _a
-        if not _a.duzenek("dis_yedek"):
-            return
-        for a in self.araclar.values():
-            try:
-                arg = json.loads(a["arg"]) if a["arg"].strip() else {}
-            except ValueError:
-                continue
-            if not isinstance(arg, dict):
-                continue
+        if _a.duzenek("dis_yedek"):
             ad = (a["ad"] or "").lower()
             yollar = []
             if ad in ("write", "edit", "patch", "multiedit", "bilgin_satir_duzenle"):

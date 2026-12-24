@@ -80,7 +80,7 @@ KONULAR = [
     ("İş", "Gece çalışma (fırın, vardiya)", r"gece (?:calis\w*|vardiya\w*|mesai\w*)|vardiya\w*.{0,30}(?:kanun|yasal|hak|sure)\w*", [(4857, "69"), (4857, "76")], r"gece|posta"),
     ("İş", "Doğum, evlilik, ölüm izni", r"dogum izn\w*|analik izn\w*|babalik izn\w*|evlilik izn\w*|olum izn\w*|mazeret izn\w*|sut izn\w*", [(4857, "74"), (4857, "Ek 2")], r"izin|izni"),
     ("İş", "Deneme süresi", r"deneme sure\w*", [(4857, "15")], r"deneme"),
-    ("İş", "İşçi kendisi ayrılırsa", r"istifa\w*|isten ayril\w*|hakli (?:neden|sebep|fesih)\w*|isi birak\w*", [(4857, "24"), (4857, "17"), (1475, "14")], r"is sozlesme|hizmet ak"),
+    ("İş", "İşçi kendisi ayrılırsa", r"istifa\w*|isten ayril\w*|isci\w* (?:kendi\w* )?(?:ayril|cik)\w*|hakli (?:neden|sebep|fesih)\w*|isi birak\w*", [(4857, "24"), (4857, "17"), (1475, "14")], r"is sozlesme|hizmet ak"),
     ("İş", "İş kazası", r"is kaza\w*|meslek hastalig\w*", [(5510, "13"), (6331, "14"), (6331, "4"), (6098, "417")], r"is kazas|is sagligi|isveren"),
     ("Alışveriş", "Bozuk (ayıplı) mal aldım", r"(?:bozuk|ayipli|defolu|arizali|kusurlu) (?:mal|urun|cik\w*|geld\w*)|ayipli\w*|(?:urun|aldigim)\w*.{0,30}(?:bozuk|arizali|calismi\w*)|degisim hakk\w*|garanti\w*", [(6502, "8"), (6502, "9"), (6502, "11"), (6502, "12"), (6502, "56")], r"ayip|garanti"),
     ("Alışveriş", "İnternetten aldım, iade edebilir miyim?", r"cayma\w*|internet\w*.{0,40}(?:iade|vazgec)\w*|iade (?:hakk|sure|edebil)\w*|para iade\w*|mesafeli satis\w*|kargo\w*.{0,30}iade", [(6502, "48"), (6502, "47")], r"cayma"),
@@ -98,7 +98,7 @@ KONULAR = [
     ("Anayasa hakları", "Mülkiyet ve kamulaştırma", r"mulkiyet hakk\w*|kamulastir\w*|istimlak\w*", [(2709, "35"), (2709, "46")], r"mulkiyet|kamulastir"),
     ("Anayasa hakları", "Dava açma, dilekçe verme, başvurma", r"hak arama\w*|dilekce hakk\w*|bilgi edinme\w*|cimer\w*|kamu denetcisi|bireysel basvuru\w*|anayasa mahkemesi\w*.{0,20}basvur\w*", [(2709, "36"), (2709, "40"), (2709, "74"), (2709, "148"), (4982, "4"), (4982, "11"), (3071, "7")], r"hak arama|basvur|dilekce|bilgi|yargi merci"),
     ("Anayasa hakları", "Temel haklar ne zaman sınırlanabilir?", r"hak\w*.{0,30}(?:sinirla|kisitla|durdur)\w*|temel hak\w*", [(2709, "12"), (2709, "13"), (2709, "14"), (2709, "15")], r"temel hak"),
-    ("Anayasa hakları", "Eğitim, sağlık, çalışma, sosyal güvenlik", r"egitim hakk\w*|saglik hakk\w*|calisma hakk\w*|sosyal guvenlik hakk\w*|anayasal hak\w*|anayasa\w*.{0,20}haklar\w*", [(2709, "42"), (2709, "49"), (2709, "50"), (2709, "55"), (2709, "56"), (2709, "60")], r"egitim|calisma|ucret|saglik|cevre|sosyal guvenlik"),
+    ("Anayasa hakları", "Eğitim, sağlık, çalışma, sosyal güvenlik", r"egitim hakk\w*|egitim saglik calisma|saglik hakk\w*|calisma hakk\w*|sosyal guvenlik hakk\w*|anayasal hak\w*|anayasa\w*.{0,20}haklar\w*", [(2709, "42"), (2709, "49"), (2709, "50"), (2709, "55"), (2709, "56"), (2709, "60")], r"egitim|calisma|ucret|saglik|cevre|sosyal guvenlik"),
     ("Aile ve miras", "Miras nasıl paylaşılır?", r"miras\w*.{0,40}(?:pay\w*|kime|nasil|hak|kac)\w*|mirasci\w*|sakli pay\w*", [(4721, "495"), (4721, "499"), (4721, "505"), (4721, "506"), (4721, "640")], r"miras"),
     ("Aile ve miras", "Borçlu mirası reddetme", r"miras\w*.{0,25}(?:red\w*|borc\w*|istemi\w*)|redd?i? ?miras", [(4721, "605"), (4721, "606"), (4721, "609")], r"miras"),
     ("Aile ve miras", "Boşanma, nafaka", r"bosan\w*|nafaka\w*", [(4721, "166"), (4721, "174"), (4721, "175"), (4721, "176"), (4721, "182")], r"bosan|nafaka|es"),
@@ -110,7 +110,7 @@ KONULAR = [
     ("Esnaf", "Fatura ve fiş kesme zorunluluğu", r"(?:fatura|fis)\w*.{0,40}(?:zorunlu|kesme\w*|ceza|sure|kac gun)\w*", [(213, "229"), (213, "231"), (213, "232"), (213, "233"), (213, "353")], r"fatura|fis"),
     ("Esnaf", "Vergi cezasına itiraz", r"vergi ceza\w*|vergi\w*.{0,30}(?:itiraz|uzlas|dava)\w*|uzlasma\w*", [(213, "377"), (213, "376"), (2577, "7")], r"vergi|dava|ceza"),
     ("Esnaf", "Gıda denetimi ve cezası", r"gida\w*.{0,40}(?:deneti|ceza|izlen|sorumlu)\w*|gida kontrol\w*", [(5996, "22"), (5996, "31"), (5996, "40"), (5996, "41")], r"gida|resmi kontrol"),
-    ("Esnaf", "İş yerinde güvenlik yükümlülüğü", r"is (?:sagligi|guvenligi)\w*|risk degerlendirme\w*", [(6331, "4"), (6331, "10"), (6331, "17"), (6331, "26")], r"isveren|risk|egitim|idari para"),
+    ("Esnaf", "İş yerinde güvenlik yükümlülüğü", r"is (?:sagligi|guvenligi)\w*|is ?yeri\w* .{0,12}guvenlik\w*|risk degerlendirme\w*", [(6331, "4"), (6331, "10"), (6331, "17"), (6331, "26")], r"isveren|risk|egitim|idari para"),
     ("Devlet dairesi", "İdari cezaya itiraz", r"(?:idari|trafik|zabita|belediye)\w*.{0,25}(?:ceza\w*|itiraz\w*)|ceza\w* itiraz\w*", [(5326, "27"), (5326, "17"), (5326, "28"), (2918, "116")], r"idari|itiraz|tescil"),
     ("Devlet dairesi", "Devlete dava açma süresi", r"(?:idare|devlet|belediye)\w*.{0,30}dava\w*|dava acma sure\w*", [(2577, "7"), (2577, "10"), (2577, "11"), (2709, "125")], r"dava|yargi yolu"),
 ]
@@ -637,8 +637,9 @@ def ara(q, n=12, kanun=None):
                     gor.add((kn, no))
                     l.append(dict(x, konu=k[1]))
     if s:
+        yer = [kanun] if kanun else sorted({x["kanun"] for x in l})      # konu belliyse başka kanunlara dağılmaz («ev sahibi çıkarır mı» → İş Kanunu gelmesin)
         with _Bag() as c:
-            r = c.execute("SELECT m.kanun, m.no, bm25(madde_ara, 4.0, 1.0) AS p FROM madde_ara JOIN madde m ON m.id = madde_ara.rowid WHERE madde_ara MATCH ?" + (" AND m.kanun = ?" if kanun else "") + " ORDER BY p LIMIT 40", (s, kanun) if kanun else (s,)).fetchall()
+            r = c.execute("SELECT m.kanun, m.no, bm25(madde_ara, 4.0, 1.0) AS p FROM madde_ara JOIN madde m ON m.id = madde_ara.rowid WHERE madde_ara MATCH ?" + (" AND m.kanun IN (%s)" % ",".join("?" * len(yer)) if yer else "") + " ORDER BY p LIMIT 40", [s] + yer).fetchall()
         for x in r:
             if (x["kanun"], x["no"]) not in gor and len(l) < n:
                 gor.add((x["kanun"], x["no"]))

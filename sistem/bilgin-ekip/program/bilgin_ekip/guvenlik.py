@@ -45,6 +45,39 @@ def komut_riski(komut):
     return None
 
 
+# ------------------------------------------------------------------ 2.5.7: kod ajanının ASLA yapmayacakları (onayla da açılmaz)
+# 24.12.2026, iş 81-82: «YouTube'a Furkan yaz» işinde takılınca açık bütün Chrome ve Edge pencerelerini zorla kapattı; «YouTube'u kapat» işinde de
+# tarayıcının geçmiş ve oturum dosyalarına baktı. Kullanıcının açık işi ve özel kaydı bir görev için harcanmaz.
+_KAPAT_RX = re.compile(r"(?i)\b(?:stop-process|spps|taskkill|pkill|killall|kill|tskill)\b|\.kill\s*\(|\bwmic\b.*\b(?:delete|terminate)\b|\bterminate\b")
+_KULLANICI_PROG = re.compile(r"(?i)\b(?:chrome|msedge|edge|firefox|brave|opera|explorer|outlook|winword|excel|powerpnt|notepad|steam\w*|moonlight|sunshine|apollo|discord|whatsapp|telegram|spotify|vlc|claude|cloudflared|llama-server|opencode|windows-mcp|dwm|winlogon|lsass|csrss|svchost)(?:\.exe)?\b")
+_AD_ILE = re.compile(r"(?i)(?:/im\s+|-(?:process)?name\s+|(?:get-process|gps|ps|killall|pkill(?:\s+-\S+)*)\s+)[\"']?(?:pythonw?|node|pwsh|powershell|cmd|conhost)(?:\.exe)?\b")
+_OZEL_KAYIT = re.compile(r"(?i)(?:edge|chrome|chromium|brave-browser|opera\w*|vivaldi)[\\/]+user data\b|mozilla[\\/]+firefox[\\/]+profiles|\bplaces\.sqlite|\bcookies\.sqlite|\blogins\.json|\bkey4\.db|\blogin data\b|\bsessionstore[\w.-]*\b|\\(?:network\\)?cookies\b")
+
+
+_ACAR = re.compile(r"(?i)(?:\bstart-process|\bsaps|(?:^|[;&|({]\s*|/c\s+)start|\binvoke-item|(?:^|[;&|({]\s*)ii)\s+(?:-filepath\s+)?[\"']?(?:https?://|[^\s\"';|]*\b(?:chrome|msedge|firefox|notepad|winword|excel|powerpnt|calc|mspaint|explorer)(?:\.exe)?\b)")
+_KAPANSIN = re.compile(r"(?i)-passthru|-wait\b|headless|--user-data-dir|--remote-debugging|/automation|-windowstyle\s+hidden")
+
+
+def arac_yasagi(ad, arg):
+    """Ajanın araç çağrısı çalışmadan ÖNCE sorulur. Döner: neden yapılmayacağı ve ne yapılacağı (modele aynen gider) ya da None."""
+    ad, arg = (ad or "").lower(), arg if isinstance(arg, dict) else {}
+    if ad == "masaustu_process" and str(arg.get("mode") or "list").lower() != "list":
+        return "Çalışan programı zorla kapatmak yasak: kullanıcının açık sayfaları ve kaydedilmemiş işi kaybolur. Bir pencereyi kapatmak gerekiyorsa: python -m bilgin_ekip.masa kapat \"başlıktan bir parça\"."
+    if ad in ("masaustu_powershell", "masaustu_registry", "masaustu_filesystem"):
+        return "Bu araç kapalı. Komutu bash aracıyla çalıştır."
+    if ad == "masaustu_app" and str(arg.get("mode") or "").lower().startswith("launch"):
+        return "Böyle açılan pencere iş bitince kapanır. Site için: python -m bilgin_ekip.masa ac ADRES · program için: python -m bilgin_ekip.masa baslat PROGRAM [dosya]."
+    kom = ad in ("bash", "shell")
+    y = str(arg.get("command") or "") if kom else " ".join(str(v) for k, v in arg.items() if isinstance(v, str) and k.lower() in ("filepath", "path", "yol", "pattern", "url", "adres")) if ad in ("read", "edit", "grep", "glob", "list") or ad.startswith("bilgin_") else ""
+    if _OZEL_KAYIT.search(y) and "--user-data-dir" not in y:
+        return "Tarayıcının geçmişine, çerezlerine, şifrelerine ve oturum dosyalarına bakmak yasak: kullanıcının özel kaydıdır. Hangi sayfanın açık olduğunu öğrenmek için: python -m bilgin_ekip.masa pencereler."
+    if kom and _ACAR.search(y) and not _KAPANSIN.search(y):
+        return "Böyle açılan pencere iş bitince kapanır. Site için: python -m bilgin_ekip.masa ac ADRES · program için: python -m bilgin_ekip.masa baslat PROGRAM [dosya]."
+    if kom and _KAPAT_RX.search(y) and (_KULLANICI_PROG.search(y) or _AD_ILE.search(y)):
+        return "Kullanıcının programını ya da adıyla bütün python / node süreçlerini kapatmak yasak. Pencere için: python -m bilgin_ekip.masa kapat \"başlıktan bir parça\". Yalnız KENDİ başlattığın süreci numarasıyla kapat: Stop-Process -Id NUMARA."
+    return None
+
+
 def _norm(p):
     try:
         return os.path.normcase(str(Path(p).expanduser().resolve()))

@@ -2,6 +2,7 @@
 
 24.12.2026 02:15: «Bilgisayarımdaki ekranın resmini gönder» isteği süren işin bitmesini beklemiş, cevap gelmemişti. Bunlar sohbet kolunda yapılır; süren iş bölünmez.
 Yalnız aşağıdaki sabit liste: metinden komut üretilmez. Ekran resmi yalnız kullanıcının kendi Depo'suna gider."""
+import re
 import subprocess
 import time
 
@@ -312,6 +313,81 @@ def _exe(ad):
     return None
 
 
+def disarida(k, klasor=None):
+    """Kullanıcı için açılan pencere İŞ BİTİNCE KAPANMASIN: ajanın bütün süreçleri iş bitince topluca kapatılır (isnesnesi); bu, onun dışında başlatılır.
+    24.12.2026: «YouTube açık kalsın», «Not Defteri açık kalsın» işlerinde pencere açılmış, iş biter bitmez kapanmıştı. Döner: hangi yolla açıldığı."""
+    import base64
+    import os
+    if os.name != "nt":
+        subprocess.Popen(k, cwd=klasor, start_new_session=True)
+        return "ayrı"
+    try:
+        subprocess.Popen(k, cwd=klasor, creationflags=0x01000000 | 0x00000008 | 0x00000200, close_fds=True)      # işten ayrıl + konsolsuz + ayrı küme
+        return "ayrı"
+    except OSError:      # dıştaki bir iş nesnesi ayrılmaya izin vermiyor: masaüstünün kendisine (explorer) açtırılır
+        q = lambda s: "'" + str(s).replace("'", "''") + "'"      # noqa: E731
+        ps = ("$w=(New-Object -ComObject Shell.Application).Windows();$h=0;$d=$w.FindWindowSW(0,0,8,[ref]$h,1);if(-not $d){exit 3};$d.Document.Application.ShellExecute(%s,%s,%s)" % (
+            q(k[0]), q(subprocess.list2cmdline(k[1:])), q(klasor or "")))
+        r = subprocess.run(["powershell", "-NoProfile", "-EncodedCommand", base64.b64encode(ps.encode("utf-16-le")).decode()], capture_output=True, timeout=30, creationflags=0x08000000)
+        if r.returncode == 0:
+            return "masaüstü"
+        subprocess.Popen(k, cwd=klasor)
+        return "bağlı"
+
+
+ADLAR = {"not defteri": "notepad", "hesap makinesi": "calc", "word": "winword", "powerpoint": "powerpnt", "dosya gezgini": "explorer", "gezgin": "explorer", "ayarlar": "ms-settings:", "paint": "mspaint", "görev yöneticisi": "taskmgr"}
+
+
+def program_bul(ad):
+    """«excel», «not defteri», «steam», tam yol → başlatılacak dosya ya da None (App Paths, PATH, Başlat menüsü)."""
+    import os
+    import shutil
+    from pathlib import Path
+    a = ADLAR.get(str(ad).strip().lower().replace("i̇", "i"), str(ad).strip())
+    if Path(a).is_file() or a.startswith("ms-settings:"):
+        return a
+    if os.name == "nt":
+        import winreg
+        for kok in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                with winreg.OpenKey(kok, r"Software\Microsoft\Windows\CurrentVersion\App Paths\%s.exe" % re.sub(r"(?i)\.exe$", "", a)) as h:
+                    y = os.path.expandvars(winreg.QueryValue(h, None).strip('"'))
+                    if y and Path(y).is_file():
+                        return y
+            except OSError:
+                pass
+    y = shutil.which(a) or shutil.which(a + ".exe")
+    if y:
+        return y
+    for k in (os.environ.get("ProgramData"), os.environ.get("APPDATA")):      # Başlat menüsündeki kısayol
+        m = Path(k or "/yok") / "Microsoft/Windows/Start Menu/Programs"
+        l = sorted((x for x in m.rglob("*.lnk") if a.lower() in x.stem.lower() and not re.search(r"(?i)uninstall|kaldır", x.stem)), key=lambda x: len(x.stem)) if m.is_dir() else []
+        if l:
+            return str(l[0])
+    return None
+
+
+def baslat(ad, ek=(), sn=12):
+    """Programı (istenirse bir dosyayla) kullanıcı için açar; iş bitince de açık kalır. Döner: (oldu, pencere başlığı ya da neden)."""
+    import os
+    from pathlib import Path
+    exe = program_bul(ad)
+    if not exe:
+        return False, "«%s» bu bilgisayarda bulunamadı." % ad
+    ek = [str(Path(x).resolve()) if Path(x).exists() else x for x in ek]
+    once = set(pencereler()[1])
+    if exe.lower().endswith(".lnk") or exe.startswith("ms-settings:"):
+        exe, ek = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe"), [exe]
+    disarida([exe] + list(ek))
+    son = time.time() + sn
+    while time.time() < son:
+        time.sleep(.5)
+        y = [x for x in pencereler()[1] if x not in once]
+        if y:
+            return True, y[0]
+    return (True, "yeni pencere başlığı görünmedi; zaten açık olan pencere öne gelmiş olabilir") if [x for x in pencereler()[1] if Path(exe).stem.lower() in x.lower()] else (False, "%d saniyede yeni pencere görünmedi" % sn)
+
+
 def site_ac(adresler, tarayici=None, sn=15):
     """Adresleri kullanıcının tarayıcısında yeni pencerede açar (her adres bir sekme). Döner: (oldu, açılan pencerenin başlığı ya da neden)."""
     import re
@@ -323,7 +399,7 @@ def site_ac(adresler, tarayici=None, sn=15):
         return False, "%s bu bilgisayarda yok. Olanlar: %s" % (tarayici or "Tarayıcı", ", ".join(a for a in TARAYICI if _exe(a)) or "-")
     once = set(pencereler()[1])
     marka = "Chrome" if "chrome" in exe.lower() else "Edge" if "msedge" in exe.lower() else "Firefox"
-    subprocess.Popen([exe] + (["--no-first-run", "--no-default-browser-check", "--new-window"] if "firefox" not in exe else ["-new-window"]) + adresler)
+    disarida([exe] + (["--no-first-run", "--no-default-browser-check", "--new-window"] if "firefox" not in exe else ["-new-window"]) + adresler)
     son = time.time() + sn
     yeni = []
     while time.time() < son:
@@ -373,6 +449,10 @@ def main(a):
         g, m = site_ac(l, t)
         print(("✔ Açıldı, ekranda: " if g else "✘ ") + m)
         return 0 if g else 1
+    if len(a) >= 2 and a[0] == "baslat":
+        g, m = baslat(a[1], a[2:])
+        print(("✔ Açıldı, ekranda: " if g else "✘ ") + m)
+        return 0 if g else 1
     if a[:1] == ["pencereler"]:
         on, l = pencereler()
         print("Önde: %s\n%s" % (on or "-", "\n".join("- " + x for x in l)))
@@ -398,7 +478,7 @@ def main(a):
         tus(a[1])
         print("✔")
         return 0
-    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · durum · klasor indirilenler|masaüstü|belgeler|YOL · buyuk KLASÖR · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
+    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · baslat PROGRAM [dosya] · durum · klasor indirilenler|masaüstü|belgeler|YOL · buyuk KLASÖR · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
     return 2
 
 

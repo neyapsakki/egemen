@@ -60,6 +60,8 @@ for q in ("Merhaba nasılsın", "bugün hava nasıl", "kira geliri tablosu yap",
     d("karışmaz: " + q, not K.dayanak(q) and not K.cevapla(q), (K.ne_soruyor(q), [(y["kisa"], y["no"]) for y in K.dayanak(q)]))
 s = K.cevapla("anayasa 20. madde"); d("madde cevabı: metin, tarih, bağlantı", "Herkes, özel hayatına" in s and "#kanun/2709/20" in s and "denetlendi" in s, s); d("olmayan madde uydurulmaz", "numaralı madde yok" in K.cevapla("anayasa 999. madde"), K.cevapla("anayasa 999. madde")); d("arşivde olmayan kanun", "yok ya da daha inmedi" in K.cevapla("5393 sayılı kanunun 15. maddesi"), K.cevapla("5393 sayılı kanunun 15. maddesi"))
 d("«sade anlat» bir önceki soruya döner", [y["no"] for y in K.dayanak("sade anlat", "anayasa 20. madde")] == ["20"]); d("ilgisiz devam sorusuna karışmaz", not K.dayanak("teşekkür ederim", "anayasa 20. madde"))
+kt = [(k[1], [(y["kanun"], y["no"]) for y in K.dayanak("Kanuna göre hakkım nedir, sade anlat: " + k[1])][:9]) for k in K.KONULAR if k[3][0] not in [(y["kanun"], y["no"]) for y in K.dayanak("Kanuna göre hakkım nedir, sade anlat: " + k[1])]]; d("her hazır başlık kendi maddesini bulur", not kt, kt)
+l = K.ara("ev sahibi beni çıkarabilir mi", 20); d("konu belliyse başka kanuna dağılmaz", {y["kanun"] for y in l} == {6098}, {y["kanun"] for y in l})
 # ---- 4 cevabı metinle karşılaştırma
 l = K.dayanak("Kira zammı en fazla yüzde kaç olabilir"); e = K.sistem_eki(l); d("yapay zekâya giden metin ölçülü", 500 < len(e) < 14000 and "m. 344" in e, len(e))
 c = K.denetle("Artış, on iki aylık TÜFE ortalamasını geçemez (Türk Borçlar Kanunu m. 344).", l); d("doğru cevap: uyarısız, bağlantılı", "⚠" not in c and "#kanun/6098/344" in c and c.count("•") == 1, c)

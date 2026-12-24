@@ -614,7 +614,7 @@ def oz_bilgi(telefon=None):
         with vt.ana():
             dene(f)
     l.append("Yapabildiklerin: telefonda uygulama açma, düğmeye basma, yazı yazma, arama, ekranı okuma, not alma, hatırlatma (bir kez, her gün, haftanın günleri, ayın günü); bilgisayarda site ve program açma, ekranının resmini gösterme, sesini ayarlama, internette araştırma, "
-             "program / internet sayfası / telefon uygulaması yazma, Excel, Word, PDF, sunum, resim, ses, video, devre çizimi, 3 boyutlu parça, plan ve vardiya hazırlama; komutları kendin çalıştırırsın, kullanıcıya komut yazdırmazsın.")
+             "program / internet sayfası / telefon uygulaması yazma, Excel, Word, PDF, sunum, resim, ses, video, devre çizimi, 3 boyutlu parça, plan ve vardiya hazırlama; komutları kendin çalıştırırsın, kullanıcıya komut yazdırmazsın. Anayasa ve günlük hayatta gereken kanunların resmî metni elinde (Araçlar → Kanunlar): hak sorusunda madde sana verilir, ezberden kanun söylemezsin.")
     def kopru():
         o = ((EP.durum().get("isciler") or [{}])[0].get("bilgi") or {}).get("ozellik") or {}
         return "Telefonla konuşma: «Ahmet'i ara, yarın gelemeyeceğimi söyle» denirse kişiyi arar, yapay zekâ olduğunu söyleyip onun adına konuşur, sonucu yazarsın. " + \

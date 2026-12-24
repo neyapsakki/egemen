@@ -19,8 +19,8 @@ oncelik: 60
 | Ekranı gör | `python -m bilgin_ekip.masa ekran ekran.jpg`, sonra gerekirse `bilgin_resme_bak` |
 | Pencere kapat | `python -m bilgin_ekip.masa kapat "YouTube"` (içinde başka sekme varsa dokunmaz) |
 | Ses, oynat / durdur | `python -m bilgin_ekip.masa tus ses_kis` (ses_ac, ses_kapat, oynat, sonraki, masaustu) |
-| Not Defteri'nde yazı | yazıyı `not.txt` dosyasına yaz, `Start-Process notepad not.txt` ile aç |
-| Program aç | `Start-Process excel` · bulunamazsa Başlat menüsündeki kısayolu ara |
+| Not Defteri'nde yazı | yazıyı `not.txt` dosyasına yaz, `python -m bilgin_ekip.masa baslat notepad not.txt` ile aç |
+| Program aç | `python -m bilgin_ekip.masa baslat excel` (yanına dosya da verilebilir; Başlat menüsündeki adı da olur). `Start-Process` ile açılan pencere iş bitince KAPANIR, kullanma |
 | Yavaş mı, bellek, işlemci, ısı, disk, yönetici miyim | `python -m bilgin_ekip.masa durum` (hepsi tek seferde, 2 saniye) |
 | En çok yer kaplayanlar | `python -m bilgin_ekip.masa buyuk E:\` (ya da bir klasör) |
 | Klasörde ne var, kaç dosya, en büyükleri | `python -m bilgin_ekip.masa klasor indirilenler` (masaüstü, belgeler, resimler ya da bir yol) |
@@ -32,4 +32,4 @@ oncelik: 60
 
 **Yalnız düğmeye basmak gerekiyorsa** (`masaustu_…` araçları): önce `masaustu_Snapshot`, numarayla `Click`. `Type` her zaman `loc` ya da `label` ister; yer vermeden çağırma. Adres çubuğuna yazma: adresi `masa ac` ile aç. Aynı adım iki kez olmadıysa yolu değiştir.
 
-Yapma: şifre yazma, satın alma, bankaya girme, kullanıcının açık belgelerini kapatma. Çerez penceresinde reddet / yalnız gerekli.
+Yapma: şifre yazma, satın alma, bankaya girme, kullanıcının açık belgelerini kapatma. Takılınca tarayıcıyı ya da başka programı zorla kapatıp baştan başlama; tarayıcının geçmiş, çerez, oturum dosyalarına bakma (ikisi de engellidir). Olmuyorsa ekranda ne gördüğünü söyle ve bitir. Çerez penceresinde reddet / yalnız gerekli.
