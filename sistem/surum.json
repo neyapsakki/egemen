@@ -1,9 +1,9 @@
 {
 "depo": "2.5.4",
-"ekip": "2.8.4",
+"ekip": "2.8.5",
 "yenilikler": [
-"Kendi yanlışını bir iki dakikada düzeltir; yanlış teslimin gerçekten durduğunu dener",
-"Yarıda kalan denemesini sonra tamamlar"
+"Uzun süren denemede doğru düzeltmesini geri almaz, denemeyi sonra tamamlar",
+"Video modeli inerken yüzdesini söyler"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -111,7 +111,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "d145a8f0499f8884b60b03a5c9b31298991ce53475359fcb1f95f643e563bdc6",
+"ekip/program/bilgin_ekip/__init__.py": "66fe7f4a6c3bce8eae59c4cf65d4acf902961149ea00a1a2b71366872a6a9bb6",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -134,7 +134,7 @@
 "ekip/program/bilgin_ekip/dis_akil.py": "3ba9549792a7cdd4ca11db22747e64a4d2149133fe60e1ebc02fc6d4e2d33ce1",
 "ekip/program/bilgin_ekip/enerji.py": "af8d9d8afdeefb8c8c3f4c1a0647616ed39d98609dd859b432f928bab18690d0",
 "ekip/program/bilgin_ekip/film.py": "79cc09b4036d2357c0c94b911e3b22c9a9569f27a7c6f4e148870edd2f489a34",
-"ekip/program/bilgin_ekip/gelisim.py": "2d275d0092d9cbd205e9a33e65a9382ac1e012e67910d5375127fa8542e4a6b9",
+"ekip/program/bilgin_ekip/gelisim.py": "3746f27b0cf772e4cdd3252d93bcc8b2870d6395f1622e4243f079640f315f86",
 "ekip/program/bilgin_ekip/gizli.py": "1afd7604e63cdc4c6a6cb808c8e2eb66574067644588d2e02e5513b6f9f3e6cf",
 "ekip/program/bilgin_ekip/gorusme.py": "aa5aa9ae37a53f964f73e2807aa5c33ee37a0e680e64e3b67d8fa3d36eeb638f",
 "ekip/program/bilgin_ekip/govde.py": "95b13fde1645120741b142eb45717b600a39f818bbc9b9268f7c95a2d1abee40",
@@ -142,7 +142,7 @@
 "ekip/program/bilgin_ekip/guvenlik.py": "9ba702ceee412b3618a6b3a4d441fbbb3f5591dad34b9ed84354b78c8e92136b",
 "ekip/program/bilgin_ekip/hafiza.py": "cd3f1636dfaebbf3ba697b334741c0a532163ffdaaf6266cdbff616b2336a337",
 "ekip/program/bilgin_ekip/ilk_gun.py": "37506bca03c15c39567043f9b6b86a85973c1f9aa2ce3d133a47a389ff0397ac",
-"ekip/program/bilgin_ekip/isci.py": "7e4803af8b531b8e6ed28cb7923e6c265e148ef09f2515165c734efa3f0c5b6b",
+"ekip/program/bilgin_ekip/isci.py": "2a171764c2ddfe4581dc0ef92f1be52565a40caf81abdbdeb742eccae25411c9",
 "ekip/program/bilgin_ekip/isnesnesi.py": "a88fec49455782529a276d9686c240b0150a6a9521e777614d490df545b8156c",
 "ekip/program/bilgin_ekip/istemler.py": "351b2f64514fb9d045925d644224edf772e7e14aaaec00e7f05ee424cbb93281",
 "ekip/program/bilgin_ekip/iyilestir.py": "92d2b381148f8651f4002e9f00f6965756c95885baf57e246f6d0a8d9140fbf4",

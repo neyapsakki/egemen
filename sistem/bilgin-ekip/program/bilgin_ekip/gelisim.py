@@ -223,7 +223,7 @@ def duzelt(isci, no, sikayet="", b=None, soyle=lambda m: None):
                 kotu.append("aynı yanlış yine var: %s" % yer)
         gecti, sn = (y.get("kapi") or {}).get("gecti") is not False and bool(y), float(y.get("sure_sn") or 0)
         iyi = gecti and not kotu and not kesildi and (bool(sikayet) or eski_gecti is False or sn < eski_sn * .8)
-        if birakildi() or kesildi and not kotu:      # süre yetmediyse düzeltmenin suçu değil: geri alınmaz (iş 165'te doğru kural bu yüzden geri alınmıştı)
+        if birakildi() or kesildi:      # süre yetmediyse düzeltmenin suçu değil: geri alınmaz (iş 165'te doğru kural bu yüzden geri alınmıştı)
             iyilestir.gunluk("ONARILDI iş %s, tekrar denemesi yarıda kaldı: %s" % (no, r["rel"]))
             d = _defter()
             d["kanit_bekleyen"] = [x for x in d["kanit_bekleyen"] if x["no"] != str(no)][-9:] + [{"no": str(no), "rel": r["rel"], "kontrol": r["kontrol"], "sikayet": sikayet[:1500]}]
@@ -255,7 +255,7 @@ def kanitla(isci, b):
     k = _kayit(x["no"])
     if not k or x["rel"] not in iyilestir._json(iyilestir.kl("uygulanan.json"), {}) or not _tekrarlanir(k):
         return False
-    y, yk, kesildi = _yeniden_yap(isci, x["no"], k, b, TEKRAR_SN)
+    y, yk, kesildi = _yeniden_yap(isci, x["no"], k, b, 2 * TEKRAR_SN)
     if kesildi or not y:
         return True      # yine yarıda kaldı: bir daha denenmez, düzeltme küçük denemesiyle kalır
     kotu = onar.kontrol_et(x["kontrol"], yk)

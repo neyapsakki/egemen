@@ -561,6 +561,8 @@ class Isci:
                     else:
                         from . import arastir, film, gelisim
                         sonuc = gelisim.istendi(self, is_, b)      # 2.7.7: «152 numaralı işte yanlış yaptın, kendini düzelt»
+                        if not sonuc and film.film_mi(is_) and not film.canli.kurulu():
+                            b.olay("🎬 Gerçek hareketli video modeli arkada iniyor (%% %d). Bitince bu işi yeniden isteyin; şimdilik çizilmiş sahneyle yapıyorum." % film.canli.yuzde())
                         if not sonuc and film.film_mi(is_) and film.canli.kurulu():      # 2.8: gerçek hareketli film, sabit düzenekle; olmazsa ajan
                             try:
                                 sonuc = film.calistir(self, is_, b)
