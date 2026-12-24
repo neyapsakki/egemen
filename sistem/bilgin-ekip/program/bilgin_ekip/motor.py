@@ -168,6 +168,31 @@ def teslimlik(yollar, istek=""):
     return kalan or list(yollar)
 
 
+def _tam_cikti(s):
+    try:
+        return cikti.tamami(s) or s
+    except Exception:      # noqa: BLE001
+        return s
+
+
+_ISLEM_SOZU = re.compile(r"(?i)\b(iş tamamlandı|bülten (?:tamamlandı|hazır|bir önceki)|rapor hazır|adım kalmadı|tek tek açarak|doğrulandı|doğruladım|başka bir istek|söylemen yeterli|söylemeniz yeterli|bu ortamda mevcut değil|yalnızca cevap olarak)")
+
+
+def asil_metin(s):
+    """«Bağlantıları doğruladım. Bülten hazır: --- # BÜLTEN … --- İş tamamlandı, özet: …» → yalnız bülten. Emin değilse yazıya dokunmaz (iş 87)."""
+    m = re.search(r"(?m)^#{1,2} \S", s or "")
+    if not m or len(s) < 1200:
+        return s
+    on, g = s[:m.start()], s[m.start():]
+    if len(on) > 500 or on.strip() and not (_ISLEM_SOZU.search(on) or re.search(r":\s*(?:-{3,}\s*)?$", on.strip())):
+        on, g = "", s
+    l = re.split(r"(?m)^-{3,}[ \t]*$", g)
+    while len(l) > 1 and not re.search(r"(?i)okunama|açılama|ulaşılama|alınama", l[-1]) and (not l[-1].strip() or len(_ISLEM_SOZU.findall(l[-1])) >= 2 and sum(map(len, l[:-1])) > 1.2 * len(l[-1])):
+        l.pop()
+    y = "---".join(l).strip().rstrip("-").strip()
+    return y if len(y) >= .45 * len(s) else s
+
+
 def yalin_yazi(parcalar, son_arac=0):
     """Ajanın yazdıklarından işin sahibine gidecek olanı: iç özetler atılır; son araçtan SONRAKİ yazı asıl cevaptır
     («şimdi şunu deneyeyim» gibi ara sözler değil). Son yazı çok kısa, öncekiler doluysa (önce rapor, sonra «bitti») hepsi verilir."""
@@ -437,8 +462,10 @@ def _izle(b, p, c, sure, vekil=None):
                 hatali = st.get("status") == "error" or bool(re.match(r"(?i)^(error|hata|traceback|yazılmadı|yazilmadi|yapılmadı|yapilmadi)", cikti.strip())) or \
                     bool(re.search(r"(?i)exit code[: ]+[1-9]|çıkış kodu [1-9]", cikti[:300]))
                 hedef = girdi.get("filePath") or girdi.get("path") or girdi.get("yol") or girdi.get("command") or girdi.get("pattern") or girdi.get("url") or ""
-                c.araclar.append({"arac": arac, "hedef": str(hedef)[:300], "hata": hatali, "cikti": cikti[:1500]})
-                for u in URL_RX.findall(json.dumps(girdi, ensure_ascii=False) + " " + (cikti[:20000] if re.search(r"web|fetch|ara|oku", arac) else "")):
+                c.araclar.append({"arac": arac, "hedef": str(hedef)[:300], "hata": hatali, "cikti": cikti[:12000 if "web_oku" in arac else 1500]})
+                web = bool(re.search(r"web|fetch|ara|oku", arac))
+                # iş 87: haber listesindeki bağlantı listenin 20 bininci harfinden sonraysa «açılmamış kaynak» sayılıp bülten 2,3 dakika daha düzeltiliyordu
+                for u in URL_RX.findall(json.dumps(girdi, ensure_ascii=False) + " " + (_tam_cikti(cikti)[:1_500_000] if web else "")):
                     c.gezilen.add(u)
                 if arac in DUZENLEYEN and hedef:
                     if tik.yazma(hedef if os.path.isabs(str(hedef)) else str(Path(b.calisma) / str(hedef))):
@@ -933,6 +960,11 @@ class Motor:
         istek = is_["metin"] + (("\n\nEk talimat:\n" + is_["talimat"]) if is_.get("talimat") else "")
         try:
             r = D.incele(istek, kanitsiz, ciktilar, derlem, self._model(), "\n".join(k_.get("kanit") or []), tam=bool(is_.get("kritik")), ornek=tek)
+            olmaz = [x for x in kanitsiz if tek and (r["maddeler"].get(x["no"]) or {}).get("karar") != "karsilandi"]
+            if olmaz:      # iş 87: tek bakışın «hayır»ı iki dakikalık düzeltme açıyordu; olumsuz karar ikinci kez, temiz gözle bakılmadan verilmez
+                r2 = D.incele(istek, olmaz, ciktilar, derlem, self._model(), "\n".join(k_.get("kanit") or []))
+                r["maddeler"].update(r2["maddeler"])
+                r["ek_denetci"] = r2.get("ek_denetci")
         except Exception as e:      # noqa: BLE001  denetim yapılamazsa «geçti» denmez
             log.exception("denetçi")
             for x in kanitsiz:
@@ -982,7 +1014,7 @@ class Motor:
         ajan = [x for x in getattr(self, "_adimlar", None) or [] if str(x.get("arac", "")).startswith(("bilgin_", "masaustu_"))][-8:]
         derlem += [str(x.get("cikti") or "") for x in ajan]
         if ajan:
-            komutlar = "\n\n".join([komutlar] * bool(komutlar) + ["$ %s %s\n%s%s" % (x["arac"], str(x.get("hedef") or "")[:300], "(hata) " if x.get("hata") else "", str(x.get("cikti") or "")[:900]) for x in ajan])
+            komutlar = "\n\n".join([komutlar] * bool(komutlar) + ["$ %s %s\n%s%s" % (x["arac"], str(x.get("hedef") or "")[:300], "(hata) " if x.get("hata") else "", str(x.get("cikti") or "")[:max(900, 22000 // len(ajan)) if "web_oku" in str(x.get("arac")) else 900]) for x in ajan])
         metin = ("ÜRETİLEN / DEĞİŞEN DOSYALAR:\n%s\n\nGERÇEKTEN ÇALIŞTIRILAN KOMUTLAR VE ÇIKTILARI:\n%s\n\nSON CEVAP (kullanıcıya gösterilecek):\n%s" %
                  ("\n\n".join(parca) or "(dosya değişmedi)", komutlar or "(hiç komut çalıştırılmadı)", (son_cevap or "")[-4000:]))
         return metin, "\n".join(derlem)
@@ -1245,7 +1277,7 @@ class Motor:
         """Kesin kapı → (kesin hata yoksa) hedefli tur [yalnız ilk kez] → kesin kapı yeniden → denetçi → en iyi hâl kaydı."""
         self._kabul_duzeltmesi(b, maddeler)
         kodlama_duzelt([p for p in self._uretilenler(b, once) if p not in (once.get("_ozet") or {})])
-        son_cevap = self._turkcelestir(is_, son_cevap)
+        son_cevap = asil_metin(self._turkcelestir(is_, son_cevap))
         k_ = self._kapi_olay(b, self.kapi(is_, b, t0, son_cevap, once, maddeler, durum))
         if k_["gecti"] and k_["kanitsiz"] and ilk and self._uretilenler(b, once):      # bilgi işinde komutla kanıt aranmaz
             metin = self.hedefli(b, is_, oturum, k_, maddeler, bitis, kayit, profil, kilit_blok)
@@ -1564,8 +1596,11 @@ class Motor:
         geri_alinamaz = any(x.get("vardi") for x in dis)      # iş klasörü dışında var olan bir dosyaya dokunuldu
         kanit = "kesin" if k_.get("kesin_tam") else ("destek" if any(x["durum"] in ("destek_gecti", "denetci_gecti") for x in mad) or
                                                      k_.get("destek") else "yok")
+        takilan = [x["metin"].strip().rstrip(".")[:140] for x in mad if x["durum"] == "denetci_kaldi"]
         if durum is None:
-            if not k_["gecti"]:
+            if not k_["gecti"] and self._yalniz_gorus(k_) and cevap and not self._uretilenler(b, once) and sum(str(x["durum"]).endswith("_gecti") for x in mad) >= .5 * len(mad):      # yalnız dosyasız bilgi işi
+                durum = "dogrulanamadi"      # 2.5.8: kesin kontroller geçti, yalnız denetçinin görüşü olumsuz; sonuç kullanıcıya verilir, takıldığı yer söylenir
+            elif not k_["gecti"]:
                 durum = "danisma"
             elif k_.get("belirsiz") or k_.get("kanitsiz") or ((bool(is_.get("kritik")) or geri_alinamaz) and kanit != "kesin"):
                 durum = "dogrulanamadi"      # kullanıcı bakmalı (telefonda «Kabul ediyorum» iki dokunuşla)
@@ -1585,6 +1620,7 @@ class Motor:
             neden, me = [], {x["no"]: x["metin"].strip().rstrip(".")[:140] for x in mad}      # 2.5.6: «M3, M4» değil, maddenin kendisi yazılır
             for x in list(k_.get("belirsiz") or []) + list(k_.get("kanitsiz") or []):
                 neden.append("«%s» kendim tam deneyemedim" % me.get(x, x))
+            neden += ["denetçi şuna takıldı: «%s»" % x for x in takilan[:3]]
             if geri_alinamaz:
                 neden.append("iş klasörü dışında %d dosyaya dokunuldu (yedekleri alındı)" % sum(1 for x in dis if x.get("vardi")))
             if is_.get("kritik") and kanit != "kesin":
