@@ -169,13 +169,13 @@ def boru_bekcisi(b, p, vekil, bitti=lambda: False):
             if e is None or onceki is None or e[0] - onceki[0] > .25 or e[1] - onceki[1] > 200_000:
                 onceki, durgun = e, time.time()
             elif time.time() - durgun > DURGUN:      # kabuk açık, bütün ağaç uykuda: yalnız o komut kapatılır, ajan sonucu görüp başka yoldan sürer
-                ad = boru.kapat(dict(artik, **{n: "komut" for n in boru.kabuk}))
+                ad = boru.kapat({**artik, **{n: "komut" for n in boru.kabuk}})
                 onceki, durgun = None, time.time()
                 if ad:
                     COZULEN[0] += 1
                     yaz("🔓 Komut %d saniyedir hiçbir şey yapmadan bekliyordu (soru sormuş ya da kapanmayan bir pencere açmış olabilir); kapatıldı, iş sürüyor." % DURGUN, b)
         except Exception:      # noqa: BLE001 — nöbetçi işi bozmaz
-            log.debug("boru", exc_info=True)
+            log.warning("teftiş: komut denetimi", exc_info=True)
         time.sleep(.5)      # işletme sahibi 24.12: «her 0,5 saniyede bir kendisi önlem alsın»
 
 
