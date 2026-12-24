@@ -33,7 +33,7 @@ except Exception as e: c = type(e).__name__
 d("yabancı sitede hâlâ onay ister, onay yolu çökmez", c == "Reddedildi" and b.depo.l == ["/api/ekip/isci/is/61"], (c, b.depo.l)); TB.kapat()
 # ek denetçi yalnız hakem
 Ç = []
-def cagir(m, mesaj, aile, tohum, sure=900):
+def cagir(m, mesaj, aile, tohum, sure=900, butce=0):
     Ç.append((aile or "ana", len(mesaj[1]["content"]), sure)); e = [True, True] if aile else {101: [True, True], 102: [True, not FARK]}[tohum]
     return {"maddeler": [{"no": "M%d" % (i + 1), "karsilandi": v, "alinti": "Haftalık rapor hazır"} for i, v in enumerate(e)]}
 D._cagir, D._ek_kurulu, D._ek_denetci = cagir, lambda: True, lambda: "gemma"; M = [{"no": "M1", "metin": "a"}, {"no": "M2", "metin": "b"}]; C = "Haftalık rapor hazır " * 900
@@ -49,6 +49,45 @@ r = MS.saglik_sozu(Z); d("durum: sorunlar başta, kendi beynini tanır", r.start
 d("durum: sorun yoksa söyler", MS.saglik_sozu(dict(Z, bellek={"toplam_mb": 65536, "bos_mb": 40000}, disk=[("C", 930, 400)], acik_saat=5)).startswith("Yavaşlatan belirgin bir şey görünmüyor."))
 b_ = Path(T) / "b"; (b_ / "x/y").mkdir(parents=True); (b_ / "z").mkdir(); (b_ / "x/y/1").write_bytes(b"0" * 5000000); (b_ / "z/2").write_bytes(b"0" * 1000000); os.symlink(b_ / "x", b_ / "z/bag")
 r = MS.buyukler(b_); d("büyük klasörler: sıra doğru, bağ iki kez sayılmaz", [x[0] for x in r] == ["x", "z"] and abs(r[1][1] * 1024 ** 3 - 1000000) < 10, r)
+# işletme kuralları becerisi
+from bilgin_ekip import beceri as BC
+for m_, b_s in (("Telefondan kullanacağım bir gün sonu sayfası yap, kasa.html: sabahki para, nakit satış, kart", {"telefon-uygulamasi", "tarayici-programi", "isletme-hesabi"}), ("Haftalık un takibi için Excel hazırla", {"excel-usta", "isletme-hesabi"}), ("Windows için pencereli stok uygulaması yap", {"windows-programi", "isletme-hesabi"}),
+                ("Müşteri kartı uygulaması yap", {"telefon-uygulamasi"}), ("İzmir'de kasaba gezisi yaz", set()), ("Firefox'u anlat, zamanım az", set()), ("Vardiyalı ekip programı yap", {"planlama", "isletme-hesabi"})):
+    s_ = set(BC.is_istemi(m_)[1]); d("beceri seçimi: " + m_[:45], s_ == b_s, s_)
+# kısa araç tarifleri: 49 bin harflik başlangıç yarıya indi
+from bilgin_ekip import kodcu as KC, ayar as AY
+U = "Executes a given PowerShell command.\n\nBe aware: OS: win32, Shell: powershell\n" + "x " * 3000
+J = {"tools": [{"type": "function", "function": {"name": a_, "description": U, "parameters": {"type": "object", "properties": {"command": {"type": "string", "description": "uzun " * 60}}, "required": ["command"]}}} for a_ in ("bash", "masaustu_Click", "bilgin_denetle")]}
+KC.arac_kisalt(J); F_ = [x["function"] for x in J["tools"]]
+d("araç tarifi kısaldı; ad, parametre, zorunluluk aynı; bizim araç değişmedi", len(F_[0]["description"]) < 700 and "5.1" in F_[0]["description"] and len(F_[1]["description"]) <= 325 and F_[2]["description"] == U and all(f_["parameters"]["required"] == ["command"] and f_["parameters"]["properties"]["command"]["type"] == "string" for f_ in F_), F_[0])
+F0 = F_[0]["description"]; KC.arac_kisalt(J); d("ikinci kez kısaltınca kabuk bilgisi kaybolmaz (önbellek de bozulmaz)", J["tools"][0]["function"]["description"] == F0, J["tools"][0]["function"]["description"][:120])
+Y_ = KC.yapilandirma({"model": {"adres": "http://127.0.0.1:8090", "ad": "q", "baglam": 49152}}); d("OpenCode: kendi kısa talimatımız, gereksiz araçlar kapalı", "Türkçe" in Y_["agent"]["build"]["prompt"] and Y_["permission"]["task"] == "deny" and Y_["permission"]["bash"]["*"] == "allow")
+# uzun dosyayı baştan yazma döngüsü (iş 66)
+from bilgin_ekip import motor as MO; import json as js, io
+OL = []; MO.isnesnesi.oldur = lambda p: OL.append("öldür")
+class Pr:
+    def __init__(s, l): s.stdout, s.stderr, s.returncode = iter([js.dumps(x).encode() for x in l]), io.BytesIO(b""), 0
+    def poll(s): return 0
+    def wait(s): pass
+kl = Path(T) / "kasa"; kl.mkdir(); (kl / "kasa.html").write_text("x" * 25000)
+def yz(n, st="completed", boy=25000, ad="kasa.html"): return {"sessionID": "s1", "part": {"id": "p%d" % n, "type": "tool", "tool": "write", "state": {"status": st, "input": {"filePath": str(kl / ad), "content": "x" * boy + str(n)}, "output": "Wrote file successfully." if st == "completed" else "Error: You must read file before overwriting it"}}}
+def izle(l): c_ = MO.Calisma(); MO._izle(types.SimpleNamespace(iptal=False, calisma=kl, olay=lambda m, t="": OL.append(m) and False), Pr(l), c_, 60); return c_
+c_ = izle([yz(1), yz(2), yz(3), yz(4)]); d("üçüncü kez baştan yazınca durdurulur", c_.durma == "buyuk_yazim" and c_.buyuk_ad == "kasa.html" and len(c_.araclar) == 3, (c_.durma, len(c_.araclar)))
+c_ = izle([yz(1), yz(2, "error"), yz(3)]); d("«önce oku» hatası alan uzun yazış hemen durdurulur", c_.durma == "buyuk_yazim" and len(c_.araclar) == 2, (c_.durma, len(c_.araclar)))
+c_ = izle([yz(1), yz(2), yz(3, boy=900), yz(4, boy=900), yz(5, boy=900)]); d("kısa dosya ve bir kez baştan yazış serbest", c_.durma == "", c_.durma)
+ok_ = lambda n, boy, arac="read": {"sessionID": "s1", "part": {"id": "o%d" % n, "type": "tool", "tool": arac, "state": {"status": "completed", "input": {"filePath": str(kl / "kasa.html"), "bas": n}, "output": "y" * boy}}}
+c_ = izle([ok_(i_, 26000, ("read", "bilgin_satir_oku", "bilgin_dosya_oku")[i_ % 3]) for i_ in range(8)]); d("değişmeyen dosyayı dördüncü kez baştan okuyunca durdurulur", c_.durma == "tekrar_okuma" and len(c_.araclar) == 4, (c_.durma, len(c_.araclar)))
+c_ = izle([ok_(1, 26000), ok_(2, 26000), yz(3, boy=900), ok_(4, 26000), ok_(5, 26000)] + [ok_(i_, 3000) for i_ in range(6, 11)]); d("değiştirip okuma ve parça parça okuma serbest", c_.durma == "", (c_.durma, len(c_.araclar)))
+hy_ = lambda n, h=True: {"sessionID": "s1", "part": {"id": "h%d" % n, "type": "tool", "tool": "bash", "state": {"status": "completed", "input": {"command": "komut %d" % n}, "output": ("Traceback: farklı hata %s" % ("abcdefghijklmnop"[n % 16] * 9)) if h else "tamam %d" % n}}}
+_es = MO.FREN["zorlanma_sn"]; MO.FREN["zorlanma_sn"] = -1
+def izle2(l, b_=None): b_ = b_ or types.SimpleNamespace(iptal=False, calisma=kl, olay=lambda m, t="": OL.append(m) and False); c_ = MO.Calisma(); MO._izle(b_, Pr(l), c_, 60); return c_, b_
+c_, b_ = izle2([hy_(i_, i_ % 3 != 0) for i_ in range(14)]); d("birbirinden farklı hatalarla uğraşırken yol değiştirilir", c_.durma == "zorlanma" and len(c_.araclar) == 8 and len(c_.son_hatalar) == 3, (c_.durma, len(c_.araclar), c_.son_hatalar))
+c_, _ = izle2([hy_(i_, i_ % 3 != 0) for i_ in range(14)], b_); d("aynı işte ikinci kez kesilmez", c_.durma == "", c_.durma)
+c_, _ = izle2([hy_(i_, i_ % 4 == 0) for i_ in range(16)]); d("olağan dene-düzelt serbest", c_.durma == "", c_.durma)
+MO.FREN["zorlanma_sn"] = _es
+c_, _ = izle2([hy_(i_) for i_ in range(14)]); d("ilk beş dakikada kesilmez", c_.durma == "", c_.durma)
+G = lambda **k: dict({"gecti": False, "test_var": True, "gecen": 2, "toplam": 2, "maddeler": [{"durum": "denetci_kaldi"}, {"durum": "kesin_gecti"}]}, **k)
+d("yalnız denetçi görüşü kaldıysa ayırt edilir", MO.Motor._yalniz_gorus(G()) and not MO.Motor._yalniz_gorus(G(gecen=1)) and not MO.Motor._yalniz_gorus(G(maddeler=[{"durum": "kesin_kaldi"}, {"durum": "denetci_kaldi"}])) and not MO.Motor._yalniz_gorus(G(test_var=False)))
 # Excel
 import xlsxwriter
 p = str(Path(T) / "un.xlsx"); k = xlsxwriter.Workbook(p); w = k.add_worksheet("Un"); w.write("C1", 10); k.define_name("Baslangic", "=Un!$C$1")

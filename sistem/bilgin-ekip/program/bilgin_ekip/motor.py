@@ -42,7 +42,7 @@ log = logging.getLogger("ekip.motor")
 
 FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 2400, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
         "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 3, "baglam_orani": 0.70, "komut_sn": 300,
-        "dusun_sn": 1500, "hedefli_sn": 150}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
+        "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
 TALIMAT = """Sen kullanıcının kişisel bilgisayarında çalışan yardımcısın. Her zaman Türkçe yaz. İşi gerçekten yap; soru sorma, onay bekleme.
 Kurallar:
@@ -247,6 +247,9 @@ class Calisma:
         self.vekil = {}
         self.gezilen = set()
         self.tikanma = []
+        self.buyuk, self.buyuk_ad = {}, ""
+        self.okunan = {}      # dosya → değişmeden okunan toplam harf
+        self.son_hatalar = []
 
     def yazi(self):
         return yalin_yazi(self.metin, self.son_arac)
@@ -359,7 +362,7 @@ def _izle(b, p, c, sure, vekil=None):
                 return
             time.sleep(1)
     threading.Thread(target=bekci, daemon=True).start()
-    sayac, hata_sayac, gorulen, son_bildirim = {}, {}, set(), 0.0
+    sayac, hata_sayac, gorulen, son_bildirim, zor, bas_t = {}, {}, set(), 0.0, [], time.time()
     try:
         for satir in p.stdout:
             if b.iptal:
@@ -387,7 +390,7 @@ def _izle(b, p, c, sure, vekil=None):
                 imza = _ozet([arac, girdi])
                 sayac[imza] = sayac.get(imza, 0) + 1
                 cikti = str(st.get("output") or st.get("error") or "")
-                hatali = st.get("status") == "error" or bool(re.match(r"(?i)^(error|hata|traceback)", cikti.strip())) or \
+                hatali = st.get("status") == "error" or bool(re.match(r"(?i)^(error|hata|traceback|yazılmadı|yazilmadi|yapılmadı|yapilmadi)", cikti.strip())) or \
                     bool(re.search(r"(?i)exit code[: ]+[1-9]|çıkış kodu [1-9]", cikti[:300]))
                 hedef = girdi.get("filePath") or girdi.get("path") or girdi.get("yol") or girdi.get("command") or girdi.get("pattern") or girdi.get("url") or ""
                 c.araclar.append({"arac": arac, "hedef": str(hedef)[:300], "hata": hatali, "cikti": cikti[:1500]})
@@ -400,6 +403,30 @@ def _izle(b, p, c, sure, vekil=None):
                         break
                 elif arac in ("bash", "shell"):
                     tik.test(cikti)
+                if arac == "write" and hedef:      # 2.5.7 (iş 66): 25 KB'lık dosyayı baştan yazıp «önce oku» hatası almak, bağlam dolunca unutup yeniden yazmak: her tur 80 sn
+                    y_ = Path(str(hedef)) if os.path.isabs(str(hedef)) else Path(b.calisma) / str(hedef)
+                    n_ = len(str(girdi.get("content") or ""))
+                    if n_ > 9000:
+                        c.buyuk[str(y_)] = c.buyuk.get(str(y_), 0) + (2 if hatali else 1)      # ilk yazış + bir baştan yazış serbest
+                        if c.buyuk[str(y_)] >= 3 and y_.is_file():
+                            b.olay("⛔ Uzun dosya baştan yazılıp duruyor; durduruldu, yalnız değişecek yer düzeltilecek.")
+                            c.buyuk_ad = y_.name
+                            kes("buyuk_yazim")
+                            break
+                if hedef and arac in ("read", "bilgin_satir_oku", "bilgin_dosya_oku") and not hatali:      # iş 66: değişmeyen 25 KB'lık sayfa 20 kez okundu
+                    y_ = str(hedef).lower()
+                    c.okunan[y_] = c.okunan.get(y_, 0) + len(cikti)
+                    try:
+                        boy_ = os.path.getsize(hedef if os.path.isabs(str(hedef)) else str(Path(b.calisma) / str(hedef)))
+                    except OSError:
+                        boy_ = 0
+                    if boy_ > 8000 and c.okunan[y_] > max(70000, 3.5 * boy_):
+                        b.olay("⛔ Aynı dosya değişmeden tekrar tekrar okunuyor; durduruldu.")
+                        c.buyuk_ad = os.path.basename(str(hedef))
+                        kes("tekrar_okuma")
+                        break
+                elif hedef and arac in DUZENLEYEN:
+                    c.okunan.pop(str(hedef).lower(), None)
                 if hatali:
                     h = _ozet(re.sub(r"\d+(\.\d+)?\s*(ms|s|sn)\b", "", cikti[-600:]))
                     hata_sayac[h] = hata_sayac.get(h, 0) + 1
@@ -407,6 +434,14 @@ def _izle(b, p, c, sure, vekil=None):
                         b.olay("⛔ Aynı hata %d kez tekrarlandı; bu deneme durduruldu." % hata_sayac[h])
                         kes("tekrar_hata")
                         break
+                zor.append(hatali)      # 2.5.7 (iş 67): KiCad kütüphanesi ararken 15 dk'da birbirinden farklı hatalar; hiçbiri «aynı hata» sayılmıyordu
+                if hatali:
+                    c.son_hatalar = (c.son_hatalar + [re.sub(r"\s+", " ", cikti.strip())[-160:]])[-3:]
+                if not b.__dict__.get("yol_degisti") and time.time() - bas_t > FREN["zorlanma_sn"] and len(zor) >= 8 and sum(zor[-12:]) >= FREN["zorlanma_hata"]:
+                    b.yol_degisti = True
+                    b.olay("⛔ Bu yol tutmuyor (son 12 adımın %d'i hatalı); durduruldu, daha basit bir yol denenecek." % sum(zor[-12:]))
+                    kes("zorlanma")
+                    break
                 if sayac[imza] >= FREN["ayni_arac"]:
                     b.olay("⛔ Aynı adım %d kez aynen tekrarlandı; bu deneme durduruldu." % sayac[imza])
                     kes("tekrar_eylem")
@@ -671,6 +706,13 @@ class Motor:
         sonuc["puan"] = (1 if sonuc["gecti"] else 0, gecen_madde, sonuc["gecen"], -len(sonuc["eksikler"]))
         return sonuc
 
+    @staticmethod
+    def _yalniz_gorus(k_):
+        """Programın kendi (kesin) kontrolleri geçti, geriye yalnız yapay zekâ denetçisinin görüşü kaldı mı?"""
+        mad = k_.get("maddeler") or []
+        return bool(not k_["gecti"] and k_["test_var"] and k_["gecen"] == k_["toplam"] and any(x["durum"] == "denetci_kaldi" for x in mad)
+                    and not any(x["durum"] == "kesin_kaldi" for x in mad))
+
     def _madde_kontrol(self, k, b, t0):
         tur, deger = k.get("tur"), str(k.get("deger") or "")
         if tur == "dosya_var":
@@ -852,6 +894,11 @@ class Motor:
             parca.append(x)
         komutlar = "\n\n".join("$ %s\n(çıkış %s)\n%s" % (x["komut"][:300], x["kod"], x["cikti"][:800]) for x in b.kanitlar[-8:])
         derlem += [x["cikti"] for x in b.kanitlar[-20:]]
+        # 2.5.7: komutlar zaten yukarıda; belge okuma, tablo, internet ve masaüstü araçlarının GERÇEK çıktısını denetçi görmüyordu (ajanın sözü değil, OpenCode'un kaydıdır)
+        ajan = [x for x in getattr(self, "_adimlar", None) or [] if str(x.get("arac", "")).startswith(("bilgin_", "masaustu_"))][-8:]
+        derlem += [str(x.get("cikti") or "") for x in ajan]
+        if ajan:
+            komutlar = "\n\n".join([komutlar] * bool(komutlar) + ["$ %s %s\n%s%s" % (x["arac"], str(x.get("hedef") or "")[:300], "(hata) " if x.get("hata") else "", str(x.get("cikti") or "")[:900]) for x in ajan])
         metin = ("ÜRETİLEN / DEĞİŞEN DOSYALAR:\n%s\n\nGERÇEKTEN ÇALIŞTIRILAN KOMUTLAR VE ÇIKTILARI:\n%s\n\nSON CEVAP (kullanıcıya gösterilecek):\n%s" %
                  ("\n\n".join(parca) or "(dosya değişmedi)", komutlar or "(hiç komut çalıştırılmadı)", (son_cevap or "")[-4000:]))
         return metin, "\n".join(derlem)
@@ -862,6 +909,7 @@ class Motor:
         t0 = time.time()
         olcer = Olcer()
         self._tazeleme = 0
+        self._adimlar = []
         kritik = bool(is_.get("kritik"))
         bitis = t0 + FREN["kritik_is_sn" if kritik else "is_sn"]
         profil = profil_sec(is_)
@@ -953,8 +1001,11 @@ class Motor:
             ilk_kapi = {"gecti": k_["gecti"], "eksikler": list(k_["eksikler"])}
             # ---------------------------------------------- Kademe 2: aynı oturumda düzeltme (high)
             n = 0
-            while not k_["gecti"] and n < FREN["duzeltme"] and not self._sure_bitti(bitis) and oturum:
+            # 2.5.7 (iş 66: sayfa 5. dakikada hazırdı, 20 dakika daha uğraşıldı): kesin kontrollerin hepsi geçtiyse, yalnız denetçinin GÖRÜŞÜ için bir düzeltme yapılır,
+            # temiz sayfa açılmaz. Hiçbir dosyayı değiştirmeyen düzeltme de yinelenmez.
+            while not k_["gecti"] and n < (1 if self._yalniz_gorus(k_) and not kritik else FREN["duzeltme"]) and not self._sure_bitti(bitis) and oturum:
                 n += 1
+                onceki, eski_eksik = _anlik(b.calisma), list(k_["eksikler"])
                 kayit["kademe"] = 2
                 b.olay("🔁 Düzeltme %d/%d (derin düşünme)…" % (n, FREN["duzeltme"]))
                 c = self._calistir_guvenli(b, "Kontrol şu sorunları buldu; düzelt, kendin yeniden dene:\n%s\n\nKanıt:\n%s" % (
@@ -964,9 +1015,12 @@ class Motor:
                 profil = self._profil_genislet(b, profil, kayit)
                 son_cevap = c.yazi() or son_cevap
                 k_ = self._kapi_tam(is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor)
+                if not k_["gecti"] and k_["eksikler"] == eski_eksik and onceki and _anlik(b.calisma) == onceki:
+                    b.olay("⏹ Son düzeltme hiçbir şeyi değiştirmedi; aynı yolla yeniden denenmiyor.")
+                    break
             # ---------------------------------------------- Kademe 3: temiz oturum + devir notu (xhigh)
             n = 0
-            while not k_["gecti"] and n < FREN["dusunme_deneme"] and not self._sure_bitti(bitis):
+            while not k_["gecti"] and n < (0 if self._yalniz_gorus(k_) and not kritik else FREN["dusunme_deneme"]) and not self._sure_bitti(bitis):
                 n += 1
                 kayit["kademe"] = 3
                 b.olay("🧠 En derin düşünme, temiz sayfa (%d/%d)…" % (n, FREN["dusunme_deneme"]))
@@ -1038,6 +1092,8 @@ class Motor:
             dosya = [os.path.basename(p) for p in teslimlik(self._uretilenler(b, once), is_.get("metin")) if not str(p).endswith((".py", ".json"))]
             if not dosya and kayit.get("profil") not in ("medya", "genis", "belge") and not ic:
                 return son_cevap
+            if not dosya and not ic and k_["gecti"] and 0 < len(son_cevap or "") <= 1200 and not re.search(r"```|(?m:^#{1,3} )", son_cevap):
+                return son_cevap      # 2.5.7 (iş 63): kısa bilgi cevabı olduğu gibi kalır; «sadeleştirme» sayıları atıp içini boşaltıyordu
             kod = [] if dosya else [os.path.basename(p) for p in self._uretilenler(b, once) if not re.match(r"(dogrula|test_|deneme|kayit)", os.path.basename(str(p)))]
             dosya = dosya or kod
             from . import ozet
@@ -1046,7 +1102,8 @@ class Motor:
                 is_["metin"][:3000], ", ".join(dosya) or "(dosya yok)", "\n".join("- " + x["metin"][:300] for x in k_.get("maddeler") or [] if not str(x.get("durum")).endswith("_kaldi")),
                 "OLMAYANLAR (bunu açıkça söyle):\n%s\n\n" % "\n".join("- " + x for x in eksik) if eksik and not k_["gecti"] else "", (son_cevap or "")[-5000:])
             m = [{"role": "system", "content":
-                  ("İş bitti." if k_["gecti"] else "İş TAM bitmedi; bunu ilk cümlede söyle.") + " İşi isteyen kişiye (bilgisayardan anlamaz) sonucu yaz: 2-4 kısa ve sade Türkçe cümle. Ne hazır, nerede / nasıl kullanılır, bilmesi gereken bir eksik varsa o. "
+                  ("İş bitti." if k_["gecti"] else "İş TAM bitmedi; bunu ilk cümlede söyle.") + " İşi isteyen kişiye (bilgisayardan anlamaz) sonucu yaz: 2-4 kısa ve sade Türkçe cümle. Ne hazır, nerede / nasıl kullanılır, bilmesi gereken bir eksik varsa o. " +
+                  ("" if dosya else "Bir şey SORULDUYSA ilk cümle sorunun cevabıdır; sayıları ve adları aynen ver. ") +
                   "Yalnız sana verilen bilgiyi kullan; vermediğimi ekleme, övme, hitap sözü (abi vb.) kullanma. Komut, kod, JSON, madde numarası, denetçi, kanıt%s YAZMA." % ("" if kod else ", betik (.py) adı")},
                  {"role": "user", "content": kaynak}]
             for n in range(2):
@@ -1099,7 +1156,7 @@ class Motor:
         """Kesin kapı → (kesin hata yoksa) hedefli tur [yalnız ilk kez] → kesin kapı yeniden → denetçi → en iyi hâl kaydı."""
         self._kabul_duzeltmesi(b, maddeler)
         k_ = self._kapi_olay(b, self.kapi(is_, b, t0, son_cevap, once, maddeler, durum))
-        if k_["gecti"] and k_["kanitsiz"] and ilk and (self._uretilenler(b, once) or profil == "kod"):      # bilgi işinde komutla kanıt aranmaz
+        if k_["gecti"] and k_["kanitsiz"] and ilk and self._uretilenler(b, once):      # bilgi işinde komutla kanıt aranmaz
             metin = self.hedefli(b, is_, oturum, k_, maddeler, bitis, kayit, profil, kilit_blok)
             if metin:
                 y_ = re.sub(r"```json\s*\{\s*\"kanitlar\".*?```", "", metin, flags=re.S).strip()
@@ -1217,7 +1274,7 @@ class Motor:
                 durum["son_bitis"] = c.vekil.get("son_bitis", "")
             if c.durma == "iptal" or b.iptal:
                 raise Iptal()
-            kayit["adimlar"] = ((kayit.get("adimlar") or []) + c.araclar)[-400:]
+            kayit["adimlar"] = self._adimlar = ((kayit.get("adimlar") or []) + c.araclar)[-400:]
             if c.durma in ("tekrar_hata", "tekrar_eylem", "tekrar_salinim", "sure_siniri"):
                 kayit["durma_son"] = c.durma
             self._degisiklik_kaydet(b, c)
@@ -1244,6 +1301,19 @@ class Motor:
                 kayit["denemeler"][-1]["durma"] = "tekrar_uretim"
                 mesaj = ("Yazarken kendini tekrar etmeye başladın, bu yüzden yanıtın kesildi. Tekrarlanan parça: «%s»\nBaştan yazma. Şimdiye kadar yaptıklarını koru, işin "
                          "KALAN kısmını farklı bir yolla ve kısa yazarak bitir." % c.vekil.get("tekrar_parca", "")[:160].strip())
+                oturum = c.oturum
+                continue
+            if c.durma == "zorlanma" and c.oturum and not self._sure_bitti(bitis):
+                mesaj = ("Dakikalardır farklı hatalar alıyorsun; bu yol tutmuyor, onu bırak. Son hatalar: %s\nŞimdi önce iki cümleyle yaz: asıl istenen dosya / sonuç ne, onu en az parçayla veren EN BASİT yol hangisi? "
+                         "Sana verilen beceride hazır bir çağrı varsa onu kullan; yeni paket kurma, dış kütüphane arama. Sonra yalnız o yolu uygula, bir kez dene ve bitir. Gerçekten yapılamıyorsa nedenini tek cümleyle söyle ve dur."
+                         % " | ".join(c.son_hatalar))
+                oturum = c.oturum
+                continue
+            if c.durma in ("buyuk_yazim", "tekrar_okuma") and c.oturum and tekrar_n < 2 and not self._sure_bitti(bitis):
+                tekrar_n += 1
+                mesaj = ("«%s» dosyasını değişmediği hâlde baştan sona tekrar tekrar okudun; içeriği biliyorsun. Artık okuma: eksik varsa yalnız o satırları düzelt, "
+                         "bir kez dene ve bitir; eksik yoksa hemen bitir." % c.buyuk_ad) if c.durma == "tekrar_okuma" else ("«%s» yerinde duruyor; onu baştan yazma (her yazış bir dakikadan uzun sürüyor ve bağlamı dolduruyor). bilgin_satir_oku ile yalnız değişecek yeri oku, "
+                         "bilgin_satir_duzenle ile yalnız orayı değiştir. Değişecek bir şey kalmadıysa işi bitir." % c.buyuk_ad)
                 oturum = c.oturum
                 continue
             if c.durma == "baglam_dolu" and devir < FREN["devir"] and not self._sure_bitti(bitis):

@@ -1,0 +1,168 @@
+"""2.5.0 — Kendi işlerinin farkında olma: «dün gece neler yaptın», «yaptığın kasa uygulamasını aç», «dur», «devam et», «bitince haber ver»,
+«hatırlatmalarım neler». Kayıtlardan, yapay zekâsız, hemen. (24.12.2026 02:24: «ne yaptığını kendisi bilmiyor», «bir an önce tepki versin»)"""
+import re
+from datetime import datetime, timedelta
+
+from . import ayar, vt
+
+_YAP = r"(?:yaptig|hazirladig|olusturdug|yazdig|cizdig|kodladig|urettig|verdig)in"
+_KUR = [      # sıra önemli; hepsi harfsiz (duz) yazıda aranır
+    ("haber", re.compile(r"\b(?:bit|tamamla|hazir ol)\w*(?:ince|inca|unca|dig\w* (?:zaman|an))\b.{0,40}\b(?:haber|soyle|bildir|yaz|uyar)\w*|^(?:is )?bitince (?:haber|soyle)\w*")),
+    ("hatirlatmalar", re.compile(r"\bhatirlatma(?:lar\w*|m|yi|si)?\b.{0,30}\b(?:ne|neler|var mi|goster|soyle|listele|say|oku|hangi|kac)\w*\b|\b(?:hangi|kac|ne) hatirlatma\w*")),
+    ("dur", re.compile(r"^(?:tamam |hemen |artik |simdi |sunu |onu |isi |yaptigin isi |su isi |calisan isi )*(?:dur|durdur|durun|birak|vazgec|vazgectim|iptal|iptal et|yeter|yapma|kes)(?: (?:onu|isi|sunu|su isi|yapma|artik|tamam|yeter|hemen|dur|lutfen))*$")),
+    ("devam", re.compile(r"^(?:tamam |hadi |isine |ise |sen )*devam(?: et| etsene| edebilirsin)?(?: (?:kaldigin yerden|ise|isine|o ise|lutfen))*$|^kaldigin yerden devam et$")),
+    ("dosya", re.compile(r"\b" + _YAP + r"\w*\b.*\b(?:goster|ac|gonder|at|ver|nerede|nerde|goreyim|bakayim|koydun)\w*\b|\b(?:nereye|nerede|nerde)\b.*\b(?:koydun|kaydettin|yaptin|sakladin|duruyor)\b|\b(?:uygulama|program|dosya|sayfa|excel|rapor|sunum|oyun)\w*\s+(?:nereye koydun|nerede|nerde)\b")),
+    ("neler", re.compile(r"\b(?:ne|neler|hangi isleri)\s+(?:yaptin|yapmissin|bitirdin|yaptiniz|basardin)\b|\b(?:yaptiklarin|bitirdiklerin|yaptigin (?:isler|seyler))\w*\b.{0,20}(?:goster|listele|soyle|anlat|say|ne|neler)?|\bgece (?:denemeler\w*|sonuc\w*)\b")),
+]
+_BOS = set("yaptigin yaptiginiz hazirladigin olusturdugun yazdigin cizdigin kodladigin urettigin verdigin goster ac gonder at ver nerede nerde goreyim bakayim koydun nereye kaydettin yaptin sakladin duruyor "
+           "bana bir bu su o sen az once demin son en dun bugun gece aksam sabah benim icin lutfen hani o seyi sey dosya dosyayi dosyasini dosyalari uygulama uygulamayi uygulamasini uygulamasi program programi programini "
+           "sayfa sayfayi sayfasini is isi isleri bilgisayarda bilgisayar telefonda telefona ve ile de da hemen simdi".split())
+_AD = {"dogrulandi": "bitti, denendi", "teslim": "bitti", "cevap": "bitti", "kabul": "bitti", "dogrulanamadi": "bitti, bir bakmanız iyi olur", "basarisiz": "olmadı", "danisma": "tam olmadı", "iptal": "durduruldu"}
+
+
+def ne_soruyor(duz_metin):
+    """Harfsiz (duz) cümle → tür ya da None. Uzun cümlede karışmaz: o bir iş ya da sohbettir."""
+    t = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", duz_metin)).strip()
+    if not t or len(t.split()) > 14 or re.search(r"\b(?:demis|dedi|diyor|nota|notlara|notlarima|not al)\b", t):
+        return None
+    for ad, rx in _KUR:
+        if rx.search(t):
+            if ad == "dosya" and re.search(r"\b(?:bilgisayarda|ekranda) (?:ac|goster)\w*\b", t):
+                continue
+            return ad
+    return None
+
+
+def _bag(iid=None):
+    return "https://%s/#ekip%s" % (ayar.TUNEL_AD, "/%d" % iid if iid else "")
+
+
+def _kisa(m, n=70):
+    m = re.sub(r"\s+", " ", str(m or "")).strip()
+    return m[:n].rstrip() + ("…" if len(m) > n else "")
+
+
+def _isler(bas, son):
+    """Bitmiş işler, yeniden eskiye. Ekranın resmi / ses kısma gibi anlık işler (sohbet) sayılmaz."""
+    return vt.oku("SELECT id, metin, durum, kim, guncelleme FROM ekip_is WHERE tur != 'sohbet' AND durum IN ('dogrulandi', 'teslim', 'cevap', 'kabul', 'dogrulanamadi', 'basarisiz', 'danisma', 'iptal') "
+                  "AND guncelleme >= ? AND guncelleme <= ? ORDER BY guncelleme DESC, id DESC LIMIT 200", bas.strftime("%Y-%m-%d %H:%M:%S"), son.strftime("%Y-%m-%d %H:%M:%S"))
+
+
+def _aralik(t, simdi):
+    bugun = simdi.replace(hour=0, minute=0, second=0, microsecond=0)
+    if re.search(r"\bgece\b", t):      # «gece» = son gece: 21:00–09:00
+        b = bugun - timedelta(hours=3)
+        return "Gece", b, min(simdi, bugun + timedelta(hours=9)) if simdi.hour < 21 else simdi
+    if re.search(r"\bdun\b", t):
+        return "Dün", bugun - timedelta(days=1), bugun
+    if re.search(r"\b(?:bu )?hafta\b", t):
+        return "Son yedi günde", simdi - timedelta(days=7), simdi
+    if re.search(r"\bbugun\b", t):
+        return "Bugün", bugun, simdi
+    return "Son bir günde", simdi - timedelta(days=1), simdi
+
+
+def neler(t, simdi=None):
+    from . import ekip as EP
+    simdi = simdi or datetime.now()
+    ad, b, s = _aralik(t, simdi)
+    l = _isler(b, s)
+    su = EP.simdi_ne()["is"]
+    ek = (" Şu an «%s» üzerindeyim." % _kisa(su["metin"], 60)) if su else ""
+    if not l:
+        return "%s bitirdiğim bir iş yok.%s" % (ad, ek)
+    sizin, deneme = [x for x in l if not str(x["kim"] or "").startswith(EP.DENEME)], [x for x in l if str(x["kim"] or "").startswith(EP.DENEME)]
+    y = []
+    if sizin:
+        y.append("%s sizin için %d iş yaptım:" % (ad, len(sizin)))
+        for x in sizin[:6]:
+            f = [q["ad"] for q in EP.dosyalar(x["id"])]
+            y.append("• %s: %s%s" % (_kisa(x["metin"]), _AD.get(x["durum"], x["durum"]), " (%s)" % ", ".join(f[:3]) if f else ""))
+        if len(sizin) > 6:
+            y.append("• ve %d iş daha" % (len(sizin) - 6))
+    if deneme:
+        iyi = sum(x["durum"] in ("dogrulandi", "teslim", "cevap", "kabul") for x in deneme)
+        y.append("%s %d deneme yaptım, %d tanesi tam oldu. Örnek: %s." % ("Ayrıca kendimi geliştirmek için" if sizin else ad + " kendimi geliştirmek için", len(deneme), iyi, "; ".join("«%s»" % _kisa(x["metin"], 45) for x in deneme[:3])))
+    return "\n".join(y) + ek + "\nHepsini açıp denemek için dokunun:\n" + _bag()
+
+
+def dosya(t, duz):
+    """«Yaptığın kasa uygulamasını aç» → sözcükleri en çok tutan, dosyası olan iş."""
+    from . import ekip as EP
+    s = [w for w in re.sub(r"[^\w\s]", " ", t).split() if w not in _BOS and len(w) > 2]
+    l = vt.oku("SELECT id, metin, durum, guncelleme FROM ekip_is WHERE tur != 'sohbet' AND durum IN ('dogrulandi', 'teslim', 'cevap', 'kabul', 'dogrulanamadi', 'danisma') ORDER BY guncelleme DESC, id DESC LIMIT 200")
+    en, puan, fl = None, 0, []
+    for x in l:
+        f = [q["ad"] for q in EP.dosyalar(x["id"])]
+        if not f:
+            continue
+        if not s:
+            en, fl, puan = x, f, 1
+            break
+        m = duz(x["metin"] + " " + " ".join(f)).replace("_", " ")
+        p = sum(bool(re.search(r"\b" + re.escape(w[:max(4, len(w) - 3)]), m)) for w in s)
+        if p > puan:
+            en, fl, puan = x, f, p
+    if not en or puan < max(1, (len(s) + 1) // 2):
+        return "Buna uyan, dosyası olan bir iş bulamadım. Bütün yaptıklarım burada:\n" + _bag()
+    return "%s (%s, %s). Dosyalar: %s%s.\nAçmak için dokunun:\n%s" % (_kisa(en["metin"], 90), str(en["guncelleme"])[8:10] + "." + str(en["guncelleme"])[5:7] + " " + str(en["guncelleme"])[11:16], _AD.get(en["durum"], "bitti"),
+                                                                    ", ".join(fl[:5]), " ve %d dosya daha" % (len(fl) - 5) if len(fl) > 5 else "", _bag(en["id"]))
+
+
+def dur(kim):
+    from . import ekip as EP
+    x = vt.tek("SELECT id, metin FROM ekip_is WHERE durum IN ('calisiyor', 'onay') AND tur != 'sohbet' ORDER BY id DESC LIMIT 1") or \
+        vt.tek("SELECT id, metin FROM ekip_is WHERE durum IN ('bekliyor', 'ek_bekliyor') AND tur != 'sohbet' AND kim NOT LIKE ? ORDER BY id DESC LIMIT 1", EP.DENEME + "%")
+    if not x:
+        return "Şu an süren bir iş yok."
+    EP.iptal(x["id"], kim)
+    with vt.Islem() as c:
+        vt.ayar_yaz(c, "ekip_son_durdurulan", x["id"])
+    return "Durdurdum: «%s». Sürdürmemi isterseniz «devam et» deyin." % _kisa(x["metin"], 90)
+
+
+def devam(kim):
+    """Son durdurulan işi yeniden başlatır. Durdurulan iş yoksa None (sıradan sohbet cevabı verilir)."""
+    from . import ekip as EP
+    i = vt.ayar_oku("ekip_son_durdurulan")
+    x = vt.tek("SELECT id, metin, durum, iptal, guncelleme FROM ekip_is WHERE id = ?", int(i)) if i else None
+    if x and EP._dk(x["guncelleme"]) < 12 * 60:
+        if x["durum"] not in EP.BITMIS and x["iptal"]:
+            return "Önceki iş daha duruyor; birkaç saniye sonra yeniden «devam et» deyin."
+        if x["durum"] == "iptal":
+            EP.yeniden(x["id"], kim)
+            with vt.Islem() as c:
+                vt.ayar_yaz(c, "ekip_son_durdurulan", None)
+            return "Sürdürüyorum: «%s». Bitince haber vereceğim." % _kisa(x["metin"], 90)
+    d = EP.simdi_ne()["is"]
+    return "Zaten sürüyor: «%s», %d dakikadır." % (_kisa(d["metin"], 80), d["dk"]) if d and not d["deneme"] else None
+
+
+def haber():
+    from . import ekip as EP
+    d = EP.simdi_ne()
+    if d["is"] and not d["is"]["deneme"]:
+        return "Tamam. «%s» bitince bildirim gönderirim." % _kisa(d["is"]["metin"], 80)
+    if d["sira"]:
+        return "Tamam. Sıradaki «%s» bitince bildirim gönderirim." % _kisa(d["sira"][0], 80)
+    return "Şu an sizin verdiğiniz bir iş yok. Bir iş verirseniz bitince kendiliğimden haber veririm."
+
+
+def hatirlatmalar(t, simdi=None):
+    from . import bildirim as BL
+    simdi = simdi or datetime.now()
+    l, ad = [x for x in BL.liste() if x["durum"] == "bekliyor"], "Kurulu hatırlatmalarınız"
+    for soz, g in (("yarin", 1), ("bugun", 0)):
+        if re.search(r"\b" + soz, t):
+            z = (simdi + timedelta(days=g)).strftime("%Y-%m-%d")
+            l, ad = [x for x in l if x["zaman"][:10] == z], ("Yarınki" if g else "Bugünkü") + " hatırlatmalarınız"
+    if not l:
+        return {"Yarınki hatırlatmalarınız": "Yarın için hatırlatma yok.", "Bugünkü hatırlatmalarınız": "Bugün için bekleyen hatırlatma yok."}.get(ad, "Kurulu hatırlatma yok. «Yarın 7'de su faturasını hatırlat» gibi söyleyebilirsiniz.")
+    b, y = simdi.strftime("%Y-%m-%d"), (simdi + timedelta(days=1)).strftime("%Y-%m-%d")
+    s = ["• %s: %s" % (x["tekrar_yazi"] + " " + x["zaman"][11:] if x.get("tekrar_yazi") else ("bugün" if x["zaman"][:10] == b else "yarın" if x["zaman"][:10] == y else x["zaman"][8:10] + "." + x["zaman"][5:7]) + " " + x["zaman"][11:], x["metin"]) for x in l[:10]]
+    return ad + ":\n" + "\n".join(s) + ("\n• ve %d tane daha" % (len(l) - 10) if len(l) > 10 else "")
+
+
+def cevapla(ne, metin, kim, duz):
+    t = duz(metin)
+    return {"neler": lambda: neler(t), "dosya": lambda: dosya(t, duz), "dur": lambda: dur(kim), "devam": lambda: devam(kim), "haber": haber, "hatirlatmalar": lambda: hatirlatmalar(t)}[ne]()

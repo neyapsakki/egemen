@@ -3570,6 +3570,7 @@
     var simdi = new Date(), bir = new Date(simdi.getTime() + 3600e3), yarin = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + 1, 9, 0);
     pencere('<h3>⏰ Hatırlatma</h3><div class="alan"><label>Ne hatırlatılsın?</label><textarea class="girdi" rows="2" id="htMetin"></textarea></div>' +
       '<div class="alan"><label>Ne zaman?</label><input class="girdi" type="datetime-local" id="htZaman"></div>' +
+      '<div class="alan"><label>Tekrar</label><select class="girdi" id="htTekrar"><option value="">Bir kez</option><option value="0,1,2,3,4,5,6">Her gün</option><option value="0,1,2,3,4">Hafta içi her gün</option><option value="h">Her hafta aynı gün</option><option value="a">Her ay aynı gün</option></select></div>' +
       '<div class="cips" id="htHizli"></div><p class="soluk kucuk">Bildirim titreşimsiz gelir. Bu telefonda bildirimler açık değilse Ayarlar → Bildirimler.</p>' +
       '<div class="dugmeler"><button class="dugme" data-v>Vazgeç</button><button class="dugme ana-d" data-t>Kur</button></div>', function (p, kapat) {
       p.querySelector('#htMetin').value = String(metin || '').slice(0, 500);
@@ -3579,7 +3580,8 @@
       });
       p.querySelector('[data-v]').onclick = function () { kapat(null); };
       p.querySelector('[data-t]').onclick = function () {
-        api('POST', '/api/hatirlatma', { metin: p.querySelector('#htMetin').value, zaman: z.value, not_id: notId || null, satir_id: satirId || null })
+        var tk = p.querySelector('#htTekrar').value; if (tk === 'h') tk = String((new Date(z.value).getDay() + 6) % 7); if (tk === 'a') tk = 'ay:' + new Date(z.value).getDate();
+        api('POST', '/api/hatirlatma', { metin: p.querySelector('#htMetin').value, zaman: z.value, tekrar: tk || null, not_id: notId || null, satir_id: satirId || null })
           .then(function () { kapat(true); bildir('Hatırlatma kuruldu: ' + z.value.replace('T', ' ')); bildirimDurum().then(function (b) { if (!b.abone) bildir('Bu telefonda bildirim kapalı: Ayarlar → Bildirimler → «Bu cihazda aç».', true); }); }).catch(hataGoster);
       };
     });
@@ -3590,15 +3592,19 @@
       icerik.innerHTML = '<div class="baslik-satir"><h2>Hatırlatmalar</h2><span style="flex:1"></span><button class="dugme ana-d" id="htYeni">' + ikon('arti') + 'Yeni</button></div>';
       $('#htYeni').onclick = function () { hatirlatmaKur('', null, null); };
       if (!j.hatirlatmalar.length) { icerik.appendChild(el('<div class="bos">' + ikon('zil') + '<p>Bekleyen hatırlatma yok. Bir notun ya da satırın menüsünden «Hatırlatma kur».</p></div>')); return; }
-      var t = el('<div class="kart tablo-kap"><table class="tablo"><tr><th>Zaman</th><th>Ne</th><th>Durum</th><th></th></tr></table></div>');
+      var gun_ = function (z, ek) { var d_ = new Date(j.simdi.slice(0, 10) + 'T12:00'); d_.setDate(d_.getDate() + ek); return z.slice(0, 10) === yerelZaman(d_).slice(0, 10); };
+      var t = el('<div></div>');      /* 2.5.0: telefonda tablo sıkışıp harfler alt alta düşüyordu → kart */
       j.hatirlatmalar.forEach(function (x) {
-        var dz = x.durum === 'gonderildi' ? '<span class="rozet yesil">gönderildi ' + saat(x.gonderim) + '</span>' : (x.zaman < j.simdi ? '<span class="rozet sari">sırada</span>' : '<span class="rozet mavi">bekliyor</span>');
-        var r = el('<tr><td class="kucuk">' + h(x.zaman.slice(8, 10) + '.' + x.zaman.slice(5, 7) + ' ' + x.zaman.slice(11)) + '</td><td>' + h(x.metin) + (x.not_id ? ' <a class="soluk kucuk" href="#not/' + x.not_id + '">nota git</a>' : '') + '</td><td>' + dz + '</td>' +
-          '<td style="white-space:nowrap"><button class="dugme">Tamam</button> <button class="dugme">Ertele</button></td></tr>');
+        var gn = gun_(x.zaman, 0) ? 'Bugün' : gun_(x.zaman, 1) ? 'Yarın' : x.zaman.slice(8, 10) + '.' + x.zaman.slice(5, 7) + '.' + x.zaman.slice(0, 4);
+        var dz = x.durum === 'gonderildi' ? '<span class="rozet yesil">gönderildi ' + saat(x.gonderim) + '</span>' : (x.zaman < j.simdi ? '<span class="rozet sari">sırada</span>' : '');
+        var r = el('<div class="kart hat-k" style="padding:12px 14px;margin-bottom:10px"><div style="overflow-wrap:anywhere;font-weight:600">' + h(x.metin) + '</div><div class="soluk kucuk" style="margin:4px 0 10px">' + h(gn + ' ' + x.zaman.slice(11)) + (x.tekrar_yazi ? ' · 🔁 ' + h(x.tekrar_yazi) : '') + (x.not_id ? ' · <a href="#not/' + x.not_id + '">nota git</a>' : '') + ' ' + dz + '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="dugme">Tamam</button><button class="dugme">1 saat ertele</button></div></div>');
         var b = r.querySelectorAll('button');
-        b[0].onclick = function () { api('POST', '/api/hatirlatma/' + x.id, { durum: 'tamam' }).then(hatirlatmalarCiz).catch(hataGoster); };
+        if (x.tekrar_yazi) b[0].textContent = 'Kaldır';
+        b[0].onclick = function () { if (x.tekrar_yazi && !b[0].dataset.e) { b[0].dataset.e = 1; b[0].textContent = 'Emin misiniz?'; setTimeout(function () { delete b[0].dataset.e; b[0].textContent = 'Kaldır'; }, 4000); return; }
+          api('POST', '/api/hatirlatma/' + x.id, { durum: x.tekrar_yazi ? 'iptal' : 'tamam' }).then(hatirlatmalarCiz).catch(hataGoster); };
         b[1].onclick = function () { api('POST', '/api/hatirlatma/' + x.id, { islem: 'ertele', dakika: 60 }).then(function (k) { bildir('1 saat ertelendi: ' + k.zaman); hatirlatmalarCiz(); }).catch(hataGoster); };
-        t.querySelector('table').appendChild(r);
+        t.appendChild(r);
       });
       icerik.appendChild(t);
     }).catch(hataGoster);

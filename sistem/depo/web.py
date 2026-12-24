@@ -559,7 +559,7 @@ async def api_bildirim(r):
 async def api_hatirlatmalar(r):
     if r.method == "POST":
         g = await govde(r)
-        hid = await asyncio.to_thread(BL.kur, g.get("metin"), g.get("zaman"), r.state.kul["ad"], g.get("not_id"), g.get("satir_id"))
+        hid = await asyncio.to_thread(BL.kur, g.get("metin"), g.get("zaman"), r.state.kul["ad"], g.get("not_id"), g.get("satir_id"), g.get("tekrar"))
         return JSONResponse({"ok": True, "id": hid})
     return JSONResponse({"ok": True, "hatirlatmalar": await asyncio.to_thread(BL.liste, bool(r.query_params.get("hepsi"))), "simdi": time.strftime("%Y-%m-%d %H:%M")})
 

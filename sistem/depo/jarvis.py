@@ -119,7 +119,7 @@ def _sayi_degistir(t):
     return t
 
 
-def zaman_coz(metin, simdi=None):
+def zaman_coz(metin, simdi=None, gunsuz=False):
     """Döner: (datetime ya da None, metnin zaman ifadesi çıkarılmış hâli)."""
     simdi = simdi or datetime.now()
     t = _sayi_degistir(kucuk(metin))
@@ -142,7 +142,7 @@ def zaman_coz(metin, simdi=None):
         gun_ifade = "yarın"
     elif re.search(r"\bbugün\b", t):
         gun_ifade = "bugün"
-    else:
+    elif not gunsuz:
         for ad, no in GUNLER.items():
             mm = re.search(r"\b%s(ya|ye|a|e|ı|i|günü)?\b" % ad, t)
             if mm and not (ad == "pazar" and re.search(r"\bpazartesi\b", t)):
@@ -176,6 +176,8 @@ def zaman_coz(metin, simdi=None):
         return None, t
     if dilim in ("akşam", "öğleden sonra") and saat < 12:
         saat += 12
+    if dilim is None and 1 <= saat <= 4 and (gun_ifade or gunsuz) and not re.search(r"uyandır|\d[:.]\d\d", t):      # «cumartesi üçte berber» öğleden sonradır
+        saat += 12
     if dilim == "gece" and 6 <= saat < 12:
         saat += 12
     if dilim == "öğlen" and saat < 6:
@@ -189,8 +191,70 @@ def zaman_coz(metin, simdi=None):
     return z, kalan
 
 
+_BIR = {"bir": 1, "iki": 2, "üç": 3, "dörd": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8, "dokuz": 9}
+AYLAR = ("ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık")
+
+
+def _gun_sayisi(t):
+    """«ayın on beşinde», «her ay yirmisinde» → «ayın 15inde» (yalnız «ay» sözünden sonra; saat sözüne dokunmaz)."""
+    def cevir(m):
+        o, b, son = m.group(2), m.group(3), m.group(4)
+        n = {"on": 10, "yirmi": 20, "otuz": 30}.get(o, 0) + _BIR.get(b, 0)
+        return "%s%dinde" % (m.group(1), n) if n and (son or b) else m.group(0)
+    return re.sub(r"(\bay(?:ın)?\s+)(?:(on|yirmi|otuz)\s*)?(?:(bir|iki|üç|dörd|beş|altı|yedi|sekiz|dokuz))?((?:s?[iıuü]n)d[ea]|s?[iıuü])\b", cevir, t)
+
+
+_EK_GUN = r"(\d{1,2})\W{0,2}(?:s?[iıuü])?(?:nd[ea])?(?:\s+günü)?"
+
+
+def tekrar_coz(t):
+    """«her sabah», «hafta içi», «pazartesi ve perşembe günleri», «her ayın 5'inde» → ([haftanın günleri], «ay:5» ya da None, tekrar sözü çıkarılmış metin)."""
+    u = _gun_sayisi(re.sub(r"\bay başı(?:nda)?\b", "her ayın 1inde", re.sub(r"\bher ay (?=sonu)|(?<!bu )\bay (?=sonu)", "her ayın ", re.sub(r"\bher ay başı(?:nda)?\b", "her ayın 1inde", t))))
+    a = re.search(r"\bher ay(?:ın)?\s+(?:(son(?:u|unda)?)(?:\s+günü(?:nde)?)?|" + _EK_GUN + r")(?!\w)", u)
+    if a and (a.group(1) or 1 <= int(a.group(2)) <= 31):
+        return "ay:%d" % (31 if a.group(1) else int(a.group(2))), u.replace(a.group(0), " ")
+    hi, hs = re.search(r"\bhafta içi(?:leri)?\b\s*(?:her ?gün|her)?", t), re.search(r"\bhafta son(?:u\w*|ları\w*)\b\s*(?:her ?gün|her)?", t)
+    if hi or (hs and re.search(r"\bher\b|sonları", t)):      # «hafta sonu» tek başına bir kezdir
+        x = hi or hs
+        return ([0, 1, 2, 3, 4] if hi else [5, 6]), re.sub(r"\bher\b", " ", t.replace(x.group(0), " "))
+    ad = "|".join(sorted(GUNLER, key=len, reverse=True))
+    g = re.search(r"\bher (?:(?:%s)\b[\s,]*(?:ve |ile )?)+(?:günü|gün)?|\b(?:(?:%s)\b[\s,]*(?:ve |ile )?)+günleri|\b(?:%s)l[ea]r[iı]\b" % (ad, ad, ad), t)
+    if g:
+        return sorted({GUNLER[x] for x in re.findall(ad, g.group(0))}), t.replace(g.group(0), " ")
+    m = re.search(r"\b(?:her ?gün\b|her (?=sabah|akşam|gece|öğlen))\s*", t)
+    if m:
+        return [0, 1, 2, 3, 4, 5, 6], t.replace(m.group(0), " ", 1)
+    return None, t
+
+
+def tarih_coz(t, simdi):
+    """«ayın 30'unda», «5 ocakta», «ay sonunda (bu)», «hafta sonu» → (gün, tarih sözü çıkarılmış metin) ya da (None, metin)."""
+    import calendar
+    u = _gun_sayisi(t)
+    m = re.search(r"\b(\d{1,2})\s+(%s)\w*(?:\W?(?:ta|te|da|de))?\b" % "|".join(AYLAR), u)
+    if m:
+        a, y = AYLAR.index(m.group(2)) + 1, simdi.year
+        for y in (simdi.year, simdi.year + 1):
+            if 1 <= int(m.group(1)) <= calendar.monthrange(y, a)[1] and datetime(y, a, int(m.group(1))).date() >= simdi.date():
+                return datetime(y, a, int(m.group(1))).date(), u.replace(m.group(0), " ")
+        return None, t
+    m = re.search(r"\bbu ay(?:ın)? son\w*(?:\s+günü(?:nde)?)?", u)
+    if m:
+        return simdi.replace(day=calendar.monthrange(simdi.year, simdi.month)[1]).date(), u.replace(m.group(0), " ")
+    m = re.search(r"\b(bu |gelecek |önümüzdeki )?ayın\s+" + _EK_GUN + r"(?!\w)", u)
+    if m and 1 <= int(m.group(2)) <= 31:
+        y, a, g = simdi.year, simdi.month, int(m.group(2))
+        if (m.group(1) or "").strip() in ("gelecek", "önümüzdeki") or g < simdi.day:
+            y, a = (y + 1, 1) if a == 12 else (y, a + 1)
+        return datetime(y, a, min(g, calendar.monthrange(y, a)[1])).date(), u.replace(m.group(0), " ")
+    m = re.search(r"\bhafta sonu\w*\b", t)
+    if m:
+        return (simdi + timedelta(days=(5 - simdi.weekday()) % 7)).date(), t.replace(m.group(0), " ")
+    return None, t
+
+
 # ------------------------------------------------------------------ niyet (kural; yapay zekâ yok)
-_HATIRLAT = re.compile(r"(hatırlat|hatırla|alarm|beni uyandır|haber ver)")
+_HATIRLAT = re.compile(r"(hatırlat|hatırla|alarm|beni uyandır|haber ver|\bher .{0,30}\buyandır)")
 _NOT = re.compile(r"^(?:lütfen\s+)?(?:bunu\s+)?(not al|not et|nota ekle|notlarıma ekle|notuma ekle|not düş|kaydet|yaz)\b[:,]?\s*(.*)$", re.S)
 _NOT2 = re.compile(r"^(.*?)\s*(?:diye\s+)?(not al|not et|notlarıma ekle|notuma ekle|nota ekle|kaydet)\.?$", re.S)
 # 2.4.6: «aç» yalnız cümlenin TAMAMI buysa uyandırmadır (24.12.2026: «bağlı olduğun bilgisayarda aç, YouTube yaz» uyandırma sanılmıştı)
@@ -198,7 +262,8 @@ _UYANDIR = re.compile(r"(bilgisayar\w*|pc\w*)\s+uyandır|^uyandır\w*\s+(asıl\s
 _PC_DE = re.compile(r"\b(?:(?:asıl|benim|senin|kendi|şu an|şu|o)\s+)*(?:bağlı\s+(?:olduğun|bulunduğun)\s+)?(?:asıl\s+)?(?:bilgisayar|pc|laptop|masaüstü)(?:ım|ımız|ın|um|n)?\s?['’]?(?:n?da|n?dan|n?de|n?den|ta|tan)(?:ki)?\b")
 _PC_SORU = re.compile(r"\b(nasıl|neden|niye|nedir|ne zaman|kaç|hangi|ne kadar)\b|\b(açık|kapalı|bağlı|çalışıyor|hazır|var|yok) m[ıiuü]\b")
 # 2.4.8 (24.12.2026 02:14): «bilgisayarım şu an ne yapıyor», «bilgisayarımdaki ekranın resmini gönder», «bilgisayarın sesini kıs» — yapay zekâsız, sıraya girmeden
-_NE_YAPIYOR = re.compile(r"\b(?:bilgisayar|asil|ekip|pc)\w*\b.{0,70}?\b(?:ne(?:ler)?\s+(?:yapiyor|yapmakta|yaptigi|durumda|is yapiyor)|neyle\s+ugrasiyor|hangi\s+(?:is|gorev)|mesgul m[uu])\w*"
+_NE_YAPIYOR = re.compile(r"^(?:asil )?(?:bilgisayar|pc)\w* (?:su an(?:da)? )?(?:acik|bagli|kapali|musait|bos|calisiyor) m[iu]\w*$|\b(?:sen )?(?:su an(?:da)? )?(?:ne|hangi) is(?:i|ler)? yapiyorsun\b|"
+                         r"\b(?:bilgisayar|asil|ekip|pc)\w*\b.{0,70}?\b(?:ne(?:ler)?\s+(?:yapiyor|yapmakta|yaptigi|durumda|is yapiyor)|neyle\s+ugrasiyor|hangi\s+(?:is|gorev)|mesgul m[uu])\w*"
                          r"|\bne(?:ler)?\s+yapiyor\w*\b.{0,30}\b(?:bilgisayar|asil)|\b(?:is|gorev)(?:ler|im|lerim|ler?in)?\s+(?:ne durumda|nasil gidiyor|ne oldu|bitti mi|ne alemde|ne alemde)"
                          r"|\bsirada\s+(?:ne|hangi|kac)\b|\b(?:bilgisayar|asil|pc)\w*\b.{0,30}\b(?:ne(?:ler)?\s+acik|hangi\s+(?:pencere|program|uygulama|sayfa)\w*\s+acik)|\bhangi\s+(?:is|gorev)\w*\s+yapiyor|^(?:sen\s+)?(?:su an(?:da)?\s+|simdi\s+)?ne(?:ler)?\s+yapiyorsun(?:\s+(?:su an(?:da)?|simdi))?$")
 _EKRAN_R = re.compile(r"\b(?:ekran|masaustu|monitor)\w*\b.*\b(?:resm|resim|goruntu|foto|goster|goreyim)\w*|\b(?:resm|resim|goruntu|foto)\w*\b.*\b(?:ekran|masaustu|monitor)\w*")
@@ -315,6 +380,10 @@ def niyet(metin, simdi=None):
         return {"tur": "telefon", "metin": ham, "degistirir": False}
     if _HSIL.search(t):
         return {"tur": "hatirlatma_sil", "degistirir": True}
+    from . import farkinda
+    f_ = farkinda.ne_soruyor(duz(ham))
+    if f_:
+        return {"tur": "farkinda", "ne": f_, "metin": ham, "degistirir": False}
     if _NSIL.search(t) and not _HATIRLAT.search(t):
         return {"tur": "not_sil", "degistirir": True}
     if not _HATIRLAT.search(t):
@@ -339,12 +408,27 @@ def niyet(metin, simdi=None):
     if not m and _YAPIM.search(t) and not _KOD_ISTER.search(t) and not _HATIRLAT.search(t) and not _K_NOT.search(t):
         return {"tur": "pc_is", "metin": ham, "degistirir": False}
     if _HATIRLAT.search(t):
-        z, kalan = zaman_coz(t, simdi)
+        tk, t_ = tekrar_coz(t)
+        simdi_ = simdi or datetime.now()
+        g_, t_ = (None, t_) if tk is not None else tarih_coz(t_, simdi_)
+        z, kalan = zaman_coz(t_, simdi_, False) if tk is None and not g_ else zaman_coz(t_, simdi_.replace(hour=0, minute=0), True)      # «her gün 7'de» sabahtır; geçtiyse yarından başlar
+        if g_:
+            z = datetime(g_.year, g_.month, g_.day, z.hour if z else 9, z.minute if z else 0)
+            if z <= simdi_:
+                z = None      # «bugün ayın 24'ü» ve saat geçmiş: sorulsun
+        if tk is not None:
+            z = z or datetime(simdi_.year, simdi_.month, simdi_.day, 9, 0)
+            z = z.replace(year=simdi_.year, month=simdi_.month, day=simdi_.day)
+            if isinstance(tk, str):
+                from . import bildirim
+                z = datetime.strptime(bildirim.sonraki((simdi_ - timedelta(days=40)).replace(hour=z.hour, minute=z.minute).strftime("%Y-%m-%d %H:%M"), tk, simdi_), "%Y-%m-%d %H:%M")
+            while not isinstance(tk, str) and z.weekday() not in tk or z <= simdi_:
+                z += timedelta(days=1)
         icerik = _temiz_metin(kalan)
         if not icerik or icerik in ("uyandır", "uyan"):
             icerik = "Uyanma vakti" if re.search(r"uyandır", t) else "Hatırlatma"
         icerik = {"i": "İ", "ı": "I"}.get(icerik[:1], icerik[:1].upper()) + icerik[1:]
-        return {"tur": "hatirlat", "zaman": z.strftime("%Y-%m-%d %H:%M") if z else None, "metin": icerik, "degistirir": False}
+        return {"tur": "hatirlat", "zaman": z.strftime("%Y-%m-%d %H:%M") if z else None, "tekrar": tk if isinstance(tk, str) else ",".join(map(str, tk)) if tk else None, "metin": icerik, "degistirir": False}
     m = _NOT.search(t)
     if m and m.group(2).strip():
         bas = len(ham) - len(m.group(2))
@@ -521,7 +605,7 @@ def oz_bilgi(telefon=None):
     for f in (isler, yer, hat, notl, tel):
         with vt.ana():
             dene(f)
-    l.append("Yapabildiklerin: telefonda uygulama açma, düğmeye basma, yazı yazma, arama, ekranı okuma, not alma, hatırlatma; bilgisayarda site ve program açma, ekranının resmini gösterme, sesini ayarlama, internette araştırma, "
+    l.append("Yapabildiklerin: telefonda uygulama açma, düğmeye basma, yazı yazma, arama, ekranı okuma, not alma, hatırlatma (bir kez, her gün, haftanın günleri, ayın günü); bilgisayarda site ve program açma, ekranının resmini gösterme, sesini ayarlama, internette araştırma, "
              "program / internet sayfası / telefon uygulaması yazma, Excel, Word, PDF, sunum, resim, ses, video, devre çizimi, 3 boyutlu parça, plan ve vardiya hazırlama; komutları kendin çalıştırırsın, kullanıcıya komut yazdırmazsın.")
     def kopru():
         o = ((EP.durum().get("isciler") or [{}])[0].get("bilgi") or {}).get("ozellik") or {}
@@ -529,7 +613,7 @@ def oz_bilgi(telefon=None):
             ("Bunun kartı bilgisayara takılı." if o.get("kopru") else "Bunun için bilgisayara küçük bir ESP32 kartı takılması gerekiyor; şu an takılı değil, bu yüzden henüz yapamazsın. «Ahmet'i ara» derse yalnız aramayı başlatırsın.")
     with vt.ana():
         dene(kopru)
-    l.append("Yapmadıkların: şifre ve banka ekranına dokunmazsın, para harcamazsın, gönderme ve silmeden önce sorarsın; bilgisayar kapalıyken bu işleri yapamazsın. Yaptığın dosyalar Depo → Asistan'da işin altında durur.")
+    l.append("Yapmadıkların: şifre ve banka ekranına dokunmazsın, para harcamazsın, gönderme ve silmeden önce sorarsın; bilgisayar kapalıyken bu işleri yapamazsın. Yaptığın dosyalar Depo → Asistan'da işin altında durur; «yaptığın X'i aç», «dün gece neler yaptın», «dur», «devam et» denebilir.")
     return "\nKENDİ DURUMUN (kesin ve güncel bilgidir; kendinle, işlerinle, saatle ilgili soruyu buradan cevapla, «bilgim yok» deme; sorulmadan sayıp dökme; burada olmayanı uydurma):\n- " + "\n- ".join(l)
 
 
@@ -809,11 +893,14 @@ def yap(n, oturum, kim, sesli=False):
     if t == "hatirlat":
         if not n.get("zaman"):
             return _cevap(oturum, "Ne zaman hatırlatayım? Örnek: «yarın 7'de su faturasını hatırlat» ya da «20 dakika sonra hatırlat».", "komut", sesli)
-        hid = BL.kur(n["metin"], n["zaman"], kim)
+        hid = BL.kur(n["metin"], n["zaman"], kim, tekrar=n.get("tekrar"))
         with vt.Islem() as c:
             vt.ayar_yaz(c, "jarvis_son_hatirlatma", hid)
         z = datetime.strptime(n["zaman"], "%Y-%m-%d %H:%M")
         gun = "bugün" if z.date() == datetime.now().date() else "yarın" if z.date() == datetime.now().date() + timedelta(days=1) else z.strftime("%d.%m.%Y")
+        if n.get("tekrar"):
+            return _cevap(oturum, "Tamam. %s saat %s'de hatırlatacağım: «%s». İlki %s. Kaldırmak için «hatırlatmayı sil» deyin." % (
+                BL.tekrar_yazi(n["tekrar"]).capitalize(), z.strftime("%H:%M"), n["metin"], gun), "komut", sesli, yapilan={"tur": "hatirlatma", "id": hid})
         return _cevap(oturum, "Tamam. %s saat %s'de hatırlatacağım: «%s»." % (gun.capitalize(), z.strftime("%H:%M"), n["metin"]), "komut", sesli,
                       yapilan={"tur": "hatirlatma", "id": hid})
     if t == "not":
@@ -843,6 +930,10 @@ def yap(n, oturum, kim, sesli=False):
         iid = EP.is_ekle(n["metin"], "otomatik", kim)
         return _cevap(oturum, "📞 Arıyorum. Yapay zekâ olduğumu baştan söyleyeceğim; görüşme bitince ne konuştuğumuzu buraya yazacağım (iş %d)." % iid if i.get("cevrimici") else
                       "Asıl bilgisayar kapalı; açılınca arayacağım (iş %d). İstemezseniz İşler sayfasından iptal edin." % iid, "komut", sesli, is_id=iid)
+    if t == "farkinda":      # None: durdurulmuş iş yok («devam et») → sıradan soru gibi cevaplanır
+        from . import farkinda
+        c = farkinda.cevapla(n["ne"], n["metin"], kim, duz)
+        return _cevap(oturum, c, "komut", sesli) if c else None
     if t == "pc_durum":
         return _cevap(oturum, pc_ne_yapiyor(kim), "komut", sesli)
     if t == "pc_hizli":
@@ -911,7 +1002,7 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None):
                 mid = mesaj_yaz(oturum, "jarvis", soru, "onay")
                 sonuc = {"onay": {"id": oid, "belirtec": b, "soru": soru, "sure": ONAY_SURE}, "beyin": "onay", "mesaj_id": mid, "cevap": soru}
             else:
-                sonuc = yap(n, oturum, kim, sesli)
+                sonuc = yap(n, oturum, kim, sesli) or soru_sor(metin, oturum, kim, sesli, beyin_iste)
         else:
             sonuc = soru_sor(metin, oturum, kim, sesli, beyin_iste)
         return sonuc
@@ -1146,10 +1237,11 @@ def _telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
                 beyin = "onay"
                 return onay_sorusu(n) + " Onaylıyorsanız «evet», vazgeçmek için «hayır» deyin (2 dakika içinde).", beyin
             d = yap(n, oturum, kim, True)
-            beyin = "komut"
-            if n["tur"] == "pc_ekran":
-                return re.sub(r"\n?⟦ekran:\d+⟧", "\n(Resmi görmek için mavi halkadan isteyin ya da Depo → Egemen'i açın.)", d["cevap"]), beyin
-            return d["cevap"], beyin
+            if d:
+                beyin = "komut"
+                if n["tur"] == "pc_ekran":
+                    return re.sub(r"\n?⟦ekran:\d+⟧", "\n(Resmi görmek için mavi halkadan isteyin ya da Depo → Egemen'i açın.)", d["cevap"]), beyin
+                return d["cevap"], beyin
         f = _fis_cevabi(metin)
         if f:
             beyin = "fis"

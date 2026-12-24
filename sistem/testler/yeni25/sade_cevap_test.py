@@ -25,6 +25,11 @@ M._uretilenler = lambda b, o: ["/x/cuma.py", "/x/dogrula.py"]
 C[0] = "Ekmek hesabı hazır: cuma.py. Dört haftanın satışını yazınca pişirilecek ekmeği söyler."; r, _ = f(1, "kod"); d("tek denemede de rapor sadeleşir, .py adı verilir", r == C[0] and "HAZIR DOSYALAR: cuma.py\n" in IST[-1][1]["content"], r)
 C[0] = "```python\nprint(1)\n``` böyle çalıştırın"; r, _ = f(1, "kod"); d("model sadeleştiremezse kısa kesin söz", r.startswith("Hazır ve denendi: cuma.py.") and "M2" not in r, r)
 E = "Program hazır: cuma.py. Dört sayı yazın, sonucu söyler."; n = len(IST); d("zaten sade yazıya dokunulmaz", f(1, "kod")[0] == E and len(IST) == n)
+M._uretilenler = lambda b, o: []
+E = "En çok belleği Egemen'in beyni (20 GB) ve Chrome (4 GB) kullanıyor; işlemci yüzde 12."; n = len(IST); d("kısa bilgi cevabı sayılarıyla olduğu gibi kalır", f(3, "genis")[0] == E and len(IST) == n)
+E = "Kontrol: **M1** tamam. En çok bellek: llama-server 20 GB."; C[0] = "En çok belleği Egemen'in beyni kullanıyor: 20 GB."; r, _ = f(1, "genis"); d("raporlaşmış bilgi cevabı sorunun cevabıyla başlar", r == C[0] and "SORULDUYSA" in IST[-1][0]["content"], r)
+M._adimlar = [{"arac": "bash", "hedef": "(Get-ChildItem Downloads).Count", "hata": False, "cikti": "134"}, {"arac": "read", "hedef": "x", "cikti": "gizli"}, {"arac": "bilgin_dosya_oku", "hedef": "a.pdf", "cikti": "Toplam 1250 TL"}]
+g_, t_ = M._denetci_girdisi(types.SimpleNamespace(kanitlar=[]), {}, "134 dosya var."); d("denetçi belge aracının gerçek çıktısını görür", "Get-ChildItem" not in g_ and "hiç komut çalıştırılmadı" not in g_ and "bilgin_dosya_oku a.pdf" in g_ and "1250 TL" in t_ and "gizli" not in t_, g_)
 for y_ in ("Program çalışıyor.\n\nHer madde için doğrulama komutu:\n\n**M2** (üç parametre):", "- **M2**: Dört sayı", "M3: tamam", "Kanıt: `python x.py`"): d("denetçi raporu tanındı: " + y_[:30], motor._DENETCIYE.search(y_))
 for y_ in ("Motor M3 vidası 12 mm.", "Un takibi dosyanız hazır.", "BMW M5 modeli", "M2 alanı 40 metre"): d("olağan yazı rapor sanılmadı: " + y_[:30], not motor._DENETCIYE.search(y_))
 Y = ["/x/test.xlsx", "/x/test4.xlsx", "/x/un_takibi.xlsx", "/x/un_takibi-gorunum-1.png", "/x/olustur.py"]

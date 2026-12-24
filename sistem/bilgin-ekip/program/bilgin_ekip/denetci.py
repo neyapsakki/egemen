@@ -45,9 +45,9 @@ def alinti_var_mi(alinti, derlem):
     return False
 
 
-def _cagir(model, mesajlar, aile, tohum, sure=900):
+def _cagir(model, mesajlar, aile, tohum, sure=900, butce=4096):
     from .llm import json_cikar
-    kw = dict(dusunme="high", butce=4096, en_cok=8192) if aile is None else dict(dusunme="off", en_cok=3000 if sure > 200 else 700)
+    kw = dict(dusunme="high", butce=butce, en_cok=butce + 4096) if aile is None else dict(dusunme="off", en_cok=3000 if sure > 200 else 700)
     c = model.sohbet(mesajlar, sure=sure, json_kip=True, aile=aile, tohum=tohum, dil_denetimi=False, **kw)
     return json_cikar(c.icerik) or {}
 
@@ -71,7 +71,7 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=Fal
 
     def oy(ad, model, aile, tohum, mesaj=mesaj, sure=900):
         try:
-            j = _cagir(model, mesaj, aile, tohum, sure)
+            j = _cagir(model, mesaj, aile, tohum, sure, 4096 if tam else 2048)      # 2.5.7: sıradan işte her oy 40 sn düşünüyordu
             with kilit:
                 oylar.append((ad, j))
         except Exception as e:      # noqa: BLE001
