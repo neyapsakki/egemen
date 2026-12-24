@@ -128,6 +128,7 @@ class Vekil:
         self._kart_bos.set()      # set: model kullanılabilir
         self._kilit = threading.Lock()
         self.is_klasoru, self.acik, self.son, self.son_arac = str(is_klasoru) if is_klasoru else None, 0, time.time(), ("", 0)      # takılan komutu yakalamak için
+        self.dusunceler, self.dusunce_kapali = {}, False      # 2.9.3: çağrı no → o adımdaki düşünce
         self.yasak = {}      # çağrı no → neden: sonucu modele «YAPILMADI» diye döner
         kok = str(Path(is_klasoru).resolve()).lower() if is_klasoru else None
 
@@ -162,6 +163,8 @@ class Vekil:
                                 with vekil._kilit:
                                     vekil.ist["baslik_supheli"] += 1
                             Vekil.duzelt(j)
+                            if ayar.duzenek("dusunce_koru") and not vekil.dusunce_kapali:
+                                vekil.dusunce_ekle(j)
                             for m in j["messages"] if vekil.yasak else ():
                                 if isinstance(m, dict) and m.get("role") == "tool" and m.get("tool_call_id") in vekil.yasak:
                                     m["content"] = "YAPILMADI (kural). " + vekil.yasak[m["tool_call_id"]]
@@ -207,6 +210,20 @@ class Vekil:
                             self._hata(502, "model sunucusuna ulaşılamadı: %s" % e)
                             return
                 kod = c.status if hasattr(c, "status") else c.code
+                if kod >= 400 and govde and not vekil.dusunce_kapali and b'"reasoning_content"' in govde:      # bu sunucu düşünceyi geri kabul etmiyorsa eski düzene dönülür, istek düşmez
+                    ilk = c.read()
+                    try:
+                        j2 = json.loads(govde)
+                        Vekil.duzelt(j2)
+                        govde = json.dumps(j2, ensure_ascii=False).encode("utf-8")
+                        c = urllib.request.urlopen(urllib.request.Request(hedef + self.path, data=govde, method=yontem, headers=bas), timeout=180)
+                        vekil.dusunce_kapali = True
+                        kod = c.status
+                    except urllib.error.HTTPError as e:
+                        c, kod = e, e.code
+                    except (OSError, ValueError):
+                        import io
+                        c = urllib.error.HTTPError(self.path, kod, "", {"Content-Type": "application/json"}, io.BytesIO(ilk))
                 if kod >= 400:
                     v = c.read()
                     with vekil._kilit:
@@ -361,6 +378,20 @@ class Vekil:
                     f["arguments"] = "{}"
         return j
 
+    def dusunce_ekle(self, j):
+        """2.9.3 (iş 201-202): ajanın her adımdaki düşüncesi bir sonraki istekte siliniyordu; ne yapacağını unutup aynı dosyaları üç dört kez yeniden okudu, 45 adım boyunca hiçbir şey yazmadı.
+        Son kullanıcı mesajından sonraki adımların düşüncesi, üretildiği hâliyle geri konur (istem önbelleği de bozulmaz)."""
+        m = j.get("messages") or []
+        son = max((i for i, x in enumerate(m) if isinstance(x, dict) and x.get("role") == "user"), default=-1)
+        n = 0
+        for x in m[son + 1:]:
+            if isinstance(x, dict) and x.get("role") == "assistant" and x.get("tool_calls"):
+                d = next((self.dusunceler[t.get("id")] for t in x["tool_calls"] if isinstance(t, dict) and t.get("id") in self.dusunceler), "")
+                if d:
+                    x["reasoning_content"] = d
+                    n += 1
+        return n
+
     def kapat(self):
         if not self._kart_bos.is_set():      # iş, resim üretilirken durdurulduysa model kartta kalmamış olmasın
             self.kart_islemi("al")
@@ -384,6 +415,7 @@ class _AkisIzleyici:
         self.yasak = None
         self.kok_yol = vekil.is_klasoru
         self.istem = 0
+        self.dusunce = []
 
     def besle(self, parca):
         self.tampon += parca
@@ -412,6 +444,7 @@ class _AkisIzleyici:
                         self.v.ist["tekrar_kesildi"] += 1
                         self.v.ist["tekrar_parca"] = self.dongu["parca"]
             if r:
+                self.dusunce.append(r)
                 with self.v._kilit:
                     self.v.ist["dusunme_karakter"] += len(r)
             for tc in d.get("tool_calls") or []:
@@ -421,6 +454,9 @@ class _AkisIzleyici:
                 yeni = not a["ad"]
                 a["ad"] += f.get("name") or ""
                 a["no"] = a["no"] or tc.get("id") or ""
+                if a["no"] and a["no"] not in self.v.dusunceler and self.dusunce:
+                    d_ = "".join(self.dusunce).strip()
+                    self.v.dusunceler[a["no"]] = d_ if len(d_) <= 9000 else d_[:2500] + "\n…\n" + d_[-6000:]
                 arg = f.get("arguments")
                 a["arg"] += arg if isinstance(arg, str) else (json.dumps(arg) if arg else "")
                 self._bak(i, a, yeni)

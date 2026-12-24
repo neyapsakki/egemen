@@ -19,6 +19,8 @@ jobs:
       - if: always()
         run: python sistem/testler/yeni25/film_test.py
       - if: always()
-        run: python sistem/testler/yeni25/sira_test.py
+        run: python sistem/testler/yeni25/dusunce_test.py
       - if: always()
         run: python sistem/testler/yeni25/onar_test.py
+      - if: always()
+        run: python sistem/testler/yeni25/hedef_test.py

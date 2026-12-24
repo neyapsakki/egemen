@@ -22,6 +22,8 @@ _YAP = re.compile(r"\b(yap|üret|çek|hazırla|oluştur|çiz|kur|tasarla|istiyor
 _FILM = re.compile(r"\b(?:reklam|tanıtım|kısa|animasyon|çizgi|sinematik|hareketli|komik|dikey|yatay|instagram|tiktok|reels|\d+\s*(?:saniye|dakika|sn|dk)\w*)\b.{0,40}\b(?:video|film|klip)\w*|\b(?:video|film|klip)\w*.{0,30}\b(?:reklam|tanıtım|animasyon|çizgi)\w*|\banimasyon(?:u|unu|lu)?\b")
 _DEGIL = re.compile(r"\b(?:kes|kırp|birleştir|altyazı ekle|özetle|dök|indir|küçült|sıkıştır|dönüştür|izle|bul|araştır|formül|matematik|manim|ders|geogebra|html|sayfa|site|kod|program|excel|sunum|grafik|tablo)\w*\b|https?://|youtube")
 
+SESSIZ = re.compile(r"(?i)\b(sessiz|konuşmasız|konuşma olmasın|anlatım olmasın|yalnız müzik|sadece müzik|ses olmasın|seslendirme olmasın)\w*")
+
 BASLIK = """Sen kısa film yönetmeni ve senaristsin. Müşterinin isteğinden {sn} saniyelik, {n} sahnelik bir film planla. Yalnız JSON yaz:
 {{"ad":"kısa Türkçe ad","boyut":"dikey|yatay","stil":"English, one sentence: overall look, lens, light, palette; same for every scene",
 "karakterler":[{{"ad":"USTA","tarif":"English, 25-45 words, FIXED look: age, body, face, hair, exact clothes and colours"}}],
@@ -36,7 +38,7 @@ SAHNE = """Filmin planı: {plan}
 - kare: ENGLISH, 30-60 words. The first frame as a still photo: who (karakteri yalnız ADIYLA yaz, tarifini program ekler), pose, framing (close-up / medium / wide), foreground, background. No text in the image.
 - hareket: ENGLISH, 30-70 words, present tense, only what CHANGES: the main action step by step, then secondary motion (steam rises, hair moves, dust, light), then ONE camera move and where it ends, then the sounds heard. Never repeat what is already visible. Never write "static".
 - sure: 4 ile 8 arası saniye.
-- anlatici: Türkçe dış ses cümlesi, saniyede en çok 2 sözcük; gerekmiyorsa boş. konusan + konusma: sahnedeki karakter konuşuyorsa adı ve Türkçe sözü (en çok 10 sözcük). İkisi aynı sahnede olmaz.
+- anlatici: Türkçe dış ses cümlesi; sahnede O ANDA görüneni ya da duygusunu söyler, saniyede en çok 2 sözcük, doğal ve düzgün Türkçe. Filmin çoğu sahnesinde bulunur; arka arkaya okununca tek bir anlatı olur. Sessiz istenmişse boş. konusan + konusma: sahnedeki karakter konuşuyorsa adı ve Türkçe sözü (en çok 10 sözcük). İkisi aynı sahnede olmaz.
 - yazi: ekranda büyük görünecek kısa Türkçe söz (en çok 5 sözcük; marka, slogan); gerekmiyorsa boş."""
 
 
@@ -98,6 +100,8 @@ def senaryo(model, istek, sn):
                     return "kare ve hareket İngilizce olmalı."
                 if resim.uygun_mu(str(y.get("kare")) + " " + str(y.get("hareket"))):
                     return "Uygunsuz içerik var; çıkar."
+            if not SESSIZ.search(istek) and sum(bool(str(y.get("anlatici") or y.get("konusma") or "").strip()) for y in x) < math.ceil(len(x) / 2):      # iş 203: 20 saniyelik reklamda tek Türkçe söz yoktu
+                return "Film sessiz kalmış: en az %d sahnede Türkçe anlatici (ya da konusma) olsun, o sahnede görüneni anlatsın." % math.ceil(len(x) / 2)
             return ""
         l += _iste(model, "Sen görüntü yönetmenisin. İstenen JSON dışında bir şey yazma.", SAHNE.format(plan=plan, a=a, b=b), s2)["sahneler"]
     for i, y in enumerate(l, 1):

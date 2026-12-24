@@ -232,6 +232,13 @@ def adim(iid, metin):
     """Her iş adımı (Depo'ya giden yazının aynısı) yerelde de kalır: isler/<no>.kilit/adimlar.txt"""
     if iid in SIMDI:
         SIMDI[iid].update(ne=str(metin)[:200], son=time.time())
+    if not str(metin).startswith("🔧"):      # araç adımları tam hâliyle adim_yaz'dan gelir
+        adim_yaz(iid, metin)
+
+
+def adim_yaz(iid, metin):
+    if iid in SIMDI:
+        SIMDI[iid]["son"] = time.time()
     try:
         k = ayar.ISLER / ("%s.kilit" % iid)
         k.mkdir(parents=True, exist_ok=True)

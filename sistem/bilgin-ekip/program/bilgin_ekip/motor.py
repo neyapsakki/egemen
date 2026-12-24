@@ -601,6 +601,8 @@ def _izle(b, p, c, sure, vekil=None):
                     c.son_arac = len(c.metin)
                 girdi = st.get("input") or {}
                 imza = _ozet([arac, girdi])
+                if arac in DUZENLEYEN and st.get("status") == "completed":      # 2.9.3: düzeltmeden sonra dosyayı yeniden okumak, yeniden derlemek «aynı adım» değildir
+                    sayac.clear()
                 sayac[imza] = sayac.get(imza, 0) + 1
                 cikti = str(st.get("output") or st.get("error") or "")
                 hatali = st.get("status") == "error" or bool(re.match(r"(?i)^(error|hata|traceback|yazılmadı|yazilmadi|yapılmadı|yapilmadi)", cikti.strip())) or \
@@ -642,6 +644,7 @@ def _izle(b, p, c, sure, vekil=None):
                         break
                 elif hedef and arac in DUZENLEYEN:
                     c.okunan.pop(str(hedef).lower(), None)
+                nobet.adim_yaz(b.is_id, "%s %s%s" % (arac, str(hedef)[:220], " ✗ " + re.sub(r"\s+", " ", cikti)[:160] if hatali else ""))
                 if hatali:
                     h = _ozet(re.sub(r"\d+(\.\d+)?\s*(ms|s|sn)\b", "", cikti[-600:]))
                     hata_sayac[h] = hata_sayac.get(h, 0) + 1

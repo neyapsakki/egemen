@@ -21,6 +21,7 @@ class M:
 m = M(dict(PLAN, sahneler=["tek"]), PLAN, {"sahneler": [dict(SAH(1), kare="Usta tezgâhın önünde ekmeği tutuyor, arkasında sıcak fırın görünüyor"), SAH(2)]}, {"sahneler": [SAH(1), SAH(2)]})
 p = F.senaryo(m, "10 saniyelik reklam videosu yap", 10)
 d("senaryo: yanlış sayı ve Türkçe istem geri çevrilir", len(p["sahneler"]) == 2 and "2 sahne olmalı" in m.g[1] and "İngilizce olmalı" in m.g[3], m.g)
+m2 = M(PLAN, {"sahneler": [dict(SAH(1), anlatici=""), dict(SAH(2), konusma="")]}, {"sahneler": [SAH(1), SAH(2)]}); F.senaryo(m2, "10 saniyelik reklam videosu yap", 10); d("sözsüz reklam geri çevrilir", "sessiz kalmış" in m2.g[2], m2.g); m2 = M(PLAN, {"sahneler": [dict(SAH(1), anlatici=""), dict(SAH(2), konusma="")]}); d("sessiz istenirse serbest", len(F.senaryo(m2, "10 saniyelik sessiz reklam videosu yap", 10)["sahneler"]) == 2)
 k1, h2 = F.kare_istemi(p, p["sahneler"][0]), F.hareket_istemi(p, p["sahneler"][1])
 d("karakterin sabit tarifi, mekân ve üslup her sahnede", "grey moustache" in k1 and "USTA" not in k1 and "stone bakery" in k1 and "35mm" in k1 and "speaks in Turkish" in h2 and "Buyurun" in h2, (k1, h2))
 kk = C.komut("x", "o.webm", "dikey", 5, 7, "a.png"); d("motor komutu", kk[kk.index("--video-frames") + 1] == "121" and kk[kk.index("-W") + 1] == "544" and "--hires" in kk and "--hires" not in C.komut("x", "o", "dikey", 5, 7, taslak=True) and (int(C.komut("x", "o", "dikey", 6.3, 7)[C.komut("x", "o", "dikey", 6.3, 7).index("--video-frames") + 1]) - 1) % 8 == 0)
