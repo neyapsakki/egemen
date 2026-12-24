@@ -220,6 +220,18 @@ def kurgu(p, d, b, cikti):
     return t
 
 
+def _kart_bosalsin(sinir=30):
+    """Dil modeli kapandıktan sonra ekran kartının belleği gerçekten boşalana dek beklenir; birkaç yüz MB taşma bile üretimi 10 kat yavaşlatır."""
+    from .model import nvidia
+    t, n = time.time(), None
+    while time.time() - t < sinir:
+        n = nvidia()
+        if not n or not n.get("bos_mb") or not n.get("toplam_mb") or n["toplam_mb"] - n["bos_mb"] < 2600:
+            break
+        time.sleep(1.5)
+    log.info("film: ekran kartı boş %s / %s MB (%.0f sn beklendi)", (n or {}).get("bos_mb"), (n or {}).get("toplam_mb"), time.time() - t)
+
+
 def telefona(c, sure):
     """Telefona gidecek kopya (dosya sınırı 15 MB): sığıyorsa kendisi."""
     if c.stat().st_size < 14.5e6:
@@ -258,6 +270,7 @@ def calistir(isci, is_, b):
     if s:
         s.birakildi = True
         s.durdur()
+        _kart_bosalsin()
     try:
         g, h = [2 * x for x in canli.TABAN[p["boyut"]]]
         kg, kh = [round(x * min(1, 1344 / max(g, h)) / 16) * 16 for x in (g, h)]

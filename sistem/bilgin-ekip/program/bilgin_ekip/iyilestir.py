@@ -94,15 +94,34 @@ def _agac(r, yeni):
     """Programın geçici kopyası; yalnız bu dosya yenisiyle değişir."""
     k = Path(tempfile.mkdtemp(prefix="iyilestir_"))
     shutil.copytree(PROG, k / "bilgin_ekip", ignore=shutil.ignore_patterns("__pycache__"))
-    if yeni is not None:
+    if yeni is not None and r:
         h = k / "bilgin_ekip" / r
         h.parent.mkdir(parents=True, exist_ok=True)
         h.write_bytes(yeni)
     return k
 
 
-def _kos(k, a, sure=300, cwd=None, dissiz=False):
-    o = dict(os.environ, **({"BILGIN_DISSIZ": "1"} if dissiz else {}), PYTHONPATH=str(k), PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1", BILGIN_EKIP_KOK=str(ayar.KOK))
+def _maket(k):
+    """Denemeler gerçek stüdyoya dokunamasın: aynı adlarda içi boş dosyalardan bir taklit. (24.12.2026: bir deneme gerçek python.exe'nin üstüne «x» yazdı, Arduino derlemesi durdu.)"""
+    from .uzman import studyo
+    h, kok = Path(k) / "_maket" / "studyo", studyo.KOK
+    h.mkdir(parents=True, exist_ok=True)
+    (h.parent / "appdata").mkdir(exist_ok=True)
+    for y, kl_, dos in os.walk(kok):
+        g = Path(y).relative_to(kok)
+        kl_[:] = [] if len(g.parts) >= 4 else [x for x in kl_ if x.lower() not in ("lib", "lib64", "site-packages", "pio", "share", "include", "doc", ".cache")]
+        for x in dos:
+            if x == "hazir.json" or x.lower().endswith((".exe", ".cmd", ".bat")) or g.name == "bin" or x.startswith("Godot_"):
+                (h / g).mkdir(parents=True, exist_ok=True)
+                if x == "hazir.json":
+                    shutil.copyfile(Path(y) / x, h / g / x)
+                else:
+                    (h / g / x).write_bytes(b"x")
+    return {"BILGIN_STUDYO": str(h), "APPDATA": str(h.parent / "appdata"), "XDG_DATA_HOME": str(h.parent / "appdata")}
+
+
+def _kos(k, a, sure=300, cwd=None, dissiz=False, maket=False):
+    o = dict(os.environ, **({"BILGIN_DISSIZ": "1"} if dissiz else {}), **(_maket(k) if maket else {}), PYTHONPATH=str(k), PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1", BILGIN_EKIP_KOK=str(ayar.KOK))
     try:
         from . import surec
         kod, c, h_ = surec.kos([sys.executable] + [str(x) for x in a], str(cwd or k), sure, o, None, 0x08000000 if os.name == "nt" else 0)
@@ -151,18 +170,21 @@ def sinama(r, yeni, deneme=None, kati=False):
             return False, "«%s» işlevinin değişkenleri değişmiş. Yeni değişken ekleyeceksen varsayılan değer ver." % ad
     if not deneme:
         return False, "Deneme betiği gerekli: iyileşmeyi gösteren küçük bir .py (assert ile). Eski programda KALMALI, yenisinde GEÇMELİ."
+    dm = deneme.decode("utf-8", "replace")
+    if not kati and re.search(r"studyo\.(?:klasor|py)\(|studyo\.KOK\b(?!\s*=)", dm) and re.search(r"write_|mkdir|unlink|rmtree|open\([^)]*['\"][wa]", dm) and not re.search(r"studyo\.KOK\s*=|BILGIN_STUDYO", dm):
+        return False, "Deneme gerçek stüdyo klasörüne yazabilir. En başta studyo.KOK = Path(tempfile.mkdtemp()) de; dosyaları orada kur."
     kayit = _json(kl("uygulanan.json"), {}).get(r) or {}
     y = e = None
     try:
         y, e = _agac(r, yeni), _agac(r, None)
         for a in (y, e):
             (a / "deneme.py").write_bytes(deneme)
-        kd, o = _kos(y, [y / "deneme.py"], 60 if kati else 300, dissiz=kati)
+        kd, o = _kos(y, [y / "deneme.py"], 60 if kati else 300, dissiz=kati, maket=kati)
         if kd == -1:
             return False, "Deneme çok uzun sürdü (%s): derleyici, indirme ya da başka program çalıştıran yola girmesin; denetimin en başında karar verdir." % o
         if kd:
-            return False, "Deneme YENİ programda geçmedi (çıkış %s): %s" % (kd, o.strip()[-700:])
-        kd, eo = _kos(e, [e / "deneme.py"], 60 if kati else 300, dissiz=kati)
+            return False, "Deneme YENİ programda geçmedi (çıkış %s): %s" % (kd, _iz(o))
+        kd, eo = _kos(e, [e / "deneme.py"], 60 if kati else 300, dissiz=kati, maket=kati)
         if kd == 0:
             return False, "Deneme eski programda da geçiyor: iyileşmeyi göstermiyor. Düzelttiğin sorunu gerçekten yakalayan bir deneme yaz."
         if kati and "AssertionError" not in eo:
@@ -177,9 +199,9 @@ def sinama(r, yeni, deneme=None, kati=False):
             p = kl("deneme", d)
             if p.is_file():
                 shutil.copyfile(p, y / ("onceki%d.py" % n))
-                kd, o = _kos(y, [y / ("onceki%d.py" % n)], 90 if kati else 300, dissiz=kati)
+                kd, o = _kos(y, [y / ("onceki%d.py" % n)], 90 if kati else 300, dissiz=kati, maket=kati)
                 if kd:
-                    return False, "Daha önceki bir iyileştirme bozuldu (%s): %s" % (d, o.strip()[-400:])
+                    return False, "Daha önceki bir iyileştirme bozuldu (%s): %s" % (d, _iz(o)[:600])
     finally:
         for a in (y, e):
             if a:
@@ -187,17 +209,33 @@ def sinama(r, yeni, deneme=None, kati=False):
     return True, "%d satır değişti; deneme eskide kaldı, yenide geçti; program açılıyor; 9/9 kabiliyet yerinde%s." % (len(fark), "; önceki %d iyileştirme de sağlam" % len(kayit["denemeler"]) if kayit.get("denemeler") else "")
 
 
-def eski_teslim(r, yeni, klasor):
-    """Yanlış teslim edilmiş iş klasörü, yeni kodun teslim denetiminden hâlâ geçiyor mu? Döner: geçen denetimler ([] = artık geri çevriliyor) ya da None (bakılamadı)."""
+def _iz(o):
+    """Uzun hata dökümünden işe yarayanı: denemenin takıldığı satır + asıl hata (yalnız kuyruk verilince model neyin yanlış olduğunu göremiyordu, iş 180)."""
+    o = o.strip()
+    s = re.findall(r'(?m)^\s*File "[^"\n]*(?:deneme|onceki\d+)\.py", line (\d+).*\n\s*(.*)', o)
+    h = re.findall(r"(?m)^(?:[A-Za-z_][\w.]*(?:Error|Exception|Interrupt|Exit)\b.*|AssertionError.*)(?:\n(?!\s*File ).*)*", o)
+    if not h:
+        return o[-700:]
+    y = (h[-1][:500] + ("\n(denemenin %s. satırı: %s)" % (s[-1][0], s[-1][1][:200]) if s else ""))
+    return y + ("\nÖnce klasörü oluştur: p.parent.mkdir(parents=True, exist_ok=True)" if "FileNotFoundError" in h[-1] else "")
+
+
+def teslim_dene(r, yeni, klasor):
+    """Elde duran iş klasörü, verilen kodun teslim denetiminden geçirilir. Döner: [[denetim, geçti mi, yazı]] ya da None (bakılamadı)."""
     k = _agac(r, yeni)
     try:
-        kd, o = _kos(k, ["-c", "import json,sys;from pathlib import Path;from bilgin_ekip import uzman;l=[str(p) for p in Path(sys.argv[1]).rglob('*') if p.is_file() and p.name!='kayit.json'][:60];print('@@'+json.dumps([[str(x) for x in y] for y in uzman.kontroller(l)]))", klasor], 90, dissiz=True)
-        l = json.loads(o.rsplit("@@", 1)[1]) if kd == 0 and "@@" in o else None
-        return None if l is None else [] if any(x[1] != "True" for x in l) else ["%s: %s" % (x[0], x[2][:80]) for x in l] or ["bu dosyalara hiç denetim koşmuyor"]
+        kd, o = _kos(k, ["-c", "import json,sys;from pathlib import Path;from bilgin_ekip import uzman;l=[str(p) for p in Path(sys.argv[1]).rglob('*') if p.is_file() and p.name!='kayit.json' and '.pio' not in p.parts][:60];print('@@'+json.dumps([[str(y[0]),bool(y[1]),str(y[2])] for y in uzman.kontroller(l)]))", klasor], 90, dissiz=True)
+        return json.loads(o.rsplit("@@", 1)[1]) if kd == 0 and "@@" in o else None
     except (ValueError, IndexError):
         return None
     finally:
         shutil.rmtree(k, ignore_errors=True)
+
+
+def eski_teslim(r, yeni, klasor):
+    """Yanlış teslim edilmiş iş klasörü, yeni kodun teslim denetiminden hâlâ geçiyor mu? Döner: geçen denetimler ([] = artık geri çevriliyor) ya da None (bakılamadı)."""
+    l = teslim_dene(r, yeni, klasor)
+    return None if l is None else [] if any(not x[1] for x in l) else ["%s: %s" % (x[0], x[2][:80]) for x in l] or ["bu dosyalara hiç denetim koşmuyor"]
 
 
 def _beceri_sina(r, ey, ny, fark):

@@ -230,10 +230,21 @@ def onar(model, no, klasor, k, sikayet="", onceki="", iptal=lambda: False, soyle
     m1 = YER.format(metin=metin_al(k)[:1800], sikayet=sikayet or eksik or "Sonuç geçti ama %.0f dakika sürdü; neyin peşinde boşa uğraştığını bul." % (float(k.get("sure_sn") or 0) / 60), dosyalar=", ".join(dosyalar) or "yok", kapi="; ".join(str(x)[:160] for x in (k.get("kapi") or {}).get("kanit") or []) or "denetim koşmadı", paket=_paketler(),
                     adim=adim_ozeti(k), beceri="\n".join(b) or "yok", adlar=", ".join(sorted(p.name for p in (PROG / "yetenekler").iterdir() if p.is_dir())), dizin=_dizin(kul),
                     once="\nDAHA ÖNCE DENEDİĞİN VE İŞE YARAMAYAN DÜZELTME: %s\nBu kez başka bir yol seç.\n" % onceki if onceki else "")
+    # teslim kendi denetimimden geri dönmüşse: şu anki kodum ne diyor? (eski kayıtta yazı eksik olabilir)
+    ret = [x for x in (iyilestir.teslim_dene(None, None, klasor) or [] if any(str(x).startswith("✘") for x in (k.get("kapi") or {}).get("kanit") or []) else []) if not x[1]]
+    if ret:
+        m1 += "\n\nEK BİLGİ: bu teslimi KENDİ denetimin geri çevirdi: %s. Teslim aslında doğruysa yanlış olan o denetimdir (yazıyı uzman/ klasöründeki koddan bul); beceri yazısını değiştirmek onu düzeltmez." % "; ".join("%s: %s" % (x[0], x[2][:200]) for x in ret[:3])
     soyle("🔎 Yanlışımın nedenini kendi kodumda arıyorum…")
-    c = _sor(model, [{"role": "user", "content": gizli_temizle(m1)}], 1536, 2600)
-    neden, dosya, deg, kural = (alan(c, a) for a in ("NEDEN", "DOSYA", "DEĞİŞİKLİK", "KONTROL"))
-    r = iyilestir.rel(dosya.split(" ")[0].strip("`,;")) if dosya else ""
+    msj = [{"role": "user", "content": gizli_temizle(m1)}]
+    for kez in (1, 2):
+        c = _sor(model, msj, 1536, 2600)
+        neden, dosya, deg, kural = (alan(c, a) for a in ("NEDEN", "DOSYA", "DEĞİŞİKLİK", "KONTROL"))
+        r = iyilestir.rel(dosya.split(" ")[0].strip("`,;")) if dosya else ""
+        yanlis_ret = bool(ret and re.search(r"[+-]\S{3}", kural) and not kontrol_et(kural, klasor))      # eldeki teslim kurala uyuyor ama denetimim geri çeviriyor
+        if kez == 1 and yanlis_ret and r.endswith(".md"):
+            msj += [{"role": "assistant", "content": c}, {"role": "user", "content": "Bu dosya sorunu gidermez: eldeki teslim senin KONTROL kuralına zaten uyuyor, onu geri çeviren beceri yazısı değil şu denetim: %s. O yazıyı üreten uzman/ dosyasını seç ve aynı biçimde yeniden cevap ver." % "; ".join("%s: %s" % (x[0], x[2][:200]) for x in ret[:3])}]
+            continue
+        break
     log.info("onarım %s: %s · %s · %s", no, r, neden, kural)
     if not neden or not r or r.upper().startswith("YOK"):
         return son(False, "Kodumda düzeltilecek bir yer bulmadım. %s" % neden, neden=neden)
@@ -268,12 +279,16 @@ def onar(model, no, klasor, k, sikayet="", onceki="", iptal=lambda: False, soyle
             if ok:
                 ok, soz = iyilestir.sinama(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, kati=True)
                 kesin = bool(kontrol_et(kural, klasor))
-                if ok and r.startswith("uzman/") and (kesin or sikayet and not uyarildi):      # yanlış teslim elimizde: yeni kod onu gerçekten geri çeviriyor mu?
+                if ok and r.startswith("uzman/") and not yanlis_ret and (kesin or sikayet and not uyarildi):      # yanlış teslim elimizde: yeni kod onu gerçekten geri çeviriyor mu?
                     g = iyilestir.eski_teslim(r, yeni.encode("utf-8"), klasor)
                     if g:
                         uyarildi = True
                         ok, soz = False, "Denemen geçti ama ASIL yanlış teslimin (dosyalar: %s) yeni kodunla da denetimden geçiyor: %s. Yani aynı yanlış yine teslim edilir. Teslimde bu dosyalar için çağrılan denetle işlevi bunu görüp (False, doğrusunu söyleyen yazı) döndürmeli; None döndürmek teslimi engellemez.%s%s" % (
                             ", ".join(dosyalar[:12]), "; ".join(g)[:300], _icerik(klasor), "" if kesin else " (Düzeltmen denetim değil de aracın ürettiği şeyi değiştiriyorsa aynı yamayı olduğu gibi yeniden ver.)")
+        if ok and yanlis_ret and r.startswith("uzman/"):      # doğru teslim elimizde: yeni kod onu geçirmeli
+            kal = [x for x in iyilestir.teslim_dene(r, yeni.encode("utf-8"), klasor) or [] if not x[1]]
+            if kal:
+                ok, soz = False, "Denemen geçti ama eldeki DOĞRU teslim (dosyalar: %s) yeni kodunla da geri çevriliyor: %s. İş metni kayit.json içindeki «metin» (ya da «is»→«metin») alanında; bu kayıt klasörde. Kuralı ona göre daralt." % (", ".join(dosyalar[:12]), "; ".join("%s: %s" % (x[0], x[2][:200]) for x in kal[:3]))
         log.info("onarım %s, %d. tur (%.0f sn): %s %s", no, tur, time.time() - t0, "✔" if ok else "✘", soz[:120] + " … " + soz[-180:] if len(soz) > 300 else soz)
         if ok:
             iyilestir.birak(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, neden, str(no), kati=True)

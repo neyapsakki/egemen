@@ -39,6 +39,8 @@ def _is(kl, on):
         k = json.loads((kl / "kayit.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+    if k.get("durum") == "suruyor":
+        return None
     bag = lambda p: on + urllib.parse.quote(str(p.relative_to(kl.parent.parent)).replace("\\", "/"))      # noqa: E731
     e, m = html.escape, re.sub(r"\s+", " ", str((k.get("is") or {}).get("metin") or "")).strip()
     ad, sinif = DURUM.get(k.get("durum"), (str(k.get("durum")), "sus"))

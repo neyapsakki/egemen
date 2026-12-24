@@ -62,6 +62,19 @@ def py(p):
     return klasor(p) / "ortam" / ("Scripts/python.exe" if WIN else "bin/python")
 
 
+def ortam_onar():
+    """Bozulmuş (ezilmiş / silinmiş) paket python'u asıl ortamınkiyle yenilenir; hepsi aynı küçük başlatıcıdır. Döner: onarılan paketler."""
+    l, asil = [], Path(sys.prefix) / "Scripts/python.exe"
+    if not WIN or not asil.is_file() or asil.stat().st_size < 50000:
+        return l
+    for p in PAKET:
+        h = py(p)
+        if (h.parent.parent / "pyvenv.cfg").is_file() and (not h.is_file() or h.stat().st_size < 50000):
+            shutil.copyfile(asil, h)
+            l.append(p)
+    return l
+
+
 def kos(a, cwd=None, sure=600, env=None, girdi=None):
     """(kod, çıktı)"""
     if os.environ.get("BILGIN_DISSIZ") == "1":      # 2.8: kendini düzeltme denemesi (iyilestir.py) derleme beklemez
