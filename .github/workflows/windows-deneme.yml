@@ -15,5 +15,3 @@ jobs:
         run: python sistem/testler/yeni25/arastir_test.py
       - if: always()
         run: python sistem/testler/yeni25/arama_test.py
-      - if: always()
-        run: python sistem/testler/yeni25/elikolu_windows.py

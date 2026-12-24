@@ -8,9 +8,14 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from . import arama, ayar, guvenlik
-from .beceri import _bm25, kelimeler
+from .beceri import _bm25 as _bm25_, kelimeler
 
 EN_COK_SAYFA, SAYFA_PAYI = 6, 3600
+def _bm25(sorgu, belgeler):
+    """Belgelerin kendi sırasıyla puanları (beceri._bm25 sıralı (puan, no) verir)."""
+    return [p for _, p in sorted((i, p) for p, i in _bm25_(sorgu, belgeler))]
+
+
 _ISTER = re.compile(r"\baraştır|\binternet(?:ten|te|e)\b.{0,40}\b(?:bak|bul|öğren|araştır)|\bkaynaklarıyla\b")
 _DEGIL = re.compile(r"\.(?:xlsx?|docx?|pdf|pptx?|html?|py|md|txt|csv)\b|\b(?:rapor\w*|sunum\w*|slayt\w*|excel\w*|word|tablo\w*|dosya\w*|program\w*|uygulama\w*|kod\w*|site(?:si|yi)? (?:yap|kur)|makale\w*|literatür\w*|tez\w*|video\w*|resim\w*|resmi\w*|afiş\w*|kaydet|indir|haber\w*|son dakika|bugün\w*|dün\w*|"
                     r"fiyat\w*|kaç lira|ayrıntılı|detaylı|kapsamlı|derinlemesine|nota ekle|notlarıma|mektup|dilekçe|e-?posta|bilgisayarımda|karşılaştırma tablosu)\b")
