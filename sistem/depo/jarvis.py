@@ -374,6 +374,26 @@ def telefon_isi_mi(m):
     return no.pop() if a and _TEL_KONUS.search(k[:a.start()] + " " + (a.group(0) if a.group(0) == "konus" else "") + " " + k[a.end():]) else ""
 
 
+# 2.5.1 (24.12.2026 09:50): «Bilgisayarımın ekranını aç, … PIN kodu» bilgisayara iş olarak gitti, 1 dakikada bitmeyecek bir uğraş başladı ve PIN iş kaydına yazıldı.
+# Windows kilit ekranına hiçbir program yazamaz (güvenli masaüstü); hemen söylenir, PIN hiçbir yere yazılmaz.
+KILIT_CEVABI = ("Bilgisayarın kilidini ben açamam: Windows, kilit ekranında hiçbir programın yazmasına izin vermez. Moonlight ile bağlanıp PIN'inizi kendiniz girin. "
+                "Bilgisayar kilitliyken de dosya, hesap, araştırma gibi işleri yaparım; yalnız ekranda pencere açamam. PIN'inizi bana yazmayın; bunu saklamadım.")
+_SIR = r"(?:p[iı]n|şifre|parola)\w*"      # kucuk(): PIN → pın
+
+
+def kilit_istegi(metin):
+    t = kucuk(metin)
+    if re.search(r"\b(telefon|tablet|dosya|pdf|excel|word|zip|site|hesab|wi-?fi|modem|nasıl|neden|hatırlat|kapı|program|uygulama)", t) or not re.search(r"\b(bilgisayar|pc\b|ekran|oturum|windows)", t):
+        return False
+    return bool(re.search(r"\bkili[dt]\w*\b.{0,25}\b(aç|kaldır|çöz)", t) or re.search(_SIR, t) and re.search(r"\b(aç|gir|yaz)(?!ık)", t))
+
+
+def sir_gizle(metin):
+    """PIN / şifre isteyen cümlede sayıyı ve «şifrem …» sözcüğünü örter."""
+    m = re.sub(r"\d{4,}", "••••", metin)
+    return re.sub(r"(?i)(%s(?:\s+kodu\w*)?\s*[:=]\s*)\S+" % _SIR, r"\1••••", m)
+
+
 def niyet(metin, simdi=None):
     """Döner: {"tur": hatirlat|not|uyandir|uyut|hatirlatma_sil|not_sil|is|soru, ..., "degistirir": bool}"""
     ham = " ".join(str(metin or "").split())
@@ -384,6 +404,8 @@ def niyet(metin, simdi=None):
     if m and re.search(r"takip|takibe|fiyat.*(haber|izle|düş|in)|haber ver", t):
         h_ = re.search(r"(\d[\d.,]*)\s*(?:tl|lira|₺)?['’]?\w*\s*(?:altına|inince|düşünce|inerse|düşerse)", kucuk(ham.replace(m.group(0), " ")))
         return {"tur": "takip", "adres": m.group(0).rstrip(").,;»\"'"), "hedef": h_.group(1) if h_ else None, "degistirir": False}
+    if kilit_istegi(ham):
+        return {"tur": "kilit", "degistirir": False}
     if telefon_isi_mi(ham):
         return {"tur": "telefon", "metin": ham, "degistirir": False}
     if _HSIL.search(t):
@@ -954,6 +976,8 @@ def yap(n, oturum, kim, sesli=False):
         ek = " Sayfa fiyatını açıkça belirtmiyor, bu sayı tahmin; yanlışsa Araçlar → Takip'ten silin." if x["yontem"] == "yazi" else ""
         return _cevap(oturum, "Takibe aldım: «%s», şu an %s. %s%s" % (x["ad"], x["yazi"], ("%s fiyatına inince haber vereceğim." % x["hedef_yazi"]) if x["hedef"] else "Değişince haber vereceğim.", ek), "komut", sesli,
                       yapilan={"tur": "takip", "id": tid})
+    if t == "kilit":
+        return _cevap(oturum, KILIT_CEVABI, "komut", sesli)
     if t == "pc_is":
         return pc_isi(n["metin"], oturum, kim, sesli)
     if t == "telefon":
@@ -1021,6 +1045,8 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None):
     oturum = re.sub(r"[^\w-]", "", str(oturum or "varsayilan"))[:40] or "varsayilan"
     if not metin:
         raise Hata("Bir şey söyleyin ya da yazın.")
+    if kilit_istegi(metin):
+        metin = sir_gizle(metin)
     k = konusma_istegi(metin)
     if k:
         g = gecmis_mesajlar(oturum, 200)
@@ -1294,7 +1320,8 @@ def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
     if b in ("pc", "bulut") and mesajlar:
         c = hitapsiz(c, _metin_al(mesajlar[-1].get("content")))
     if mesajlar and b not in ("iptal", "yok"):
-        konusma_kendiliginden(_metin_al(mesajlar[-1].get("content")).strip(), c, "Egemen telefon (%s)" % cihaz["ad"])
+        son_ = _metin_al(mesajlar[-1].get("content")).strip()
+        konusma_kendiliginden(sir_gizle(son_) if kilit_istegi(son_) else son_, c, "Egemen telefon (%s)" % cihaz["ad"])
     return c, b
 
 
@@ -1309,6 +1336,8 @@ def _telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
     if not gecmis or gecmis[-1]["role"] != "user":
         raise Hata("Soru boş.")
     metin = " ".join(gecmis[-1]["content"].split())[:4000]
+    if kilit_istegi(metin):
+        metin = sir_gizle(metin)
     k = konusma_istegi(metin)
     if k:
         return konusma_yaz([{"role": m.get("role"), "content": _metin_al(m.get("content"))} for m in mesajlar[:-1]], k, kim)[0], "komut"

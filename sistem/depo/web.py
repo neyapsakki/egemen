@@ -1673,6 +1673,9 @@ async def api_ekip_komut(r):
 async def api_ekip_isler(r):
     if r.method == "POST":
         g = await govde(r)
+        from . import jarvis as _J
+        if _J.kilit_istegi(str(g.get("metin") or "")[:400]):
+            return JSONResponse({"ok": False, "hata": _J.KILIT_CEVABI}, 400)
         iid = await asyncio.to_thread(EP.is_ekle, g.get("metin"), g.get("tur"), r.state.kul["ad"], bool(g.get("ek_var")), bool(g.get("kritik")), bool(g.get("gece")), {"karsi": bool(g.get("karsi"))})
         return JSONResponse({"ok": True, "id": iid})
     return JSONResponse({"ok": True, "isler": await asyncio.to_thread(EP.isler)})
