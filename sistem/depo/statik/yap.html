@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Yapılanlar</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--zemin:light-dark(#f4f6f8,#111418);--kart:light-dark(#fff,#1b2026);--yazi:light-dark(#1a2027,#e8edf2);--soluk:light-dark(#5d6874,#9aa6b2);--cizgi:light-dark(#dbe1e7,#2c343d);--ana:light-dark(#1d5bbf,#6ea4f5);--anay:light-dark(#fff,#0d1620);--iyi:light-dark(#19713a,#6fce8d);--kotu:light-dark(#b3261e,#ff9a90)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.45 system-ui,sans-serif;overflow-x:hidden}
+button,textarea{font:inherit;color:inherit}button{min-height:44px;border:1px solid var(--cizgi);background:var(--kart);border-radius:10px;padding:0 16px;font-weight:600}
+button.a{background:var(--ana);color:var(--anay);border-color:transparent}button:disabled{opacity:.5}button:focus-visible{outline:3px solid var(--ana)}
+main{padding:12px 12px 40px;max-width:760px;margin:auto}.k{background:var(--kart);border:1px solid var(--cizgi);border-radius:12px;padding:12px;margin-bottom:10px}
+textarea{width:100%;min-height:76px;border:1px solid var(--cizgi);background:var(--zemin);border-radius:10px;padding:10px;resize:vertical;display:block}
+.s{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.b{flex:1}.y{color:var(--soluk);font-size:14px}h2{font-size:18px;margin:18px 2px 8px}
+.c{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px}.c button{flex:none;border-radius:999px;min-height:40px}.c .se{background:var(--ana);color:var(--anay)}
+.i{display:flex;gap:12px;width:100%;text-align:left;align-items:stretch}.r{flex:none;width:96px;min-height:96px;border:0;padding:0;border-radius:10px;overflow:hidden;background:#20262d;color:#cfd8e1;font-size:13px}
+.r img,.r video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}.i>div{flex:1;overflow-wrap:anywhere}.i b{font-weight:600}
+.is{display:block;width:100%;text-align:left;font-weight:400;padding:12px;margin-bottom:8px;overflow-wrap:anywhere}.is span{display:block}
+.o{border-top:1px solid var(--cizgi);padding:7px 0;font-size:15px;overflow-wrap:anywhere}.o i{font-style:normal;color:var(--soluk);font-size:13px;margin-right:8px}.sonuc{white-space:pre-wrap;overflow-wrap:anywhere}
+#iz{position:fixed;inset:0;background:#0c0f12;color:#fff;display:flex;flex-direction:column;z-index:5}#iz[hidden]{display:none}#iz header{display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;background:#1b2026}#iz header b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#iz button{background:#fff;color:#111}
+#ic{flex:1;min-height:0;display:flex;position:relative}#ic iframe{flex:1;border:0;background:#fff}#ic video,#ic img{width:100%;height:100%;object-fit:contain}#ic audio{margin:auto;width:92%}#ic canvas{display:block}#uy{position:fixed;left:12px;right:12px;bottom:16px;background:#20262d;color:#fff;border-radius:10px;padding:12px 14px;z-index:9}#uy[hidden]{display:none}
+</style></head><body><main id="m"><p class="y">Açılıyor…</p></main><div id="iz" hidden><header><b></b><button>Kapat</button></header><div id="ic"></div></div><div id="uy" role="status" hidden></div>
+<script>
+(function () {
+  var q = function (i) { return document.getElementById(i); }, m = q('m'), iz = q('iz'), ic = q('ic'), Z = null, J = null, TUR = 'hepsi', taslak = '', ucKapat = null, dinle = null;
+  var TA = { hepsi: 'Hepsi', video: 'Video', sayfa: 'Oyun ve sayfa', uygulama: 'Uygulama', uc: '3 boyutlu', resim: 'Resim', belge: 'Belge', ses: 'Ses' };
+  var DU = { video: 'İzle', sayfa: 'Çalıştır', uygulama: 'Yükle', uc: 'Döndür', resim: 'Bak', belge: 'İndir', ses: 'Dinle' };
+  var DR = { ek_bekliyor: 'Ek bekliyor', bekliyor: 'Sırada', calisiyor: 'Çalışıyor', onay: 'Onayını bekliyor', dogrulandi: 'Bitti, denendi', teslim: 'Bitti', kabul: 'Bitti', cevap: 'Cevaplandı', dogrulanamadi: 'Bitti, tam denenemedi', basarisiz: 'Olmadı', danisma: 'Eksiği var', iptal: 'Bırakıldı' };
+  var SUREN = ['ek_bekliyor', 'bekliyor', 'calisiyor', 'onay'];
+  function el(t, s, y) { var e = document.createElement(t); if (s) e.className = s; if (y != null) e.textContent = y; return e; }
+  function dug(y, f, s) { var b = el('button', s, y); b.type = 'button'; b.onclick = f; return b; }
+  function soyle(t) { var u = q('uy'); u.textContent = t; u.hidden = false; clearTimeout(u.z); u.z = setTimeout(function () { u.hidden = true; }, 5000); }
+  function api(y, g) {
+    return fetch(y, g ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(g) } : {}).then(function (r) { return r.json().then(function (j) {
+      if (j.bilet && window.ReactNativeWebView) window.ReactNativeWebView.postMessage('bilet');
+      if (!j.ok) throw new Error(j.hata || 'Olmadı'); return j; }); });
+  }
+  function saat(z) { z = String(z || ''); return z.slice(8, 10) + '.' + z.slice(5, 7) + ' ' + z.slice(11, 16); }
+  function dy(x, d) { return 'd/' + x.id + '/' + encodeURIComponent(d.ad); }
+  function kapat() { if (ucKapat) { ucKapat(); ucKapat = null; } if (dinle) { window.removeEventListener('message', dinle); dinle = null; } ic.replaceChildren(); iz.hidden = true; }
+  iz.querySelector('button').onclick = function () { history.back(); };
+  window.addEventListener('popstate', function () { if (!iz.hidden) kapat(); else yon(); });
+  function goster(ad, e) { iz.querySelector('b').textContent = ad; ic.replaceChildren(e); iz.hidden = false; history.pushState({ iz: 1 }, ''); }
+  function ac(x, d) {
+    var u = dy(x, d), e;
+    if (d.tur === 'uygulama' || d.tur === 'belge' || /\.svg$/i.test(d.ad)) { soyle(d.tur === 'uygulama' ? 'İniyor. Bitince bildirimdeki dosyaya dokunup yükle.' : 'İniyor…'); location.href = u + '?indir=1'; return; }
+    if (d.tur === 'sayfa') return api('calistir/' + x.id + '/' + encodeURIComponent(d.ad), {}).then(function (j) {
+      e = el('iframe'); e.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals'); e.src = 'kutu/' + j.id; e.title = d.ad;
+      var zi = Promise.resolve(); dinle = function (o) { if (o.source !== e.contentWindow || !o.data || o.data.depo_uygulama !== 1 || ['yaz', 'sil', 'temizle'].indexOf(o.data.islem) < 0) return; var v = o.data; zi = zi.then(function () { return api('veri/' + j.id, { islem: v.islem, anahtar: String(v.anahtar == null ? '' : v.anahtar), deger: v.deger == null ? '' : String(v.deger) }); }).catch(function (h) { soyle(h.message); }); };
+      window.addEventListener('message', dinle); goster(x.metin, e);
+    }).catch(function (h) { soyle(h.message); });
+    if (d.tur === 'uc') { e = el('div', 'b'); e.style.position = 'relative'; goster(d.ad, e); return import('/statik/uc.js?v=1').then(function (k) { return k.ac(e, u, d.ad); }).then(function (r) { if (iz.hidden) r.kapat(); else ucKapat = r.kapat; }).catch(function (h) { soyle('Gösterilemedi: ' + h.message); }); }
+    e = el(d.tur === 'video' ? 'video' : d.tur === 'ses' ? 'audio' : 'img'); e.src = u; if (d.tur !== 'resim') { e.controls = e.autoplay = true; e.playsInline = true; } goster(x.metin, e);
+  }
+  function dugmeler(x, l, k) { var g = {}; l.forEach(function (d) { if (g[d.tur]) return; g[d.tur] = 1; k.appendChild(dug(DU[d.tur], function () { ac(x, d); }, Object.keys(g).length === 1 ? 'a' : '')); }); }
+  function kart(x) {
+    var k = el('div', 'k i'), r = dug('', function () { ac(x, x.dosyalar[0]); }, 'r'), d = x.dosyalar[0], s = el('div'), g = x.dosyalar.filter(function (y) { return y.tur === 'resim' && !/\.svg$/i.test(y.ad); })[0], v;
+    if (d.tur === 'video') { v = el('video'); v.preload = 'metadata'; v.muted = v.playsInline = true; v.src = dy(x, d) + '#t=2'; r.appendChild(v); } else if (g) { v = el('img'); v.loading = 'lazy'; v.alt = ''; v.src = dy(x, g); r.appendChild(v); } else r.textContent = TA[d.tur];
+    r.setAttribute('aria-label', 'Aç'); s.appendChild(el('b', '', x.metin.length > 90 ? x.metin.slice(0, 90) + '…' : x.metin)); s.appendChild(el('div', 'y', saat(x.zaman) + (x.tam ? '' : ' · eksiği var')));
+    var b = el('div', 's'); dugmeler(x, x.dosyalar, b); b.appendChild(dug('Ayrıntı', function () { location.hash = 'is/' + x.id; })); s.appendChild(b); k.appendChild(r); k.appendChild(s); return k;
+  }
+  function satir(x) { var b = dug('', function () { location.hash = 'is/' + x.id; }, 'is'); b.appendChild(el('span', '', x.metin.length > 120 ? x.metin.slice(0, 120) + '…' : x.metin)); b.appendChild(el('span', 'y', (DR[x.durum] || x.durum) + ' · ' + saat(x.guncelleme))); return b; }
+  function ana() {
+    m.replaceChildren(); var k = el('div', 'k'), t = el('textarea'), s = el('div', 's'); t.placeholder = 'Ne yapsın? Örnek: Telefonda oynanan bir araba oyunu yap.'; t.value = taslak; t.setAttribute('aria-label', 'Yeni iş'); t.oninput = function () { taslak = t.value; };
+    var g = dug('Yap', function () { if (!t.value.trim()) return soyle('Ne yapılacağını yaz.'); g.disabled = true; api('is', { metin: t.value.trim() }).then(function (j) { taslak = ''; location.hash = 'is/' + j.id; }).catch(function (h) { soyle(h.message); g.disabled = false; }); }, 'a');
+    s.appendChild(el('span', 'y b', J.acik ? 'Bilgisayar açık' : 'Bilgisayar kapalı; iş verince uyandırılır')); s.appendChild(g); k.appendChild(t); k.appendChild(s); m.appendChild(k);
+    var su = J.isler.filter(function (x) { return SUREN.indexOf(x.durum) >= 0; }); if (su.length) { m.appendChild(el('h2', '', 'Şu an')); su.forEach(function (x) { m.appendChild(satir(x)); }); }
+    m.appendChild(el('h2', '', 'Yaptıkları')); var v = {}, c = el('div', 'c'); J.yapilan.forEach(function (x) { v[x.tur] = 1; }); if (!v[TUR]) TUR = 'hepsi';
+    Object.keys(TA).forEach(function (a) { if (a !== 'hepsi' && !v[a]) return; c.appendChild(dug(TA[a], function () { TUR = a; var y = scrollY; ana(); scrollTo(0, y); }, a === TUR ? 'se' : '')); }); m.appendChild(c);
+    var l = J.yapilan.filter(function (x) { return TUR === 'hepsi' || x.tur === TUR; }); if (!l.length) m.appendChild(el('p', 'y', 'Henüz bir şey yok.')); l.forEach(function (x) { m.appendChild(kart(x)); });
+  }
+  function yukle(ilk) { clearTimeout(Z); return api('liste').then(function (j) { var e = JSON.stringify(J); J = j; if (!/^#is\//.test(location.hash) && (ilk || JSON.stringify(j) !== e) && document.activeElement.tagName !== 'TEXTAREA') { var y = scrollY; ana(); if (!ilk) scrollTo(0, y); } }).catch(function (h) { if (!J) { m.replaceChildren(el('p', '', h.message), dug('Yeniden dene', function () { yukle(1); }, 'a')); } }).then(function () { Z = setTimeout(yon, 8000); }); }
+  function isGoster(id) {
+    clearTimeout(Z); api('is/' + id).then(function (j) {
+      if (location.hash !== '#is/' + id) return; var x = j.is, suren = SUREN.indexOf(x.durum) >= 0, ta = q('duz'), yaz = ta && ta.value; if (ta && document.activeElement === ta) { Z = setTimeout(yon, 5000); return; }
+      m.replaceChildren(dug('‹ Geri', function () { history.length > 1 ? history.back() : location.hash = ''; })); m.appendChild(el('h2', '', DR[x.durum] || x.durum)); var k = el('div', 'k'); k.appendChild(el('div', 'sonuc', x.metin)); m.appendChild(k);
+      var f = ((J && J.yapilan) || []).filter(function (y) { return y.id === x.id; })[0], b = el('div', 's'); if (f) dugmeler(f, f.dosyalar, b);
+      x.dosyalar.forEach(function (d) { if (!f || !f.dosyalar.some(function (y) { return y.ad === d.ad; })) b.appendChild(dug(d.ad + ' ↓', function () { location.href = dy(x, d) + '?indir=1'; soyle('İniyor…'); })); }); if (b.childNodes.length) m.appendChild(b);
+      if (x.sonuc) { m.appendChild(el('h2', '', 'Söylediği')); k = el('div', 'k sonuc', x.sonuc); m.appendChild(k); }
+      m.appendChild(el('h2', '', suren ? 'Ne yapıyor' : 'Nasıl yaptı')); k = el('div', 'k'); x.olaylar.slice().reverse().forEach(function (o) { var r = el('div', 'o'); r.appendChild(el('i', '', String(o.zaman).slice(11, 16))); r.appendChild(document.createTextNode(o.metin)); k.appendChild(r); }); m.appendChild(k);
+      k = el('div', 'k'); if (suren) { var d_ = dug('Bırak', function () { if (!d_.e) { d_.e = 1; d_.textContent = 'Emin misin? Bir daha dokun'; setTimeout(function () { d_.e = 0; d_.textContent = 'Bırak'; }, 4000); return; } api('is/' + id, { islem: 'iptal' }).then(function () { isGoster(id); }).catch(function (h) { soyle(h.message); }); }); k.appendChild(d_); }
+      else { var t = el('textarea'); t.id = 'duz'; t.placeholder = 'Olmadıysa neyi düzeltsin?'; t.setAttribute('aria-label', 'Düzeltme'); t.value = yaz || ''; var g = dug('Düzelt', function () { if (!t.value.trim()) return soyle('Neyi düzelteceğini yaz.'); g.disabled = true; api('is/' + id, { islem: 'talimat', talimat: t.value.trim() }).then(function () { t.value = ''; isGoster(id); }).catch(function (h) { soyle(h.message); g.disabled = false; }); }, 'a'), s = el('div', 's'); s.appendChild(el('span', 'b')); s.appendChild(g); k.appendChild(t); k.appendChild(s); } m.appendChild(k);
+      if (suren) Z = setTimeout(yon, 3000);
+    }).catch(function (h) { soyle(h.message); Z = setTimeout(yon, 8000); });
+  }
+  function yon() { clearTimeout(Z); var a = /^#is\/(\d+)$/.exec(location.hash); if (!iz.hidden) { Z = setTimeout(yon, 8000); return; } if (a) isGoster(a[1]); else yukle(m.dataset.s !== 'ana'); m.dataset.s = a ? 'is' : 'ana'; }
+  window.addEventListener('hashchange', function () { scrollTo(0, 0); yon(); });
+  yon();
+})();
+</script></body></html>

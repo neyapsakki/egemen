@@ -1,9 +1,8 @@
 {
-"depo": "2.5.5",
+"depo": "2.5.6",
 "ekip": "2.9.0",
 "yenilikler": [
-"Asistan sayfasında «Yapılanlar»: Egemen'in yaptığı video, oyun, uygulama ve tasarımlar telefonda açılır, çalışır",
-"Konuşarak yazma uygulaması (Egemen Yaz) için bağlantı kapısı"
+"Egemen telefon uygulamasının içinde «Yapılanlar»: iş ver, gidişini gör, yapılanları aç ve dene"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -12,7 +11,7 @@
 "depo/aktar.py": "8e2e19b6cf191621a3c7bf77534e19e126a2c309f30c53870941ee4aa54cd29d",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "2c83e874b2abd817e7dcbbdf75eb3bb1a6a66b007ab8ca0183fceb570ebad21d",
+"depo/ayar.py": "e36753a84bc69ecf4b2fefbf9ff3d0678f2aff36a574b1ad275c700610adb5dc",
 "depo/bildirim.py": "63e9b2283d94d5aefb6377df4d7bb83f6dc8dc225bb3132b942de662f1cca63b",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -79,16 +78,18 @@
 "depo/statik/uygulama.css": "32d8fbe63e2007769c77f60da277fa40e5b7ce1370b1fb5512f279cf3496241c",
 "depo/statik/uygulama.html": "d258f8f86fb3ecd55dc84c4b8ea50ddbb08fd8c1a0d6e0748cf77163e3d30294",
 "depo/statik/uygulama.js": "559d60e1d3dce3a4cf6d078cd15a7573a9c7457e5da000b0d16a299540fb229c",
+"depo/statik/yap.html": "546b56b781e0cfedf0696266639c165ee93795b705ac43a74cedf08197e0651e",
 "depo/takip.py": "25fc56d23629833079e17a14105f37648aa35c3d1ae18d5aac12a69022c358b7",
 "depo/tarayici_linux.py": "01d9dab4a9b35adaa0d6688786f458b49a220b189623f4d4c1a35e47b50e7720",
 "depo/telefon.py": "75ad39ea8ce758e07c680694c54206b78a48f38fc066c0b6b70b1b7bd98c6888",
 "depo/telefon_kos.py": "e8f20ba3c2a222f0fa07c56788cf1fb49a7e7770a25ff17cbcd0f2ded251f3af",
+"depo/telefon_yap.py": "8641600d702314d8b3fe5296f6fb62ecf701df4b65273b4be59c377d306eebe7",
 "depo/ucuncu/pypdf-6.21.4-py3-none-any.whl": "33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c",
 "depo/uygulamacik.py": "7e32cf275240f57d5c21934913ca91f6bf746c016832ecc5fd50e68fabc76222",
 "depo/video.py": "a667d956bacb300f1a1add5b2fe8c10b32efb73f55971c827b015962e0c58b98",
 "depo/vt.py": "7753f91e3302c4cac20b58ea9630843f9f42a7b15f4abbc6246cf559f7d99092",
 "depo/vt_tasi.py": "84eb0c6e251d47fe447696d0f7fbf3649e410e99d0956e2760ca8605734dea30",
-"depo/web.py": "1d95249bb84bd6020d3c23af8a28a8298dbc79a5752af727cafe1c87d6424ad9",
+"depo/web.py": "099fe22878d615326e7201150592435070a413fa9ffbe2815b497d5d3d992ffd",
 "depo/yedek.py": "4509aa3334e7d8c56f9c9d961651c64911fb8bfc9e9df57b5884a6adb26d2880",
 "depo/yerel_ag.py": "7be4e27180104b6fd075fac10792b0a32b8065d3bcb3894d572c5627acfdd4d8"
 },
