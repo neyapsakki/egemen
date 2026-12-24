@@ -13,7 +13,15 @@ function Kos([string[]]$a, $sn = 60) {      # adb çıktısı dosyaya: arkada ka
   } finally { Remove-Item $o, $h -Force -ErrorAction SilentlyContinue }
 }
 try {
-  Bildir '== Egemen telefona kuruluyor' 'Cyan'; if (-not (Test-Path -LiteralPath $ADB)) { throw 'Kablo programı (adb) bulunamadı.' }
+  Bildir '== Egemen telefona kuruluyor' 'Cyan'; if (-not (Test-Path -LiteralPath $ADB)) { $ADB = Join-Path $PSScriptRoot 'platform-tools\adb.exe' }
+  if (-not (Test-Path -LiteralPath $ADB)) {      # Asıl bilgisayar: Google'ın kendi aracı bu klasöre iner; imzası Google'a ait değilse kullanılmaz
+    Bildir 'Kablo programı Google''dan iniyor (8 MB)…'; $kz = Join-Path $PSScriptRoot 'kablo.zip'; $kg = Join-Path $PSScriptRoot 'kablo-gecici'
+    try {
+      Invoke-WebRequest -UseBasicParsing -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $kz -TimeoutSec 300; Expand-Archive -LiteralPath $kz -DestinationPath $kg -Force
+      $im = Get-AuthenticodeSignature -LiteralPath (Join-Path $kg 'platform-tools\adb.exe'); if ($im.Status -ne 'Valid' -or $im.SignerCertificate.Subject -notmatch 'O=Google LLC') { throw 'Kablo programının imzası Google''a ait değil; kullanılmadı.' }
+      Move-Item -LiteralPath (Join-Path $kg 'platform-tools') -Destination $PSScriptRoot
+    } finally { Remove-Item -LiteralPath $kz, $kg -Recurse -Force -ErrorAction SilentlyContinue }
+  }
   $y = Invoke-RestMethod -UseBasicParsing -Uri 'https://api.github.com/repos/neyapsakki/egemen/releases/latest' -Headers @{ 'User-Agent' = 'Egemen' } -TimeoutSec 60
   $v = @($y.assets | Where-Object { $_.name -like 'Egemen-*.apk' })[0]; if (-not $v) { throw 'Son sürümde kurulum dosyası yok.' }
   $oz = "$($v.digest)" -replace '^sha256:', ''; if ($oz -notmatch '^[0-9a-fA-F]{64}$') { throw 'Dosyanın özeti okunamadı.' }

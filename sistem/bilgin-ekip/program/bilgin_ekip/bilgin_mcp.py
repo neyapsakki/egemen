@@ -125,7 +125,32 @@ def _arac_istegi(klasor, profil):
                                                               "neden": {"type": "string"}}, "required": ["grup"]}, "islev": iste}
 
 
+SURE_SN = {"resme_bak": 240, "dosya_oku": 420}      # 2.5.5: araç donarsa iş 10 dk beklemesin (OpenCode'un sınırı 600 sn)
+
+
+def _kanallari_ayir():
+    """2.5.5: MCP konuşması kendi özel kanalına alınır; sürecin 0 / 1 numaralı kapıları boşa (NUL) ve stderr'e çevrilir.
+    Neden: Windows'ta standart girişi okuyan bir iş parçacığı beklerken yüklenen bazı kitaplıklar (OCR'ın onnxruntime'ı gibi) aynı girişe bakıp
+    YENİ MESAJ GELENE KADAR donuyordu: 24.12.2026'da iki iş «resme bak» adımında 10'ar dakika bekledi. Alt süreçler de konuşmaya karışamaz."""
+    import io
+    g, c = os.dup(0), os.dup(1)
+    bos = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(bos, 0)
+    os.close(bos)
+    os.dup2(2, 1)
+    return io.TextIOWrapper(os.fdopen(g, "rb"), encoding="utf-8", errors="replace"), io.TextIOWrapper(os.fdopen(c, "wb"), encoding="utf-8", newline="\n")
+
+
+async def _sureli(ad, islev, *a):
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(islev, *a), SURE_SN.get(ad, 570))
+    except asyncio.TimeoutError:
+        log.warning("araç %s zamanında bitmedi", ad)
+        return "«%s» %d saniyede bitmedi; bırakıldı. Aynı çağrıyı YENİDEN DENEME, bu adım olmadan sürdür." % (ad, SURE_SN.get(ad, 570))
+
+
 def calistir(is_id, klasor, profil="genis", kisa=None):
+    import anyio
     from mcp import types
     from mcp.server.lowlevel import Server
     from mcp.server.stdio import stdio_server
@@ -171,15 +196,17 @@ def calistir(is_id, klasor, profil="genis", kisa=None):
             return [types.TextContent(type="text", text=str(sonuc))]
         if ad == "diger_arac":
             g = arg or {}
-            return [types.TextContent(type="text", text=str(await asyncio.to_thread(t["islev"], b, g.get("ad"), g.get("parametreler"))))]
-        sonuc = await asyncio.to_thread(A.cagir, b, t, arg or {})
+            return [types.TextContent(type="text", text=str(await _sureli(str(g.get("ad") or "").replace("bilgin_", ""), t["islev"], b, g.get("ad"), g.get("parametreler"))))]
+        sonuc = await _sureli(ad, A.cagir, b, t, arg or {})
         return [types.TextContent(type="text", text=str(sonuc))]
 
     async def ana():
-        async with stdio_server() as (oku, yaz):
+        g, c = _kanallari_ayir()
+        async with stdio_server(anyio.wrap_file(g), anyio.wrap_file(c)) as (oku, yaz):
             await srv.run(oku, yaz, srv.create_initialization_options())
 
     asyncio.run(ana())
+    os._exit(0)      # süresi dolmuş bir araç hâlâ sürüyorsa süreç arkada asılı kalmasın
 
 
 def tarif(is_id, klasor, profil="genis", kart=None, kisa=None):

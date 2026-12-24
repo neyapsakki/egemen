@@ -123,7 +123,7 @@ try:
     try:
         import io; from PIL import Image as _I; _b = io.BytesIO(); _I.new("RGB", (640, 360), "steelblue").save(_b, "JPEG")
         IK = httpx.Client(base_url="http://127.0.0.1:5800", timeout=40); IK.headers.update({"X-Depo": "1"}); IK.headers["X-Ekip-Anahtar"] = IK.post("/api/ekip/isci/eslestir", json={"kod": P("/api/ekip/kod", {}).json()["kod"], "ad": "Asıl", "mac": "aa:bb:cc:dd:ee:09", "ip": "10.0.2.3", "bilgi": {}}).json()["anahtar"]
-        IK.post("/api/ekip/isci/nabiz", json={"surum": "2.5.6", "bilgi": {"model_durum": "hazır"}, "ip": "10.0.2.3"}); ISB = []
+        IK.post("/api/ekip/isci/nabiz", json={"surum": "2.5.7", "bilgi": {"model_durum": "hazır"}, "ip": "10.0.2.3"}); ISB = []
         def pc():      # bilgisayardaki ekibin yerine: yalnız «hızlı» isteklere cevap verir
             while not ISB:
                 try: x = IK.post("/api/ekip/isci/al", json={"yalniz": "sohbet", "bekle": 3}).json().get("is")
@@ -139,6 +139,8 @@ try:
             sh("content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:"); rid = re.findall(r"_id=(\d+)", sh("content query --uri content://com.android.contacts/raw_contacts --projection _id"))[-1]
             sh("content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:%s --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:'%s'" % (rid, ad_)); sh("content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:%s --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:%s" % (rid, no_))
         sh("pm grant %s android.permission.READ_CONTACTS" % PK); yaz("ahmeti ara"); d("rehberden bulup sordu", bul("Ahmet Yilmaz aransın mı", 10), [z["m"][:60] for z in dokum()]); gor("rehber-tek"); dok("Vazgeç"); d("vazgeçince aramadı", bul("Aramadım", 6))
+        yaz("ahmeti ara yarin gelemeyecegimi soyle"); d("görüşme için sordu, yapay zekâ olduğunu söyleyeceğini belirtti", bul("Ben konuşacağım", 10), [z["m"][:80] for z in dokum()]); gor("gorusme-sor"); dok([z["m"] for z in dokum() if z["m"].startswith("📞 Ahmet")][0])
+        d("görüşme işi bilgisayara gitti, telefon kendisi aramadı", bul("Arıyorum", 20), [z["m"][:80] for z in dokum()]); gor("gorusme-verildi")
         yaz("veliyi ara"); d("iki kişi varsa seçtirir", bul("Hangisi aransın", 10) and len([z for z in dokum() if z["m"].startswith("📞 Veli")]) == 2, [z["m"][:60] for z in dokum()]); gor("rehber-iki"); dok([z["m"] for z in dokum() if z["m"].startswith("📞 Veli Demir")][0]); time.sleep(3)
         w = sh("dumpsys activity activities | grep -i -m3 'ResumedActivity'"); d("arama ekranı numarayla açıldı (izin yokken kendisi aramaz)", "dial" in w.lower() or "phone" in w.lower() or "contacts" in w.lower(), w[:300]); gor("arama-ekrani"); sh("input keyevent HOME"); dok("Paneli kapat", tam=True) if bul("Paneli kapat", 2, True) else None
         ISB.append(1)

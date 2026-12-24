@@ -143,6 +143,19 @@ def _site_ac(a):
     return "cevap", "Asıl bilgisayarda %s açıldı%s." % (str(a.get("ad") or "sayfa")[:30], ", «%s» arandı" % q if q else "")
 
 
+_ING = re.compile(r"\b(the|and|with|which|that|this|such|because|however|therefore|necessary|together|also|just|really|actually|should|would|could|there|their|from|have|has|been|very|only|then|than|when|where|while|about|between|usually|sometimes|always|already|instead|without|within)\b")
+
+
+def ingilizce_sizdi(cevap, soru):
+    """2.5.6: Türkçe cevabın içine tek tük İngilizce söz karışıyor («size such bir bağlantı göndermez», «necessary olursa»). Döner: karışan sözler."""
+    y = re.sub(r"```.*?```|https?://\S+|«[^»]*»|\"[^\"]*\"|“[^”]*”", " ", cevap or "", flags=re.S)
+    l = sorted(set(_ING.findall(y)))      # yalnız küçük harfli yazılışlar: «The Economist» gibi adlar sayılmaz
+    if not l or len(re.findall(r"[çğıöşü]", y.lower())) < 1 or re.search(r"(?i)ingilizce|çevir|translate|english", soru or ""):
+        return []
+    s = set(_ING.findall((soru or "").lower()))
+    return [x for x in l if x not in s] if len(l) <= 6 else []      # baştan sona İngilizce metin istenmiş olabilir
+
+
 class Kilit:
     """Aynı anda tek işçi (başlangıç görevi + elle başlatma çakışmasın)."""
 
@@ -319,6 +332,13 @@ class Isci:
                 c = self.model.sohbet([{"role": "system", "content": sistem}] + gecmis, dusunme="low", butce=1024, en_cok=4096, sure=300)      # 2.1: 1.500 Türkçede ~670 kelimede kesiyordu
                 cevap = re.sub(r"<think>.*?</think>", "", c.icerik or "", flags=re.S).strip() or "Cevap üretilemedi."
                 durum = "cevap"
+                iz = ingilizce_sizdi(cevap, y.get("soru"))
+                if iz:
+                    c = self.model.sohbet([{"role": "system", "content": "Verilen Türkçe metni aynen koru; yalnız içine karışmış İngilizce sözleri (%s) Türkçesiyle değiştirip cümleyi düzelt. Başka hiçbir şey ekleme, çıkarma; yalnız metni yaz." % ", ".join(iz)},
+                                           {"role": "user", "content": cevap}], dusunme="off", en_cok=2048, sure=40)
+                    d = re.sub(r"<think>.*?</think>", "", c.icerik or "", flags=re.S).strip()
+                    if .5 * len(cevap) < len(d) < 1.6 * len(cevap) and not ingilizce_sizdi(d, y.get("soru")):
+                        cevap = d
             except Exception as h:      # noqa: BLE001
                 durum, cevap = "basarisiz", "Model hatası: %s" % str(h)[:300]
         try:
@@ -450,10 +470,13 @@ class Isci:
                 is_ = dict(is_, ek_yollari=yollar)
                 sec = is_.get("secenek") if isinstance(is_.get("secenek"), dict) else {}
                 b.model = self.model
+                from . import gorusme
                 try:
                     if is_.get("tur") == "toplanti":
                         from . import toplanti
                         sonuc = toplanti.calistir(is_, b, self.model)
+                    elif gorusme.is_mi(is_["metin"]):      # 2.5.7: «0532… ara, şunu sor» — görüşmeyi kendisi yapar
+                        sonuc = gorusme.is_calistir(is_, b, self.model)
                     elif sec.get("karsi"):
                         from . import karsi
                         sonuc = karsi.calistir(is_, b, self.model)
@@ -494,10 +517,20 @@ class Isci:
                     log.warning("sözler telefona gönderilemedi: %s", h)
             from . import telegram
             telegram.is_bitti(iid, sonuc["durum"], sonuc["sonuc"], ayar.oku()["depo"].get("internet", ""))
+            self._yapilanlar()
         finally:
             bitti.set()
             self.calisan = self.calisan_tur = None
             uyku_engelle(False)
+
+    @staticmethod
+    def _yapilanlar():
+        try:
+            from . import yapilanlar
+            yapilanlar.uret(ayar.KOK)
+            yapilanlar.kisayol(ayar.KOK)
+        except Exception:      # noqa: BLE001 — sayfa yazılamazsa iş yine teslimdir
+            log.warning("Yapılanlar sayfası", exc_info=True)
 
     def calis(self):
         ayar.klasorleri_hazirla()

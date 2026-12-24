@@ -93,6 +93,27 @@ _IC_OZET = re.compile(r"(?m)^#{1,4}\s*(Objective|Goal|Work State|Next Move|Next 
 _IC_SOZ = re.compile(r"(?i)^\s*(continue if you have next steps|stop and ask for clarification)")
 
 
+def kullanici_gibi(dosyalar, kanitlar):
+    """2.5.6 (24.12.2026, iş 50): sayfanın kendi denemesi geçiyor ama gerçek sayfada hiçbir komut çalışmıyordu (deneme ayrı, hazır bir başlangıç kullanıyordu).
+    Yazı kutusu / düğmesi olan sayfa, boş hâliyle açılıp kullanıcı gibi denenmeden «bitti» sayılmaz. Döner: [(ad, geçti, kanıt)]."""
+    l = []
+    for p in [x for x in dosyalar if str(x).lower().endswith((".html", ".htm"))][:3]:
+        try:
+            y = Path(p).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if "BILGIN_TEST" not in y or not re.search(r"(?i)<(input|textarea|select)\b", y) or (Path(p).parent / "v86.wasm").is_file():
+            continue
+        ad = os.path.basename(p)
+        k = [x for x in kanitlar if "uzman.html dene" in str(x.get("komut")) and ad in str(x.get("komut"))]
+        if k and "HEPSİ OLDU" in str(k[-1].get("cikti")):
+            l.append(("Kullanıcı gibi deneme «%s»" % ad, True, "boş açılıştan başlayıp denendi"))
+        else:
+            l.append(("Kullanıcı gibi deneme «%s»" % ad, False, ("son denemede olmayan adım var: " + str(k[-1].get("cikti"))[:500]) if k else
+                      "yapılmadı. İsteğin adımlarını boş açılıştan başlayarak dene: python -m bilgin_ekip.uzman.html dene %s \"yaz=…\" \"tus=Enter\" \"gor=…\" \"yenile\" \"gor=…\"" % ad))
+    return l
+
+
 def yalin_yazi(parcalar, son_arac=0):
     """Ajanın yazdıklarından işin sahibine gidecek olanı: iç özetler atılır; son araçtan SONRAKİ yazı asıl cevaptır
     («şimdi şunu deneyeyim» gibi ara sözler değil). Son yazı çok kısa, öncekiler doluysa (önce rapor, sonra «bitti») hepsi verilir."""
@@ -453,6 +474,8 @@ class EnIyi:
 
 # ------------------------------------------------------------------ motor
 class Motor:
+    _tazeleme = 0
+
     def __init__(self, sunucu=None, model=None):
         self.sunucu = sunucu
         self.model = model
@@ -578,6 +601,9 @@ class Motor:
         istek = (is_.get("metin") or "") + " " + (is_.get("talimat") or "")
         for ad, ok, kanit in kontrol.hepsi(dosyalar, son_cevap, istek, girdiler, durum.get("son_bitis", ""), gezilen):
             ekle(ad, ok, kanit)
+        if not is_.get("_sinav") and not callable(is_.get("_gizli_test")) and ayar.duzenek("html_denemesi"):
+            for ad, ok, kanit in kullanici_gibi(dosyalar, b.kanitlar):
+                ekle(ad, ok, kanit)
         if ayar.duzenek("kaynak_kapisi"):      # 2.5: uydurma / geri çekilmiş makale «bitti» sayılmaz
             from .uzman import kaynak
             yazi = "\n".join([son_cevap or ""] + [(Path(p).read_text(encoding="utf-8", errors="replace")[:400000] if _metin_mi(p) else _belge_yazisi(p, 400000)) for p in dosyalar
@@ -816,6 +842,7 @@ class Motor:
         from .enerji import Olcer
         t0 = time.time()
         olcer = Olcer()
+        self._tazeleme = 0
         kritik = bool(is_.get("kritik"))
         bitis = t0 + FREN["kritik_is_sn" if kritik else "is_sn"]
         profil = profil_sec(is_)
@@ -1170,6 +1197,17 @@ class Motor:
                 if self.sunucu:
                     self.sunucu.baslat(self.sunucu.hangisi or "ana")
                 kayit["denemeler"][-1]["durma"] = "altyapi_hatasi"
+                continue
+            pc = str(c.vekil.get("tekrar_parca") or "").strip()
+            if c.vekil.get("tekrar_kesildi") and self.sunucu and self._tazeleme < 2 and (len(set(pc)) <= 2 or tekrar_n >= 1):
+                # 2.5.6 (24.12.2026 02:46, iş 50): model önbelleği bozulunca HER istek tek harf yazıp kesildi; 14 deneme boşa gitti. Model tazelenince düzeliyor.
+                self._tazeleme += 1
+                b.olay("🧯 Model bozuk yazı üretmeye başladı; tazelenip aynı yerden sürdürülüyor.")
+                kayit["denemeler"][-1]["durma"] = "model_tazelendi"
+                self.sunucu.durdur()
+                self.sunucu.baslat(self.sunucu.hangisi or "ana")
+                if c.oturum:
+                    oturum, mesaj = c.oturum, "Teknik bir kesinti oldu. Kaldığın yerden sürdür; yaptıkların yerinde duruyor."
                 continue
             if c.vekil.get("tekrar_kesildi") and not c.durma and c.oturum and tekrar_n < 2 and not self._sure_bitti(bitis):
                 tekrar_n += 1

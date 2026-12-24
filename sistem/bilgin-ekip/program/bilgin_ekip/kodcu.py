@@ -238,6 +238,13 @@ class Vekil:
             self._kart_zaman.daemon = True
             self._kart_zaman.start()
             return True, ""
+        if islem == "goz":      # 2.5.5: resme bakmak için model gözüyle açılır (ajan bu sırada aracın cevabını bekliyor)
+            self._kart_bos.clear()
+            try:
+                ok = bool(self._kart("goz"))
+            finally:
+                self._kart_bos.set()
+            return ok, "" if ok else "gören model açılamadı"
         if islem == "al":
             z, self._kart_zaman = self._kart_zaman, None
             if z:

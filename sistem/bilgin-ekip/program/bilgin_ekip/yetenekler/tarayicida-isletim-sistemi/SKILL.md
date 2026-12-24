@@ -8,6 +8,7 @@ oncelik: 70
 
 Önce hangisi istendiğini ayır ve söyle:
 - **Gerçek işletim sistemi** (komut yazılan, çekirdeği olan Linux): v86 = tarayıcıda çalışan x86 bilgisayar. → A
+- **Linux gibi komut satırı** (kendi yazılan ls, cd, cat…; çekirdek yok, internetsiz, tek dosya): → D
 - **Masaüstü görünümü** (pencereler, simgeler, not defteri; altında gerçek sistem yok): → B
 - Hız / masaüstü Linux / uzun iş isteniyorsa tarayıcı doğru yer değildir → `sanal-bilgisayar` becerisi.
 
@@ -44,3 +45,7 @@ Kendin bakacaksan: `serial0-output-byte` olayı her seferinde TEK bayt (sayı) v
 
 ## C. Sıfırdan küçük işletim sistemi yazma
 Öğrenme işi: NASM ile 512 baytlık açılış kesimi (`org 0x7c00`, son iki bayt `0x55AA`), sonra korumalı kip + C çekirdeği. v86'da `fda` olarak dene. Her adımda çalışan imaj teslim et; `bilgin_belge_ara` ve osdev kaynaklarına bak.
+
+## D. Linux gibi komut satırı (tek HTML)
+Denenmiş, çalışan örnek: `scripts/komut-satiri.html` (6 KB; ls -l, cd, pwd, mkdir -p, touch, cat, echo > >>, cp, mv, rm -r, grep -i, |, help, clear, yukarı ok, kayıt). **Baştan yazma: kopyala, isteneni ekle, dene.** Dosya düzeni iç içe ağaç değil düz sözlüktür: `{"/": null, "/firin": null, "/firin/a.txt": "metin"}` (null = klasör); yeni komut `K` nesnesine bir satır eklenerek konur.
+`python -m bilgin_ekip.uzman.html dene terminal.html "yaz=mkdir firin" "tus=Enter" "yaz=cd firin" "tus=Enter" "yaz=echo ekmek15 > a.txt" "tus=Enter" "yenile" "yaz=cat firin/a.txt" "tus=Enter" "gor=ekmek15"`

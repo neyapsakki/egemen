@@ -95,3 +95,79 @@ def oku(yol, sutun):
         b = f.read()
     r = csv.DictReader(b.splitlines(), delimiter=";" if b.splitlines()[0].count(";") > b.splitlines()[0].count(",") else ",")
     return [sayi(x[sutun]) for x in r if (x.get(sutun) or "").strip()]
+
+
+# ------------------------------------------------------------------ 2.5.6: üretim tahmini ve un siparişi
+def _gun(t):
+    import datetime
+    t = str(t).strip()[:10]
+    for b in ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y"):
+        try:
+            return datetime.datetime.strptime(t, b).date()
+        except ValueError:
+            pass
+    raise ValueError("Tarih okunamadı: %s" % t)
+
+
+def satis_oku(yol):
+    """tarih;urun;satilan[;kalan] → {ürün: {tarih: (satılan, kalan | None)}}. Aynı günün birden çok satırı toplanır."""
+    with open(yol, encoding="utf-8-sig", newline="") as f:
+        b = f.read()
+    ilk = b.splitlines()[0]
+    s = {}
+    for r in csv.DictReader(b.splitlines(), delimiter=";" if ilk.count(";") >= ilk.count(",") else ","):
+        r = {str(k or "").strip().lower().replace("ü", "u").replace("ı", "i"): (v or "").strip() for k, v in r.items()}
+        g, u, a, k = _gun(r["tarih"]), r.get("urun", "ekmek").lower(), sayi(r["satilan"]), r.get("kalan", "")
+        e = s.setdefault(u, {}).get(g, (0.0, None))
+        s[u][g] = (e[0] + a, (e[1] or 0) + sayi(k) if k != "" else e[1])
+    return s
+
+
+def _tahmin(gunler, hedef, hafta=4):
+    """Aynı haftanın gününden son «hafta» tanesinin ağırlıklı ortalaması (yeni olan daha ağır). Tükenen günde (kalan 0) satış %5 yukarı alınır."""
+    import datetime
+    x = []
+    for i in range(1, hafta * 2 + 1):
+        g = hedef - datetime.timedelta(days=7 * i)
+        if g in gunler and len(x) < hafta:
+            a, k = gunler[g]
+            x.append(a * (1.05 if k == 0 else 1))
+    if not x:
+        return None, 0
+    w = [hafta - i for i in range(len(x))]
+    return sum(a * b for a, b in zip(x, w)) / sum(w), len(x)
+
+
+def tahmin(satis, urun, tarih, yedek_yuzde=5, carpan=1.0):
+    g, h = satis[urun.lower()], _gun(tarih)
+    o, n = _tahmin({t: v for t, v in g.items() if t < h}, h)
+    if o is None:
+        raise ValueError("Bu haftanın gününe ait kayıt yok.")
+    o *= sayi(carpan)
+    return {"pisirilecek": math.ceil(o * (1 + sayi(yedek_yuzde) / 100) - 1e-9), "beklenen_satis": round(o, 1), "dayanak_gun": n, "guvenilir": n >= 4}
+
+
+def geriye_sina(satis, urun, son=14):
+    """Son günleri «bilmiyormuş gibi» tahmin eder. Ortalama şaşma: bu yöntem / dünkü kadar pişirme."""
+    import datetime
+    g = satis[urun.lower()]
+    a, b = [], []
+    for t in sorted(g)[-son:]:
+        o, _ = _tahmin({x: v for x, v in g.items() if x < t}, t)
+        dun = g.get(t - datetime.timedelta(days=1))
+        if o is not None and dun:
+            a.append(abs(o - g[t][0]))
+            b.append(abs(dun[0] - g[t][0]))
+    if len(a) < 5:
+        return {"yeterli_kayit": False, "denenen_gun": len(a)}
+    x, y = sum(a) / len(a), sum(b) / len(b)
+    return {"yeterli_kayit": True, "denenen_gun": len(a), "bu_yontem_sasma": round(x, 1), "dunku_kadar_sasma": round(y, 1), "kullanilir": x < y}
+
+
+def un_yeter(eldeki_cuval, gunluk, gelme_gunu=0, emniyet_gunu=0):
+    """Kaç tam gün yeter; en geç kaç gün sonra sipariş verilmeli (0 = bugün)."""
+    e, g = sayi(eldeki_cuval), sayi(gunluk)
+    if g <= 0 or e < 0:
+        raise ValueError("Günlük kullanım sıfırdan büyük olmalı.")
+    n = math.floor(e / g + 1e-9)
+    return {"yeter_gun": n, "siparis_en_gec_gun": max(0, n - math.ceil(sayi(gelme_gunu)) - math.ceil(sayi(emniyet_gunu)))}

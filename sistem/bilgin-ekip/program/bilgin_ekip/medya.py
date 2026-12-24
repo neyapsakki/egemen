@@ -36,6 +36,10 @@ def gozu_hazirla():
     """2.4: hızlandırıcı (MTP) açıkken model resmi göremiyordu; resim gerekince gözle yeniden açılır. Döner: hata ya da ''."""
     from . import model as M
     if M.SON is None or M.SON.surec is None:
+        if os.environ.get("BILGIN_KART"):      # 2.5.5: iş sırasında araçlar AYRI süreçte çalışır; modeli açan ana süreçten istenir (önceden istenmiyor, model resmi reddediyordu)
+            from .uzman.resim import _kart
+            ok, neden = _kart("goz")
+            return "" if ok else neden or "bilinmeyen hata"
         return ""
     M.SON.goz_iste()
     return "" if M.SON.hazirla("ana") else M.SON.son_hata[-150:] or "bilinmeyen hata"
@@ -105,9 +109,13 @@ def resme_bak(b, model, yol, soru=""):
     h = gozu_hazirla()
     if h:
         return "Gören model açılamadı: %s%s" % (h, ocr_yazi)
-    c = model.sohbet([{"role": "user", "content": [
-        {"type": "text", "text": (soru or "Bu resimde ne var? Yazı varsa olduğu gibi aktar; tablo varsa satır satır yaz.") + ipucu +
-         "\nTürkçe cevap ver. Gördüğünden emin olmadığın yeri «okunmuyor» diye belirt; uydurma."}, parca]}], dusunme="low", en_cok=4000)
+    try:
+        c = model.sohbet([{"role": "user", "content": [
+            {"type": "text", "text": (soru or "Bu resimde ne var? Yazı varsa olduğu gibi aktar; tablo varsa satır satır yaz.") + ipucu +
+             "\nTürkçe cevap ver. Gördüğünden emin olmadığın yeri «okunmuyor» diye belirt; uydurma."}, parca]}], dusunme="low", en_cok=4000, sure=150)
+    except Exception as e:      # noqa: BLE001
+        log.warning("resme bakılamadı (%s): %s", p.name, e)
+        return "Görme modeli bu resme bakamadı; yalnız yazılar okundu. YENİDEN DENEME, elindeki yazılarla sürdür.%s" % (ocr_yazi or "\n(yazı bulunamadı)")
     b.kanitlar.append({"resim": str(p), "ocr_satir": len(yazilar or [])})
     return "Resim (%s):\n%s%s" % (p.name, c.icerik.strip(), ocr_yazi)
 

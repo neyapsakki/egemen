@@ -96,3 +96,102 @@ def yap(ne, klasor):
         subprocess.Popen([PROGRAM[ne[3:]]])
         return "cevap", "Açıldı.", None
     return "basarisiz", "Bunu tanımıyorum.", None
+
+
+# ------------------------------------------------------------------ ekip için komutlar (python -m bilgin_ekip.masa …): 24.12.2026'da üç site açmak 12 dakika sürmüştü
+TARAYICI = {"chrome": r"Google\Chrome\Application\chrome.exe", "edge": r"Microsoft\Edge\Application\msedge.exe", "firefox": r"Mozilla Firefox\firefox.exe"}
+
+
+def _exe(ad):
+    import os
+    for k in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        p = os.path.join(os.environ.get(k) or "", TARAYICI[ad])
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def site_ac(adresler, tarayici=None, sn=15):
+    """Adresleri kullanıcının tarayıcısında yeni pencerede açar (her adres bir sekme). Döner: (oldu, açılan pencerenin başlığı ya da neden)."""
+    import re
+    adresler = [a if re.match(r"(?i)https?://", a) else "https://" + a for a in adresler]
+    if not adresler or any(not re.match(r"(?i)^https?://[\w.-]+(:\d+)?([/?#]\S*)?$", a) for a in adresler):
+        return False, "Adres geçersiz (yalnız http / https)."
+    exe = _exe(tarayici) if tarayici else next((e for e in map(_exe, TARAYICI) if e), None)
+    if not exe:
+        return False, "%s bu bilgisayarda yok. Olanlar: %s" % (tarayici or "Tarayıcı", ", ".join(a for a in TARAYICI if _exe(a)) or "-")
+    once = set(pencereler()[1])
+    marka = "Chrome" if "chrome" in exe.lower() else "Edge" if "msedge" in exe.lower() else "Firefox"
+    subprocess.Popen([exe] + (["--no-first-run", "--no-default-browser-check", "--new-window"] if "firefox" not in exe else ["-new-window"]) + adresler)
+    son = time.time() + sn
+    yeni = []
+    while time.time() < son:
+        time.sleep(.7)
+        yeni = [x for x in pencereler()[1] if x not in once and re.search(r"\S.* [-–—] .*%s\W*$" % marka, x)]      # çeviri balonu gibi küçük pencereler sayılmaz
+        if yeni and not any(re.search(r"(?i)yeni sekme|new tab|untitled|adsız|about:blank|^https?:|^[\w-]+(\.[\w-]+)+(/\S*)? [-–—]", x) for x in yeni):
+            break
+    if yeni:
+        return True, yeni[0]
+    baska = [x for x in pencereler()[1] if x not in once]
+    return False, "pencerenin başlığı %d saniyede görünmedi%s" % (sn, "; yeni açılanlar: " + ", ".join(baska[:3]) if baska else "")
+
+
+def kapat(parca):
+    """Başlığında «parca» geçen pencereleri kapatır. İçinde başka sekmeler de olan tarayıcı penceresine dokunmaz."""
+    import ctypes
+    import re
+    from ctypes import wintypes
+    u, r = ctypes.windll.user32, []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+    def f(h, _):
+        n = u.GetWindowTextLengthW(wintypes.HWND(h))
+        b = ctypes.create_unicode_buffer(n + 1)
+        u.GetWindowTextW(wintypes.HWND(h), b, n + 1)
+        if parca.lower() in b.value.lower() and u.IsWindowVisible(wintypes.HWND(h)) and not b.value.startswith(GIZLE):
+            if re.search(r"(?i)ve diğer \d+ sayfa|and \d+ more page", b.value):
+                r.append("DOKUNULMADI (başka sekmeler var): " + b.value)
+            else:
+                u.PostMessageW(wintypes.HWND(h), 0x0010, 0, 0)
+                r.append("kapatıldı: " + b.value)
+        return True
+    if len(parca.strip()) < 3:
+        return ["Kapatılacak pencerenin adını yazın (en az 3 harf)."]
+    u.EnumWindows(f, 0)
+    return r or ["Adında «%s» geçen açık pencere yok." % parca]
+
+
+def main(a):
+    from pathlib import Path
+    if len(a) >= 2 and a[0] == "ac":
+        t = a[a.index("--tarayici") + 1].lower() if "--tarayici" in a[:-1] else None
+        l = [x for i, x in enumerate(a[1:], 1) if not x.startswith("--") and a[i - 1] != "--tarayici"]
+        if t and t not in TARAYICI:
+            print("✘ Tarayıcı adı: chrome, edge ya da firefox")
+            return 1
+        g, m = site_ac(l, t)
+        print(("✔ Açıldı, ekranda: " if g else "✘ ") + m)
+        return 0 if g else 1
+    if a[:1] == ["pencereler"]:
+        on, l = pencereler()
+        print("Önde: %s\n%s" % (on or "-", "\n".join("- " + x for x in l)))
+        return 0
+    if len(a) == 2 and a[0] == "ekran":
+        print("✔ " + str(ekran_resmi(Path(a[1]).resolve())))
+        return 0
+    if len(a) == 2 and a[0] == "kapat":
+        print("\n".join(kapat(a[1])))
+        return 0
+    if len(a) == 2 and a[0] == "tus" and (a[1] in TUS or a[1] == "masaustu"):
+        tus(a[1])
+        print("✔")
+        return 0
+    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
+    return 2
+
+
+if __name__ == "__main__":
+    import sys
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.exit(main(sys.argv[1:]))

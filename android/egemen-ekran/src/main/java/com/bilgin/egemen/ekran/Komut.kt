@@ -12,6 +12,7 @@ object Komut {
     object Kapat : K()
     data class Yerel(val eylem: String, val deger: String = "") : K()      // geri, ana, son, kaydir(asagi…), ac(uygulama)
     data class Ara(val yer: String, val aranan: String) : K()              // 1.0.9: YouTube / Google / Harita / Play Store'da arama; bilgisayar gerekmez, anında açılır
+    data class KisiKonus(val ad: String, val istek: String) : K()         // 1.0.11: «Ahmet'i ara, yarın gelemeyeceğimi söyle» — görüşmeyi Egemen yapar
     data class KisiAra(val ad: String, val degilse: K) : K()              // 1.0.10: «Ahmet'i ara» — rehberde böyle biri yoksa [degilse] yapılır
     data class Yonet(val istek: String) : K()                              // birkaç adım isteyen iş
 
@@ -59,7 +60,18 @@ object Komut {
         return emptyList()
     }
 
+    private val KONUS = Regex("^(?:telefonla |rehberden )?(.{2,40}?) (?:telefonla |telefondan )?ara(?:y[iu]p)?(?: ve| da)? (.{4,})$")
+    private val KONUS_FIIL = Regex("\\b(soyle\\w*|sor\\w*|konus\\w*|iste|teyit\\w*|ogren\\w*|randevu\\w*|siparis\\w*|bildir\\w*|haber ver\\w*|ilet\\w*|de|rica\\w*|hatirlat\\w*|davet\\w*|iptal\\w*|onayla\\w*)$")
+    /** Aranacak kişi ve konuşulacak konu (kullanıcının kendi harfleriyle). Google / YouTube / harita araması ya da iki ayrı iş ise null. */
+    fun konusma(metin: String): KisiKonus? {
+        val h = metin.replace(Regex("[,;.!?]+"), " ").trim().split(Regex("\\s+")); val y = duz(h.joinToString(" "))
+        val m = KONUS.find(y) ?: return null; val ad = m.groupValues[1]
+        if (KISI_DEGIL.containsMatchIn(ad) || Regex("\\b(bilgisayar\\w*|ekran\\w*)\\b").containsMatchIn(ad) || !KONUS_FIIL.containsMatchIn(m.groupValues[2])) return null
+        return KisiKonus(ad, h.takeLast(m.groupValues[2].split(" ").size).joinToString(" "))
+    }
+
     fun coz(metin: String): K {
+        konusma(metin)?.let { return it }
         val s = yalin(metin); arama(metin)?.let { return it }
         // 1.0.10: bilgisayarla ilgili söz telefonda aranmaz / basılmaz; Depo hemen cevaplar («bilgisayarımın ekranını gönder», «bilgisayarın sesini kıs»)
         if (Regex("\\b(bilgisayar|asil bilgisayar|pc)\\w*").containsMatchIn(s) || Regex("\\bekran\\w*\\b.*\\b(resm|resim|goruntu|foto)\\w*.*\\b(gonder|at|yolla|goster)").containsMatchIn(s)) return Soru

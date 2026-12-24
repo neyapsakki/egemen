@@ -324,25 +324,27 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
                 is Komut.Yerel -> if (k.eylem == "ac" && !Komut.varMi(k.deger, uygulamalar())) { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(m, ArrayList(), sesle, 0, "") } else bitir(yerel(k), sesle, m)      // uygulama adı değilse ekrandaki bir şeydir
                 is Komut.Ara -> araAc(k)?.let { bitir(it, sesle, m) } ?: run { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(m, ArrayList(), sesle, 0, "") }
                 is Komut.KisiAra -> kisiAra(k, m, sesle)
+                is Komut.KisiKonus -> kisiAra(Komut.KisiAra(k.ad, Komut.Yonet(m)), m, sesle, k.istek)
                 is Komut.Yonet -> { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(k.istek, ArrayList(), sesle, 0, "") }
                 Komut.Soru -> sor(m, sesle)
             }
         }
         // ---- 1.0.10: «Ahmet'i ara»: rehberden bulur, sorar, arar
-        private fun kisiAra(k: Komut.KisiAra, m: String, sesle: Boolean) {
+        private fun kisiAra(k: Komut.KisiAra, m: String, sesle: Boolean, konu: String? = null) {
             if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
                 bitir("Aramak için rehbere bakma izni gerekiyor. Açılan sayfada izin verip yeniden söyleyin.", false, m)
                 startActivity(Intent(this@EkranServisi, AyarActivity::class.java).putExtra("rehber", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
             }
             val l = Komut.kisiBul(k.ad, rehber())
-            if (l.isEmpty()) { if (Regex("['’]").containsMatchIn(m) || k.ad.split(" ").size == 1) bitir("Rehberde «${k.ad}» diye birini bulamadım.", sesle, m) else { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim((k.degilse as Komut.Yonet).istek, ArrayList(), sesle, 0, "") }; return }
-            val tek = l.size == 1; val soz = if (tek) "${l[0].first} aransın mı?" else "Hangisi aransın?"
+            fun olur(ad: String, no: String) = if (konu == null) telefonAc(ad, no, m) else { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; sor("$ad, $no numarasını ara, $konu", sesle) }      // görüşmeyi Asıl bilgisayardaki ekip yapar
+            if (l.isEmpty()) { if (konu != null || Regex("['’]").containsMatchIn(m) || k.ad.split(" ").size == 1) bitir("Rehberde «${k.ad}» diye birini bulamadım.", sesle, m) else { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim((k.degilse as Komut.Yonet).istek, ArrayList(), sesle, 0, "") }; return }
+            val tek = l.size == 1; val soz = (if (tek) "${l[0].first} aransın mı?" else "Hangisi aransın?") + if (konu != null) " Ben konuşacağım; yapay zekâ olduğumu söylerim." else ""
             balon(soz, false); durumY.text = soz
             val kt = cz.sutun(); fun sil() { bekleyen = null; akis.removeView(kt) }
-            for ((ad, no) in l.take(5)) kt.addView(cz.dugme("📞 $ad · $no", true) { sil(); telefonAc(ad, no, m) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = cz.dp(6) })
+            for ((ad, no) in l.take(5)) kt.addView(cz.dugme("📞 $ad · $no", true) { sil(); olur(ad, no) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = cz.dp(6) })
             kt.addView(cz.dugme("Vazgeç") { sil(); bitir("Aramadım.", false, m) }, LinearLayout.LayoutParams(-2, -2))
             akis.addView(kt); kay.post { kay.layoutParams = kay.layoutParams.apply { height = minOf(akis.height, boy().second * 38 / 100) }; kay.post { kay.fullScroll(View.FOCUS_DOWN) } }
-            if (tek) bekleyen = { akis.removeView(kt); telefonAc(l[0].first, l[0].second, m) }
+            if (tek) bekleyen = { akis.removeView(kt); olur(l[0].first, l[0].second) }
             if (a.sesli && sesle) okuyucu?.oku(soz) { if (tek && panel === this && dinle == null) dinleBasla(6) }
         }
         private fun telefonAc(ad: String, no: String, m: String) {

@@ -94,9 +94,9 @@ class Depo:
     def nabiz(self, bilgi):
         return self.istek("POST", "/api/ekip/isci/nabiz", {"surum": SURUM, "bilgi": bilgi, "ip": bilgi.get("ip")}, sure=15, deneme=1)
 
-    def al(self, yalniz=None):
+    def al(self, yalniz=None, bekle=0):
         """yalniz: «sohbet» | «is» (Depo 2.4.3+; nabızda sohbet_ayri gelmişse)."""
-        return self.istek("POST", "/api/ekip/isci/al", {"yalniz": yalniz} if yalniz else {}).get("is")
+        return self.istek("POST", "/api/ekip/isci/al", dict({"yalniz": yalniz} if yalniz else {}, **({"bekle": bekle} if bekle else {})), sure=30 + bekle).get("is")
 
     def is_durumu(self, iid):
         return self.istek("GET", "/api/ekip/isci/is/%d" % iid).get("is") or {}

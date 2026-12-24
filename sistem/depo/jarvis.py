@@ -281,6 +281,21 @@ def konusma_kendiliginden(soru, cevap, kim):
         defter("jarvis", "konusma_not_hata", str(h)[:200])
 
 
+# 2.4.9: «0532 … numarasını ara, yarın gelemeyeceğimi söyle» → görüşmeyi Asıl'daki ekip yapar (köprü kartıyla). Kural gorusme.is_mi ile aynıdır.
+_NUMARA = re.compile(r"(?<![\d.,])(?:\+?90|0)?[\s(]*[2-5]\d{2}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}(?![\d])")
+_TEL_ARA = re.compile(r"(?i)\b(ara|arayıp|arayarak|arar mısın|arasın|arayıver|telefon et|telefon edip|konuş)\b")
+_TEL_KONUS = re.compile(r"(?i)\b(söyle\w*|sor\w*|konuş\w*|iste|teyit\w*|öğren\w*|randevu\w*|sipariş\w*|bildir\w*|haber ver\w*|ilet\w*|de\b|rica\w*|hatırlat\w*|davet\w*|iptal\w*|onayla\w*)")
+
+
+def telefon_isi_mi(m):
+    no = {re.sub(r"[^\d+]", "", x) for x in _NUMARA.findall(m or "")}
+    if len(no) != 1 or len(m) > 1500:
+        return ""
+    k = _NUMARA.sub(" ", m)
+    a = _TEL_ARA.search(k)
+    return no.pop() if a and _TEL_KONUS.search(k[:a.start()] + " " + (a.group(0) if a.group(0).lower() == "konuş" else "") + " " + k[a.end():]) else ""
+
+
 def niyet(metin, simdi=None):
     """Döner: {"tur": hatirlat|not|uyandir|uyut|hatirlatma_sil|not_sil|is|soru, ..., "degistirir": bool}"""
     ham = " ".join(str(metin or "").split())
@@ -291,6 +306,8 @@ def niyet(metin, simdi=None):
     if m and re.search(r"takip|takibe|fiyat.*(haber|izle|düş|in)|haber ver", t):
         h_ = re.search(r"(\d[\d.,]*)\s*(?:tl|lira|₺)?['’]?\w*\s*(?:altına|inince|düşünce|inerse|düşerse)", kucuk(ham.replace(m.group(0), " ")))
         return {"tur": "takip", "adres": m.group(0).rstrip(").,;»\"'"), "hedef": h_.group(1) if h_ else None, "degistirir": False}
+    if telefon_isi_mi(ham):
+        return {"tur": "telefon", "metin": ham, "degistirir": False}
     if _HSIL.search(t):
         return {"tur": "hatirlatma_sil", "degistirir": True}
     if _NSIL.search(t) and not _HATIRLAT.search(t):
@@ -401,7 +418,7 @@ def _bas(v):
     return b
 
 
-SISTEM = ("Sen Egemen'sin: Furkan Bilgin'in kişisel asistanı. Her zaman Türkçe, kısa ve net cevap ver (en çok 5–6 cümle; cevap sesli de okunuyor). "
+SISTEM = ("Sen Egemen'sin: Furkan Bilgin'in kişisel asistanı. Konuştuğun kişi Furkan Bilgin'in kendisidir; ondan üçüncü kişi gibi söz etme. Her zaman Türkçe, kısa ve net cevap ver (en çok 5–6 cümle; cevap sesli de okunuyor). "
           "Bilmediğin şeyi uydurma; emin değilsen «emin değilim» de. Liste gerekiyorsa en çok 5 madde. Kullanıcıya «siz» diye konuş; hiçbir hitap sözü kullanma. Yalnız Türkçe yaz, araya yabancı kelime karıştırma. "
           "Bugünün tarihi: %s.")
 # Yalnız sohbette: ekrandaki yazıyla çalışan yol (ekran.py) bunu almaz; ekrandaki bir yazı iş açtıramaz.
@@ -629,9 +646,15 @@ def is_cikar(cevap, soru):
     return None
 
 
+_GONDERME = re.compile(r"\b(bunu|şunu|onu|bunlar\w*|onlar\w*|buna|ona|bundan|ondan|bunun|onun|yukarıda\w*|dediğin\w*|dediğim\w*|söylediğ\w*|aynısı\w*|aynı\w*|evet|tamam|olur|hadi|tekrar|yeniden|bir daha|öteki\w*|diğer\w*|önceki\w*|az önce\w*|şöyle|böyle)\b")
+
+
 def _is_ver(is_metin, soru, kim):
-    """Döner: (iş no, kullanıcıya söylenecek)."""
+    """Döner: (iş no, kullanıcıya söylenecek). 2.4.8: cümle kendi başına anlaşılıyorsa iş KULLANICININ sözüyle açılır; model açıklamaya istenmeyen
+    ayrıntı ekliyordu (sütun adları, klasör, renk). «Bunu yap» gibi öncekine dayanan sözlerde modelin açıklaması kullanılır."""
     from . import ekip as EP
+    if soru and len(str(soru).split()) >= 4 and len(is_metin) > len(str(soru)) and not _GONDERME.search(kucuk(soru)):
+        is_metin = str(soru).strip()[:3000]
     ek = "" if not soru or kucuk(soru) in kucuk(is_metin) else "\n\n(Kullanıcının kendi sözü: %s)" % str(soru)[:1500]
     iid = EP.is_ekle(is_metin + ek, "otomatik", kim)
     p = _pc_durum()
@@ -800,6 +823,13 @@ def yap(n, oturum, kim, sesli=False):
         return _cevap(oturum, "Asıl bilgisayar zaten açık ve bağlı; şu an onunla konuşuyorsunuz. Orada ne yapmamı istersiniz?", "komut", sesli)
     if t == "pc_is":
         return pc_isi(n["metin"], oturum, kim, sesli)
+    if t == "telefon":
+        i = (EP.durum().get("isciler") or [{}])[0]
+        if [int(x) for x in re.findall(r"\d+", str(i.get("surum") or "0"))[:3]] < [2, 5, 7]:
+            return _cevap(oturum, "Telefonla konuşma için Asıl bilgisayardaki ekibin 2.5.7 sürümüne geçmesi gerekiyor. Kimse aranmadı.", "komut", sesli)
+        iid = EP.is_ekle(n["metin"], "otomatik", kim)
+        return _cevap(oturum, "📞 Arıyorum. Yapay zekâ olduğumu baştan söyleyeceğim; görüşme bitince ne konuştuğumuzu buraya yazacağım (iş %d)." % iid if i.get("cevrimici") else
+                      "Asıl bilgisayar kapalı; açılınca arayacağım (iş %d). İstemezseniz İşler sayfasından iptal edin." % iid, "komut", sesli, is_id=iid)
     if t == "pc_durum":
         return _cevap(oturum, pc_ne_yapiyor(kim), "komut", sesli)
     if t == "pc_hizli":
