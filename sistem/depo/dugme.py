@@ -16,6 +16,7 @@ LISTE = {
     "olcer": ("Sıcaklık kaydı", "Soğuk oda, mayalama dolabı, fırın için küçük ölçer (ESP32) bağlanınca kaydeder, sınır aşılınca haber verir", "sunucu"),
     "yedek_denetim": ("Yedek denemesi", "Haftada bir yedeği gerçekten açar, sayar; eksik varsa haber verir", "sunucu"),
     "oto_uyandir": ("İş gelince uyandır", "İş verince Asıl bilgisayarı kendisi uyandırır", "sunucu"),
+    "oto_guncelle": ("Kendiliğinden güncellensin", "Yeni sürüm siz bir şeye basmadan kurulur. Önce denenir, bozuksa eskisi kalır; sonuç telefona bildirilir", "sunucu"),
     "uyku": ("Boşta uyku", "Asıl bilgisayar boş kalınca uyur; iş, indirme ya da Moonlight varken uyumaz", "asil"),
     "planlayici": ("Kesin planlayıcı", "Vardiya, dağıtım sırası, üretim ve sipariş planı", "asil"),
     "sema": ("Şema çizme", "Anlattığınız işi şemaya çevirir", "asil"),
@@ -23,7 +24,7 @@ LISTE = {
     "ses": ("Seslendirme dosyası", "Yazıdan ses dosyası yapar", "asil"),
     "sesli_ozet": ("Sesli özet", "Biten işin sonucunu üç cümleyle okur", "asil"),
 }
-KAPALI_GELEN = {"olcer", "konusma"}      # ek donanım isteyen: siz açana kadar menüde yer kaplamaz
+KAPALI_GELEN = {"olcer", "konusma", "oto_guncelle"}      # siz açana kadar kapalı: ek donanım isteyen ya da onayınızı gerektiren
 UYKU_DK = (15, 30, 60, 120)
 
 

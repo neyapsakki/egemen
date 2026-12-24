@@ -129,6 +129,18 @@ def vikipedi(q, n):
     return l + _viki_sor("en", q, n)
 
 
+def doaj(q, n):
+    """Açık erişimli hakemli dergiler (DOAJ, resmî ücretsiz arabirim; DergiPark dergilerinin çoğu da burada). Özetin kendisi gelir: [(başlık, adres, özet)]."""
+    j = json.loads(getir("https://doaj.org/api/search/articles/%s?pageSize=%d" % (urllib.parse.quote(q, safe=""), n), sure=15))
+    l = []
+    for r in j.get("results") or []:
+        b = r.get("bibjson") or {}
+        u = next((x.get("url") for x in b.get("link") or [] if x.get("type") == "fulltext" and str(x.get("url")).startswith("http")), "") or next(("https://doi.org/" + str(x.get("id")) for x in b.get("identifier") or [] if x.get("type") == "doi"), "")
+        if u and len(b.get("abstract") or "") > 300:
+            l.append((_temiz(b.get("title")), u, _temiz(b["abstract"])[:3500], "%s, %s" % ((b.get("journal") or {}).get("title") or "dergi", b.get("year") or "")))
+    return l
+
+
 def yerel_vikipedi(q, n):
     from .uzman import vikipedi as V
     if not V.var():

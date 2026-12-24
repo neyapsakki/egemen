@@ -220,6 +220,7 @@ async def calis():
     gorevler.append(asyncio.create_task(asildisk.zamanlayici()))
     from . import guncelle      # 2.3: telefondan başlatılan güncellemenin sonucunu bildirir
     gorevler.append(asyncio.create_task(guncelle.acilis()))
+    gorevler.append(asyncio.create_task(guncelle.oto_dongu()))      # 2.5.2: yalnız anahtar açıksa kurar
     from . import video      # 1.7: canlı TV listesi her gece kendiliğinden denenir (ilk açılışta liste yoksa 3 dk sonra)
     gorevler.append(asyncio.create_task(video.tv_zamanlayici()))
     gorevler.append(asyncio.create_task(video.havuz_isit()))      # 1.8.2: Keşfet / Kısa açılışta bekletmesin

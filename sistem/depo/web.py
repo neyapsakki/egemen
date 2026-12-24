@@ -81,6 +81,7 @@ def girisli(f):
             return JSONResponse({"ok": False, "hata": "Geçersiz istek."}, status_code=403)
         r.state.kul = k
         if r.method not in ("GET", "HEAD"):
+            GU.SON_KULLANIM[0] = time.time()
             D.boyut_unut()      # 13.12: bir şey yazılınca saklı klasör boyutları yeniden hesaplanır
         jeton = vt.AKTIF.set(k if k.get("rol") == "uye" else None)      # 1.6: istek, giren kişinin kendi alanında çalışır
         try:

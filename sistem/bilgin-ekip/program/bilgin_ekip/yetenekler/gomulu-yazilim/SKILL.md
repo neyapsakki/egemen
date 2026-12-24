@@ -6,7 +6,9 @@ oncelik: 50
 ---
 # Gömülü yazılım (paket: gomulu)
 
-Klasör düzeni: `platformio.ini` + `src/main.cpp`.
+**Arduino kartı (Uno, Nano, Mega) istenmişse: TEK `.ino` dosyası ver**, adı işe uygun (`role_sicaklik.ino`); kullanıcı onu çift tıklayıp Arduino programında açar. İlk satır `// KART: uno` (nano, mega, esp32). Dış kitaplık gerekiyorsa `// KİTAPLIK: adafruit/DHT sensor library@^1.4.6`. Dene: `bilgin_studyo(islem="denetle", dosya="role_sicaklik.ino")` — «✔ Derlendi» yazdıysa derleme bitmiştir; başka derleme, dosya arama yapma. `platformio.ini` YAZMA.
+
+Birden çok dosyalı / ESP32 projesi: `platformio.ini` + `src/main.cpp`.
 ```ini
 [env:kart]
 platform = espressif32      ; Arduino Uno: atmelavr · STM32: ststm32

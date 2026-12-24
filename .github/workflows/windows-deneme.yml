@@ -11,6 +11,6 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -q pillow openpyxl httpx lxml python-docx pypdf
       - if: always()
-        run: python sistem/testler/yeni25/ekip_guncelle_windows.py
+        run: python sistem/testler/yeni25/arastir_canli.py
       - if: always()
-        run: python sistem/testler/yeni25/elikolu_windows.py
+        run: python sistem/testler/yeni25/ino_windows.py
