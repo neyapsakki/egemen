@@ -117,6 +117,9 @@ def not_al(is_):
         tal = str(is_.get("talimat") or "")
         sik = tal[-1200:] if tal and SIKAYET.search(tal) else ""
         kaldi, sn = (k.get("kapi") or {}).get("gecti") is False, float(k.get("sure_sn") or 0)
+        if kaldi and k.get("durum") in ("danisma", "teslim", "dogrulanamadi"):      # 2.9: geçene kadar listesi
+            from . import hedef
+            hedef.ekle(k, no)
         if (sik or kaldi or sn > YAVAS_SN) and len((k.get("motor") or {}).get("adimlar") or []) >= 3 and not (no in _defter()["bakilan"] and not sik) and not KENDINI.search(onar.metin_al(k)):
             _D["sira"] = (no, sik)
             d = _defter()      # program kapanırsa ya da o sırada Moonlight açıksa kaybolmasın (iş 180)

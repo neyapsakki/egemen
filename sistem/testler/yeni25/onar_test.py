@@ -128,4 +128,6 @@ if os.name == "nt":
     sg = studyo.py("bilim"); sg.parent.mkdir(parents=True); sg.write_bytes(b"ASIL" * 20000); (gp.parent / "pyvenv.cfg").write_text("home = x"); gx.write_text("x"); d("ezilmiş python onarılır", studyo.ortam_onar() == ["gomulu"] and gx.stat().st_size > 50000 and studyo.ortam_onar() == [], gx.stat().st_size)
 d("bilgisayar aksaklığı düzeltmenin suçu değil", G._ortam_sorunu({"kapi": {"eksikler": ["Stüdyo denetimi: [WinError 216] uyumlu değil"]}}) and not G._ortam_sorunu({"kapi": {"eksikler": ["[WinError 216]", "*.ino yok"]}}) and not G._ortam_sorunu({"kapi": {"gecti": True}}))
 
+d("süren işin kaydı sınava «bitti» görünmez", (b9.calisma / "kayit.json").stat().st_mtime > time.time() + 3600); (b9.calisma / "kayit.json").write_text("{}"); d("bitince saat düzelir", abs((b9.calisma / "kayit.json").stat().st_mtime - time.time()) < 60)
+
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))

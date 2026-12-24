@@ -966,6 +966,7 @@ class Motor:
         try:
             os.makedirs(b.calisma, exist_ok=True)
             p.write_text(json.dumps({"id": is_.get("id"), "metin": is_["metin"], "is": {k: v for k, v in is_.items() if not callable(v)}, "durum": "suruyor"}, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+            os.utime(p, (time.time() + 43200,) * 2)      # 2.8.10: gece sınavı 45 sn değişmeyen kaydı «iş bitti» sayıyor; süren beş işe boş cevapla «kaldı» dedi. Kayıt iş bitince yazılınca saat kendiliğinden düzelir
         except (OSError, ValueError):
             pass
 

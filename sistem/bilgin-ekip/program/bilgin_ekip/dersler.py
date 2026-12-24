@@ -32,6 +32,12 @@ def _vt():
     v = sqlite3.connect(str(ayar.KOK / "dersler.db"), timeout=10)
     v.execute("CREATE TABLE IF NOT EXISTS ders (id INTEGER PRIMARY KEY, metin TEXT NOT NULL, tur TEXT, yaradi INTEGER DEFAULT 0, "
               "yaramadi INTEGER DEFAULT 0, tekrar INTEGER DEFAULT 1, olusma REAL, son REAL, emekli INTEGER DEFAULT 0, is_id TEXT)")
+    var = {x[1] for x in v.execute("PRAGMA table_info(ders)")}
+    if "konu" not in var:      # 2.9: dersin çıktığı işin konusu ve aynı işle kanıtlandı mı
+        v.execute("ALTER TABLE ders ADD COLUMN konu TEXT DEFAULT ''")
+        v.execute("ALTER TABLE ders ADD COLUMN kanitli INTEGER DEFAULT 0")
+        v.execute("DELETE FROM ders WHERE metin LIKE '%tek .ino%' OR metin LIKE '%dosya düzeni%' OR metin LIKE '%dosya biçimini zorunlu%' OR metin LIKE '%tek dosyalı şema%'")      # yanlış denetim kuralından doğmuş dersler (iş 152 / 180)
+        v.commit()
     return v
 
 
@@ -40,7 +46,25 @@ def _benzer(a, b):
     return bool(a and b) and len(a & b) / len(a | b) >= 0.6
 
 
-def ekle(metin, tur="", is_id=""):
+def _konu(m):
+    return " ".join(list(dict.fromkeys(kelimeler(re.split(r"(?i)\bbitince usta", str(m or ""))[0])))[:14])
+
+
+def dene_bitti(no, gecti):
+    """Aynı iş bu dersle yeniden yapıldı. Geçtiyse ders kanıtlıdır; geçmediyse (yeniyse) silinir. None: deneme yarıda kaldı."""
+    with _kilit:
+        v = _vt()
+        try:
+            if gecti:
+                v.execute("UPDATE ders SET kanitli = 1, yaradi = yaradi + 1, emekli = 0, son = ? WHERE id = ?", (time.time(), no))
+            else:
+                v.execute("DELETE FROM ders WHERE id = ? AND kanitli = 0 AND tekrar = 1", (no,))
+            v.commit()
+        finally:
+            v.close()
+
+
+def ekle(metin, tur="", is_id="", konu=""):
     """Döner: ders no ya da None (boş / genel öğüt / gizli bilgi). Benzeri varsa onun «tekrar» sayacı artar."""
     metin = re.sub(r"\s+", " ", guvenlik.gizli_temizle(str(metin or ""))).strip(" -•\"")
     if not (25 <= len(metin) <= 400) or _BOS.match(metin):
@@ -53,8 +77,8 @@ def ekle(metin, tur="", is_id=""):
                     v.execute("UPDATE ders SET tekrar = tekrar + 1, son = ? WHERE id = ?", (time.time(), i))
                     v.commit()
                     return i
-            i = v.execute("INSERT INTO ders (metin, tur, olusma, son, is_id) VALUES (?, ?, ?, ?, ?)",
-                          (metin, tur, time.time(), time.time(), str(is_id))).lastrowid
+            i = v.execute("INSERT INTO ders (metin, tur, olusma, son, is_id, konu) VALUES (?, ?, ?, ?, ?, ?)",
+                          (metin, tur, time.time(), time.time(), str(is_id), _konu(konu))).lastrowid
             fazla = v.execute("SELECT count(*) FROM ders WHERE emekli = 0").fetchone()[0] - EN_COK
             if fazla > 0:      # en az işe yarayan, en eski olanlar emekli
                 v.execute("UPDATE ders SET emekli = 1 WHERE id IN (SELECT id FROM ders WHERE emekli = 0 AND id <> ? "
@@ -73,16 +97,18 @@ def bul(metin, tur="", n=4):
     with _kilit:
         v = _vt()
         try:
-            l = v.execute("SELECT id, metin, tur, yaradi, yaramadi, tekrar FROM ders WHERE emekli = 0").fetchall()
+            l = v.execute("SELECT id, metin, tur, yaradi, yaramadi, tekrar, konu, kanitli FROM ders WHERE emekli = 0").fetchall()
         finally:
             v.close()
     puanli = []
-    for i, m, t, y, z, tek in l:
-        k = set(kelimeler(m))
+    for i, m, t, y, z, tek, ko, ka in l:
+        if not ka and y + z >= 4 and z >= y:      # verildiği işlerin yarısında bile yaramamış, kanıtı da yok
+            continue
+        k = set(kelimeler(m + " " + (ko or "")))
         ortak = sum(1 for a in ist if any(a == b or (len(a) > 4 and len(b) > 4 and a[:5] == b[:5]) for b in k))
         if ortak < 2:
             continue
-        puanli.append((ortak + (0.5 if t and t == tur else 0) + min(2, 0.3 * (y - z)) + min(1, 0.2 * (tek - 1)), i, m))
+        puanli.append((ortak + (0.5 if t and t == tur else 0) + min(2, 0.3 * (y - z)) + min(1, 0.2 * (tek - 1)) + (2 if ka else 0), i, m))
     puanli.sort(key=lambda x: (-x[0], x[1]))
     return [(i, m) for _, i, m in puanli[:n]]
 
@@ -96,7 +122,7 @@ def sonuc(nolar, gecti):
         try:
             alan = "yaradi" if gecti else "yaramadi"
             v.executemany("UPDATE ders SET %s = %s + 1, son = ? WHERE id = ?" % (alan, alan), [(time.time(), i) for i in nolar])
-            v.execute("UPDATE ders SET emekli = 1 WHERE yaramadi >= 3 AND yaramadi > yaradi")
+            v.execute("UPDATE ders SET emekli = 1 WHERE yaramadi >= 3 AND yaramadi > yaradi + 2 * kanitli")
             v.commit()
         finally:
             v.close()
