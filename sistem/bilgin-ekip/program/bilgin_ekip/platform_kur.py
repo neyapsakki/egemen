@@ -272,6 +272,7 @@ def dis_akil_bagla(yaz=print):
         if dis_akil._yol(s_):
             c = subprocess.run(dis_akil.komut(s_, dis_akil.GIRIS, "oku"), capture_output=True, timeout=300, input="Sadece TAMAM yaz.".encode())
             cev, hata = dis_akil.cevap_ayikla(s_, c.stdout.decode("utf-8", "replace"))
+            dis_akil.giris_yaz(s_, hata is None and bool((cev or "").strip()))
             yaz("  %s %s: %s" % ("✔" if hata is None else "✘", dis_akil.AD[s_], (cev or hata or "")[:200]))
 
 

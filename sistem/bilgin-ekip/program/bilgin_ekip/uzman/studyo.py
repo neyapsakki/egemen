@@ -655,6 +655,10 @@ def denetle(d):
         gw = d.parent / ("gradlew.bat" if WIN else "gradlew")
         y = _sade(d.parent, "android", ".gradle", "build")
         dn = any(y.glob("*/src/test/**/*Test.kt")) or any(y.glob("*/src/test/**/*Test.java"))      # uygulamanın kendi birim denemeleri
+        for x in list(y.glob("*/src/test/**/*Test.kt")) + list(y.glob("*/src/test/**/*Test.java")):      # 2.9.3 (iş 201): «OturumTest» Oturum sınıfını hiç çalıştırmıyordu; sekiz deneme geçti, sınıf yanlış çalışıyordu
+            sn_ = x.stem[:-4]
+            if any(y.glob("*/src/main/**/%s.*" % sn_)) and not re.search(r"\b%s\s*[.(]" % re.escape(sn_), re.sub(r"(?s)/\*.*?\*/|//[^\n]*", "", x.read_text("utf-8", "replace"))):
+                return False, "✘ %s, %s sınıfını hiç çalıştırmıyor (yalnız adı geçiyor). Denemede %s nesnesi kurulup baştan sona yürütülmeli; dış bağlantıları sahte arayüzle ver." % (x.name, sn_, sn_)
         for x in y.glob("*/build/test-results/**/*.xml"):
             x.unlink()
         kd, o = kos([gradle() if not gw.is_file() else gw] + (["testDebugUnitTest"] if dn else []) + ["assembleDebug", "--no-daemon", "-q", "-Pandroid.overridePathCheck=true"], cwd=y, sure=2400, env=android_ortam())

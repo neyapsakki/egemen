@@ -180,7 +180,7 @@ def boru_bekcisi(b, p, vekil, bitti=lambda: False):
 
 
 # ------------------------------------------------------------------ Teftiş (rapor)
-SIMDI = {"is": None, "ne": "", "bas": 0.0, "son": 0.0}
+SIMDI = {}      # iş no → {ne, bas, son}; aynı anda iki iş olabilir
 COZULEN, CANLI = [0], [0.0]      # açılıştan beri kendi çözdüğü takılma; teftişin son bakışı
 _kilit = threading.Lock()
 
@@ -188,7 +188,7 @@ _kilit = threading.Lock()
 def durum():
     """Teftiş: Depo'daki «Teftiş açık» yazısı buradan (nabızla gider)."""
     a = time.time() - CANLI[0] < 30
-    return {"acik": a, "zaman": time.strftime("%H:%M:%S", time.localtime(CANLI[0])) if CANLI[0] else "", "cozulen": COZULEN[0], "ne": SIMDI["ne"][:120] if SIMDI["is"] else ""}
+    return {"acik": a, "zaman": time.strftime("%H:%M:%S", time.localtime(CANLI[0])) if CANLI[0] else "", "cozulen": COZULEN[0], "ne": " · ".join(x["ne"][:90] for x in list(SIMDI.values()))[:200]}
 
 
 def basla(isci, dur):
@@ -230,7 +230,15 @@ def yaz(satir, b=None):
 
 def adim(iid, metin):
     """Her iş adımı (Depo'ya giden yazının aynısı) yerelde de kalır: isler/<no>.kilit/adimlar.txt"""
-    SIMDI.update(ne=str(metin)[:200], son=time.time(), **({"is": iid, "bas": time.time()} if SIMDI["is"] != iid else {}))
+    if iid in SIMDI:
+        SIMDI[iid].update(ne=str(metin)[:200], son=time.time())
+    if not str(metin).startswith("🔧"):      # araç adımları tam hâliyle adim_yaz'dan gelir
+        adim_yaz(iid, metin)
+
+
+def adim_yaz(iid, metin):
+    if iid in SIMDI:
+        SIMDI[iid]["son"] = time.time()
     try:
         k = ayar.ISLER / ("%s.kilit" % iid)
         k.mkdir(parents=True, exist_ok=True)
@@ -260,35 +268,36 @@ def _hareket(iid, bas):
     return en, ad, n
 
 
+def _bak(i, k, d):
+    """Süren bir işin durumu; d: o işin izleme kaydı."""
+    t, ad, n = _hareket(i, d["bas"])
+    son = max(t, d["son"])
+    sessiz, dk = time.time() - son, (time.time() - d["bas"]) / 60
+    k.update(sure_dk=round(dk, 1), ne=d["ne"], son_dosya=ad, dosya=n, sessiz_sn=round(sessiz))
+    if sessiz > SESSIZ and d.get("uyari") != round(son):
+        d["uyari"] = round(son)
+        yaz("⚠ iş %s: %.0f dakikadır ilerleme yok. Son yaptığı: %s" % (i, sessiz / 60, d["ne"] or ad))
+    if time.time() - d.get("ozet", 0) > 60:
+        d["ozet"] = time.time()
+        yaz("· iş %s, %.0f. dakika · %s · son dosya: %s" % (i, dk, d["ne"][:140] or "başlıyor", ad or "yok"))
+
+
 def dongu(isci, dur):
     """5 saniyede bir bakar; nobet.json'u yazar, dakikada bir özet, takılınca uyarı."""
-    son_ozet, uyarildi, onceki = 0.0, None, None
     while not dur.wait(5):
         CANLI[0] = time.time()
         try:
-            i = isci.calisan
-            if onceki and i != onceki:
-                yaz("■ iş %s bitti (%.1f dk)" % (onceki, (time.time() - SIMDI["bas"]) / 60 if SIMDI["bas"] else 0))
-                uyarildi = None
-            if i and i != onceki:
-                SIMDI.update({"is": i, "ne": "", "bas": time.time(), "son": time.time()})
-                yaz("▶ iş %s başladı" % i)
-            onceki = i
-            k = {"zaman": time.strftime("%H:%M:%S"), "is": i, "model": isci.model_durum}
-            if i:
-                t, ad, n = _hareket(i, SIMDI["bas"])
-                v = getattr(isci, "vekil_son", lambda: 0.0)()
-                son = max(t, SIMDI["son"], v)
-                sessiz = time.time() - son if son else 0
-                k.update(sure_dk=round((time.time() - SIMDI["bas"]) / 60, 1), ne=SIMDI["ne"], son_dosya=ad, dosya=n, sessiz_sn=round(sessiz))
-                if sessiz > SESSIZ and uyarildi != (i, round(son)):
-                    uyarildi = (i, round(son))
-                    yaz("⚠ iş %s: %.0f dakikadır ilerleme yok. Son yaptığı: %s" % (i, sessiz / 60, SIMDI["ne"] or ad))
-                if time.time() - son_ozet > 60:
-                    son_ozet = time.time()
-                    yaz("· iş %s, %.0f. dakika · %s · son dosya: %s" % (i, k["sure_dk"], SIMDI["ne"][:140] or "başlıyor", ad or "yok"))
+            suren = [x for x in (isci.calisan, getattr(isci, "ikinci", None)) if x]
+            for i in [x for x in SIMDI if x not in suren]:
+                yaz("■ iş %s bitti (%.1f dk)" % (i, (time.time() - SIMDI.pop(i)["bas"]) / 60))
+            k = {"zaman": time.strftime("%H:%M:%S"), "is": suren[0] if suren else None, "model": isci.model_durum, "cozulen": COZULEN[0]}
+            for n, i in enumerate(suren):
+                if i not in SIMDI:
+                    SIMDI[i] = {"ne": "", "bas": time.time(), "son": time.time()}
+                    yaz("▶ iş %s başladı%s" % (i, " (öteki işle aynı anda)" if n else ""))
+                _bak(i, k if not n else k.setdefault("ikinci", {"is": i}), SIMDI[i])
             y = _yol("nobet.json")
             y.parent.mkdir(parents=True, exist_ok=True)
             y.write_text(json.dumps(k, ensure_ascii=False), encoding="utf-8")
         except Exception:      # noqa: BLE001
-            log.debug("nöbet", exc_info=True)
+            log.warning("teftiş", exc_info=True)

@@ -1791,7 +1791,7 @@ async def api_isci_al(r):
     son = time.time() + min(25.0, max(0.0, float(g.get("bekle") or 0)))      # 2.4.6: iş yoksa istek açık tutulur; telefonda her adım ~2 sn kısalır
     while True:
         n = EP.YENI_IS
-        x = await asyncio.to_thread(EP.sonraki_is, r.state.isci, g.get("yalniz"))
+        x = await asyncio.to_thread(EP.sonraki_is, r.state.isci, g.get("yalniz"), g.get("kisi") is True, g.get("bak") is True, g.get("haric") if isinstance(g.get("haric"), list) else ())
         if x or time.time() >= son:
             return JSONResponse({"ok": True, "is": x})
         t = min(son, time.time() + 5)      # sayaç kaçsa bile 5 sn'de bir bakılır

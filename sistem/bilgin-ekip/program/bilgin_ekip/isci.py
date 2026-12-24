@@ -18,7 +18,7 @@ import time
 import uuid
 
 from . import surec
-from . import SURUM, ayar, model as M, uyku
+from . import SURUM, ayar, model as M, oncelik, uyku
 from .ajan import Ekip
 from .araclar import Baglam
 from .danisman import Danisman
@@ -200,6 +200,8 @@ GUNCELLEME_BEKLER = 600
 
 
 class Isci:
+    ikinci, cift_is, _mesgul, _al_kilit = None, False, False, threading.Lock()
+
     def __init__(self, depo=None, sunucu=None, model_=None, model_yonet=True):
         self.depo = depo or Depo()
         self.sunucu = sunucu or M.Sunucu()
@@ -210,6 +212,9 @@ class Isci:
         self.model_durum = "kapalı"
         self.calisan = None
         self.calisan_tur = None
+        self.ikinci = None            # 2.9.3: aynı anda süren ikinci iş (kullanıcınınki)
+        self.cift_is = False          # Depo 2.5.8+ nabızda söyler
+        self._mesgul = False          # ana kol bir işte / kendi çalışmasında
         self.sohbette = None          # 2.5.4: sohbet ayrı kolda; uzun işin bitmesini beklemez
         self.sohbet_bekle = 0         # Depo 2.4.6+: soru gelene kadar istek açık tutulur (saniye)
         self.sohbet_ayri = False      # Depo 2.4.3+ nabızda söyler
@@ -221,7 +226,7 @@ class Isci:
         g = M.nvidia() or {}
         a = ayar.oku()["model"]
         return dict(self.ag, model=a.get("ad"), model_durum=self.model_durum, ekran_karti=g.get("ad"), vram_bos_mb=g.get("bos_mb"),
-                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, uyku=uyku.durum(), teftis=nobet.durum(), guncelleme=_guncelleme(), ozellik=dict(ozellikler(), anayasa_eksik=_OZ.get("anayasa") or []))
+                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, uyku=uyku.durum(), teftis=nobet.durum(), guncelleme=_guncelleme(), ikinci_is=self.ikinci, ozellik=dict(ozellikler(), cift_is=True, anayasa_eksik=_OZ.get("anayasa") or []))
 
     def model_ac(self):
         if not self.model_yonet:
@@ -241,7 +246,7 @@ class Isci:
 
     def komut_isle(self, k):
         if k == "uyu":
-            if not self.calisan and not self.sohbette and not uyku.moonlight():
+            if not self.calisan and not self.ikinci and not self.sohbette and not uyku.moonlight():
                 uyut()
         elif k == "model_bosalt":
             self.sunucu.durdur()
@@ -253,11 +258,12 @@ class Isci:
         try:
             j = self.depo.nabiz(self.bilgi())
             self.sohbet_ayri = bool(j.get("sohbet_ayri"))
+            self.cift_is = bool(j.get("cift_is"))
             self.sohbet_bekle = min(25, int(j.get("sohbet_bekle") or 0))
-            if j.get("bekleyen_kisi", j.get("bekleyen")) or isinstance(j.get("guncelle"), dict):      # 2.7: kendini geliştirme, kullanıcının işinin önüne geçmez (2.7.7: deneme işleri onu kesmez)
+            if (j.get("bekleyen_kisi", j.get("bekleyen")) and not self.cift_is) or isinstance(j.get("guncelle"), dict):      # 2.7: kendini geliştirme, kullanıcının işinin önüne geçmez (2.7.7: deneme işleri onu kesmez)
                 from . import gelisim
                 gelisim.birak("bekleyen_kisi" in j or isinstance(j.get("guncelle"), dict))
-            if j.get("bekleyen_kisi") and self.calisan and getattr(self, "_deneme", None) is not None:      # 2.7.7: kullanıcının işi deneme işinin bitmesini beklemez
+            if j.get("bekleyen_kisi") and not self.cift_is and self.calisan and getattr(self, "_deneme", None) is not None:      # 2.7.7: kullanıcının işi deneme işinin bitmesini beklemez
                 self._deneme.iptal = True
                 log.info("kullanıcının işi için deneme işi bırakılıyor: %s", self.calisan)
             if isinstance(j.get("ayarlar"), dict):
@@ -266,7 +272,7 @@ class Isci:
                 self.komut_isle(j["komut"])
             if isinstance(j.get("guncelle"), dict):      # 2.5.9: telefondaki «Güncelle» (yalnız yönetici, iki dokunuş)
                 from . import guncelle
-                if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.sohbette or self._gelisimde())):
+                if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.ikinci or self.sohbette or self._gelisimde())):
                     log.info("telefondan güncelleme istendi: %s", j["guncelle"].get("surum"))
                     d_ = getattr(self, "_deneme", None)
                     if d_ is not None and self.calisan:      # 2.7.6 (iş 151): güncelleme, kendi deneme işimizin bitmesini 35 dakika bekledi; deneme bırakılır, kullanıcının işi ise beklenir
@@ -295,10 +301,10 @@ class Isci:
         while not self._dur.is_set():
             self.nabiz()
             try:
-                uyku.bak(self.calisan or self.sohbette or self._gelisimde(), uyku_engelle)
+                uyku.bak(self.calisan or self.ikinci or self.sohbette or self._gelisimde(), uyku_engelle)
             except Exception:      # noqa: BLE001
                 log.warning("uyku denetimi", exc_info=True)
-            bos = not self.calisan and not self.sohbette and not self._gelisimde()
+            bos = not self.calisan and not self.ikinci and not self.sohbette and not self._gelisimde()
             self.sunucu.bosta_denetle() if bos else None
             if bos:
                 M.DENETCI.bosta_denetle()
@@ -411,7 +417,7 @@ class Isci:
             if self.sunucu.calisiyor_mu():
                 self.sunucu.son_kullanim = time.time()
                 return True
-            if not self.calisan and not getattr(self.sunucu, "birakildi", False):
+            if not self.calisan and not self.ikinci and not getattr(self.sunucu, "birakildi", False):
                 return self.model_ac()
             time.sleep(1)
         return False
@@ -425,9 +431,11 @@ class Isci:
                     is_ = self.depo.al("sohbet", self.sohbet_bekle)
                     if is_:
                         self.sohbette = is_["id"]
+                        oncelik.basladi(is_["id"])      # 2.9.3: arka plan çalışması soruya yol verir
                         try:
                             self.sohbet_yap(is_)
                         finally:
+                            oncelik.bitti(is_["id"])
                             self.sohbette = None
                         bekle = .05 if self.sohbet_bekle else .3
                         continue
@@ -516,7 +524,47 @@ class Isci:
             pass
         return s
 
-    def is_yap(self, is_):
+    def ikinci_kol(self):
+        """2.9.3: ana kol doluyken kullanıcının işi beklemez. Egemen'in kendi çalışması bırakılmaz, modele sorarken yol verir (oncelik.py).
+        Ekranı ya da ekran kartını tek başına isteyen iş ikinci kola alınmaz: süren iş kendi denemesiyse o bırakılır, kullanıcının işiyse sırasını bekler."""
+        from . import gelisim, guncelle
+        while not self._dur.wait(.5):
+            try:
+                if not (self.cift_is and self._mesgul) or guncelle.suruyor():
+                    continue
+                with self._al_kilit:
+                    x = self.depo.al("is", kisi=True, bak=True, haric=[self.calisan] if self.calisan else [])
+                    if not x:
+                        self._dur.wait(1)
+                        continue
+                    if not oncelik.uygun(x) or getattr(self.sunucu, "birakildi", False):
+                        d = getattr(self, "_deneme", None)
+                        if d is not None and not d.iptal:
+                            d.iptal = True
+                            log.info("kullanıcının işi tek başına çalışmalı; deneme işi bırakılıyor: %s", self.calisan)
+                        elif not self.calisan:
+                            gelisim.birak()
+                        self._dur.wait(3)
+                        continue
+                    is_ = self.depo.al("is", kisi=True, haric=[self.calisan] if self.calisan else [])
+                    if is_:
+                        self.ikinci = is_["id"]
+                if is_:
+                    log.info("iş %s aynı anda yapılıyor (öteki iş: %s)", is_["id"], self.calisan or "kendi çalışması")
+                    oncelik.basladi(is_["id"])
+                    try:
+                        self.is_yap(is_, ikinci=True)
+                    finally:
+                        oncelik.bitti(is_["id"])
+                        self.ikinci = None
+            except DepoHata as h:
+                log.debug("ikinci kol: %s", h)
+                self._dur.wait(10)
+            except Exception:      # noqa: BLE001
+                log.exception("ikinci kol hatası")
+                self._dur.wait(15)
+
+    def is_yap(self, is_, ikinci=False):
         iid = is_["id"]
         if is_.get("tur") == "sohbet":
             self.calisan, self.calisan_tur = iid, "sohbet"
@@ -524,7 +572,9 @@ class Isci:
                 return self.sohbet_yap(is_)
             finally:
                 self.calisan = self.calisan_tur = None
-        self.calisan, self.calisan_tur = iid, is_.get("tur") or "is"
+        if not ikinci:
+            self.calisan, self.calisan_tur = iid, is_.get("tur") or "is"
+        b = None
         bitti = threading.Event()
         uyku_engelle(True)
         log.info("iş %s alındı: %s", iid, is_["metin"][:100])
@@ -538,9 +588,11 @@ class Isci:
             else:
                 b = Baglam(iid, ayar.ISLER / str(iid), olay=lambda m, t="adim": self.depo.olay(iid, m, t), depo=self.depo)
                 b.gece_denemesi = str(is_.get("kim") or "").startswith("Gece denemesi")
-                self._deneme = b if b.gece_denemesi else None
-                surec.ISLER[:] = [b]
-                os.environ["BILGIN_GECE"] = "1" if b.gece_denemesi else "0"
+                surec.ISLER.append(b)
+                surec.BU.b = b
+                if not ikinci:
+                    self._deneme = b if b.gece_denemesi else None
+                    os.environ["BILGIN_GECE"] = "1" if b.gece_denemesi else "0"
                 threading.Thread(target=self._iptal_izle, args=(iid, b, bitti), daemon=True).start()
                 threading.Thread(target=self._ekrani_izle, args=(is_, b, bitti), daemon=True).start()
                 yollar = []
@@ -623,9 +675,15 @@ class Isci:
             self._yapilanlar()
         finally:
             bitti.set()
-            self.calisan = self.calisan_tur = self._deneme = None
-            surec.ISLER.clear()
-            uyku_engelle(False)
+            surec.BU.b = None
+            if b in surec.ISLER:
+                surec.ISLER.remove(b)
+            if ikinci:
+                self.ikinci = None
+            else:
+                self.calisan = self.calisan_tur = self._deneme = None
+            if not self.calisan and not self.ikinci:
+                uyku_engelle(False)
 
     @staticmethod
     def _yapilanlar():
@@ -664,6 +722,7 @@ class Isci:
             threading.Thread(target=self.model_bekcisi, daemon=True).start()
         threading.Thread(target=self.sohbet_dongusu, daemon=True).start()
         threading.Thread(target=self._nabiz_dongusu, daemon=True).start()
+        threading.Thread(target=self.ikinci_kol, daemon=True).start()
         threading.Thread(target=self._anayasa, daemon=True).start()
         threading.Thread(target=self._saglam, daemon=True).start()
         from . import nobet
@@ -694,6 +753,7 @@ class Isci:
                     return 0
                 from . import gelisim
                 kendi = not getattr(self, "_once_is", True)      # 2.9.1 (işletme sahibi 24.12: «hangi aşamada?»): bekleyen iş varken kendi çalışması art arda gelmez; her birinin ardından önce sıradaki iş alınır
+                self._mesgul = True
                 if kendi and gelisim.hemen(self):      # 2.7.7: yanlış yaptığı işten HEMEN sonra kendi kodunu düzeltir, aynı işi yeniden yapıp kanıtlar; sonra sıradaki iş
                     self._programi_koru()
                     son_is, self._once_is = time.time(), True
@@ -706,10 +766,14 @@ class Isci:
                         self._programi_koru()
                         son_is, self._once_is = time.time(), True
                         continue
-                is_ = self.depo.al("is" if self.sohbet_ayri else None)
+                self._mesgul = False
+                with self._al_kilit:
+                    is_ = self.depo.al("is" if self.sohbet_ayri else None, **({"haric": [self.ikinci]} if self.ikinci else {}))
                 self._once_is = False
                 if is_:
+                    self._mesgul = True
                     self.is_yap(is_)
+                    self._mesgul = False
                     self._programi_koru()
                     gelisim.not_al(is_)
                     son_is, self._hedef_sirasi = time.time(), True
@@ -722,7 +786,9 @@ class Isci:
                     son_is = time.time()
                 if gelisim.uygun(son_is):      # 2.7: 15 dakikadır boş, başında kimse yok
                     son_is = time.time()
+                    self._mesgul = True
                     gelisim.calistir(self)
+                    self._mesgul = False
                     self._programi_koru()
                     continue
                 bekle = min(3.0, bekle + 0.5)      # 2.0: JARVIS soruları en geç ~3 sn'de alınır
@@ -778,7 +844,7 @@ class Isci:
         """2.6.0: iş aralarında, ajanın atölyede hazırladığı iyileştirmeleri dener ve yerine koyar (iyilestir.py). Döner: yeniden açılmalı mı."""
         from . import iyilestir
         try:
-            if self.sohbette or not iyilestir.bekleyen_var():
+            if self.sohbette or self.ikinci or not iyilestir.bekleyen_var():
                 return False
             l, yeniden = iyilestir.uygula()
             for r, n in l:

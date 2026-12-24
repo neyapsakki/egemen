@@ -11,7 +11,13 @@ WIN = os.name == "nt"
 ISLER = []      # süren işlerin bağlamları (.iptal): iş bırakılınca onun için beklenen dış program da hemen kapatılır
 
 
-def birakildi():
+BU = threading.local()      # 2.9.3: bu iş parçacığı hangi iş için çalışıyor (aynı anda iki iş: biri bırakılınca ötekinin programı kapanmasın)
+
+
+def birakildi(b=None):
+    b = b or getattr(BU, "b", None)
+    if b is not None:
+        return bool(getattr(b, "iptal", False))
     return any(getattr(b, "iptal", False) for b in list(ISLER))
 
 
@@ -74,12 +80,12 @@ class Surec:
 def kos(a, cwd=None, sure=600, env=None, girdi=None, bayrak=0):
     """subprocess.run(capture_output) gibi: (kod, stdout, stderr). Süre dolarsa subprocess.TimeoutExpired; her durumda arkada süreç kalmaz."""
     s = Surec([str(x) for x in a], cwd=cwd, env=env, stdin=subprocess.PIPE if girdi is not None else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=bayrak)
-    dolan, bitti = [False], threading.Event()
+    dolan, bitti, bu = [False], threading.Event(), getattr(BU, "b", None)
 
     def bekci():
         t0 = time.time()
         while s.p.poll() is None and not bitti.is_set():
-            if time.time() - t0 > sure or birakildi():
+            if time.time() - t0 > sure or birakildi(bu):
                 dolan[0] = True
                 s.bitir()
                 return

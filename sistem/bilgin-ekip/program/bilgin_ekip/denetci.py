@@ -101,9 +101,37 @@ def kesit(metin, sinir, soz=""):
     return "\n".join(s)
 
 
+GRUP = 4      # 2.9.3 (iş 201): 12 madde tek cevapta istenince cevap 6.144 sözcük-parçasında kesiliyor (dört kez üst üste, 4,5 dakika), okunamayan cevap «12 eksik» sayılıyordu
+
+
+def _parcali(model, bas, maddeler, aile, tohum, sure, butce):
+    """Maddeler dörder dörder sorulur (ortak kısım başta durur, istem önbelleği işler); cevapta olmayan madde bir kez daha, düşünmeden ve kesin biçimle sorulur. Yine yoksa karar verilmemiştir."""
+    l, ek, hata = [], [], None
+    sira = [(maddeler[i:i + GRUP], False) for i in range(0, len(maddeler), GRUP)]
+    while sira:
+        g, son = sira.pop(0)
+        soru = bas[1] + "\n\nKABUL MADDELERİ (yalnız bunlar için karar ver; neden en çok 20 sözcük):\n" + "\n".join("%s. %s" % (x["no"], x["metin"]) for x in g)
+        try:
+            j = _cagir(model, [bas[0], {"role": "user", "content": soru}], aile, tohum, sure, 0 if son else butce)
+        except Exception as e:      # noqa: BLE001 — bir parça olmazsa ötekiler sayılır
+            hata, j = e, {}
+        var = {str(y.get("no", "")).upper(): y for y in (j.get("maddeler") or []) if isinstance(y, dict)}
+        l += [var[x["no"]] for x in g if x["no"] in var]
+        ek += [e for e in j.get("listede_olmayan_eksikler") or [] if isinstance(e, str)]
+        yok = [x for x in g if x["no"] not in var]
+        if yok and not son:
+            sira.append((yok, True))
+    if hata and not l:
+        raise hata
+    return {"maddeler": l, "listede_olmayan_eksikler": ek}
+
+
 def _cagir(model, mesajlar, aile, tohum, sure=900, butce=4096):
     from .llm import json_cikar
-    kw = dict(dusunme="high", butce=butce, en_cok=butce + 4096) if aile is None else dict(dusunme="off", en_cok=3000 if sure > 200 else 700)
+    if aile is None and not butce:
+        kw = dict(dusunme="off", en_cok=2500)
+    else:
+        kw = dict(dusunme="high" if butce > 2048 else "low", butce=butce, en_cok=butce + 2560) if aile is None else dict(dusunme="off", en_cok=3000 if sure > 200 else 700)
     c = model.sohbet(mesajlar, sure=sure, json_kip=True, aile=aile, tohum=tohum, dil_denetimi=False, **kw)
     return json_cikar(c.icerik) or {}
 
@@ -114,9 +142,8 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=Fal
     if not maddeler:
         return {"maddeler": {}, "ek_eksikler": [], "oy_veren": 0}
     derlem_n = _normal(derlem) + "\n" + _normal(kapi_raporu) + "\n" + _normal(ciktilar)      # 2.5.9: programın kendi ölçümünden yapılan alıntı «uydurma» sayılıyordu
-    liste = "\n".join("%s. %s" % (x["no"], x["metin"]) for x in maddeler)
-    kullanici = ("İSTEK:\n%s\n\nKABUL MADDELERİ (her biri için karar ver):\n%s\n\nPROGRAMIN YAPTIĞI KESİN KONTROLLER:\n%s\n\nÇIKTILAR:\n%s" %
-                 (istek[:8000], liste, kapi_raporu[:3000] or "(yok)", ciktilar[:30000]))
+    kullanici = ("İSTEK:\n%s\n\nPROGRAMIN YAPTIĞI KESİN KONTROLLER:\n%s\n\nÇIKTILAR:\n%s" %
+                 (istek[:8000], kapi_raporu[:3000] or "(yok)", ciktilar[:30000]))
     mesaj = [{"role": "system", "content": ISTEM}, {"role": "user", "content": kullanici}]
 
     def karsilar(j, no):
@@ -127,7 +154,7 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=Fal
 
     def oy(ad, model, aile, tohum, mesaj=mesaj, sure=900):
         try:
-            j = _cagir(model, mesaj, aile, tohum, sure, 4096 if tam else 2048)      # 2.5.7: sıradan işte her oy 40 sn düşünüyordu
+            j = _parcali(model, (mesaj[0], mesaj[1]["content"]), maddeler, aile, tohum, sure, 4096 if tam else 2048) if aile is None else _cagir(model, mesaj, aile, tohum, sure)      # 2.5.7: sıradan işte her oy 40 sn düşünüyordu
             with kilit:
                 oylar.append((ad, j))
         except Exception as e:      # noqa: BLE001
@@ -142,8 +169,9 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=Fal
         if ek is not None:
             ek_durum["var"] = True
             oy("ek_denetci", ek, "gemma", 11, mesaj, sure)
+    ek_mesaj = [mesaj[0], {"role": "user", "content": kullanici + "\n\nKABUL MADDELERİ (her biri için karar ver):\n" + "\n".join("%s. %s" % (x["no"], x["metin"]) for x in maddeler)}]
     if tam and _ek_kurulu():
-        t = threading.Thread(target=ek_oy, daemon=True)
+        t = threading.Thread(target=ek_oy, args=(ek_mesaj,), daemon=True)
         t.start()
         is_parcaciklari.append(t)
     n_ornek = ornek or (2 if ayar.duzenek("denetci_cift") else 1)
@@ -176,8 +204,9 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=Fal
             ok = evet and (alinti_var_mi(m.get("alinti"), derlem_n) or bool(_YOKLUK.search(x["metin"])))
             if ok and not alinti:
                 alinti = str(m.get("alinti"))[:200]
-            kararlar.append({"oy": ad, "karsilandi": ok, "evet": evet, "neden": (m or {}).get("neden", "") if m else "cevapta yok",
+            kararlar.append({"oy": ad, "karsilandi": ok, "evet": evet, "neden": (m or {}).get("neden", "") if m else "cevapta yok", "yok": m is None,
                              "alinti_bulundu": bool(m and m.get("karsilandi")) and ok})
+        kararlar = [k for k in kararlar if not k.pop("yok")] or []      # 2.9.3: cevap vermeyen denetçi «hayır» demiş olmaz
         if not kararlar:
             karar = "belirsiz"
         elif all(k["evet"] for k in kararlar):      # hepsi «karşılandı» dedi: birinin gösterdiği yer bulunduysa tamam, hiçbiri bulunamadıysa «belirsiz» (eksik var denmez, düzeltme turu açılmaz)
