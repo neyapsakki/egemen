@@ -272,11 +272,21 @@ class Isci:
                 M.DENETCI.bosta_denetle()
             self._dur.wait(20)
 
+    def _sonuc_gonder(self, iid, s):
+        """Bitmiş işin sonucu kaybolmaz: Depo ayrıntıyı kabul etmezse yalnız durum ve cevap gider (yoksa Depo işi baştan yaptırır)."""
+        try:
+            self.depo.bitir(iid, s["durum"], s["sonuc"], s["dogrulama"], s["dogrulama_gecti"], s.get("danisma"), s.get("motor"))
+        except DepoHata as h:
+            if h.ag or h.durum in (401, 403, 404, 409):
+                raise
+            log.error("iş %s: sonuç ayrıntısıyla gönderilemedi (%s); kısa hâli gönderiliyor", iid, h)
+            self.depo.bitir(iid, s["durum"], s["sonuc"], "Ayrıntı gönderilemedi; Asıl bilgisayarda isler\\%s\\kayit.json dosyasında." % iid, s["dogrulama_gecti"], None, None)
+
     def bekleyen_sonuclari_gonder(self):
         for p in sorted(ayar.ISLER.glob("*/bekleyen-sonuc.json")):
             try:
                 s = json.loads(p.read_text(encoding="utf-8"))
-                self.depo.bitir(s["id"], s["durum"], s["sonuc"], s["dogrulama"], s["dogrulama_gecti"], s.get("danisma"), s.get("motor"))
+                self._sonuc_gonder(s["id"], s)
                 p.unlink()
                 log.info("bekleyen sonuç gönderildi: iş %s", s["id"])
             except DepoHata as h:
@@ -511,8 +521,7 @@ class Isci:
                 except (DepoHata, OSError) as h:
                     log.warning("dosya gönderilemedi (%s): %s", yol_, h)
             try:
-                self.depo.bitir(iid, sonuc["durum"], sonuc["sonuc"], sonuc["dogrulama"], sonuc["dogrulama_gecti"], sonuc.get("danisma"),
-                                sonuc.get("motor"))
+                self._sonuc_gonder(iid, sonuc)
             except DepoHata as h:
                 log.error("sonuç gönderilemedi, diske yazıldı: %s", h)
                 p = ayar.ISLER / str(iid) / "bekleyen-sonuc.json"

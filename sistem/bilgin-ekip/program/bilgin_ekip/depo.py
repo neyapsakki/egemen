@@ -4,6 +4,7 @@ Ev / dükkân ağındaysa doğrudan Sunucu'nun yerel adresine (hızlı yol), de�
 bekleyip yeniden dener; iş kaybolmaz (Depo, yarım kalan işi aynı işçiye geri verir)."""
 import json
 import logging
+import re
 import socket
 import time
 import urllib.error
@@ -15,6 +16,20 @@ from . import SURUM, ayar
 
 log = logging.getLogger("ekip.depo")
 ANAHTAR_DOSYA = "isci.anahtar"
+
+
+_GORUNMEZ = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]")
+
+
+def temiz_yazi(v):
+    """Komut çıktısından gelen görünmez denetim harfleri Depo'ya gitmez (iş 82: tek NUL yüzünden sonuç reddedildi, iş baştan 18 dakika daha koştu)."""
+    if isinstance(v, str):
+        return _GORUNMEZ.sub("", v)
+    if isinstance(v, dict):
+        return {k: temiz_yazi(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [temiz_yazi(x) for x in v]
+    return v
 
 
 class DepoHata(Exception):
@@ -50,6 +65,7 @@ class Depo:
     # -------------------------------------------------------------- istek
     def istek(self, yontem, yol, govde=None, anahtar=True, sure=30, deneme=3):
         son = None
+        govde = temiz_yazi(govde)
         for i in range(deneme):
             adres = self.adres(yenile=i > 0)
             basliklar = {"X-Depo": "1", "User-Agent": "BilginEkip/%s" % SURUM, "Accept": "application/json"}

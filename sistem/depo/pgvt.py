@@ -198,6 +198,13 @@ def _deger(v):
         return int(v)
     if isinstance(v, (bytes, bytearray, memoryview)):
         return bytes(v)
+    if isinstance(v, str):      # 2.5.0 (iş 82): yazının içindeki tek NUL harfi bütün kaydı düşürüyordu (PostgreSQL kabul etmez); yarım harf de öyle
+        if "\x00" in v:
+            v = v.replace("\x00", "")
+        try:
+            v.encode("utf-8")
+        except UnicodeEncodeError:
+            v = v.encode("utf-8", "replace").decode("utf-8")
     return v
 
 
