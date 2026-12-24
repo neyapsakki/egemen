@@ -82,6 +82,7 @@ object Guncelleyici {
         }.start()
     }
     fun bitti(m: String) { suruyor = false; yaz(m) }
+    fun unut() { if (!suruyor) durum = "" }
 }
 
 /** Android'in kurulum cevabı: onay isterse sorusu açılır, reddederse nedeni yazılır. */

@@ -69,13 +69,14 @@ class AyarActivity : Activity() {
         val yz = "Kurulu: ${Guncelleyici.surumum(this)}" + (if (y != null) " · Yeni: ${y.ad} (${y.boyut / 1000000} MB)" else "") + if (m.isNotEmpty()) "\n$m" else ""
         kart("Uygulama sürümü", yz, *(if (Guncelleyici.suruyor) arrayOf() else arrayOf<View>(if (y != null) cz.dugme("Güncelle", true) { guncelle(y) } else cz.dugme("Yeni sürüm var mı, bak") { sor() })))
     }
-    private fun sor() { gunYazi = "Bakılıyor…"; ciz(); Guncelleyici.bak(this) { s, h -> yeni = s; gunYazi = if (h.isNotEmpty()) h else if (s == null) "En yeni sürüm kurulu." else ""; if (!isFinishing) ciz() } }
+    private fun sor() { Guncelleyici.unut(); gunYazi = "Bakılıyor…"; ciz(); Guncelleyici.bak(this) { s, h -> yeni = s; gunYazi = if (h.isNotEmpty()) h else if (s == null) "En yeni sürüm kurulu." else ""; if (!isFinishing) ciz() } }
     private fun guncelle(y: Guncelleyici.Surum) {
         if (!Guncelleyici.izinVar(this)) { AlertDialog.Builder(this).setTitle("Bir kereliğine izin").setMessage("Açılacak sayfada «Bu kaynaktan izin ver»i açın, sonra geri gelip yeniden «Güncelle»ye dokunun.").setPositiveButton("Sayfayı aç") { _, _ -> Guncelleyici.izinAc(this) }.setNegativeButton("Vazgeç", null).show(); return }
         Guncelleyici.kur(this, y); ciz()
     }
-    override fun onStart() { super.onStart(); Guncelleyici.izle = { if (!isFinishing) ciz() }; if (yeni == null && !Guncelleyici.suruyor) Guncelleyici.bak(this) { s, _ -> yeni = s; if (s != null && !isFinishing) ciz() } }
-    override fun onStop() { super.onStop(); Guncelleyici.izle = null }
+    private val izleyen: () -> Unit = { if (!isFinishing) ciz() }
+    override fun onStart() { super.onStart(); Guncelleyici.izle = izleyen; if (Guncelleyici.durum.isNotEmpty()) ciz(); if (yeni == null && !Guncelleyici.suruyor) Guncelleyici.bak(this) { s, _ -> yeni = s; if (s != null && !isFinishing) ciz() } }
+    override fun onStop() { super.onStop(); if (Guncelleyici.izle === izleyen) Guncelleyici.izle = null }      // 1.0.11: sayfa yeniden açılınca ESKİ sayfa kapanırken yenisinin izlemesini siliyordu («İniyor…»da kalıyordu)
 
     /** 1.0.8: bağlantı sohbete de geçer; bağlandıktan sonra tek dokunuşla sohbete gidilir. */
     private fun sohbet(): Array<View> { val i = packageManager.getLaunchIntentForPackage(packageName); return if (a.bagli && i != null) arrayOf(cz.dugme("Sohbeti aç", true) { startActivity(i) }) else arrayOf() }

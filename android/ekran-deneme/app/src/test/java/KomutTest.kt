@@ -30,4 +30,11 @@ class KomutTest {
     @Test fun risk() { for (m in listOf("Gönder", "Sil", "SATIN AL", "Öde", "Onayla", "Send", "", "Hesabı sil", "Paylaş")) assertTrue(m, Komut.riskli(m)); for (m in listOf("Videolar", "Ara", "Silgi değil", "Paralel evren", "Beğen", "İleri", "Oynat")) assertTrue(m, !Komut.riskli(m) || m == "Silgi değil"); assertTrue(Komut.riskli("Ara", "com.google.android.dialer")); assertTrue(Komut.yasak("com.ziraat.ziraatmobil")) }
     @Test fun uygulama() { val l = listOf("YouTube" to "a", "YouTube Music" to "b", "Chrome" to "c", "WhatsApp" to "d", "Ayarlar" to "e", "Kamera" to "f", "Haritalar" to "g", "Claude" to "h"); for ((m, b) in listOf("youtube" to "a", "yutub" to "a", "yuotube" to "a", "crome" to "c", "vatsap" to "d", "cloud" to "h", "whatsap" to "d", "harita" to "g", "ayar" to "e", "kamera" to "f", "banka" to null)) assertEquals(m, b, Komut.uygulama(m, l)?.second); assertEquals("s", Komut.uygulama("ayarlar", listOf("Settings" to "s", "Clock" to "c"))?.second) }
     @Test fun surum() { for ((a, b, y) in listOf(Triple("1.0.10", "1.0.9", true), Triple("1.0.9", "1.0.10", false), Triple("1.0.9", "1.0.9", false), Triple("v1.1", "1.0.99", true), Triple("1.0", "1.0.0", false))) assertEquals("$a $b", y, Komut.yeniMi(a, b)) }
+    @Test fun konusma() {
+        for ((a, b) in listOf("Ahmet'i ara, yarın gelemeyeceğimi söyle" to ("ahmet'i" to "yarın gelemeyeceğimi söyle"), "Ali Usta'yı arayıp fırının parçasını sor" to ("ali usta'yi" to "fırının parçasını sor"),
+            "annemi ara ve akşam geç geleceğimi haber ver" to ("annemi" to "akşam geç geleceğimi haber ver"), "berberi telefondan ara cumartesi ikiye randevu iste" to ("berberi" to "cumartesi ikiye randevu iste")))
+            assertEquals(a, com.bilgin.egemen.ekran.Komut.KisiKonus(b.first, b.second), Komut.coz(a))
+        for (a in listOf("Ahmet'i ara", "YouTube'da ekmek ara ilk videoyu aç", "Google'da ara un fiyatını öğren", "haritada berber ara yol tarifi iste", "bilgisayarımda Furkan'ı ara sonucu söyle", "ara"))
+            assertEquals(a, null, Komut.konusma(a))
+    }
 }
