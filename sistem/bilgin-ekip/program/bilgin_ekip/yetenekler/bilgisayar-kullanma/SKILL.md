@@ -32,4 +32,4 @@ oncelik: 60
 
 **Yalnız düğmeye basmak gerekiyorsa** (`masaustu_…` araçları): önce `masaustu_Snapshot`, numarayla `Click`. `Type` her zaman `loc` ya da `label` ister; yer vermeden çağırma. Adres çubuğuna yazma: adresi `masa ac` ile aç. Aynı adım iki kez olmadıysa yolu değiştir.
 
-Yapma: şifre yazma, satın alma, bankaya girme, kullanıcının açık belgelerini kapatma. Çerez penceresinde reddet / yalnız gerekli.
+Yapma: şifre yazma, satın alma, bankaya girme, kullanıcının açık belgelerini kapatma. Takılınca tarayıcıyı ya da başka programı zorla kapatıp baştan başlama; tarayıcının geçmiş, çerez, oturum dosyalarına bakma (ikisi de engellidir). Olmuyorsa ekranda ne gördüğünü söyle ve bitir. Çerez penceresinde reddet / yalnız gerekli.
