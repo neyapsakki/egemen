@@ -763,6 +763,7 @@ class Isci:
                 if kendi and getattr(self, "_hedef_sirasi", True):      # 2.9: her işten sonra bir el «geçene kadar» listesi
                     self._hedef_sirasi = False
                     hedef.tohum()
+                    hedef.ayikla()
                     if hedef.sira(self):
                         self._programi_koru()
                         son_is, self._once_is = time.time(), True

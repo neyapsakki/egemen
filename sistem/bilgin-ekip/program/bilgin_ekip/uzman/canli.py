@@ -239,7 +239,7 @@ def hareket(p, kare_sn=4, en=240):
 
 # ------------------------------------------------------------------ motor ayarı: bu kartta gerçekten görüntü üreten bayraklar
 # 2.9.4 (iş 204): motor hata vermeden bembeyaz, sesi patlak video üretti (hesap taşması). Hangi ayarın çalıştığı küçük bir denemeyle bulunur ve saklanır.
-AYARLAR = [("özgün", ["--mmap", "--flash-attn", "auto"]), ("yazı kodlayıcı ayrı", ["--mmap", "--flash-attn", "auto,te=off"]), ("belleğe eşlemesiz", ["--flash-attn", "auto,te=off"]),
+AYARLAR = [("yazı kodlayıcı ayrı", ["--mmap", "--flash-attn", "auto,te=off"]), ("özgün", ["--mmap", "--flash-attn", "auto"]), ("belleğe eşlemesiz", ["--flash-attn", "auto,te=off"]),
            ("yazı ve görüntü çözücü ayrı", ["--mmap", "--flash-attn", "auto,te=off,vae=off"]), ("yazı kodlayıcı işlemcide", ["--mmap", "--flash-attn", "auto,te=off", "--backend", "te=cpu"]),
            ("hızlı dikkat kapalı", ["--mmap", "--flash-attn", "off"]), ("eski", ["--mmap", "--flash-attn", "on"])]
 
@@ -366,6 +366,21 @@ def kare_uydur(p, boyut, hedef):
     return hedef
 
 
+def basamak(yeni=None):
+    """Bu kartta en son çalışan büyütme basamağı (0 = en büyük boy … 3 = büyütmesiz); her sahnede baştan çökmesin."""
+    try:
+        d = json.loads(_ayar_dosya().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {"motor": resim.ETIKET, "ad": AYARLAR[0][0], "ek": AYARLAR[0][1]}
+    if d.get("motor") != resim.ETIKET:
+        d = {"motor": resim.ETIKET, "ad": AYARLAR[0][0], "ek": AYARLAR[0][1]}
+    if yeni is not None and d.get("basamak") != yeni:
+        d["basamak"] = yeni
+        KLASOR.mkdir(parents=True, exist_ok=True)
+        _ayar_dosya().write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    return min(3, max(0, int(d.get("basamak") or 0)))
+
+
 BELLEK = re.compile(r"(?i)out of memory|failed to allocate|alloc.*fail|cudaMalloc|cannot make enough memory|failed during weight preparation")
 
 
@@ -393,33 +408,34 @@ def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, tas
             t = int(tohum) + n * 7919 if tohum not in (None, "") else random.randrange(1, 2 ** 31)
             ham = ara / ("ham%d.webm" % n)
             ek = "" if n == 0 else " The scene is alive with clear, continuous, natural motion from the first frame to the last."
-            kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, taslak), sinir, iptal)
-            for kuc in (1, 2):      # tahmin tutmadıysa bir küçük boy; son çare büyütmesiz
-                if (kod or not ham.is_file()) and not taslak and BELLEK.search(e) and not iptal():
-                    soyle("Ekran kartının belleği bu boya yetmedi; bir küçük boyda üretiliyor.")
-                    kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, False, kuc), sinir, iptal)
-            if (kod or not ham.is_file()) and not taslak and BELLEK.search(e):
-                soyle("Ekran kartının belleği büyük boya yetmedi; aynı sahne küçük boyda üretilip büyütülüyor.")
-                taslak = True
-                kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, True), sinir, iptal)
-            if kod or not ham.is_file() or ham.stat().st_size < 5000:
-                h = [x for x in e.splitlines() if re.search(r"(?i)error|failed|out of memory|unknown|cannot", x)]
-                sorun = "motor üretemedi: %s" % (" / ".join(h[-2:])[:300] or "kod %s" % kod)
-                continue
-            b_, olc = bos_mu(ham)
-            if b_:      # hesap taştı: aynı ayarla yeniden denemek boşuna; çalışan ayar bulunur, sahne onunla üretilir
-                soyle("Motor boş (düz renk) görüntü üretti (%s); çalışan ayar aranıyor." % olc)
-                ad = ayar_bul(soyle, iptal, motor_ayari()) if not ayarlandi else None
-                ayarlandi = True
-                if ad:
+            # sırayla: seçilen boy → bir küçük → iki küçük → büyütmesiz. Bellek yetmezse, motor çökerse (2.9.5: büyütmede «illegal memory access») ya da görüntü boşsa sıradakine geçilir; çalışan basamak hatırlanır.
+            BAS = [(False, 0), (False, 1), (False, 2), (True, 0)]
+            i_ = 3 if taslak else basamak()
+            while True:
+                ham.unlink(missing_ok=True)
+                kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, BAS[i_][0], BAS[i_][1]), sinir, iptal)
+                olmadi = bool(kod) or not ham.is_file() or ham.stat().st_size < 5000
+                bos = not olmadi and bos_mu(ham)
+                if not olmadi and not bos[0]:
+                    break
+                h = [x for x in e.splitlines() if re.search(r"(?i)error|failed|out of memory|unknown|cannot", x)] if olmadi else []
+                sorun = "motor üretemedi: %s" % (" / ".join(h[-2:])[:300] or "kod %s" % kod) if olmadi else "video motoru bu bilgisayarda boş görüntü üretiyor (%s); denenen ayarlar canli\\motor-ayari-olmadi.json dosyasında" % bos[1]
+                if bos and bos[0] and not ayarlandi:      # hesap taştı: çalışan ayar bulunur, aynı basamak yeniden denenir
+                    ayarlandi = True
+                    soyle("Motor boş (düz renk) görüntü üretti (%s); çalışan ayar aranıyor." % bos[1])
+                    ad = ayar_bul(soyle, iptal, motor_ayari())
+                    if not ad:
+                        raise Hata(sorun)
                     soyle("Video motoru «%s» ayarıyla çalışıyor; sahne yeniden üretiliyor." % ad)
-                    kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, taslak), sinir, iptal)
-                    if kod == 0 and bos_mu(ham)[0] and not taslak:      # küçük boy çalışıyor, büyütme adımı bozuyorsa büyütmesiz
-                        soyle("Büyütme adımı görüntüyü bozuyor; sahne büyütmesiz üretiliyor.")
-                        taslak = True
-                        kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, True), sinir, iptal)
-                if not ad or kod or not ham.is_file() or bos_mu(ham)[0]:
-                    raise Hata("video motoru bu bilgisayarda boş görüntü üretiyor; denenen ayarlar canli\\motor-ayari-olmadi.json dosyasında")
+                    continue
+                if i_ == 3 or iptal():
+                    break
+                i_ += 1
+                soyle(("Ekran kartının belleği bu boya yetmedi; " if BELLEK.search(e) else "Büyütme adımı bu boyda olmadı; ") + ("sahne büyütmesiz üretiliyor." if i_ == 3 else "bir küçük boyda üretiliyor."))
+            taslak = BAS[i_][0]
+            if olmadi or bos[0]:
+                continue
+            basamak(i_)
             g, y = SON[boyut]
             r = subprocess.run([medya.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(ham), "-vf", "scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,crop=%d:%d,format=yuv420p" % (g, y, g, y),
                                 "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-r", str(KARE_SN), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(ara / "son.mp4")],

@@ -63,10 +63,36 @@ def tohum():
     return n
 
 
+ONCEKI = re.compile(r"\b(\d{1,6}) numaralı iş|\bisler[\\/](\d{1,6})\b")
+
+
+def _zincir(d, metin):
+    """2.9.5: başka bir işin devamı olan iş («201 numaralı işte yanlış yaptın…») listeye girmez; devamı istenen eski iş de listeden düşer (aynı uygulamayı baştan yapıp boşa çalışmasın). Döner: devam işi mi"""
+    no = {a or b for a, b in ONCEKI.findall(metin or "")}
+    if no:
+        d["isler"] = [x for x in d["isler"] if x["durum"] == "gecti" or not any(str(x["ad"]).startswith("iş %s:" % n) for n in no)]
+    return bool(no)
+
+
+def ayikla():
+    """Eski sürümün listeye koyduğu devam işlerini temizler."""
+    d = oku()
+    n = len(d["isler"])
+    for x in list(d["isler"]):
+        if x["durum"] != "gecti" and str(x["ad"]).startswith("iş ") and _zincir(d, x["metin"]):
+            d["isler"] = [y for y in d["isler"] if y is not x]
+    if len(d["isler"]) != n:
+        yaz(d)
+    return n - len(d["isler"])
+
+
 def ekle(k, no):
     """Gerçek bir iş kontrolden kaldı: listeye girer."""
     metin = onar.metin_al(k)
     d = oku()
+    if _zincir(d, metin):
+        yaz(d)
+        return False
     if not gelisim._tekrarlanir(k) or gelisim.KENDINI.search(metin) or any(x["metin"] == metin for x in d["isler"]):
         return False
     d["isler"].append({"ad": "iş %s: %s" % (no, re.sub(r"\s+", " ", metin)[:70]), "metin": metin, "tur": ((k.get("is") or {}) if isinstance(k.get("is"), dict) else {}).get("tur") or "otomatik", "sina": [], "kimlik": "hedef-%03d" % (len(d["isler"]) + 1),
