@@ -10,7 +10,7 @@ import re
 import threading
 import time
 
-from . import ayar, iyilestir, onar
+from . import ayar, iyilestir, onar, surec
 
 log = logging.getLogger("ekip.gelisim")
 BEKLE_SN, GUNLUK, SURE_SN, YAVAS_SN = 900, 3, 1200, 600
@@ -163,6 +163,7 @@ def _yeniden_yap(isci, no, k, b_ust, sure):
     b.gece_denemesi = True
     if _D["suruyor"]:
         _D["b"] = b
+    surec.ISLER.append(b)
     s = threading.Timer(sure, lambda: setattr(b, "iptal", True))
     s.daemon = True
     s.start()
@@ -179,6 +180,7 @@ def _yeniden_yap(isci, no, k, b_ust, sure):
     finally:
         s.cancel()
         dur.set()
+        surec.ISLER.remove(b) if b in surec.ISLER else None
         if _D["suruyor"]:
             if b.iptal and _D.get("birak"):
                 b_ust.iptal = True

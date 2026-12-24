@@ -5,8 +5,14 @@ import os
 import signal
 import subprocess
 import threading
+import time
 
 WIN = os.name == "nt"
+ISLER = []      # süren işlerin bağlamları (.iptal): iş bırakılınca onun için beklenen dış program da hemen kapatılır
+
+
+def birakildi():
+    return any(getattr(b, "iptal", False) for b in list(ISLER))
 
 
 def _is_nesnesi(p):
@@ -71,14 +77,15 @@ def kos(a, cwd=None, sure=600, env=None, girdi=None, bayrak=0):
     dolan, bitti = [False], threading.Event()
 
     def bekci():
-        try:
-            s.p.wait(sure)
-            if not bitti.wait(2):      # ana program bitti ama torunu boruyu açık tutuyor: okuma sonsuza dek beklemesin
-                s.bitir()
-        except subprocess.TimeoutExpired:
-            if not bitti.is_set():
+        t0 = time.time()
+        while s.p.poll() is None and not bitti.is_set():
+            if time.time() - t0 > sure or birakildi():
                 dolan[0] = True
                 s.bitir()
+                return
+            time.sleep(.05 if time.time() - t0 < 2 else .3)
+        if not bitti.wait(2):      # ana program bitti ama torunu boruyu açık tutuyor: okuma sonsuza dek beklemesin
+            s.bitir()
     threading.Thread(target=bekci, daemon=True).start()
     try:
         o, e = s.p.communicate(girdi)

@@ -282,6 +282,23 @@ def oneri(metin, dosya=None):
     return True, "Öneri yazıldı; incelenip sonraki sürüme konur. Şimdi asıl işini bitir."
 
 
+def birlestir(taban, bizim, yeni):
+    """Üçlü birleştirme (satır satır): yeni sürüm de, kendi iyileştirmem de aynı dosyayı değiştirmişse ikisi birlikte. Aynı yere dokunmuşlarsa None."""
+    t = taban.splitlines(True)
+    def deg(x):
+        return [(i1, i2, x[j1:j2]) for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, t, x, autojunk=False).get_opcodes() if op != "equal"]
+    a, b = deg(bizim.splitlines(True)), deg(yeni.splitlines(True))
+    for x in a:
+        for y in b:
+            if x != y and x[0] <= y[1] and y[0] <= x[1]:
+                return None
+    s, n = [], 0
+    for i1, i2, v in sorted(a + [y for y in b if y not in a], key=lambda x: x[:2]):
+        s += t[n:i1] + v
+        n = i2
+    return "".join(s + t[n:])
+
+
 # ------------------------------------------------------------------ işçi: yerine koyma
 def bekleyen_var():
     try:
@@ -328,6 +345,9 @@ def _koy(r, yeni, deneme, g):
         shutil.copy2(h, on)
     u = _json(kl("uygulanan.json"), {})
     e = u.get(r) or {}
+    if not e and h.is_file():      # yeni sürümle birleştirebilmek için değiştirilmemiş hâli
+        kl("taban", r).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(h, kl("taban", r))
     s = kl("dosya", r)
     s.parent.mkdir(parents=True, exist_ok=True)
     s.write_bytes(yeni)
@@ -367,12 +387,34 @@ def bekci():
             shutil.copyfile(su, PROG / r)
             gunluk("YENİDEN KONDU (güncellemeden sonra) %s" % r)
         else:      # yeni sürüm bu dosyayı kendisi de değiştirmiş: yeni sürüm geçerli, iyileştirme öneriye döner
+            if su.is_file() and _yeni_surumle(r, g, su):
+                u.pop(r)
+                deg = True
+                continue
             if su.is_file():
                 oneri("Yeni sürüm «%s» dosyasını değiştirdi; eski iyileştirme burada bekliyor: %s" % (r, "; ".join(str(x) for x in g.get("nedenler") or [])), su)
             u.pop(r)
             deg = True
     if deg:
         _yaz(kl("uygulanan.json"), u)
+
+
+def _yeni_surumle(r, g, su):
+    """İyileştirmeyi yeni sürümün dosyasına taşır ve yeniden denenmek üzere işçiye bırakır (yerine koyan yine işçidir). Döner: taşındı mı."""
+    try:
+        tb = kl("taban", r)
+        if not tb.is_file() or oz(tb) != g.get("taban") or not (PROG / r).is_file() or not IZINLI.match(r):
+            return False
+        oku = lambda p: Path(p).read_bytes().replace(b"\r\n", b"\n").decode("utf-8")      # noqa: E731
+        y = birlestir(oku(tb), oku(su), oku(PROG / r))
+        if not y or y == oku(PROG / r):
+            return False
+        dn = [kl("deneme", x) for x in g.get("denemeler") or [] if kl("deneme", x).is_file()]
+        birak(r, y.encode("utf-8"), dn[-1].read_bytes() if dn else None, "; ".join(str(x) for x in g.get("nedenler") or [])[:480], g.get("is"))
+        gunluk("YENİ SÜRÜME TAŞINIYOR %s" % r)
+        return True
+    except (OSError, UnicodeDecodeError):
+        return False
 
 
 def geri_al(d, neden):

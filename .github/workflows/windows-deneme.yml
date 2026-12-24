@@ -14,3 +14,7 @@ jobs:
         run: python sistem/testler/yeni25/surec_test.py
       - if: always()
         run: python sistem/testler/yeni25/onar_test.py
+      - if: always()
+        run: python sistem/testler/yeni25/gelisim_test.py
+      - if: always()
+        run: python sistem/testler/yeni25/iyilestir_test.py
