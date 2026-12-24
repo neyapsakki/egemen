@@ -247,6 +247,7 @@ class Calisma:
         self.vekil = {}
         self.gezilen = set()
         self.tikanma = []
+        self.buyuk, self.buyuk_ad = {}, ""
 
     def yazi(self):
         return yalin_yazi(self.metin, self.son_arac)
@@ -400,6 +401,16 @@ def _izle(b, p, c, sure, vekil=None):
                         break
                 elif arac in ("bash", "shell"):
                     tik.test(cikti)
+                if arac == "write" and hedef:      # 2.5.7 (iş 66): 25 KB'lık dosyayı baştan yazıp «önce oku» hatası almak, bağlam dolunca unutup yeniden yazmak: her tur 80 sn
+                    y_ = Path(str(hedef)) if os.path.isabs(str(hedef)) else Path(b.calisma) / str(hedef)
+                    n_ = len(str(girdi.get("content") or ""))
+                    if n_ > 9000:
+                        c.buyuk[str(y_)] = c.buyuk.get(str(y_), 0) + (2 if hatali else 1)      # ilk yazış + bir baştan yazış serbest
+                        if c.buyuk[str(y_)] >= 3 and y_.is_file():
+                            b.olay("⛔ Uzun dosya baştan yazılıp duruyor; durduruldu, yalnız değişecek yer düzeltilecek.")
+                            c.buyuk_ad = y_.name
+                            kes("buyuk_yazim")
+                            break
                 if hatali:
                     h = _ozet(re.sub(r"\d+(\.\d+)?\s*(ms|s|sn)\b", "", cikti[-600:]))
                     hata_sayac[h] = hata_sayac.get(h, 0) + 1
@@ -670,6 +681,13 @@ class Motor:
         gecen_madde = sum(1 for x in mad if x["durum"] in ("kesin_gecti", "kapsandi", "destek_gecti", "denetci_gecti"))
         sonuc["puan"] = (1 if sonuc["gecti"] else 0, gecen_madde, sonuc["gecen"], -len(sonuc["eksikler"]))
         return sonuc
+
+    @staticmethod
+    def _yalniz_gorus(k_):
+        """Programın kendi (kesin) kontrolleri geçti, geriye yalnız yapay zekâ denetçisinin görüşü kaldı mı?"""
+        mad = k_.get("maddeler") or []
+        return bool(not k_["gecti"] and k_["test_var"] and k_["gecen"] == k_["toplam"] and any(x["durum"] == "denetci_kaldi" for x in mad)
+                    and not any(x["durum"] == "kesin_kaldi" for x in mad))
 
     def _madde_kontrol(self, k, b, t0):
         tur, deger = k.get("tur"), str(k.get("deger") or "")
@@ -959,8 +977,11 @@ class Motor:
             ilk_kapi = {"gecti": k_["gecti"], "eksikler": list(k_["eksikler"])}
             # ---------------------------------------------- Kademe 2: aynı oturumda düzeltme (high)
             n = 0
-            while not k_["gecti"] and n < FREN["duzeltme"] and not self._sure_bitti(bitis) and oturum:
+            # 2.5.7 (iş 66: sayfa 5. dakikada hazırdı, 20 dakika daha uğraşıldı): kesin kontrollerin hepsi geçtiyse, yalnız denetçinin GÖRÜŞÜ için bir düzeltme yapılır,
+            # temiz sayfa açılmaz. Hiçbir dosyayı değiştirmeyen düzeltme de yinelenmez.
+            while not k_["gecti"] and n < (1 if self._yalniz_gorus(k_) and not kritik else FREN["duzeltme"]) and not self._sure_bitti(bitis) and oturum:
                 n += 1
+                onceki, eski_eksik = _anlik(b.calisma), list(k_["eksikler"])
                 kayit["kademe"] = 2
                 b.olay("🔁 Düzeltme %d/%d (derin düşünme)…" % (n, FREN["duzeltme"]))
                 c = self._calistir_guvenli(b, "Kontrol şu sorunları buldu; düzelt, kendin yeniden dene:\n%s\n\nKanıt:\n%s" % (
@@ -970,9 +991,12 @@ class Motor:
                 profil = self._profil_genislet(b, profil, kayit)
                 son_cevap = c.yazi() or son_cevap
                 k_ = self._kapi_tam(is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor)
+                if not k_["gecti"] and k_["eksikler"] == eski_eksik and onceki and _anlik(b.calisma) == onceki:
+                    b.olay("⏹ Son düzeltme hiçbir şeyi değiştirmedi; aynı yolla yeniden denenmiyor.")
+                    break
             # ---------------------------------------------- Kademe 3: temiz oturum + devir notu (xhigh)
             n = 0
-            while not k_["gecti"] and n < FREN["dusunme_deneme"] and not self._sure_bitti(bitis):
+            while not k_["gecti"] and n < (0 if self._yalniz_gorus(k_) and not kritik else FREN["dusunme_deneme"]) and not self._sure_bitti(bitis):
                 n += 1
                 kayit["kademe"] = 3
                 b.olay("🧠 En derin düşünme, temiz sayfa (%d/%d)…" % (n, FREN["dusunme_deneme"]))
@@ -1253,6 +1277,12 @@ class Motor:
                 kayit["denemeler"][-1]["durma"] = "tekrar_uretim"
                 mesaj = ("Yazarken kendini tekrar etmeye başladın, bu yüzden yanıtın kesildi. Tekrarlanan parça: «%s»\nBaştan yazma. Şimdiye kadar yaptıklarını koru, işin "
                          "KALAN kısmını farklı bir yolla ve kısa yazarak bitir." % c.vekil.get("tekrar_parca", "")[:160].strip())
+                oturum = c.oturum
+                continue
+            if c.durma == "buyuk_yazim" and c.oturum and tekrar_n < 2 and not self._sure_bitti(bitis):
+                tekrar_n += 1
+                mesaj = ("«%s» yerinde duruyor; onu baştan yazma (her yazış bir dakikadan uzun sürüyor ve bağlamı dolduruyor). bilgin_satir_oku ile yalnız değişecek yeri oku, "
+                         "bilgin_satir_duzenle ile yalnız orayı değiştir. Değişecek bir şey kalmadıysa işi bitir." % c.buyuk_ad)
                 oturum = c.oturum
                 continue
             if c.durma == "baglam_dolu" and devir < FREN["devir"] and not self._sure_bitti(bitis):

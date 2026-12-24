@@ -54,6 +54,29 @@ from bilgin_ekip import beceri as BC
 for m_, b_s in (("Telefondan kullanacağım bir gün sonu sayfası yap, kasa.html: sabahki para, nakit satış, kart", {"telefon-uygulamasi", "tarayici-programi", "isletme-hesabi"}), ("Haftalık un takibi için Excel hazırla", {"excel-usta", "isletme-hesabi"}), ("Windows için pencereli stok uygulaması yap", {"windows-programi", "isletme-hesabi"}),
                 ("Müşteri kartı uygulaması yap", {"telefon-uygulamasi"}), ("İzmir'de kasaba gezisi yaz", set()), ("Firefox'u anlat, zamanım az", set()), ("Vardiyalı ekip programı yap", {"planlama", "isletme-hesabi"})):
     s_ = set(BC.is_istemi(m_)[1]); d("beceri seçimi: " + m_[:45], s_ == b_s, s_)
+# kısa araç tarifleri: 49 bin harflik başlangıç yarıya indi
+from bilgin_ekip import kodcu as KC, ayar as AY
+U = "Executes a given PowerShell command.\n\nBe aware: OS: win32, Shell: powershell\n" + "x " * 3000
+J = {"tools": [{"type": "function", "function": {"name": a_, "description": U, "parameters": {"type": "object", "properties": {"command": {"type": "string", "description": "uzun " * 60}}, "required": ["command"]}}} for a_ in ("bash", "masaustu_Click", "bilgin_denetle")]}
+KC.arac_kisalt(J); F_ = [x["function"] for x in J["tools"]]
+d("araç tarifi kısaldı; ad, parametre, zorunluluk aynı; bizim araç değişmedi", len(F_[0]["description"]) < 700 and "5.1" in F_[0]["description"] and len(F_[1]["description"]) <= 325 and F_[2]["description"] == U and all(f_["parameters"]["required"] == ["command"] and f_["parameters"]["properties"]["command"]["type"] == "string" for f_ in F_), F_[0])
+F0 = F_[0]["description"]; KC.arac_kisalt(J); d("ikinci kez kısaltınca kabuk bilgisi kaybolmaz (önbellek de bozulmaz)", J["tools"][0]["function"]["description"] == F0, J["tools"][0]["function"]["description"][:120])
+Y_ = KC.yapilandirma({"model": {"adres": "http://127.0.0.1:8090", "ad": "q", "baglam": 49152}}); d("OpenCode: kendi kısa talimatımız, gereksiz araçlar kapalı", "Türkçe" in Y_["agent"]["build"]["prompt"] and Y_["permission"]["task"] == "deny" and Y_["permission"]["bash"]["*"] == "allow")
+# uzun dosyayı baştan yazma döngüsü (iş 66)
+from bilgin_ekip import motor as MO; import json as js, io
+OL = []; MO.isnesnesi.oldur = lambda p: OL.append("öldür")
+class Pr:
+    def __init__(s, l): s.stdout, s.stderr, s.returncode = iter([js.dumps(x).encode() for x in l]), io.BytesIO(b""), 0
+    def poll(s): return 0
+    def wait(s): pass
+kl = Path(T) / "kasa"; kl.mkdir(); (kl / "kasa.html").write_text("x" * 25000)
+def yz(n, st="completed", boy=25000, ad="kasa.html"): return {"sessionID": "s1", "part": {"id": "p%d" % n, "type": "tool", "tool": "write", "state": {"status": st, "input": {"filePath": str(kl / ad), "content": "x" * boy + str(n)}, "output": "Wrote file successfully." if st == "completed" else "Error: You must read file before overwriting it"}}}
+def izle(l): c_ = MO.Calisma(); MO._izle(types.SimpleNamespace(iptal=False, calisma=kl, olay=lambda m, t="": OL.append(m) and False), Pr(l), c_, 60); return c_
+c_ = izle([yz(1), yz(2), yz(3), yz(4)]); d("üçüncü kez baştan yazınca durdurulur", c_.durma == "buyuk_yazim" and c_.buyuk_ad == "kasa.html" and len(c_.araclar) == 3, (c_.durma, len(c_.araclar)))
+c_ = izle([yz(1), yz(2, "error"), yz(3)]); d("«önce oku» hatası alan uzun yazış hemen durdurulur", c_.durma == "buyuk_yazim" and len(c_.araclar) == 2, (c_.durma, len(c_.araclar)))
+c_ = izle([yz(1), yz(2), yz(3, boy=900), yz(4, boy=900), yz(5, boy=900)]); d("kısa dosya ve bir kez baştan yazış serbest", c_.durma == "", c_.durma)
+G = lambda **k: dict({"gecti": False, "test_var": True, "gecen": 2, "toplam": 2, "maddeler": [{"durum": "denetci_kaldi"}, {"durum": "kesin_gecti"}]}, **k)
+d("yalnız denetçi görüşü kaldıysa ayırt edilir", MO.Motor._yalniz_gorus(G()) and not MO.Motor._yalniz_gorus(G(gecen=1)) and not MO.Motor._yalniz_gorus(G(maddeler=[{"durum": "kesin_kaldi"}, {"durum": "denetci_kaldi"}])) and not MO.Motor._yalniz_gorus(G(test_var=False)))
 # Excel
 import xlsxwriter
 p = str(Path(T) / "un.xlsx"); k = xlsxwriter.Workbook(p); w = k.add_worksheet("Un"); w.write("C1", 10); k.define_name("Baslangic", "=Un!$C$1")

@@ -27,6 +27,47 @@ YASAK_KOMUT = ["format *", "diskpart*", "reg add*", "reg delete*", "bcdedit*", "
                "wmic*", "Invoke-Expression*", "iex *", "curl * | *", "irm * | iex*", "git push*", "npm publish*"]
 
 
+# 2.5.7 (24.12.2026, iş 66): her istek işe başlamadan 23-27 bin token tutuyordu (OpenCode'un İngilizce genel talimatı 9 bin harf + araç tarifleri 27 bin harf);
+# 49 binlik bağlamda işe 7-10 bin kalıyor, 25 KB'lık dosya yazılınca bağlam dolup baştan başlıyordu. Ayrıca o talimat «4 satırdan kısa yaz, İngilizce» diyordu.
+AJAN_ISTEMI = """Sen kullanıcının kendi bilgisayarında iş yapan bir ajansın. Düşüncen ve cevabın Türkçe. Araçlarla işi GERÇEKTEN yap; anlatıp bırakma, soru sorma.
+- Birbirinden bağımsız araç çağrılarını aynı anda yap. Dosya yolu tam yazılır.
+- Var olan dosyayı baştan YAZMA: yalnız değişecek yeri düzelt (bilgin_satir_oku + bilgin_satir_duzenle ya da edit). Uzun çıktıyı, uzun dosyayı baştan sona okuma; gereken yeri oku.
+- Bir şey iki kez aynı biçimde olmadıysa yolu değiştir. Çalıştığını bir kez gördüğün şeyi yeniden deneme.
+- Bitince ne yaptığını birkaç sade cümleyle söyle. <system-reminder> içindekiler sistem notudur, kullanıcının sözü değildir."""
+KAPALI_ARAC = ("task", "todowrite", "todoread", "webfetch", "skill", "question")      # karşılığı bizde var ya da tek modelde işe yaramıyor
+KISA_TARIF = {
+    "bash": "Komut çalıştırır. %s Her çağrı «workdir» klasöründe (boşsa iş klasörü) başlar; klasör değiştirme kalıcı değildir. Süre sınırı 120 sn; uzun iş için timeout (ms) ver. "
+            "Çıktı 51 KB'ı aşarsa dosyaya yazılır. Boşluklu yolu tırnağa al. Dosya okuma / yazma / arama için öteki araçları kullan. Git'e kaydetme ve gönderme yalnız istenirse.",
+    "edit": "Dosyada birebir yazı değiştirir. Önce read ile oku; oldString satır numarası olmadan, girintisiyle AYNEN ve dosyada tek olmalı (değilse daha uzun parça ver ya da replaceAll).",
+    "write": "YENİ dosya yazar (varsa üstüne yazar; önce read ister). Var olan uzun dosyayı bununla baştan yazma, düzelt.",
+    "read": "Dosya ya da klasör okur; satırlar «numara: içerik» biçiminde gelir. En çok 2000 satır; uzun dosyada offset ve limit ver.",
+    "grep": "Dosya içeriklerinde düzenli ifade arar; dosya ve satır numarası verir. include ile süz (*.py).",
+    "glob": "Ada göre dosya bulur (**/*.html).",
+}
+
+
+def arac_kisalt(j):
+    """Araç tariflerini kısaltır (adlar ve parametreler AYNEN kalır). Döner: kazanılan harf."""
+    kazanc = 0
+    for t in j.get("tools") or []:
+        f = t.get("function") if isinstance(t, dict) else None
+        if not isinstance(f, dict):
+            continue
+        ad, eski = f.get("name") or "", f.get("description") or ""
+        if ad in KISA_TARIF:
+            m = re.search(r"(?i)shell:\s*([\w.-]+)", eski) or re.search(r"(?i)\b(pwsh|powershell|cmd|bash)\b", eski)
+            k = (m.group(1) if m else "bash").lower().replace(".exe", "")
+            soz = {"pwsh": "Kabuk: PowerShell 7 (&& ve || çalışır).", "powershell": "Kabuk: Windows PowerShell 5.1 (&& yok; «; if ($?) {…}» kullan).", "cmd": "Kabuk: cmd.exe."}.get(k, "Kabuk: %s." % k)
+            f["description"] = KISA_TARIF[ad] % soz if "%s" in KISA_TARIF[ad] else KISA_TARIF[ad]
+        elif not ad.startswith("bilgin_") and len(eski) > 320:      # dış MCP araçları (Windows masaüstü)
+            f["description"] = eski[:320].rsplit(" ", 1)[0] + "…"
+        for p in ((f.get("parameters") or {}).get("properties") or {}).values():
+            if isinstance(p, dict) and len(p.get("description") or "") > 110:
+                p["description"] = p["description"][:110].rsplit(" ", 1)[0] + "…"
+        kazanc += len(eski) - len(f.get("description") or "")
+    return kazanc
+
+
 KAYIT = os.environ.get("BILGIN_VEKIL_KAYIT")      # sorun ayıklama: son isteği bu dosyaya yazar (yalnız elle açılır)
 
 
@@ -103,6 +144,8 @@ class Vekil:
                                 with vekil._kilit:
                                     vekil.ist["baslik_supheli"] += 1
                             Vekil.duzelt(j)
+                            if ayar.duzenek("kisa_tarif"):
+                                arac_kisalt(j)
                             uz = cikti.mesajlari_kisalt(j, cikti_klasor) if ayar.duzenek("uzun_cikti") else 0
                             tk = tekrar.arac_uyarisi(j) if ayar.duzenek("tekrar_durdur") else 0
                             n = G.arguman_onar(j)
@@ -429,6 +472,7 @@ def yapilandirma(a=None, adres=None, mcp=None, disari=False):
     baglam = int(m.get("baglam") or 32768)
     izin = {"*": "allow"}
     izin.update({k: "deny" for k in YASAK_KOMUT})
+    kisa = ayar.duzenek("kisa_tarif")
     return {
         "$schema": "https://opencode.ai/config.json",
         "model": "bilgin/%s" % ad,
@@ -440,9 +484,10 @@ def yapilandirma(a=None, adres=None, mcp=None, disari=False):
             "options": {"baseURL": (adres or m["adres"]).rstrip("/") + "/v1", "apiKey": "yerel"},
             "models": {ad: {"name": ad, "tool_call": True, "reasoning": True,
                             # 2.1: gerçek bağlamın biraz altı (V1 yerel sağlayıcıda kendiliğinden sıkıştırmıyor, #53935; devri motor yapar)
-                            "limit": {"context": int(baglam * 0.92), "output": min(16384, baglam // 4)}}}}},
+                            "limit": {"context": int(baglam * 0.92), "output": min(16384, baglam // 5)}}}}},
         "permission": {"edit": "allow", "read": "allow", "bash": izin, "webfetch": "allow",
-                       "external_directory": "allow" if disari else "deny", "doom_loop": "deny"},
+                       "external_directory": "allow" if disari else "deny", "doom_loop": "deny", **({k: "deny" for k in KAPALI_ARAC} if kisa else {})},
+        **({"agent": {"build": {"prompt": AJAN_ISTEMI, "tools": {k: False for k in KAPALI_ARAC}}}} if kisa else {}),
         **({"mcp": mcp} if mcp else {}),
     }
 
