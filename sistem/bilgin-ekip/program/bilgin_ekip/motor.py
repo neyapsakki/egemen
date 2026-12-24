@@ -257,6 +257,19 @@ def _test_ozeti(kl):
     return d
 
 
+def _yazi_dosyasi(p):
+    """Uzantısı tanınmayan ama içi düz yazı olan dosya (KiCad şeması, SVG, Arduino…). 2.5.8 (iş 96): denetçiye «ikili dosya» deniyordu, şemayı hiç görmedi."""
+    try:
+        with open(p, "rb") as f:
+            v = f.read(4096)
+        v.decode("utf-8")
+        return bool(v) and b"\0" not in v
+    except UnicodeDecodeError as e:
+        return e.start > 4000      # yalnız sondaki harf ikiye bölünmüş
+    except OSError:
+        return False
+
+
 def _metin_mi(p):
     return Path(p).suffix.lower() in {".py", ".txt", ".md", ".csv", ".json", ".js", ".ts", ".html", ".css", ".cs", ".cpp", ".c", ".h",
                                      ".java", ".xml", ".yml", ".yaml", ".ini", ".cfg", ".toml", ".ps1", ".cmd", ".bat", ".sql", ".log",
@@ -994,7 +1007,7 @@ class Motor:
         # 2.5.7 (iş 62): dosya üretilmeyen, yalnız bakıp söyleme işinde («en çok yer kaplayan klasörler») tek örnek yeter; ikinci örnek ve hakem işin kendisinden uzun sürüyordu
         tek = 1 if not self._uretilenler(b, once) and not is_.get("kritik") and not is_.get("_sinav") else 0
         b.olay("⚖ %d madde denetçiye gidiyor%s…" % (len(kanitsiz), " (tek bakış)" if tek else " (ana model 2 temiz örnek%s)" % ("; anlaşamazlarsa ek denetçi" if D._ek_kurulu() else "")))
-        ciktilar, derlem = self._denetci_girdisi(b, once, son_cevap)
+        ciktilar, derlem = self._denetci_girdisi(b, once, son_cevap, " ".join(x["metin"] for x in kanitsiz), is_["metin"])
         istek = is_["metin"] + (("\n\nEk talimat:\n" + is_["talimat"]) if is_.get("talimat") else "")
         try:
             r = D.incele(istek, kanitsiz, ciktilar, derlem, self._model(), "\n".join(k_.get("kanit") or []), tam=bool(is_.get("kritik")), ornek=tek)
@@ -1016,17 +1029,23 @@ class Motor:
             ad_ = {"ana_1": "ana model 1", "ana_2": "ana model 2", "ek_denetci": "ek denetçi"}
             oy = ", ".join("%s: %s" % (ad_.get(o["oy"], o["oy"]), "evet" if o["karsilandi"] else "hayır") for o in s.get("oylar") or [])
             x["kanit"] = ("alıntı: «%s» (%s)" % (s.get("alinti", "")[:120], oy)) if x["durum"] == "denetci_gecti" else \
-                ("%s (%s)" % ("denetçiler anlaşamadı" if x["durum"] == "belirsiz" else "denetçiler karşılanmadı dedi", oy))
+                ("%s (%s)%s" % ("denetçiler anlaşamadı" if x["durum"] == "belirsiz" else "denetçiler karşılanmadı dedi", oy,
+                                next((" — neden: " + re.sub(r"\s+", " ", o["neden"])[:220] for o in s.get("oylar") or [] if not o["karsilandi"] and o.get("neden")), "")))
         b.olay("⚖ Denetçi: %d uygun, %d eksik, %d belirsiz%s." % (
             sum(1 for x in kanitsiz if x["durum"] == "denetci_gecti"), sum(1 for x in kanitsiz if x["durum"] == "denetci_kaldi"),
             sum(1 for x in kanitsiz if x["durum"] == "belirsiz"), {"var": " (ek denetçi de baktı)", "gerekmedi": ""}.get(r.get("ek_denetci"), " (ek denetçi yok)")))
         return {"oy_veren": r.get("oy_veren"), "ek_denetci": r.get("ek_denetci"), "ek_eksikler": r.get("ek_eksikler"), "hatalar": r.get("hatalar")}
 
-    def _denetci_girdisi(self, b, once, son_cevap):
+    def _denetci_girdisi(self, b, once, son_cevap, soz="", istek=""):
         parca, toplam, derlem = [], 0, [son_cevap or ""]
-        for yol_ in self._uretilenler(b, once)[:12]:
+        # 2.5.8: istenen dosya önce ve geniş gösterilir; ajanın kendi deneme betikleri sona kalır
+        dosya = sorted(self._uretilenler(b, once), key=lambda p: (os.path.basename(str(p)).lower() not in istek.lower(), bool(re.search(r"(?i)^(_|test|deneme|dene_|dogrula|kontrol|benzet|erc)|(test|deneme|kontrol)\d*\.\w+$", os.path.basename(str(p)))),
+                                                                  str(p).lower().endswith((".svg", ".json", ".log"))))[:12]
+        pay = max(3000, min(16000, 24000 // max(1, min(4, len(dosya)))))
+        for sira, yol_ in enumerate(dosya):
+            pay_ = max(pay, 14000) if sira == 0 else min(pay, 6000)
             p = Path(yol_)
-            if _metin_mi(p):
+            if _metin_mi(p) or _yazi_dosyasi(p):
                 try:
                     yeni = p.read_text(encoding="utf-8", errors="replace")
                 except OSError:
@@ -1035,16 +1054,17 @@ class Motor:
                 eski = once.get("_icerik", {}).get(str(p))
                 if eski is not None:
                     d = "".join(difflib.unified_diff(eski.splitlines(True), yeni.splitlines(True), "önce/" + p.name, "sonra/" + p.name, n=2))
-                    x = "### %s (değişiklik)\n```diff\n%s\n```" % (p.name, d[:6000])
+                    x = "### %s (değişiklik)\n```diff\n%s\n```" % (p.name, D.kesit(d, pay_, soz))
                 else:
-                    x = "### %s (yeni)\n```\n%s\n```" % (p.name, yeni[:6000])
+                    x = "### %s (yeni)\n```\n%s\n```" % (p.name, D.kesit(yeni, pay_, soz))
             else:
                 yazi = kontrol._docx_metni(p) if p.suffix.lower() == ".docx" else _belge_yazisi(p, 20000)
                 derlem.append(yazi)
-                x = "### %s (%d bayt)\n%s" % (p.name, p.stat().st_size if p.exists() else 0, yazi[:6000] or "(ikili dosya)")
-            toplam += len(x)
-            if toplam > 30000:
+                x = "### %s (%d bayt)\n%s" % (p.name, p.stat().st_size if p.exists() else 0, D.kesit(yazi, pay_, soz) or "(ikili dosya)")
+            if toplam + len(x) > 24000 and parca:      # komut çıktıları ve cevap da sığsın (denetçi 30 bin harf görür)
+                parca.append("(gösterilmeyen dosyalar: %s)" % ", ".join(os.path.basename(str(z)) for z in dosya[sira:]))
                 break
+            toplam += len(x)
             parca.append(x)
         komutlar = "\n\n".join("$ %s\n(çıkış %s)\n%s" % (x["komut"][:300], x["kod"], x["cikti"][:800]) for x in b.kanitlar[-8:])
         derlem += [x["cikti"] for x in b.kanitlar[-20:]]

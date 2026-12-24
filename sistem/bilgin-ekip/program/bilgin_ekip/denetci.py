@@ -23,6 +23,7 @@ Kurallar:
 - Varsayılan cevap «karşılanmadı». Ancak çıktının içinde maddeyi karşıladığını gösteren yer varsa «karşılandı» de.
 - «karşılandı» dediğin her madde için, aşağıdaki ÇIKTILARDAN birebir kopyalanmış kısa bir alıntı ver (8–200 karakter). Alıntı uydurma;
   programla aranacak, bulunamazsa madde düşer.
+- Uzun dosyalar kısaltılmıştır («satır atlandı»). Görmediğin yer için «yok» deme: programın kesin kontrolüne ve komut çıktılarına da bak; «neden»e neyin eksik olduğunu yaz.
 - Maddelerde olmayan ama istekte açıkça istenmiş bir eksik görürsen «listede_olmayan_eksikler»e yaz.
 Yalnız JSON ver:
 {"maddeler":[{"no":"M1","karsilandi":true|false,"alinti":"…","neden":"kısa"}],"listede_olmayan_eksikler":["…"]}"""
@@ -43,6 +44,50 @@ def alinti_var_mi(alinti, derlem):
         parca = [x.strip() for x in re.split(r"…|\.\.\.", a) if len(x.strip()) >= 8]
         return bool(parca) and all(p in derlem for p in parca)
     return False
+
+
+_BOS = set("için olan olarak ve ile bir bu gibi daha kadar sonra önce veya her tüm bütün şekilde dosya dosyası dosyasında sayfa sayfada sayfadaki bulunur bulunmaktadır edilir gösterilir oluşturulmuş".split())
+
+
+def kesit(metin, sinir, soz=""):
+    """2.5.8 (iş 95-96): denetçi dosyanın yalnız İLK 6000 harfini görüyordu; sayfada bu yalnız biçim (CSS), şemada yalnız parça kitaplığıydı. Var olan şeye «yok» deniyor,
+    düzeltme turları boşa dönüyordu. Sığıyorsa hepsi; sığmıyorsa biçim bölümü atlanır, baş taraf + maddelerin sözlerinin geçtiği yerler gösterilir."""
+    if len(metin) <= sinir:
+        return metin
+    m = re.sub(r"(?is)(<style[^>]*>).*?(</style>)", lambda x: "%s/* biçim: %d harf, atlandı */%s" % (x[1], len(x[0]), x[2]), metin)
+    m = re.sub(r"[A-Za-z0-9+/=]{400,}", "(uzun veri)", m)
+    if len(m) <= sinir:
+        return m
+    l = m.splitlines() if m.count("\n") > 20 else re.findall(r"(?s).{1,160}", m)
+    ko = {w[:5] for w in re.findall(r"[a-zçğıöşü0-9]{3,}", (soz or "").replace("I", "ı").replace("İ", "i").lower()) if w not in _BOS}
+    sade = str.maketrans("çğıöşü", "cgiosu")
+    ko |= {w.translate(sade) for w in ko}
+    puan = []
+    for i, x in enumerate(l):
+        y = x.replace("I", "ı").replace("İ", "i").lower()
+        puan.append((sum(w in y for w in ko), -i))
+    al, boy = set(), 0
+    for i, x in enumerate(l):      # baş taraf: bütçenin dörtte biri
+        if boy + len(x) > sinir // 4:
+            break
+        al.add(i)
+        boy += len(x) + 1
+    for p, i in sorted(puan, reverse=True):
+        if not p or boy >= sinir * .93:
+            break
+        for j in range(max(0, -i - 2), min(len(l), -i + 4)):
+            if j not in al and boy + len(l[j]) < sinir * .95:
+                al.add(j)
+                boy += len(l[j]) + 1
+    s, son = [], -1
+    for i in sorted(al):
+        if i != son + 1:
+            s.append("… (%d satır atlandı) …" % (i - son - 1))
+        s.append(l[i])
+        son = i
+    if son < len(l) - 1:
+        s.append("… (%d satır atlandı) …" % (len(l) - 1 - son))
+    return "\n".join(s)
 
 
 def _cagir(model, mesajlar, aile, tohum, sure=900, butce=4096):
@@ -102,7 +147,8 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=Fal
         hakem = {x["no"] for x in maddeler if karsilar(oylar[0][1], x["no"]) != karsilar(oylar[1][1], x["no"])}
         if hakem and _ek_kurulu():
             kisa = "İSTEK:\n%s\n\nKABUL MADDELERİ (her biri için karar ver):\n%s\n\nPROGRAMIN YAPTIĞI KESİN KONTROLLER:\n%s\n\nÇIKTILAR:\n%s" % (
-                istek[:1500], "\n".join("%s. %s" % (x["no"], x["metin"]) for x in maddeler if x["no"] in hakem), kapi_raporu[:1200] or "(yok)", ciktilar[:6000])
+                istek[:1500], "\n".join("%s. %s" % (x["no"], x["metin"]) for x in maddeler if x["no"] in hakem), kapi_raporu[:1200] or "(yok)",
+                kesit(ciktilar, 6000, " ".join(x["metin"] for x in maddeler if x["no"] in hakem)))
             ek_oy([mesaj[0], {"role": "user", "content": kisa}], 100)
         elif not hakem and _ek_kurulu():
             ek_durum["var"] = None      # gerek kalmadı
