@@ -38,6 +38,9 @@ dp.dosya_gonder(i1, str(p)); d("yeniden gönderilebilir", True)
 (KOK / "isler/5/kayit.json").write_text(json.dumps({"durum": "teslim"})); G = []
 class DD:
     def dosya_gonder(s, i, p): G.append((i, os.path.basename(p)))
+class DE:
+    def dosya_gonder(s, i, p): raise DP.DepoHata("Dosya boş ya da çok büyük (en çok 15 MB).", 400)
+d("Depo eski sürümdeyse sonra yeniden denenir", SP.eskileri_gonder(DE(), lambda: False) == -1)
 SP.eskileri_gonder(DD(), lambda: False); SP.eskileri_gonder(DD(), lambda: False); d("eski işin sayfası bir kez gider", G == [(5, "oyun.site.zip")], G)
 if os.environ.get("TARAYICI", "1") == "1":
     from playwright.sync_api import sync_playwright

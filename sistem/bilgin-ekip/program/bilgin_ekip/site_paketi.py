@@ -81,8 +81,8 @@ def paketler(dosyalar, hedef):
 
 
 def eskileri_gonder(depo, dur, en_cok=12):
-    """Bir kez: son işlerin çok dosyalı sayfaları (Linux gibi) Depo'ya gider."""
-    im = ayar.KOK / "gunluk" / "site-gonderildi.json"
+    """Bir kez: son işlerin çok dosyalı sayfaları (Linux gibi) Depo'ya gider. Döner: giden sayısı; -1: Depo hazır değil, sonra yine denenir."""
+    im = ayar.KOK / "gunluk" / "site-gonderildi-2.json"      # 2.9.10: Depo daha eski sürümdeyken gidemeyenler «gönderildi» sayılmıştı
     try:
         yapilan = json.loads(im.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -109,6 +109,8 @@ def eskileri_gonder(depo, dur, en_cok=12):
                 time.sleep(1)
         except Exception as x:      # noqa: BLE001 — iş Depo'dan silinmiş olabilir
             log.info("eski sayfa gönderilemedi (%s): %s", k.name, str(x)[:160])
+            if "15 MB" in str(x) or getattr(x, "ag", False) or isinstance(x, OSError) or getattr(x, "durum", 0) in (502, 503, 504, 530):
+                return -1      # Depo eski sürümde ya da kapalı: sonra yeniden denenir
         yapilan.append(k.name)
         im.parent.mkdir(parents=True, exist_ok=True)
         im.write_text(json.dumps(yapilan[-600:]), encoding="utf-8")

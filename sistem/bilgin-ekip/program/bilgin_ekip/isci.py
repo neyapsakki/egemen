@@ -896,13 +896,16 @@ class Isci:
 
     def _eski_sayfalar(self):
         """2.9.9: «Linux'a giremiyorum» — önceden yapılmış çok dosyalı sayfalar da Yapılanlar'da çalışsın (bir kez, arkada)."""
-        if self._dur.wait(75):
-            return
-        try:
-            from . import site_paketi
-            site_paketi.eskileri_gonder(self.depo, self._dur.is_set)
-        except Exception:      # noqa: BLE001
-            log.warning("eski sayfalar", exc_info=True)
+        for n in range(48):
+            if self._dur.wait(75 if not n else 900):
+                return
+            try:
+                from . import site_paketi
+                if site_paketi.eskileri_gonder(self.depo, self._dur.is_set) >= 0:
+                    return
+            except Exception:      # noqa: BLE001
+                log.warning("eski sayfalar", exc_info=True)
+                return
 
     def _canli_indir(self):
         """2.8: gerçek hareketli video modeli (28,5 GB) arkada, kendiliğinden iner; kesilirse kaldığı yerden sürer. Kimse bir yere basmaz."""
