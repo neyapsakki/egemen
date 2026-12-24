@@ -16,7 +16,7 @@ import secrets
 import socket
 import time
 
-from . import ayar, vt
+from . import ayar, vt, site_kutu
 
 SEMA = """
 CREATE TABLE IF NOT EXISTS ekip_isci (id INTEGER PRIMARY KEY, ad TEXT NOT NULL, belirtec TEXT NOT NULL UNIQUE, mac TEXT, ip TEXT,
@@ -510,7 +510,7 @@ def dosyalar(iid):
         return []
 
 
-YAPILAN = (("video", (".mp4", ".webm")), ("uygulama", (".apk",)), ("sayfa", (".html", ".htm")), ("uc", (".glb", ".stl")), ("belge", (".pdf", ".xlsx", ".docx", ".pptx")), ("resim", (".png", ".jpg", ".jpeg", ".webp", ".svg")), ("ses", (".mp3", ".wav")))
+YAPILAN = (("video", (".mp4", ".webm")), ("uygulama", (".apk",)), ("sayfa", (".site.zip", ".html", ".htm")), ("uc", (".glb", ".stl")), ("belge", (".pdf", ".xlsx", ".docx", ".pptx")), ("resim", (".png", ".jpg", ".jpeg", ".webp", ".svg")), ("ses", (".mp3", ".wav")))
 _ARA_URUN = re.compile(r"(?i)-kareler\.|gorunum|ekran-|deneme|kanit|^slide-|-png\.")
 
 
@@ -528,6 +528,9 @@ def yapilanlar(sinir=120):
         s = []
         for tur, uz in YAPILAN:
             s += [dict(f, tur=tur) for f in d if f["ad"].lower().endswith(uz) and (tur in ("video", "uygulama") or not _ARA_URUN.search(f["ad"]))]
+        st = {f["ad"][:-9].lower() for f in s if f["ad"].lower().endswith(".site.zip")}
+        if st:      # 2.6.0: çok dosyalı sayfa paketten açılır; tek başına çalışmayan .html gösterilmez
+            s = sorted((f for f in s if f["ad"].lower().rsplit(".", 1)[0] not in st), key=lambda f: not f["ad"].lower().endswith(".site.zip"))
         if s:
             var.add(a)
             l.append({"id": x["id"], "metin": " ".join(str(x["metin"]).split())[:160], "zaman": x["guncelleme"], "tur": s[0]["tur"], "tam": x["durum"] != "danisma", "dosyalar": s[:8]})
@@ -541,10 +544,18 @@ def dosya_kaydet(isci, iid, ad, veri):
     with vt.Islem() as c:
         _sahip(c, iid, isci)
     ad = guvenli_ad(ad)
-    if not veri or len(veri) > DOSYA_SINIR:
-        raise Hata("Dosya boş ya da çok büyük (en çok 15 MB).")
-    var = dosyalar(iid)
-    if len(var) >= DOSYA_ADET or sum(x["boyut"] for x in var) + len(veri) > DOSYA_TOPLAM:
+    site = ad.lower().endswith(".site.zip")
+    if not veri or len(veri) > (site_kutu.SINIR if site else DOSYA_SINIR):
+        raise Hata("Dosya boş ya da çok büyük (en çok %d MB)." % (45 if site else 15))
+    if site:
+        try:
+            site_kutu.denetle(veri)
+        except site_kutu.Hata as h:
+            raise Hata(str(h)) from None
+    var = [x for x in dosyalar(iid) if x["ad"] != ad and not x["ad"].lower().endswith(".site.zip")]
+    if site:
+        veri, var = bytes(veri), []
+    if len(var) >= DOSYA_ADET or (0 if site else sum(x["boyut"] for x in var) + len(veri)) > DOSYA_TOPLAM:
         raise Hata("Bu işin dosya sınırı doldu.")
     k = _dosya_klasoru(iid)
     os.makedirs(k, exist_ok=True)
