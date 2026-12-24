@@ -73,13 +73,13 @@ C.duzenle = sduz; SAY["kare"] = 0; SAY["donuk"] = set(); b3 = Baglam(7, ayar.ISL
 d("karakter portresi + referanslı kare; olmazsa yazıdan; karaktersiz sahne yazıdan", r["durum"] == "teslim" and (ayar.ISLER / "7/film/karakter-1.png").is_file() and len(ED) == 2 and ED[0][1] == ["karakter-1.png"] and "the person from image 1" in ED[0][0] and SAY["kare"] == 3, (ED, SAY)); C.karakter_hazir = lambda: False
 # 2.9.4: motor bembeyaz görüntü üretirse çalışan ayar bulunur, saklanır; bulunamazsa dürüstçe söylenir
 def beyaz(p, n=60): subprocess.run([medya.ffmpeg(), "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=white:s=256x448:r=24:d=%.2f" % (n / 24), "-f", "lavfi", "-i", "sine=300:r=48000", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-f", "mp4", str(p)], check=True)
-KM = []; IY = ["auto,te=off"]
+KM = []; IY = ["auto,te=off,vae=off"]
 def skos2(k, sure, iptal=lambda: False):
     fa = k[k.index("--flash-attn") + 1]; KM.append((fa, k[k.index("-W") + 1], "--hires" in k)); c = Path(k[k.index("-o") + 1]); n = int(k[k.index("--video-frames") + 1])
     vid(c, True, n) if fa in IY and not ("--hires" in k and BZ[0]) else beyaz(c, n); return 0, ""
 BZ = [False]; C._kos = skos2; C.KLASOR.mkdir(parents=True, exist_ok=True); SOY = []; v = C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, soyle=SOY.append)
-d("boş görüntü → ayar bulunur, saklanır, sahne çıkar", v["hareket"] and not v["hareket"]["donuk"] and C.motor_ayari()[-1] == "auto,te=off" and KM[-1][0] == "auto,te=off" and KM[1][1] == "256", (v, KM)); n = len(KM); C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("sonraki sahne ayar aramaz", len(KM) == n + 1)
-BZ[0] = True; C._ayar_dosya().unlink(); v = C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, soyle=SOY.append); d("büyütme bozuyorsa büyütmesiz", v["taslak"] and KM[-1][2] is False, KM[-4:])
+d("boş görüntü → ayar bulunur, saklanır, sahne çıkar", v["hareket"] and not v["hareket"]["donuk"] and C.motor_ayari()[-1] == "auto,te=off,vae=off" and KM[-1][0] == "auto,te=off,vae=off" and KM[1][1] == "256", (v, KM)); n = len(KM); C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("sonraki sahne ayar aramaz", len(KM) == n + 1)
+BZ[0] = True; C._ayar_dosya().unlink(); v = C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, soyle=SOY.append); d("büyütme bozuyorsa büyütmesiz, basamak hatırlanır", v["taslak"] and KM[-1][2] is False and C.basamak() == 3 and [x[1] for x in KM[-3:-1]] == ["512", "480"], KM[-5:]); n = len(KM); C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("sonraki sahne doğrudan çalışan basamaktan", len(KM) == n + 1 and KM[-1][2] is False)
 IY[0] = "yok"; C._ayar_dosya().unlink()
 try: C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("hiçbiri olmazsa söylenir", False)
 except R.Hata as h_: d("hiçbiri olmazsa söylenir", "boş görüntü" in str(h_) and (C.KLASOR / "motor-ayari-olmadi.json").is_file())
