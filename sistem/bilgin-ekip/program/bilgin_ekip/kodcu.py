@@ -129,6 +129,7 @@ class Vekil:
         self._kart_bos.set()      # set: model kullanılabilir
         self._kilit = threading.Lock()
         self.is_klasoru, self.acik, self.son, self.son_arac = str(is_klasoru) if is_klasoru else None, 0, time.time(), ("", 0)      # takılan komutu yakalamak için
+        self.baglam, self.basla_yeri = 0, {}      # 2.9.7: okuma penceresi, «artık yaz» uyarısının konduğu yerler
         self.dusunceler, self.dusunce_kapali = {}, False      # 2.9.3: çağrı no → o adımdaki düşünce
         self.yasak = {}      # çağrı no → neden: sonucu modele «YAPILMADI» diye döner
         kok = str(Path(is_klasoru).resolve()).lower() if is_klasoru else None
@@ -173,6 +174,8 @@ class Vekil:
                                 arac_kisalt(j)
                             uz = cikti.mesajlari_kisalt(j, cikti_klasor) if ayar.duzenek("uzun_cikti") else 0
                             tk = tekrar.arac_uyarisi(j) if ayar.duzenek("tekrar_durdur") else 0
+                            if ayar.duzenek("basla_uyarisi") and j.get("tools") and vekil.baglam:
+                                vekil.ist["basla"] = tekrar.basla_uyarisi(j, vekil.basla_yeri, max(vekil.ist["son_istem"], G.tahmini_token(j)) / vekil.baglam)
                             n = G.arguman_onar(j)
                             if seviye is not None:
                                 sv, bt, ec = seviye, butce, en_cok

@@ -90,7 +90,7 @@ VARSAYILAN = {
     # 2.1 — her yeni düzenek tek tek kapatılabilir (sorun çıkarsa yalnız o kapatılır, gerisi çalışır)
     "duzenek": {
         "kabul_listesi": True, "hedefli_kontrol": True, "denetci_cift": True, "yabanci_yazi": True, "baglam_devri": True,
-        "en_iyi_hal": True, "tikanma_kaydi": True, "profil": True, "enerji": True, "dis_yedek": True, "cuda_denetimi": True, "uzun_cikti": True, "tekrar_durdur": True, "dusunce_koru": True, "kisa_tarif": True, "satir_duzenleme": True, "kod_haritasi": True, "basari_becerisi": True,
+        "en_iyi_hal": True, "tikanma_kaydi": True, "profil": True, "enerji": True, "dis_yedek": True, "cuda_denetimi": True, "uzun_cikti": True, "tekrar_durdur": True, "dusunce_koru": True, "basla_uyarisi": True, "kisa_tarif": True, "satir_duzenleme": True, "kod_haritasi": True, "basari_becerisi": True,
         "tur_kontrolleri": True, "test_ozeti": True,
         "beceriler": True, "ders_defteri": True, "derin_excel": True, "html_denemesi": True,      # 2.2
     },

@@ -8,6 +8,7 @@
 Yanlış alarm olmasın: yalnız BİREBİR tekrar sayılır, kısa çizgi / boşluk dizileri ve veri dosyaları için eşik çok yüksektir."""
 import hashlib
 import json
+import re
 
 PENCERE = 12000
 UYARI = "\n\n⚠ Bu adımı aynen %d kez yaptın ve hep aynı sonucu aldın. Yeniden deneme: ya sonucu kullanıp ilerle ya da FARKLI bir yol seç."
@@ -92,6 +93,35 @@ def arac_uyarisi(j, kac=3):
             if sayi[i] >= kac:
                 m["content"] += UYARI % sayi[i]
     return en
+
+
+YAZAN_ARAC = ("write", "edit", "patch", "multiedit", "bilgin_satir_duzenle")
+_YAZAN_KOMUT = re.compile(r"(?i)\b(?:Set-Content|Out-File|Add-Content|WriteAllText|-replace|sed -i|python(?:\.exe)? [^|;]*\.py)\b")
+BASLA = ("\n\n[⚠ Yerinin yarısı doldu ve henüz hiçbir dosyayı değiştirmedin. Okumayı BIRAK: elindekiler ilk düzenleme için yeter. ŞİMDİ en önemli tek dosyayı yaz ya da düzenle; "
+         "başka dosyayı ancak o düzenleme gerçekten gerektirirse oku. Okumayı sürdürürsen yerin biter ve okuduklarının hepsi silinir.]",
+         "\n\n[⛔ Yerinin üçte ikisi doldu, hâlâ hiçbir şey yazılmadı. Bundan sonraki adımın MUTLAKA bir dosya yazmak ya da düzenlemek olsun.]")
+
+
+def yazdi_mi(j):
+    """Bu oturumda bir dosya yazıldı / düzenlendi mi?"""
+    for m in j.get("messages") or []:
+        for t in (m.get("tool_calls") or []) if isinstance(m, dict) else []:
+            f = t.get("function") or {}
+            if f.get("name") in YAZAN_ARAC or f.get("name") == "bash" and _YAZAN_KOMUT.search(str(f.get("arguments") or "")):
+                return True
+    return False
+
+
+def basla_uyarisi(j, yerler, dolu):
+    """2.9.7 (iş 206-207): ajan 20 dosyalık projenin hepsini okuyor, yer bitiyor, yeni oturumda yine baştan okuyordu; 14 dakikada tek satır yazmadı.
+    Pencerenin yarısı dolup hiçbir şey yazılmadıysa son araç sonucunun altına uyarı konur. yerler: {çağrı no: uyarı sırası}, hep aynı yerde kalır (istem önbelleği bozulmaz)."""
+    m = [x for x in j.get("messages") or [] if isinstance(x, dict) and x.get("role") == "tool" and isinstance(x.get("content"), str)]
+    if m and len(yerler) < len(BASLA) and dolu >= (.5, .66)[len(yerler)] and m[-1].get("tool_call_id") not in yerler and not yazdi_mi(j):
+        yerler[m[-1].get("tool_call_id")] = len(yerler)
+    for x in m:
+        if x.get("tool_call_id") in yerler:
+            x["content"] += BASLA[yerler[x["tool_call_id"]]]
+    return len(yerler)
 
 
 def salinim(l, kez=3):
