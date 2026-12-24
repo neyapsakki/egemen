@@ -68,17 +68,24 @@ class Surec:
 def kos(a, cwd=None, sure=600, env=None, girdi=None, bayrak=0):
     """subprocess.run(capture_output) gibi: (kod, stdout, stderr). Süre dolarsa subprocess.TimeoutExpired; her durumda arkada süreç kalmaz."""
     s = Surec([str(x) for x in a], cwd=cwd, env=env, stdin=subprocess.PIPE if girdi is not None else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=bayrak)
-    z = threading.Timer(sure, s.bitir)      # boruyu tutan torun da ölsün ki okuma bitsin
-    z.daemon = True
-    z.start()
-    dolan = False
+    dolan, bitti = [False], threading.Event()
+
+    def bekci():
+        try:
+            s.p.wait(sure)
+            if not bitti.wait(2):      # ana program bitti ama torunu boruyu açık tutuyor: okuma sonsuza dek beklemesin
+                s.bitir()
+        except subprocess.TimeoutExpired:
+            if not bitti.is_set():
+                dolan[0] = True
+                s.bitir()
+    threading.Thread(target=bekci, daemon=True).start()
     try:
         o, e = s.p.communicate(girdi)
-        dolan = not z.is_alive()
     finally:
-        z.cancel()
+        bitti.set()
         s.bitir()
-    if dolan:
+    if dolan[0]:
         raise subprocess.TimeoutExpired(a, sure, o, e)
     return s.p.returncode, o, e
 
