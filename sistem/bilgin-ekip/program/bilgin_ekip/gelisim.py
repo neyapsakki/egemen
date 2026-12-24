@@ -10,11 +10,14 @@ import re
 import threading
 import time
 
-from . import ayar, iyilestir
+from . import ayar, iyilestir, onar
 
 log = logging.getLogger("ekip.gelisim")
 BEKLE_SN, GUNLUK, SURE_SN, YAVAS_SN = 900, 3, 1200, 600
-_D = {"suruyor": False, "b": None}
+_D = {"suruyor": False, "b": None, "sira": None}
+HEMEN_GUNLUK, TEKRAR_SN = 25, 900
+SIKAYET = re.compile(r"(?i)yanlış|hata|olma(?:dı|mış)|değil|bozuk|eksik|çalışmıyor|istemişti|beğenme|düzelt|kötü|saçma|böyle\s+iste|neden\s+böyle")
+KENDINI = re.compile(r"(?i)kendi(?:ni|\s+(?:kod|hata|yanlış|kaynak)\w*).{0,60}?\b(?:düzelt|iyileştir|gider|onar|geliştir)\w*")
 
 ISTEM = """Bu, işletme sahibinden gelen bir iş DEĞİL; boş zamanda kendini geliştirme çalışması. Aşağıdaki işini zor yaptın. İşi yeniden yapma; NEDEN zorlandığını bul ve bir daha zorlanmayacak hâle gel.
 
@@ -40,7 +43,7 @@ def suruyor():
 def birak():
     """Yeni iş ya da soru geldi."""
     if _D["b"] is not None:
-        _D["b"].iptal = True
+        _D["b"].iptal, _D["birak"] = True, True
 
 
 def _defter():
@@ -94,6 +97,186 @@ def uygun(son_is, simdi=None):
         return not uyku.moonlight() and (not ayar.WINDOWS or masa.bosta_sn() > 600)
     except Exception:      # noqa: BLE001 — oturum kapalı: başında kimse yok
         return True
+
+
+# ------------------------------------------------------------------ 2.7.7: yanlışını hemen düzelt, aynı işle kanıtla
+def _kayit(no):
+    try:
+        return json.loads((ayar.ISLER / str(no) / "kayit.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def not_al(is_):
+    """İş bitti. Kontrolden geçemediyse, çok uzadıysa ya da kullanıcı «olmadı» deyip düzelttirdiyse onarım sırasına girer."""
+    try:
+        no, k = str(is_.get("id")), _kayit(is_.get("id"))
+        if not k or is_.get("tur") in ("sohbet", "toplanti") or k.get("durum") == "iptal" or (k.get("motor") or {}).get("durma_nedeni") in ("iptal", "altyapi_hatasi") or not ayar.telefon("kendini_gelistir"):
+            return
+        tal = str(is_.get("talimat") or "")
+        sik = tal[-1200:] if tal and SIKAYET.search(tal) else ""
+        kaldi, sn = (k.get("kapi") or {}).get("gecti") is False, float(k.get("sure_sn") or 0)
+        if (sik or kaldi or sn > YAVAS_SN) and len((k.get("motor") or {}).get("adimlar") or []) >= 3 and not (no in _defter()["bakilan"] and not sik) and not KENDINI.search(onar.metin_al(k)):
+            _D["sira"] = (no, sik)
+    except Exception:      # noqa: BLE001
+        log.warning("onarım sırası", exc_info=True)
+
+
+def istek(metin):
+    """«152 numaralı işte yanlış yaptın… kendini düzelt» → (iş no, şikâyet) ya da None. Numara yoksa son bitmiş iş."""
+    if not KENDINI.search(metin) or len(metin) > 3000:
+        return None
+    m = re.search(r"(?i)\b(\d{1,6})\s*(?:numaralı|nolu|no'?lu|\.)\s*iş|\biş\s*(?:no\s*)?(\d{1,6})\b", metin)
+    if m:
+        no = m[1] or m[2]
+    elif re.search(r"(?i)\b(son|az önceki|deminki|önceki|bu)\s+iş", metin):
+        no = max((p.parent.name for p in ayar.ISLER.glob("*/kayit.json") if p.parent.name.isdigit()), key=int, default=None)
+    else:
+        return None
+    return (no, metin) if no and _kayit(no) else None
+
+
+def _tazele(rel):
+    """Değişen araç, program kapanmadan yeni hâliyle kullanılır (iş süreçleri zaten her işte baştan açılır)."""
+    import importlib
+    import sys
+    m = sys.modules.get("bilgin_ekip." + rel[:-3].replace("/", ".")) if rel.endswith(".py") else None
+    if m is not None:
+        importlib.reload(m)
+
+
+def _tekrarlanir(k):
+    """Aynı iş kimseye dokunmadan yeniden yapılabilir mi (masaüstü, toplantı, ek dosyalı iş değilse)."""
+    i = k.get("is") if isinstance(k.get("is"), dict) else {}
+    return i.get("tur") not in ("bilgisayar", "toplanti", "sohbet") and not i.get("ekler") and not i.get("ek_yollari") and len(onar.metin_al(k)) > 10
+
+
+def _yeniden_yap(isci, no, k, b_ust, sure):
+    """Aynı işi ayrı klasörde baştan yapar. Döner: (kayıt, klasör)"""
+    import shutil
+    from .araclar import Baglam
+    ad = "tekrar-%s" % no
+    kl_ = ayar.ISLER / ad
+    for x in (kl_, ayar.ISLER / (ad + ".kilit")):
+        shutil.rmtree(x, ignore_errors=True)
+    b = Baglam(ad, kl_, olay=lambda m, t="adim": False)
+    b.gece_denemesi = True
+    if _D["suruyor"]:
+        _D["b"] = b
+    s = threading.Timer(sure, lambda: setattr(b, "iptal", True))
+    s.daemon = True
+    s.start()
+    dur = threading.Event()
+
+    def izle():      # asıl iş bırakılırsa tekrar da bırakılır
+        while not dur.wait(1):
+            if b_ust is not None and b_ust.iptal:
+                b.iptal = True
+    threading.Thread(target=izle, daemon=True).start()
+    try:
+        i = k.get("is") if isinstance(k.get("is"), dict) else {}
+        isci._asil_is({"id": ad, "metin": onar.metin_al(k), "tur": i.get("tur") or "otomatik", "kim": "Kendini düzeltme denemesi", "secenek": i.get("secenek") or {}}, b)
+    finally:
+        s.cancel()
+        dur.set()
+        if _D["suruyor"]:
+            if b.iptal and _D.get("birak"):
+                b_ust.iptal = True
+            _D["b"] = b_ust
+    return _kayit(ad) or {}, kl_, b.iptal
+
+
+def duzelt(isci, no, sikayet="", b=None, soyle=lambda m: None):
+    """Nedenini bul → kopyada düzelt, dene → yerine koy → aynı işi yeniden yap → işe yaramadıysa geri al, bir kez daha dene. Döner: (oldu mu, söz)"""
+    k = _kayit(no)
+    if not k:
+        return False, "%s numaralı işin kaydı yok." % no
+    d = _defter()
+    d["bakilan"].append(str(no))
+    iyilestir._yaz(iyilestir.kl("gelisim.json"), d)
+    birakildi = lambda: b is not None and b.iptal      # noqa: E731
+    eski_sn, eski_gecti, onceki, t0, soz = float(k.get("sure_sn") or 0), (k.get("kapi") or {}).get("gecti"), "", time.time(), ""
+    kl_ = ayar.ISLER / str(no)
+    for tur in (1, 2):
+        r = onar.onar(isci.model, no, kl_, k, sikayet, onceki, birakildi, soyle)
+        if not r["ok"]:
+            iyilestir.gunluk("ONARIM iş %s (%.0f sn): %s" % (no, time.time() - t0, r["soz"]))
+            return False, (soz + " " + r["soz"]).strip()
+        l, _ = iyilestir.uygula()
+        if not any(x == r["rel"] for x, _n in l):
+            return False, "Düzeltmem hazırdı ama yerine konurken son denemeden geçmedi; eski hâlim duruyor."
+        isci._program = iyilestir.anlik()
+        _tazele(r["rel"])
+        kac = time.time() - t0
+        soyle("✅ Kendimi düzelttim (%.0f sn): %s. Şimdi aynı işi yeniden yapıp deniyorum…" % (kac, r["neden"][:160]))
+        ne = "Neden: %s Ne değişti: %s (%s)." % (r["neden"], r.get("degisiklik") or r["soz"], r["rel"])
+        if not _tekrarlanir(k):
+            iyilestir.gunluk("ONARILDI iş %s (%.0f sn), tekrarı yapılamaz tür: %s" % (no, kac, r["rel"]))
+            return True, ne + " Bu işi kendi başıma yeniden yapamayacağım için yalnız küçük denemesiyle doğruladım."
+        y, yk, kesildi = _yeniden_yap(isci, no, k, b, max(180, min(TEKRAR_SN, eski_sn * 1.5 or TEKRAR_SN)))
+        kotu = onar.kontrol_et(r["kontrol"], yk)
+        gecti, sn = (y.get("kapi") or {}).get("gecti") is not False and bool(y), float(y.get("sure_sn") or 0)
+        iyi = gecti and not kotu and not kesildi and (bool(sikayet) or eski_gecti is False or sn < eski_sn * .8)
+        if birakildi():
+            iyilestir.gunluk("ONARILDI iş %s, tekrar denemesi yarıda kaldı: %s" % (no, r["rel"]))
+            return True, ne + " Aynı işle deneme yarıda kaldı."
+        if iyi:
+            iyilestir.saglam()
+            iyilestir.gunluk("KANITLANDI iş %s: %s · aynı iş %.0f → %.0f sn, kontrol %s · toplam %.0f sn" % (no, r["rel"], eski_sn, sn, r["kontrol"] or "-", time.time() - t0))
+            return True, ne + " Aynı işi yeniden yaptım: bu kez doğru çıktı (%.1f dakika, önceki %.1f). Düzeltme %.0f saniye sürdü." % (sn / 60, eski_sn / 60, kac)
+        neden = "; ".join(kotu) or ("süre doldu" if kesildi else "yine kontrolden geçmedi" if not gecti else "hızlanmadı (%.0f → %.0f sn)" % (eski_sn, sn))
+        kn = [x for x in iyilestir._json(iyilestir.kl("konan.json"), []) if x.get("rel") == r["rel"]]
+        if kn:
+            iyilestir.geri_al(kn[-1], "aynı iş yeniden yapılınca işe yaramadı: " + neden)
+            isci._program = iyilestir.anlik()
+            _tazele(r["rel"])
+        onceki = "%s · %s → sonuç: %s" % (r["rel"], r.get("degisiklik"), neden)
+        soz = "İlk düzeltmem işe yaramadı (%s), geri aldım." % neden if tur == 1 else "İki ayrı düzeltme denedim, ikisi de işe yaramadı (%s); eski hâlime döndüm ve ne denediğimi yazdım." % neden
+    iyilestir.oneri("iş %s kendim düzeltemedim. %s" % (no, onceki))
+    return False, soz
+
+
+def istendi(isci, is_, b):
+    """Kullanıcı «N numaralı işte yanlış yaptın, kendini düzelt» dedi. Uymuyorsa None; iş her zamanki yoldan yürür."""
+    i = istek(is_["metin"]) if not is_.get("talimat") and not is_.get("ekler") else None
+    if not i:
+        return None
+    t = time.time()
+    ok, soz = duzelt(isci, *i, b=b, soyle=b.olay)
+    k = ayar.ISLER / str(is_["id"])
+    k.mkdir(parents=True, exist_ok=True)
+    iyilestir._yaz(k / "kayit.json", {"id": is_["id"], "is": {"metin": is_["metin"]}, "durum": "teslim" if ok else "danisma", "cevap": soz, "sure_sn": round(time.time() - t, 1), "kapi": {"gecti": ok}, "motor": {"profil": "onarım", "denemeler": [], "adimlar": []}})
+    return {"durum": "teslim" if ok else "danisma", "sonuc": ("Kendimi düzelttim. " if ok else "Kendimi düzeltemedim. ") + soz, "dogrulama": "Aynı iş yeniden yapılıp bakıldı" if ok else "", "dogrulama_gecti": ok, "danisma": None, "dosyalar": []}
+
+
+def hemen(isci):
+    """İş döngüsünde, bir sonraki iş alınmadan: sırada yanlış varsa düzeltir. Döner: çalıştı mı."""
+    s, _D["sira"] = _D["sira"], None
+    if not s:
+        return False
+    d, g = _defter(), time.strftime("%Y-%m-%d") + " hemen"
+    from . import uyku
+    if int(d["gunler"].get(g) or 0) >= HEMEN_GUNLUK or uyku.moonlight():
+        return False
+    d["gunler"][g] = int(d["gunler"].get(g) or 0) + 1
+    iyilestir._yaz(iyilestir.kl("gelisim.json"), d)
+    from types import SimpleNamespace
+    b = SimpleNamespace(iptal=False)
+    _D.update(suruyor=True, b=b, birak=False)
+    eski = os.environ.get("BILGIN_GECE")
+    os.environ["BILGIN_GECE"] = "1"
+    try:
+        if not isci.model_ac():
+            return False
+        log.info("yanlışımı düzeltiyorum: iş %s", s[0])
+        ok, soz = duzelt(isci, *s, b=b)
+        log.info("iş %s: %s %s", s[0], "düzeltildi ·" if ok else "düzeltilemedi ·", soz[:400])
+    except Exception:      # noqa: BLE001
+        log.warning("hemen onarım", exc_info=True)
+    finally:
+        _D.update(suruyor=False, b=None)
+        os.environ.pop("BILGIN_GECE", None) if eski is None else os.environ.__setitem__("BILGIN_GECE", eski)
+    return True
 
 
 def calistir(isci):

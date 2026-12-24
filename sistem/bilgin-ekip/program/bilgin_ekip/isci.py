@@ -249,9 +249,13 @@ class Isci:
             j = self.depo.nabiz(self.bilgi())
             self.sohbet_ayri = bool(j.get("sohbet_ayri"))
             self.sohbet_bekle = min(25, int(j.get("sohbet_bekle") or 0))
-            if j.get("bekleyen") or isinstance(j.get("guncelle"), dict):      # 2.7: boş zaman çalışması yeni işin önüne geçmez
+            kisi = j.get("bekleyen_kisi", j.get("bekleyen"))
+            if kisi or isinstance(j.get("guncelle"), dict):      # 2.7: kendini geliştirme, kullanıcının işinin önüne geçmez (2.7.7: deneme işleri onu kesmez)
                 from . import gelisim
                 gelisim.birak()
+            if j.get("bekleyen_kisi") and self.calisan and getattr(self, "_deneme", None) is not None:      # 2.7.7: kullanıcının işi deneme işinin bitmesini beklemez
+                self._deneme.iptal = True
+                log.info("kullanıcının işi için deneme işi bırakılıyor: %s", self.calisan)
             if isinstance(j.get("ayarlar"), dict):
                 self.telefon_ayari(j["ayarlar"])
             if j.get("komut"):
@@ -554,9 +558,9 @@ class Isci:
                         from . import karsi
                         sonuc = karsi.calistir(is_, b, self.model)
                     else:
-                        from . import arastir
-                        sonuc = None
-                        if arastir.uygun(is_):      # 2.5.9: kısa araştırma sabit sırayla; olmazsa ajan
+                        from . import arastir, gelisim
+                        sonuc = gelisim.istendi(self, is_, b)      # 2.7.7: «152 numaralı işte yanlış yaptın, kendini düzelt»
+                        if not sonuc and arastir.uygun(is_):      # 2.5.9: kısa araştırma sabit sırayla; olmazsa ajan
                             try:
                                 sonuc = arastir.calistir(is_, b, self.model)
                             except Exception:      # noqa: BLE001
@@ -656,15 +660,20 @@ class Isci:
                     continue
                 if self._iyilestirmeler():      # kendi iyileştirmesi yerine kondu: program kendini yeniden açar (calis.cmd)
                     return 0
+                from . import gelisim
+                if gelisim.hemen(self):      # 2.7.7: yanlış yaptığı işten HEMEN sonra kendi kodunu düzeltir, aynı işi yeniden yapıp kanıtlar; sonra sıradaki iş
+                    self._programi_koru()
+                    son_is = time.time()
+                    continue
                 is_ = self.depo.al("is" if self.sohbet_ayri else None)
                 if is_:
                     self.is_yap(is_)
                     self._programi_koru()
+                    gelisim.not_al(is_)
                     bekle, son_is = 1.0, time.time()
                     continue
                 if self.sohbette:
                     son_is = time.time()
-                from . import gelisim
                 if gelisim.uygun(son_is):      # 2.7: 15 dakikadır boş, başında kimse yok
                     son_is = time.time()
                     gelisim.calistir(self)

@@ -154,7 +154,7 @@ def nabiz(isci, surum, bilgi, ip=None):
             komut = json.loads(k["deger"])
         except ValueError:
             komut = None
-    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "komut": komut, "ayarlar": _dugmeler(), "sohbet_ayri": True, "sohbet_bekle": 20, "guncelle": _guncelle_al(isci["id"])}
+    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "bekleyen_kisi": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor' AND iptal = 0 AND substr(COALESCE(kim, ''), 1, %d) <> ?" % len(DENEME), DENEME)["s"], "komut": komut, "ayarlar": _dugmeler(), "sohbet_ayri": True, "sohbet_bekle": 20, "guncelle": _guncelle_al(isci["id"])}
 
 
 def _dugmeler():

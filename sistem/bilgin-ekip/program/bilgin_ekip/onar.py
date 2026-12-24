@@ -1,0 +1,236 @@
+"""2.7.7 — Hızlı onarım: yanlışını görünce HEMEN kendi kodunda düzeltir (işletme sahibi 24.12.2026 15.24: «Hatayı görünce düzeltmeye hemen geçsin… ilk adım bu olsun»).
+
+Serbest ajan aynı işi 12+ dakika kaynak okuyarak yapıyordu (iş 157). Burada yol sabittir, model yalnız iki soruya cevap verir:
+  1. YER   → olay + araçların dizini verilir; model nedeni, dosyayı ve «doğrusu ne» kontrolünü yazar.
+  2. YAMA  → o dosyanın tamamı verilir; model BUL / KOY parçalarını ve küçük denemeyi yazar. Program kopyada uygular, iyilestir.sinama ile dener;
+             hata çıkarsa hatayı geri verir (en çok TUR kez, en çok SURE_SN).
+Sonra gelisim.duzelt yerine koyar, AYNI İŞİ yeniden yapar; işe yaramadıysa geri alır. Denetleyen çekirdek (motor, kabul, güvenlik…) buradan değişmez: öneri yazılır."""
+import ast
+import fnmatch
+import json
+import logging
+import re
+import time
+from pathlib import Path
+
+from . import iyilestir
+
+log = logging.getLogger("ekip.onar")
+TUR, SURE_SN = 6, 300
+PROG = iyilestir.PROG
+
+YER = """Sen Bilgin Ekip adlı programsın; kendi kaynak kodunu onaracaksın. Aşağıda yanlış ya da çok yavaş yaptığın bir iş var. İşi yeniden yapma. Yalnız şunu bul: aynı yanlış bir daha OLAMASIN diye hangi TEK dosyada ne değişmeli?
+
+İŞ: {metin}
+
+NE YANLIŞ OLDU: {sikayet}
+
+ORTAYA ÇIKAN DOSYALAR: {dosyalar}
+
+YAPTIĞIN ADIMLAR (özet):
+{adim}
+
+O SIRADA AÇIK OLAN BECERİ YAZILARI:
+{beceri}
+
+DEĞİŞTİREBİLECEĞİN ARAÇLAR (dosya: işlevleri). Beceri yazıları: yetenekler/<ad>/SKILL.md ({adlar})
+{dizin}
+{once}
+Kurallar:
+- Bilgi beceri yazısında ZATEN VARDIYSA ve uyulmadıysa, yazıyı değiştirmek işe yaramaz: aracın kendisi yanlış sonucu geri çevirmeli ve doğrusunu söylemeli (çoğunlukla «denetle» işlevi; teslim ettiğin her dosya ondan geçer).
+- Bilgi hiç yoksa beceri yazısına kısa ve kesin bir kural ekle.
+- Yanlış, listede olmayan bir dosyadaysa (motor.py, kabul.py gibi) o dosyanın adını yaz; o zaman öneri olarak iletilir.
+- Yanlış senin kodundan değilse (eksik bilgi, imkânsız istek) DOSYA satırına YOK yaz.
+
+Tam bu biçimde cevap ver, başka bir şey yazma:
+NEDEN: <bir cümle: neden oldu>
+DOSYA: <tek dosya, ör. uzman/studyo.py>
+DEĞİŞİKLİK: <bir iki cümle: hangi işlev ne yapmalı>
+KONTROL: <iş yeniden yapılınca klasöre bakıp doğruluğu anlayacak dosya kuralları, virgülle: +*.ino olmalı, -platformio.ini olmamalı demektir; yazılamıyorsa YOK>"""
+
+YAMA = """Şimdi düzeltmeyi yaz. Dosya: {dosya}
+NEDEN: {neden}
+İSTENEN: {degisiklik}
+
+DOSYANIN ŞU ANKİ TAMAMI:
+<<<DOSYA
+{kaynak}
+DOSYA>>>
+
+Biçim (aynen; açıklama, ``` yok). Birden çok yer değişecekse BUL/KOY çifti yinelenir:
+=== BUL
+<dosyadan harfi harfine kopyalanmış, dosyada yalnız BİR kez geçen birkaç satır, girintisiyle>
+=== KOY
+<onun yerine gelecek satırlar; eklemede eski satırları da yaz>
+{deneme}=== SON
+
+Kurallar: en küçük değişiklik; işlev adlarını ve değişkenlerini koru; yalnız standart kitaplık ve dosyada zaten içe alınanlar; mevcut doğru kullanımı bozma (hangi durumda uygulanacağını dar tut)."""
+
+DENEME = """=== DENEME
+<5-25 satırlık Python. Kendi başına çalışır, ESKİ kodda assert ile KALIR, yenisinde GEÇER. Örnek başlangıç:
+import json, tempfile
+from pathlib import Path
+from {modul} import {ad}
+k = Path(tempfile.mkdtemp())
+Dosyaları k içinde kendin kur (iş klasöründe her zaman kayit.json bulunur: {{"metin": "<iş metni>"}}). İnternete çıkma, derleyici ya da program çalıştırmaya dayanma: kurulu olmayabilir. Bozulmaması gereken bir durumu da bir assert ile dene.>
+"""
+
+
+def _dizin(once_gelen=()):
+    """Araç dosyaları ve işlevleri: «ad(değişkenler) — ilk açıklama». İşte kullanılan araçlar ayrıntılı, ötekiler kısa."""
+    l = []
+    for p in sorted((PROG / "uzman").glob("*.py")):
+        if p.name == "__init__.py":
+            continue
+        try:
+            a = ast.parse(p.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError):
+            continue
+        tam = p.stem in once_gelen
+        bas = (ast.get_docstring(a) or "").split("\n")[0][:150]
+        f = []
+        for n in a.body:
+            if isinstance(n, ast.FunctionDef) and (tam or not n.name.startswith("_")):
+                d = (ast.get_docstring(n) or "").split("\n")[0][:130 if tam else 0]
+                f.append(n.name + "(" + ", ".join(x.arg for x in n.args.args) + ")" + (" — " + d if d else "")) if tam else f.append(n.name)
+        l.append("uzman/%s — %s%s" % (p.name, bas, ("\n    " + "\n    ".join(f)) if tam else (" · " + ", ".join(f[:14]))))
+    return "\n".join(l)
+
+
+def adim_ozeti(k, en_cok=16):
+    """Yinelenen ve hata veren adımlar."""
+    l = []
+    for x in (k.get("motor") or {}).get("adimlar") or []:
+        s = "%s %s%s" % (x.get("arac"), re.sub(r"\s+", " ", str(x.get("hedef") or ""))[:120], " → HATA: " + re.sub(r"\s+", " ", str(x.get("cikti") or ""))[:140] if x.get("hata") else "")
+        if s not in l:
+            l.append(s)
+    return "\n".join("- " + x for x in (l if len(l) <= en_cok else l[:en_cok // 2] + ["…"] + l[-en_cok // 2:])) or "- yok"
+
+
+def metin_al(k):
+    i = k.get("is")
+    return str(i.get("metin") if isinstance(i, dict) else i or k.get("metin") or "")
+
+
+def alan(c, ad):
+    m = re.search(r"(?ms)^\W*%s\W*:\s*(.*?)(?=^\W*(?:NEDEN|DOSYA|DEĞİŞİKLİK|KONTROL)\W*:|\Z)" % ad, c)
+    return re.sub(r"\s+", " ", m[1]).strip(" *`\n") if m else ""
+
+
+def parcala(c):
+    """Modelin yaması → ([(bul, koy)], deneme)."""
+    c = re.sub(r"(?m)^```\w*\s*$", "", c.replace("\r\n", "\n"))
+    p = re.split(r"(?m)^\s*===\s*(BUL|KOY|DENEME|SON)\s*(?:===)?\s*$", c)
+    l, bul, deneme = [], None, None
+    for ad, g in zip(p[1::2], p[2::2]):
+        g = g.strip("\n")
+        if ad == "BUL":
+            bul = g
+        elif ad == "KOY" and bul is not None:
+            l.append((bul, g))
+            bul = None
+        elif ad == "DENEME":
+            deneme = g.strip() + "\n"
+    return l, deneme
+
+
+def uygula(y, l):
+    """Döner: (yeni yazı, sorun). Girinti / satır sonu boşluğu farkı bağışlanır, belirsizlik bağışlanmaz."""
+    for n, (bul, koy) in enumerate(l, 1):
+        if not bul.strip():
+            return None, "%d. BUL boş." % n
+        a = y.count(bul)
+        if a == 0:
+            sat, ara = y.split("\n"), [x.rstrip() for x in bul.split("\n")]
+            yer = [i for i in range(len(sat) - len(ara) + 1) if all(sat[i + j].rstrip() == ara[j] for j in range(len(ara)))]
+            if len(yer) == 1:
+                y = "\n".join(sat[:yer[0]] + koy.split("\n") + sat[yer[0] + len(ara):])
+                continue
+            return None, "%d. BUL parçası dosyada yok. Harfi harfine kopyala (girinti dahil): %s" % (n, bul[:120])
+        if a > 1:
+            return None, "%d. BUL parçası dosyada %d kez geçiyor; çevresinden bir iki satır daha ekle." % (n, a)
+        y = y.replace(bul, koy)
+    return y, ""
+
+
+def kontrol_et(kural, klasor):
+    """«+*.ino, -platformio.ini» klasörde doğru mu? Döner: [yanlış olanlar]"""
+    ad = [str(p.relative_to(klasor)).replace("\\", "/") for p in Path(klasor).rglob("*") if p.is_file() and p.name != "kayit.json" and "iyilestirme" not in p.parts]
+    kotu = []
+    for x in re.split(r"[,;\s]+", kural or ""):
+        m = re.fullmatch(r"([+-])([\w.*?/-]{3,60})", x)
+        if m:
+            var = any(fnmatch.fnmatch(a, m[2]) or fnmatch.fnmatch(a.rsplit("/", 1)[-1], m[2]) for a in ad)
+            if var != (m[1] == "+"):
+                kotu.append("%s %s" % (m[2], "yok" if m[1] == "+" else "hâlâ var"))
+    return kotu
+
+
+def _sor(model, mesajlar, butce, en_cok=6000, sure=150):
+    c = model.sohbet(mesajlar, dusunme="low", butce=butce, en_cok=en_cok, sure=sure, dil_denetimi=False)
+    return re.sub(r"(?s)<think>.*?</think>", "", c.icerik or "").strip()
+
+
+def onar(model, no, klasor, k, sikayet="", onceki="", iptal=lambda: False, soyle=lambda m: None):
+    """Döner: {"ok", "soz", "rel", "neden", "kontrol", "sure"}; ok ise düzeltme «bekleyen»e konmuştur."""
+    t0 = time.time()
+    son = lambda ok, soz, **e: dict({"ok": ok, "soz": soz, "rel": "", "neden": "", "kontrol": "", "sure": time.time() - t0}, **e)      # noqa: E731
+    klasor = Path(klasor)
+    from .guvenlik import gizli_temizle
+    mo = k.get("motor") or {}
+    b = []
+    for a in (mo.get("beceriler") or [])[:2]:
+        p = PROG / "yetenekler" / str(a) / "SKILL.md"
+        if p.is_file():
+            b.append("--- yetenekler/%s/SKILL.md\n%s" % (a, p.read_text(encoding="utf-8")[:7000]))
+    adimlar = json.dumps(mo.get("adimlar") or [], ensure_ascii=False) + " ".join(b)
+    kul = {p.stem for p in (PROG / "uzman").glob("*.py") if re.search(r"\bbilgin_%s\b|uzman[./\\]+%s\b" % (p.stem, p.stem), adimlar)} | {"studyo"}
+    dosyalar = [str(p.relative_to(klasor)).replace("\\", "/") for p in klasor.rglob("*") if p.is_file()][:40] if klasor.is_dir() else []
+    eksik = "; ".join(str(x)[:300] for x in (k.get("kapi") or {}).get("eksikler") or [])
+    m1 = YER.format(metin=metin_al(k)[:1800], sikayet=sikayet or eksik or "Sonuç geçti ama %.0f dakika sürdü; neyin peşinde boşa uğraştığını bul." % (float(k.get("sure_sn") or 0) / 60), dosyalar=", ".join(dosyalar) or "yok",
+                    adim=adim_ozeti(k), beceri="\n".join(b) or "yok", adlar=", ".join(sorted(p.name for p in (PROG / "yetenekler").iterdir() if p.is_dir())), dizin=_dizin(kul),
+                    once="\nDAHA ÖNCE DENEDİĞİN VE İŞE YARAMAYAN DÜZELTME: %s\nBu kez başka bir yol seç.\n" % onceki if onceki else "")
+    soyle("🔎 Yanlışımın nedenini kendi kodumda arıyorum…")
+    c = _sor(model, [{"role": "user", "content": gizli_temizle(m1)}], 1536, 2600)
+    neden, dosya, deg, kural = (alan(c, a) for a in ("NEDEN", "DOSYA", "DEĞİŞİKLİK", "KONTROL"))
+    r = iyilestir.rel(dosya.split(" ")[0].strip("`,;")) if dosya else ""
+    log.info("onarım %s: %s · %s · %s", no, r, neden, kural)
+    if not neden or not r or r.upper().startswith("YOK"):
+        return son(False, "Kodumda düzeltilecek bir yer bulmadım. %s" % neden, neden=neden)
+    if not iyilestir.IZINLI.match(r):
+        iyilestir.oneri("iş %s · %s: %s Olması gereken: %s" % (no, r, neden, deg))
+        return son(False, "Nedeni buldum: %s Yeri «%s»; bu dosya kendi işime not veren çekirdek olduğu için oradan değiştirmiyorum, düzeltmeyi öneri olarak yazdım: %s" % (neden, r, deg), rel=r, neden=neden)
+    py = r.endswith(".py")
+    if py and not (PROG / r).is_file():
+        return son(False, "«%s» diye bir dosyam yok." % r, neden=neden)
+    eski = (PROG / r).read_text(encoding="utf-8") if (PROG / r).is_file() else ""
+    if len(eski) > 90000:
+        return son(False, "«%s» tek seferde okunamayacak kadar büyük." % r, neden=neden)
+    ad = Path(r).stem
+    soyle("🛠 %s üzerinde düzeltmeyi yazıp kopyada deniyorum…" % r)
+    msj = [{"role": "user", "content": YAMA.format(dosya=r, neden=neden, degisiklik=deg, kaynak=eski, deneme=DENEME.format(modul="bilgin_ekip.uzman" + (".kit" if "/kit/" in r else ""), ad=ad) if py else "")
+            + "\n\nİŞ METNİ (denemede kullanabilirsin): %s\nİŞTE ORTAYA ÇIKAN DOSYALAR: %s" % (metin_al(k)[:600], ", ".join(dosyalar))}]
+    soz = ""
+    for tur in range(1, TUR + 1):
+        if iptal():
+            return son(False, "Yarıda bırakıldı.", rel=r, neden=neden)
+        if time.time() - t0 > SURE_SN:
+            break
+        c = _sor(model, msj, 2048, 7000)
+        l, deneme = parcala(c)
+        if not l:
+            ok, soz = False, "Cevapta === BUL / === KOY bölümleri yok."
+        elif py and not deneme:
+            ok, soz = False, "=== DENEME bölümü yok."
+        else:
+            yeni, soz = uygula(eski, l)
+            ok = yeni is not None
+            if ok:
+                ok, soz = iyilestir.sinama(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None)
+        log.info("onarım %s, %d. tur (%.0f sn): %s %s", no, tur, time.time() - t0, "✔" if ok else "✘", soz[:300])
+        if ok:
+            iyilestir.birak(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, neden, str(no))
+            return son(True, soz, rel=r, neden=neden, kontrol=kural, degisiklik=deg)
+        msj = msj[:1] + [{"role": "assistant", "content": c[:12000]}, {"role": "user", "content": "OLMADI: %s\nYalnız bunu düzelt ve bütün cevabı aynı biçimde baştan ver (BUL parçaları yine dosyanın ilk hâlinden)." % soz[:1500]}]
+    iyilestir.oneri("iş %s · %s: %s Olması gereken: %s (kendim %d denemede oturtamadım: %s)" % (no, r, neden, deg, tur, soz[:200]))
+    return son(False, "Nedeni buldum (%s) ama düzeltmem denemeden geçmedi: %s" % (neden, soz[:300]), rel=r, neden=neden)
