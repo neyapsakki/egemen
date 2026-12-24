@@ -44,6 +44,22 @@ def led_direnci(kaynak_v, led_v=2.0, ma=15):
     return {"hesap": round(h, 1), "ohm": r, "ma": round(i * 1000, 1), "watt": round(i * i * r, 3)}
 
 
+def zaman555(saniye):
+    """555 tek atım (bir kez süre tut) devresi: {"ohm","mikrofarad","saniye"}; t = 1,1·R·C. R 10k-1M arasında kalır, C satılan değerdir."""
+    l = [(abs(1.1 * r * c * 1e-6 - saniye) / saniye, c, r) for c in (.01, .1, 1, 10, 22, 47, 100, 220, 470, 1000) for r in [standart(saniye / (1.1 * c * 1e-6), False)] if 1e4 <= r <= 1e6]
+    if l:
+        _, c, r = min(l, key=lambda x: (x[0] > .03, x[1], x[0]) if min(l)[0] <= .03 else x)      # %3 içinde tutanların en küçük kondansatörlüsü
+        return {"ohm": r, "mikrofarad": c, "saniye": round(1.1 * r * c * 1e-6, 2)}
+    raise ValueError("555 ile %g saniye uygun değil (0,0001 ile 1000 saniye arası; uzun süreler için mikrodenetleyici kullan)." % saniye)
+
+
+def regulator_isi(giris_v, cikis_v, amper, ortam=25, isi_direnci=65):
+    """Doğrusal regülatörün (7805, LM317) ısınması: {"isi_W","verim_%","sicaklik_C","sogutucu_gerek","en_buyuk_isi_direnci"}. isi_direnci: soğutucusuz TO-220 ≈ 65 °C/W."""
+    p = (giris_v - cikis_v) * amper
+    t = ortam + p * isi_direnci
+    return {"isi_W": round(p, 2), "verim_%": round(100 * cikis_v / giris_v), "sicaklik_C": round(t), "sogutucu_gerek": t > 100, "en_buyuk_isi_direnci": round((100 - ortam) / p, 1) if p else None}
+
+
 def _cz(*n, dolu="none"):
     return "(polyline (pts %s) (stroke (width 0.254) (type default)) (fill (type %s)))" % (" ".join("(xy %g %g)" % x for x in n), dolu)
 

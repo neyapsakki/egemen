@@ -9,7 +9,7 @@ oncelik: 60
 Formül ve geometri anlatımı için «ders-animasyonu» (Manim); canlı, doğa, fizik, makine, ürün ve reklam için bu.
 
 **Boş dosyadan başlama.** Hazır sahnelerden en yakınını kopyala, isteğe göre değiştir:
-1. `python -m bilgin_ekip.uzman.sinema liste` · `python -m bilgin_ekip.uzman.sinema sablon balik denizanasi.js` (hazırlar: `balik` canlı / kıvrılan, `dalga` 3 boyutlu bilim, `kalp` ritimle çalışan organ / makine, `ekmek` ürün tanıtımı)
+1. `python -m bilgin_ekip.uzman.sinema liste` · `python -m bilgin_ekip.uzman.sinema sablon balik denizanasi.js` (hazırlar: `balik` canlı / kıvrılan, `dalga` 3 boyutlu bilim, `kalp` ritimle çalışan organ / makine, `ekmek` ürün tanıtımı, `motor` makine kesiti / mekanizma)
 2. Kopyayı BİR KEZ oku, sonra konuyu kendi çizimine çevir. Rengini değiştirip bırakma: istenen şeyin siluetini, parçalarını, hareketini yaz.
 3. `python -m bilgin_ekip.uzman.sinema yap denizanasi.js` → `denizanasi.html` (dokununca oynar, sesli, internetsiz) + `denizanasi-kareler.jpg`. Video istendiyse sonuna `--video` ekle → `.mp4`.
 4. `-kareler.jpg` resmine `bilgin_resme_bak` ile bak, yalnız şunu sor: «Bu ne? Kopuk, ters, üst üste binen ya da taşan parça var mı?» Ne olduğu anlaşılmıyorsa ya da kusur varsa düzelt, yeniden yap; en çok 2 tur.

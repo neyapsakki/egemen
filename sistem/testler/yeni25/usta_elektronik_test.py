@@ -8,7 +8,7 @@ def d(ad, k, e=""):
     global hata; hata += not k; print("SNC", "✔" if k else "✘", ad, "" if k else str(e)[:900], flush=True)
 s = (R / "yetenekler/elektronik-devre/SKILL.md").read_text("utf-8"); bl = re.findall(r"```python\n(.*?)```", s, re.S); print("SNC", len(bl), "örnek")
 if not (os.environ.get("NGSPICE") or shutil.which("ngspice")): EK.benzet = lambda n, sure=0: {"fc": 1000.0, "v(b)": 6.0}; print("SNC NOT ngspice yok; benzetim taklit")
-sonuc = {}
+sonuc = {}; z = EK.zaman555(30); d("555 ve regülatör hesabı", abs(z["saniye"] - 30) < 1 and EK.regulator_isi(24, 5, 1)["isi_W"] == 19 and EK.regulator_isi(24, 5, 1)["sogutucu_gerek"] and not EK.regulator_isi(9, 5, .1)["sogutucu_gerek"], z)
 for i, b in enumerate(bl):
     g = {}; t = time.time()
     if "parcalar, baglar" in b: b = "parcalar={'J1':('PIL','5 V'),'SW1':('DUGME',''),'R1':('R','220'),'D1':('LED','')}\nbaglar={'+5V':'J1.+ SW1.1','N1':'SW1.2 R1.1','N2':'R1.2 D1.A','GND':'D1.K J1.-'}\n" + b

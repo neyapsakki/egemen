@@ -24,6 +24,7 @@ d("%d rulmanın ölçüsü" % len(RULMAN), True); d("piston + biyel birleşir (p
 h = disli_hesap(15, 45, 2, 10, 1500, .75); d("dişli hesabı", h["oran"] == 3 and yakin(h["giris_tork_Nm"], 4.775) and yakin(h["dis_kuvveti_N"], 318.3) and yakin(h["dis_dibi_MPa"], 318.3 * (6 + 2.356) / 6 / (10 * 2 * (.484 - 2.87 / 15)), 1), h)
 e = elektrik_motoru(12, 60, 3000, reduktor=10); d("elektrik motoru", yakin(e["tork_Nm"], .191) and e["akim_A"] == 6.25 and e["cikis_devir"] == 300, e); d("motor hacmi", yakin(motor_olcu(80, 86)["silindir_cc"], 432.3)); d("M8 8.8", yakin(civata(8)["sikma_torku_Nm"], 22.5, 2), civata(8)); d("6204 ömrü", rulman_omru(6204, 1500, 1500) == 8100)
 b = biyel_hesap(130, 20, 40, 5000); d("biyel güvenliği makul", b["akma_guvenligi"] > 20 and b["burkulma_guvenligi"] > 20, b); d("ince uzun kol burkulur", biyel_hesap(600, 6, 8, 5000)["burkulma_guvenligi"] < 1, biyel_hesap(600, 6, 8, 5000))
+y = kayis(1400, 350, 80, 500, 1.5); d("kayış ve araç hızı", y["buyuk_kasnak_mm"] == 320 and y["kayis_boyu_mm"] == 1657 and arac_hizi(3000, 1.43, 3.94, 1.93) == 61.7, y)
 teknik_resim(piston(80), "p.svg", "Piston", "alüminyum"); v = open("p.svg", encoding="utf-8").read(); d("teknik resim: dört görünüş ve ölçü", all(x in v for x in ("Önden", "Üstten", "Yandan", "Genel", "79,95", "68")) and v.count("<polyline") > 30)
 try: disli(6, 2, 10); d("az dişli reddedilir", False)
 except ValueError as h: d("az dişli reddedilir", "En az 9" in str(h))
