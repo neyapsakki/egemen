@@ -59,6 +59,9 @@ class Baglam:
         self.model = None           # ekip verir (göz / video özeti aynı yerel modeli kullanır)
 
     def olay(self, metin, tur="adim"):
+        if self.depo is not None:      # 2.9.2: nöbetçi raporu ve yerel adım günlüğü (kilit klasöründe)
+            from . import nobet
+            nobet.adim(self.is_id, metin)
         if self._olay(metin, tur):
             self.iptal = True
         return self.iptal
@@ -385,7 +388,30 @@ def komut_ortami():
     nm = ayar.KOK / "node" / "node_modules"
     if nm.is_dir():
         env["NODE_PATH"] = str(nm) + (os.pathsep + env["NODE_PATH"] if env.get("NODE_PATH") else "")
+    _derleme_ortami(env)
     return env
+
+
+def _derleme_ortami(env):
+    """2.9.2 (iş 199): ajan kurulu JDK'yı bulamayıp yenisini indirdi; Gradle arkada açık kalan hizmetiyle 6 saniyelik derlemeyi 10 dakika bekletti. Kurulu araçlar ortamdan bulunur, arka plan hizmetleri kapalıdır."""
+    env.update(MSBUILDDISABLENODEREUSE="1", UseSharedCompilation="false", DOTNET_CLI_USE_MSBUILD_SERVER="0", GIT_TERMINAL_PROMPT="0", npm_config_yes="true", PIP_NO_INPUT="1")
+    try:
+        from .uzman import studyo
+        a = studyo.android_ortam()
+        if a.get("JAVA_HOME") and os.path.isdir(a["ANDROID_HOME"]):
+            env.update(a)
+            env["GRADLE_OPTS"] = "-Dorg.gradle.daemon=false -Dkotlin.compiler.execution.strategy=in-process"
+            g = studyo.gradle()
+            env["PATH"] = os.pathsep.join([os.path.join(a["JAVA_HOME"], "bin")] + ([str(g.parent)] if g else []) + [os.path.join(a["ANDROID_HOME"], "platform-tools"), env["PATH"]])
+            p = Path(a["GRADLE_USER_HOME"]) / "gradle.properties"
+            if p.parent.is_dir() and not p.exists():
+                p.write_text("org.gradle.daemon=false\nkotlin.compiler.execution.strategy=in-process\nandroid.overridePathCheck=true\n", encoding="utf-8")
+        d = studyo.dotnet()
+        if d:
+            env.update(studyo.dotnet_ortam())
+            env["PATH"] = os.pathsep.join([str(d.parent), env["PATH"]])
+    except Exception:      # noqa: BLE001 — paket kurulu değilse eskisi gibi
+        pass
 
 
 def komut(b, komut, klasor="", sure=180):
