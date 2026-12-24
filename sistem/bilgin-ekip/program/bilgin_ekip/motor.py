@@ -474,6 +474,8 @@ class EnIyi:
 
 # ------------------------------------------------------------------ motor
 class Motor:
+    _tazeleme = 0
+
     def __init__(self, sunucu=None, model=None):
         self.sunucu = sunucu
         self.model = model
@@ -840,6 +842,7 @@ class Motor:
         from .enerji import Olcer
         t0 = time.time()
         olcer = Olcer()
+        self._tazeleme = 0
         kritik = bool(is_.get("kritik"))
         bitis = t0 + FREN["kritik_is_sn" if kritik else "is_sn"]
         profil = profil_sec(is_)
@@ -1194,6 +1197,17 @@ class Motor:
                 if self.sunucu:
                     self.sunucu.baslat(self.sunucu.hangisi or "ana")
                 kayit["denemeler"][-1]["durma"] = "altyapi_hatasi"
+                continue
+            pc = str(c.vekil.get("tekrar_parca") or "").strip()
+            if c.vekil.get("tekrar_kesildi") and self.sunucu and self._tazeleme < 2 and (len(set(pc)) <= 2 or tekrar_n >= 1):
+                # 2.5.6 (24.12.2026 02:46, iş 50): model önbelleği bozulunca HER istek tek harf yazıp kesildi; 14 deneme boşa gitti. Model tazelenince düzeliyor.
+                self._tazeleme += 1
+                b.olay("🧯 Model bozuk yazı üretmeye başladı; tazelenip aynı yerden sürdürülüyor.")
+                kayit["denemeler"][-1]["durma"] = "model_tazelendi"
+                self.sunucu.durdur()
+                self.sunucu.baslat(self.sunucu.hangisi or "ana")
+                if c.oturum:
+                    oturum, mesaj = c.oturum, "Teknik bir kesinti oldu. Kaldığın yerden sürdür; yaptıkların yerinde duruyor."
                 continue
             if c.vekil.get("tekrar_kesildi") and not c.durma and c.oturum and tekrar_n < 2 and not self._sure_bitti(bitis):
                 tekrar_n += 1

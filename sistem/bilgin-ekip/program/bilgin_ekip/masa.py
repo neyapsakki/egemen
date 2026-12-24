@@ -126,7 +126,7 @@ def site_ac(adresler, tarayici=None, sn=15):
     yeni = []
     while time.time() < son:
         time.sleep(.7)
-        yeni = [x for x in pencereler()[1] if x not in once]
+        yeni = [x for x in pencereler()[1] if x not in once and re.search(r"\S.* [-–—] .*(Chrome|Edge|Firefox)\W*$", x)]      # çeviri balonu gibi küçük pencereler sayılmaz
         if yeni and not any(re.search(r"(?i)yeni sekme|new tab|about:blank|^https?:|www\.", x) for x in yeni):
             break
     return bool(yeni), yeni[0] if yeni else "pencere %d saniyede görünmedi" % sn
