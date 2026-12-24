@@ -86,15 +86,17 @@ except R.Hata as h_: d("hiçbiri olmazsa söylenir", "boş görüntü" in str(h_
 # 2.9.8: motor çökerse aynı boyda daha korumalı çalıştırma; çalışan koruma hatırlanır; bellek yetmezse boy küçülür (koruma değişmez)
 CK = []; IST = [2]
 def skos3(k, sure, iptal=lambda: False, env=None):
-    CK.append((k[k.index("-W") + 1], "--hires" in k, (env or {}).get("GGML_CUDA_DISABLE_FUSION"), "--disable-prefetch" in k, k[k.index("--flash-attn") + 1]))
+    CK.append((k[k.index("-W") + 1], "--hires" in k, (env or {}).get("GGML_CUDA_DISABLE_FUSION"), "--disable-prefetch" in k, k[-1 - k[::-1].index("--flash-attn") + 1], "--sage-attn" in k, k[k.index("-o") + 1][-4:]))
     if len(CK) <= IST[0]: return 1, "[E] ggml: CUDA error: an illegal memory access was encountered"
     vid(Path(k[k.index("-o") + 1]), True, int(k[k.index("--video-frames") + 1])); return 0, ""
-C._kos = skos3; C._ayar_dosya().unlink(missing_ok=True); SOY = []; v = C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, soyle=SOY.append)
-d("çökünce aynı boy, daha korumalı; yine çökerse doğrudan büyük", not v["taslak"] and [(x[0], x[1]) for x in CK] == [("544", True)] * 2 + [("832", False)] and [x[2] for x in CK] == [None, "1", None] and all(x[3] for x in CK) and C.basamak(alan="kalkan2") == 0 and C.basamak() == 1 and "illegal memory" in (ayar.GUNLUK / "canli-cokme.log").read_text("utf-8"), CK)
-CK.clear(); IST[0] = 0; C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("sonraki sahne çalışan korumayla", len(CK) == 1 and CK[0][0] == "832")
+C._kos = skos3; C._ayar_dosya().unlink(missing_ok=True); SOY = []; ESE = C.etiket; C.etiket = lambda: C.VIDEO_ETIKET; v = C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, soyle=SOY.append)
+d("çökünce aynı boy, başka korumayla", not v["taslak"] and [(x[0], x[1]) for x in CK] == [("544", True)] * 3 and [x[5] for x in CK] == [False, True, False] and all(x[3] and x[6] == ".avi" for x in CK) and C.basamak(alan="kalkan3") == 2 and C.basamak() == 0 and "illegal memory" in (ayar.GUNLUK / "canli-cokme.log").read_text("utf-8"), CK)
+CK.clear(); IST[0] = 0; C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("sonraki sahne çalışan korumayla", len(CK) == 1 and not CK[0][5])
+CK.clear(); IST[0] = 4; C._ayar_dosya().unlink(); C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("bu boyda hiç olmazsa doğrudan büyük", CK[-1][0] == "832" and not CK[-1][1] and CK[3][4] == "off" and C.basamak() == 1, CK)
 CK.clear(); IST[0] = 99; C._ayar_dosya().unlink()
 try: C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, deneme=1); d("hep çökerse söylenir", False)
-except R.Hata as h_: d("hep çökerse söylenir, sonsuza kadar denenmez", "illegal memory" in str(h_) and len(CK) == 11, (len(CK), CK))
+except R.Hata as h_: d("hep çökerse söylenir, sonsuza kadar denenmez", "illegal memory" in str(h_) and len(CK) == 16, len(CK))
+C.etiket = ESE; CK.clear(); IST[0] = 0; C._ayar_dosya().unlink(missing_ok=True); C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("eski motora yeni bayrak verilmez", not CK[0][3] and CK[0][6] == "webm", CK)
 # video motorunun ayrı sürümü: özetle doğrulanır, resim motoru değişmez
 import zipfile, hashlib as HL; from bilgin_ekip.uzman import iso as ISO
 ZP = K / "sd.zip"; EX = "sd-cli.exe" if os.name == "nt" else "sd-cli"
