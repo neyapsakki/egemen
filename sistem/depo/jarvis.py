@@ -884,6 +884,13 @@ def durum():
     return {"pc": _pc_durum(), "bulut": dict(bulut_gorunur(), acik=bulut_acik_mi()), "onay_sure": ONAY_SURE}
 
 
+def saat_de(sa):
+    """«06:00» → «06:00'da», «07:00» → «07:00'de», «08:40» → «08:40'ta» (okunuşa göre)."""
+    s_, d_ = int(sa[:2]), int(sa[3:5])
+    n = d_ or s_
+    return sa + "'" + ({1: "de", 2: "de", 3: "te", 4: "te", 5: "te", 6: "da", 7: "de", 8: "de", 9: "da"}[n % 10] if n % 10 else {0: "da", 10: "da", 20: "de", 30: "da", 40: "ta", 50: "de"}[n])
+
+
 def yap(n, oturum, kim, sesli=False):
     """Onaylanmış ya da onay gerektirmeyen bir komutu yapar."""
     from . import bildirim as BL
@@ -899,9 +906,9 @@ def yap(n, oturum, kim, sesli=False):
         z = datetime.strptime(n["zaman"], "%Y-%m-%d %H:%M")
         gun = "bugün" if z.date() == datetime.now().date() else "yarın" if z.date() == datetime.now().date() + timedelta(days=1) else z.strftime("%d.%m.%Y")
         if n.get("tekrar"):
-            return _cevap(oturum, "Tamam. %s saat %s'de hatırlatacağım: «%s». İlki %s. Kaldırmak için «hatırlatmayı sil» deyin." % (
-                BL.tekrar_yazi(n["tekrar"]).capitalize(), z.strftime("%H:%M"), n["metin"], gun), "komut", sesli, yapilan={"tur": "hatirlatma", "id": hid})
-        return _cevap(oturum, "Tamam. %s saat %s'de hatırlatacağım: «%s»." % (gun.capitalize(), z.strftime("%H:%M"), n["metin"]), "komut", sesli,
+            return _cevap(oturum, "Tamam. %s saat %s hatırlatacağım: «%s». İlki %s. Kaldırmak için «hatırlatmayı sil» deyin." % (
+                BL.tekrar_yazi(n["tekrar"]).capitalize(), saat_de(z.strftime("%H:%M")), n["metin"], gun), "komut", sesli, yapilan={"tur": "hatirlatma", "id": hid})
+        return _cevap(oturum, "Tamam. %s saat %s hatırlatacağım: «%s»." % (gun.capitalize(), saat_de(z.strftime("%H:%M")), n["metin"]), "komut", sesli,
                       yapilan={"tur": "hatirlatma", "id": hid})
     if t == "not":
         nid = _not_bul_ya_da_ac(kim)

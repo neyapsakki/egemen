@@ -118,6 +118,15 @@ def kullanici_gibi(dosyalar, kanitlar):
 _DENETCIYE = re.compile(r"\*\*M\d|(?i:doğrulama komutu|her madde için)|\bM\d{1,2}\b\W{0,4}(:|\[|→|-|–)|\bKanıt:|denetçi|her madde karşılan|## (Objective|Work State)")
 
 
+def duz_yazi(c):
+    """2.5.7 (iş 70): «## Cevap / ### Hesap:» gibi başlık işaretleri telefonda sesli okunuyor ve çirkin duruyor. Yazıya dokunmaz, yalnız işareti atar; kod varsa hiç dokunmaz."""
+    if not c or "```" in c or not re.search(r"(?m)^#{1,6} ", c):
+        return c
+    c = re.sub(r"(?im)^#{1,6} *\**(?:cevap|yanıt|sonuç|özet)\**:? *$\n*", "", c)
+    c = re.sub(r"(?m)^#{1,6} +(.+?) *#* *$", lambda m: m.group(1) if m.group(1).endswith((":", ".", "?", "!")) else m.group(1) + ":", c)
+    return re.sub(r"\n{3,}", "\n\n", c).strip()
+
+
 _DENEME_ADI = re.compile(r"(?i)^(test|deneme|kopya|gecici|geçici|tmp|temp)[_-]?\d*\.(xlsx|xlsm|docx|pptx|pdf|csv|txt|png|jpg|html)$|-gorunum-\d+\.png$|^cikis\.txt$|^hata\.txt$")
 
 
@@ -1069,6 +1078,8 @@ class Motor:
             self._ders_al(is_, b, kayit, ilk_kapi, k_)
             self._yontem_al(is_, b, kayit, ilk_kapi, k_, son_cevap)
             son_cevap = self._sade_cevap(is_, b, kayit, k_, son_cevap, once)
+            if kayit.get("profil") != "arastirma":
+                son_cevap = duz_yazi(son_cevap)
             return self._son(b, is_, k_, son_cevap, t0, kayit, once, olcer=olcer)
         except Iptal:
             kayit["durma_nedeni"] = "iptal"
