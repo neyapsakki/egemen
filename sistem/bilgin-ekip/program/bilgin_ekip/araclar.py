@@ -819,13 +819,13 @@ ARACLAR = {
     "denetle": ("Ürettiğin dosyayı KESİN denetler; iş bittiğinde de AYNI denetim yapılır, o yüzden bitirmeden önce çağır ve çıkan her sorunu düzelt. "
                 "Excel: yeniden hesaplar, hata hücresi ve makro denemesi. HTML: tarayıcıda açar, düğmelere basar, BILGIN_TEST'i çalıştırır. "
                 "STL / 3MF / GLB: su geçirmezlik, ölçü. .sh / .ps1 / .cmd / .json / .service: sözdizimi.", _s({"yol": S}, ["yol"]), _denetle),
-    "satir_oku": ("Metin / kod dosyasını SATIR İŞARETLERİYLE okur (42:k7f│ …). Var olan bir dosyayı düzeltmeden önce bununla oku; işaretler satir_duzenle'de kullanılır.",
+    "satir_oku": ("Metin / kod dosyasını SATIR İŞARETLERİYLE okur (her satırın başında SAYI:HARFLER│ durur). Var olan bir dosyayı düzeltmeden önce bununla oku; işaretler satir_duzenle'de kullanılır.",
                   _s({"yol": S, "bas": dict(I, description="başlangıç satırı"), "adet": dict(I, description="satır sayısı (en çok 1500)")}, ["yol"]), _satir_oku),
-    "satir_duzenle": ("Var olan dosyayı ŞAŞIRMADAN düzeltir: satırı satir_oku'daki işaretle gösterirsin. İşaret tutmuyorsa hiçbir şey yazılmaz ve güncel satırlar döner. "
+    "satir_duzenle": ("Var olan dosyayı ŞAŞIRMADAN düzeltir. ÖNCE satir_oku çağır; satırı satir_oku'daki işaretle gösterirsin. İşaret tutmuyorsa hiçbir şey yazılmaz ve güncel satırlar döner. "
                       "Bir çağrıda birden çok işlem verilebilir (hepsi birlikte uygulanır). islem: degistir (bas–son arası, son isteğe bağlı) · sil · ekle (bas'tan sonra) · once (bas'tan önce) · basa · sona. "
                       "yeni: yalnız yeni satırlar, işaretsiz, girintisiyle.",
                       _s({"yol": S, "islemler": {"type": "array", "items": _s({"islem": {"type": "string", "enum": ["degistir", "sil", "ekle", "once", "basa", "sona"]},
-                                                                                "bas": dict(S, description="ör. 42:k7f"), "son": dict(S, description="ör. 45:p2a"), "yeni": S}, ["islem"])},
+                                                                                "bas": dict(S, description="satırın işareti: satir_oku çıktısında o satırın başında yazan SAYI:HARFLER; tahmin etme, önce oku"), "son": dict(S, description="son satırın işareti"), "yeni": S}, ["islem"])},
                           "yine_de": dict(B_, description="dosyanın sözdizimi geçici bozulacaksa true")}, ["yol", "islemler"]), _satir_duzenle),
     "cikti_oku": ("«ÇIKTI UZUN … no: …» diye kaydedilmiş uzun çıktının tamamında arar ya da istenen satırlarını okur (bas eksi ise sondan).",
                   _s({"no": S, "ara": dict(S, description="aranacak söz ya da düzenli ifade"), "bas": I, "adet": I}, ["no"]), _cikti_oku),

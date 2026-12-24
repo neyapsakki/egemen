@@ -390,7 +390,7 @@ def _izle(b, p, c, sure, vekil=None):
                 imza = _ozet([arac, girdi])
                 sayac[imza] = sayac.get(imza, 0) + 1
                 cikti = str(st.get("output") or st.get("error") or "")
-                hatali = st.get("status") == "error" or bool(re.match(r"(?i)^(error|hata|traceback)", cikti.strip())) or \
+                hatali = st.get("status") == "error" or bool(re.match(r"(?i)^(error|hata|traceback|yazılmadı|yazilmadi|yapılmadı|yapilmadi)", cikti.strip())) or \
                     bool(re.search(r"(?i)exit code[: ]+[1-9]|çıkış kodu [1-9]", cikti[:300]))
                 hedef = girdi.get("filePath") or girdi.get("path") or girdi.get("yol") or girdi.get("command") or girdi.get("pattern") or girdi.get("url") or ""
                 c.araclar.append({"arac": arac, "hedef": str(hedef)[:300], "hata": hatali, "cikti": cikti[:1500]})

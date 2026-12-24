@@ -48,8 +48,59 @@ def tablolar():
     if p in _TABLO:
         return
     with vt._KILIT:
-        vt.ac_kilitsiz().executescript(SEMA)
+        k = vt.ac_kilitsiz()
+        k.executescript(SEMA)
+        if "tekrar" not in {r[1] for r in k.execute("PRAGMA table_info(hatirlatma)").fetchall()}:
+            k.execute("ALTER TABLE hatirlatma ADD COLUMN tekrar TEXT")      # 2.5.0: «her sabah», «pazartesi günleri» → haftanın günleri «0,1,2»
     _TABLO.add(p)
+
+
+_GUN_AD = ("pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar")
+
+
+def tekrar_duzelt(t):
+    """«0,2,4» (0 = pazartesi) → aynı biçim ya da None. Bozuksa Hata."""
+    if not t:
+        return None
+    if str(t).startswith("ay:"):
+        if str(t)[3:].isdigit() and 1 <= int(str(t)[3:]) <= 31:
+            return "ay:%d" % int(str(t)[3:])
+        raise Hata("Tekrar günü geçersiz.")
+    try:
+        g = sorted({int(x) for x in str(t).split(",")})
+    except ValueError:
+        raise Hata("Tekrar günleri geçersiz.") from None
+    if not g or g[0] < 0 or g[-1] > 6:
+        raise Hata("Tekrar günleri geçersiz.")
+    return ",".join(map(str, g))
+
+
+def tekrar_yazi(t):
+    if str(t or "").startswith("ay:"):
+        return "her ayın son günü" if t == "ay:31" else "her ayın %s. günü" % t[3:]
+    g = [int(x) for x in str(t or "").split(",") if x != ""]
+    return "" if not g else "her gün" if len(g) == 7 else "hafta içi her gün" if g == [0, 1, 2, 3, 4] else "hafta sonu" if g == [5, 6] else "her " + ", ".join(_GUN_AD[x] for x in g)
+
+
+def sonraki(zaman, tekrar, simdi=None):
+    """Tekrarlayan hatırlatmanın sıradaki zamanı (geçmişte kalmaz; bilgisayar bir hafta kapalı kalsa da tek bildirim gelir)."""
+    from datetime import datetime, timedelta
+    z, simdi = datetime.strptime(zaman, "%Y-%m-%d %H:%M"), simdi or datetime.now()
+    if tekrar.startswith("ay:"):      # «31» = ayın son günü; kısa aylarda son güne düşer
+        import calendar
+        y, a = simdi.year, simdi.month
+        while True:
+            k = datetime(y, a, min(int(tekrar[3:]), calendar.monthrange(y, a)[1]), z.hour, z.minute)
+            if k > simdi and k > z:
+                return k.strftime("%Y-%m-%d %H:%M")
+            y, a = (y + 1, 1) if a == 12 else (y, a + 1)
+    g = {int(x) for x in tekrar.split(",")}
+    if z.date() < simdi.date():
+        z = datetime.combine(simdi.date() - timedelta(days=1), z.time())
+    while True:
+        z += timedelta(days=1)
+        if z.weekday() in g and z > simdi:
+            return z.strftime("%Y-%m-%d %H:%M")
 
 
 # ------------------------------------------------------------------ VAPID anahtarı
@@ -178,14 +229,15 @@ def _zaman(z):
     return z
 
 
-def kur(metin, zaman, kim, not_id=None, satir_id=None):
+def kur(metin, zaman, kim, not_id=None, satir_id=None, tekrar=None):
     metin = (metin or "").strip()[:500]
     if not metin:
         raise Hata("Hatırlatma metni boş.")
     tablolar()
+    tekrar = tekrar_duzelt(tekrar)
     with vt.Islem() as c:
-        c.execute("INSERT INTO hatirlatma (metin, zaman, not_id, satir_id, olusturma, kim) VALUES (?, ?, ?, ?, ?, ?)",
-                  (metin, _zaman(zaman), not_id, satir_id, vt.simdi(), kim))
+        c.execute("INSERT INTO hatirlatma (metin, zaman, not_id, satir_id, olusturma, kim, tekrar) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                  (metin, _zaman(zaman), not_id, satir_id, vt.simdi(), kim, tekrar))
         hid = c.execute("SELECT last_insert_rowid()").fetchone()[0]
         vt.gecmis_yaz(c, kim, "hatirlatma", "hatirlatma:%d" % hid, None, {"zaman": _zaman(zaman)})
     return hid
@@ -194,8 +246,10 @@ def kur(metin, zaman, kim, not_id=None, satir_id=None):
 def liste(hepsi=False):
     tablolar()
     if hepsi:
-        return vt.oku("SELECT * FROM hatirlatma ORDER BY zaman DESC LIMIT 200")
-    return vt.oku("SELECT * FROM hatirlatma WHERE durum IN ('bekliyor', 'gonderildi') ORDER BY zaman")
+        l = vt.oku("SELECT * FROM hatirlatma ORDER BY zaman DESC LIMIT 200")
+    else:
+        l = vt.oku("SELECT * FROM hatirlatma WHERE durum IN ('bekliyor', 'gonderildi') ORDER BY zaman")
+    return [dict(x, tekrar_yazi=tekrar_yazi(x.get("tekrar"))) for x in l]
 
 
 def durum_yaz(hid, durum, kim, zaman=None):
@@ -212,7 +266,12 @@ def durum_yaz(hid, durum, kim, zaman=None):
 
 def ertele(hid, kim, dakika=10):
     z = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() + int(dakika) * 60))
-    durum_yaz(hid, "bekliyor", kim, z)
+    x = vt.tek("SELECT * FROM hatirlatma WHERE id = ?", int(hid))
+    if x and x.get("tekrar"):      # tekrarlayanda dizi kendi saatinde kalır: bu seferlik ayrı kurulur, dizi sıradakine geçer
+        kur(x["metin"], z, kim, x.get("not_id"), x.get("satir_id"))
+        durum_yaz(hid, "bekliyor", kim, sonraki(x["zaman"], x["tekrar"]))
+    else:
+        durum_yaz(hid, "bekliyor", kim, z)
     return z
 
 
@@ -231,8 +290,17 @@ def bir_tur():
     """Zamanı gelen hatırlatmaları gönderir. Hiç cihaz kayıtlı değilse de «gönderildi» olur (uygulamada listede kırmızı görünür)."""
     for h_ in sirasi_gelenler():
         n, _ = herkese(yuk(h_))
+        son = str(vt.ayar_oku("jarvis_son_hatirlatma") or "")      # işlemden ÖNCE: veritabanı kilidi içten içe alınamaz
         with vt.Islem() as c:
-            c.execute("UPDATE hatirlatma SET durum = 'gonderildi', gonderim = ? WHERE id = ? AND durum = 'bekliyor'", (vt.simdi(), h_["id"]))
+            t = h_.get("tekrar")
+            c.execute("UPDATE hatirlatma SET durum = 'gonderildi', gonderim = ?, tekrar = NULL WHERE id = ? AND durum = 'bekliyor'", (vt.simdi(), h_["id"]))
+            if t:      # sıradaki kurulur; önceki tekrarın «gönderildi» satırı listede birikmesin
+                c.execute("UPDATE hatirlatma SET durum = 'tamam' WHERE metin = ? AND durum = 'gonderildi' AND id < ? AND SUBSTR(zaman, 12) = ?", (h_["metin"], h_["id"], h_["zaman"][11:]))
+                c.execute("INSERT INTO hatirlatma (metin, zaman, not_id, satir_id, olusturma, kim, tekrar) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                          (h_["metin"], sonraki(h_["zaman"], t), h_.get("not_id"), h_.get("satir_id"), vt.simdi(), h_.get("kim"), t))
+                yeni = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+                if son == str(h_["id"]):      # «hatırlatmayı sil» sıradakini silsin
+                    vt.ayar_yaz(c, "jarvis_son_hatirlatma", yeni)
 
 
 def _uye_turu(u):

@@ -1,10 +1,10 @@
 {
-"depo": "2.4.9",
+"depo": "2.5.0",
 "ekip": "2.5.7",
 "yenilikler": [
-"«Bilgisayarım neden yavaş», «ne kadar yer kaldı»: 2 saniyede ölçüp söyler",
-"Telefonla konuşma hazırlığı: «Ahmet'i ara, şunu sor» (küçük bir kart gerekir)",
-"Kendi durumunu ve ne yapabildiğini daha iyi biliyor"
+"Kendi işlerinin farkında: «dün gece neler yaptın», «yaptığın X'i aç», «dur», «devam et», «bitince haber ver» hemen cevaplanır",
+"Tekrarlayan hatırlatma: her gün, haftanın günleri, ayın günü; «her sabah 6'da uyandır»",
+"Hatırlatmalar sayfası telefonda düzgün okunuyor"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "eb78cd5a431b8063c35ab44db96a4171c1afabf495cbbe9e6790a21532823809",
@@ -13,8 +13,8 @@
 "depo/aktar.py": "8e2e19b6cf191621a3c7bf77534e19e126a2c309f30c53870941ee4aa54cd29d",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "8bd47d15660ced9ad7ddd8dc1118cb6bf0a5a95851d9c9d6ddb428dd05b4affb",
-"depo/bildirim.py": "ab8c868fde32e4211136c01b67702feaf26c9d06505a6415cb904e19796a3b08",
+"depo/ayar.py": "c55e6fba6fc7025ad8a309e2e1781cdae537bc2c194108db1eef9d62559af2b8",
+"depo/bildirim.py": "c3697faa17d0d883b0a61335dcca258fa9dec36703bbcb72cc91ab22ba91b666",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
 "depo/celiskiler.py": "6fe650e73326a5ab79a42aa19b2acc321b88d4b4e5f176a3f15d78ab9cab996b",
@@ -24,11 +24,12 @@
 "depo/ekip.py": "f6301d3364b336c13aef198161de206c388d6c78e9f398932ae893181212bc2e",
 "depo/eklenti.py": "76cb0abe1640f4a2c0cf5bdc02638c16760cf8408476e6cd095e2d9fd18a3726",
 "depo/ekran.py": "a884ba8954a9a413fa479d9c8cd69adfa1b1698062a34d20c4bef1d7b62bfcfa",
+"depo/farkinda.py": "93a3dba625e77c8163f284f6bb1ed76030f3d91d9478d6a8b84749543a8728bf",
 "depo/fis.py": "3329e3f0556ea0a63f26bb705be018d3e6904d1921673bef12e86a69de0b2135",
 "depo/gizli.py": "1afd7604e63cdc4c6a6cb808c8e2eb66574067644588d2e02e5513b6f9f3e6cf",
 "depo/guncelle.py": "2d4f8c83957aae311a2323c24371645f31f6816e3c5ec0325986d017f9568872",
 "depo/guvenli_adres.py": "612e2067e45b1e1b600672ce2cf57bb8d443062490445ebc56a1909f8f6eb0c1",
-"depo/jarvis.py": "c018da88f963374d18bfc95d290d967cd808c530240d9fd7cf9669b3e898447c",
+"depo/jarvis.py": "ac805a43039d46c9eec57f26abe41a9247d6380ce887dc4e9bc8c69dd24de2d2",
 "depo/kesin.py": "87a732a56bff4619946763704295b639fbee273a54e711fe9daff150f6b64e7b",
 "depo/kimlik.py": "d53607d3d5cc1e8f52fa499aeecb1103dec586e18a8043e3586d78552bd6f32f",
 "depo/kisi_sesi.py": "db0d588abb6b11b9231282c3d0bab00511fb2ce54ff53c9d63bf7c856815883b",
@@ -76,7 +77,7 @@
 "depo/statik/uc.js": "2a3d68f4bafec6dee836785d6176116837f9f2429ba5ac3105bb6df72f5192ec",
 "depo/statik/uygulama.css": "984a44d9e3519605bbff6345bc1bf22784f3a6f92b2248a41c1810ea8fb14394",
 "depo/statik/uygulama.html": "0b44387138b94dce784423b2ab07805b40760634b21fac6a2c1da097c55837c9",
-"depo/statik/uygulama.js": "ccb2550034838ce0cf09c0f6ee6127059655e100cd41b012ce10a6a8185d8726",
+"depo/statik/uygulama.js": "1563109a5b89ddd9f9028b8e2da0f0bc9bf3e668a960008c9d4fe6a8f670d6ba",
 "depo/takip.py": "25fc56d23629833079e17a14105f37648aa35c3d1ae18d5aac12a69022c358b7",
 "depo/tarayici_linux.py": "01d9dab4a9b35adaa0d6688786f458b49a220b189623f4d4c1a35e47b50e7720",
 "depo/telefon.py": "75ad39ea8ce758e07c680694c54206b78a48f38fc066c0b6b70b1b7bd98c6888",
@@ -85,7 +86,7 @@
 "depo/video.py": "a667d956bacb300f1a1add5b2fe8c10b32efb73f55971c827b015962e0c58b98",
 "depo/vt.py": "7753f91e3302c4cac20b58ea9630843f9f42a7b15f4abbc6246cf559f7d99092",
 "depo/vt_tasi.py": "84eb0c6e251d47fe447696d0f7fbf3649e410e99d0956e2760ca8605734dea30",
-"depo/web.py": "a0fa09df0e8cabbf8b5edc5a9dfa273b68475a72867235e0b62f099c8890e90f",
+"depo/web.py": "9f7c9507c93c9be5377f66626c74d86fb8376bd62caac12ddbca0c88d8d9c6ea",
 "depo/yedek.py": "4509aa3334e7d8c56f9c9d961651c64911fb8bfc9e9df57b5884a6adb26d2880",
 "depo/yerel_ag.py": "7be4e27180104b6fd075fac10792b0a32b8065d3bcb3894d572c5627acfdd4d8"
 }
