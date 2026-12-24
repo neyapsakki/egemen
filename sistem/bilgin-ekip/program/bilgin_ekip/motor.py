@@ -852,6 +852,11 @@ class Motor:
             parca.append(x)
         komutlar = "\n\n".join("$ %s\n(çıkış %s)\n%s" % (x["komut"][:300], x["kod"], x["cikti"][:800]) for x in b.kanitlar[-8:])
         derlem += [x["cikti"] for x in b.kanitlar[-20:]]
+        # 2.5.7: komutlar zaten yukarıda; belge okuma, tablo, internet ve masaüstü araçlarının GERÇEK çıktısını denetçi görmüyordu (ajanın sözü değil, OpenCode'un kaydıdır)
+        ajan = [x for x in getattr(self, "_adimlar", None) or [] if str(x.get("arac", "")).startswith(("bilgin_", "masaustu_"))][-8:]
+        derlem += [str(x.get("cikti") or "") for x in ajan]
+        if ajan:
+            komutlar = "\n\n".join([komutlar] * bool(komutlar) + ["$ %s %s\n%s%s" % (x["arac"], str(x.get("hedef") or "")[:300], "(hata) " if x.get("hata") else "", str(x.get("cikti") or "")[:900]) for x in ajan])
         metin = ("ÜRETİLEN / DEĞİŞEN DOSYALAR:\n%s\n\nGERÇEKTEN ÇALIŞTIRILAN KOMUTLAR VE ÇIKTILARI:\n%s\n\nSON CEVAP (kullanıcıya gösterilecek):\n%s" %
                  ("\n\n".join(parca) or "(dosya değişmedi)", komutlar or "(hiç komut çalıştırılmadı)", (son_cevap or "")[-4000:]))
         return metin, "\n".join(derlem)
@@ -862,6 +867,7 @@ class Motor:
         t0 = time.time()
         olcer = Olcer()
         self._tazeleme = 0
+        self._adimlar = []
         kritik = bool(is_.get("kritik"))
         bitis = t0 + FREN["kritik_is_sn" if kritik else "is_sn"]
         profil = profil_sec(is_)
@@ -1102,7 +1108,7 @@ class Motor:
         """Kesin kapı → (kesin hata yoksa) hedefli tur [yalnız ilk kez] → kesin kapı yeniden → denetçi → en iyi hâl kaydı."""
         self._kabul_duzeltmesi(b, maddeler)
         k_ = self._kapi_olay(b, self.kapi(is_, b, t0, son_cevap, once, maddeler, durum))
-        if k_["gecti"] and k_["kanitsiz"] and ilk and (self._uretilenler(b, once) or profil == "kod"):      # bilgi işinde komutla kanıt aranmaz
+        if k_["gecti"] and k_["kanitsiz"] and ilk and self._uretilenler(b, once):      # bilgi işinde komutla kanıt aranmaz
             metin = self.hedefli(b, is_, oturum, k_, maddeler, bitis, kayit, profil, kilit_blok)
             if metin:
                 y_ = re.sub(r"```json\s*\{\s*\"kanitlar\".*?```", "", metin, flags=re.S).strip()
@@ -1220,7 +1226,7 @@ class Motor:
                 durum["son_bitis"] = c.vekil.get("son_bitis", "")
             if c.durma == "iptal" or b.iptal:
                 raise Iptal()
-            kayit["adimlar"] = ((kayit.get("adimlar") or []) + c.araclar)[-400:]
+            kayit["adimlar"] = self._adimlar = ((kayit.get("adimlar") or []) + c.araclar)[-400:]
             if c.durma in ("tekrar_hata", "tekrar_eylem", "tekrar_salinim", "sure_siniri"):
                 kayit["durma_son"] = c.durma
             self._degisiklik_kaydet(b, c)
