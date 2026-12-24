@@ -700,7 +700,7 @@
           var md = b_.model_durum || 'hazır', calisan = b_.calisan_is;
           d.innerHTML = !isci.cevrimici ? '<span class="rozet">⚪ Kapalı</span>' :
             md !== 'hazır' ? '<span class="rozet sari">⏳ Açık · model: ' + h(md.slice(0, 60)) + '</span>' :
-            '<span class="rozet yesil">🟢 Hazır</span>' + (calisan ? ' <span class="soluk kucuk">iş #' + h(calisan) + ' yapılıyor</span>' : (b_.model ? ' <span class="soluk kucuk ekip-model">' + h(b_.model) + '</span>' : ''));
+            '<span class="rozet yesil">🟢 Hazır</span>' + (calisan ? ' <span class="soluk kucuk">iş #' + h(calisan) + ' yapılıyor</span>' : (b_.model ? ' <span class="soluk kucuk ekip-model">' + h(b_.model) + '</span>' : '')) + (b_.teftis ? ' <span class="soluk kucuk" title="Takılmaları kendisi bulup çözer">' + (b_.teftis.acik ? '· Teftiş açık' + (b_.teftis.cozulen ? ' (' + (+b_.teftis.cozulen) + ' çözdü)' : '') : '· Teftiş kapalı') + '</span>' : '');
           $('#ekUyan').hidden = isci.cevrimici || !isci.mac;
         }
         var l = $('#ekL'); l.innerHTML = '';
