@@ -248,6 +248,45 @@ def _ozet(x):
     return hashlib.sha1(json.dumps(x, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()[:16]
 
 
+def _kaynak_klasorleri(metin, calisma):
+    """2.9.11 (iş 210): Egemen programın klasörünü kopyalayıp yalnız jarvis.py'yi düzeltti; kontrol, hiç dokunmadığı linux.html yüzünden işi 10 dakika geri çevirdi.
+    İş metninde adı geçen klasörler ve «N numaralı iş» klasörleri; oradan aynen gelen dosyalar denetlenmez. Döner: {(ad, boy): [yol…]}"""
+    m = str(metin or "")
+    l = [x.strip().rstrip(".,;:)\"'»") for x in re.findall(r"(?:[A-Za-z]:\\|/(?:home|mnt|tmp|Users)/)[^\s\"'<>|«»]+", m)] + [str(ayar.ISLER / n) for n in re.findall(r"\b(\d{1,6})\s+numaralı\s+iş", m)]
+    d, say, kend = {}, 0, os.path.normcase(os.path.abspath(str(calisma)))
+    for k in dict.fromkeys(l):
+        k = k if os.path.isdir(k) else os.path.dirname(k)
+        if not k or not os.path.isdir(k) or len(Path(k).parts) < 3 or os.path.normcase(os.path.abspath(k)).startswith(kend):
+            continue
+        for kok, kl_, ds in os.walk(k):
+            kl_[:] = [x for x in kl_ if x not in (".git", "node_modules", "__pycache__", ".gradle", "build", ".venv")]
+            for x in ds:
+                say += 1
+                if say > 6000:
+                    return d
+                try:
+                    d.setdefault((x, os.path.getsize(os.path.join(kok, x))), []).append(os.path.join(kok, x))
+                except OSError:
+                    pass
+    return d
+
+
+def _aynisi_var(p, kaynak):
+    try:
+        l = kaynak.get((os.path.basename(p), os.path.getsize(p))) or []
+        if not l:
+            return False
+        with open(p, "rb") as f:
+            v = f.read()
+        for x in l[:20]:
+            with open(x, "rb") as f:
+                if f.read() == v:
+                    return True
+    except OSError:
+        pass
+    return False
+
+
 DERLEME_ARTIGI = re.compile(r"[\\/](\.gradle|\.kotlin)[\\/]|[\\/]build[\\/](reports|intermediates|tmp|kotlin|generated|test-results|outputs[\\/]logs)[\\/]")
 
 
@@ -1049,6 +1088,8 @@ class Motor:
     def _degisenler(once):
         sonra = _anlik(once["_kok"]) if once.get("_kok") else {}
         l = [p for p, v in sonra.items() if once.get("_ozet", {}).get(p) != v and ".kilit" not in p]
+        if once.get("_kaynak"):      # 2.9.11: başka klasörden olduğu gibi kopyalanan dosya, bu işin yaptığı şey sayılmaz
+            l = [p for p in l if not _aynisi_var(p, once["_kaynak"])] or l
         return sorted(l, key=lambda p: -Path(p).stat().st_mtime if Path(p).exists() else 0)
 
     # ---------------------------------------------------------------- hedefli kontrol ve denetçi
@@ -1224,7 +1265,7 @@ class Motor:
         kayit = {"kademe": 0, "denemeler": [], "durma_nedeni": "", "test_sonucu": "yok", "profil": profil, "tikanma": [], "dis_etki": [],
                  "vekil": {"istek": 0, "uretim": 0, "en_buyuk_istem": 0, "bozuk_arguman": 0, "hata": 0, "ayar_hatasi": 0, "baslik_supheli": 0},
                  "rekor_kullanildi": False, "denetci": None, "devir": 0, "model": ayar.oku()["model"].get("ad")}
-        once = {"_kok": str(b.calisma), "_ozet": _anlik(b.calisma), "_icerik": {}, "_testler": _test_ozeti(b.calisma), "_profil": profil}
+        once = {"_kok": str(b.calisma), "_ozet": _anlik(b.calisma), "_icerik": {}, "_testler": _test_ozeti(b.calisma), "_profil": profil, "_kaynak": _kaynak_klasorleri(is_.get("metin"), b.calisma)}
         for p in list(once["_ozet"])[:200]:
             if _metin_mi(p) and os.path.getsize(p) < 300_000:
                 try:
