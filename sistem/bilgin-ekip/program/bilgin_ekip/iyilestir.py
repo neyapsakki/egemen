@@ -94,7 +94,7 @@ def _agac(r, yeni):
     """Programın geçici kopyası; yalnız bu dosya yenisiyle değişir."""
     k = Path(tempfile.mkdtemp(prefix="iyilestir_"))
     shutil.copytree(PROG, k / "bilgin_ekip", ignore=shutil.ignore_patterns("__pycache__"))
-    if yeni is not None:
+    if yeni is not None and r:
         h = k / "bilgin_ekip" / r
         h.parent.mkdir(parents=True, exist_ok=True)
         h.write_bytes(yeni)
@@ -187,17 +187,22 @@ def sinama(r, yeni, deneme=None, kati=False):
     return True, "%d satır değişti; deneme eskide kaldı, yenide geçti; program açılıyor; 9/9 kabiliyet yerinde%s." % (len(fark), "; önceki %d iyileştirme de sağlam" % len(kayit["denemeler"]) if kayit.get("denemeler") else "")
 
 
-def eski_teslim(r, yeni, klasor):
-    """Yanlış teslim edilmiş iş klasörü, yeni kodun teslim denetiminden hâlâ geçiyor mu? Döner: geçen denetimler ([] = artık geri çevriliyor) ya da None (bakılamadı)."""
+def teslim_dene(r, yeni, klasor):
+    """Elde duran iş klasörü, verilen kodun teslim denetiminden geçirilir. Döner: [[denetim, geçti mi, yazı]] ya da None (bakılamadı)."""
     k = _agac(r, yeni)
     try:
-        kd, o = _kos(k, ["-c", "import json,sys;from pathlib import Path;from bilgin_ekip import uzman;l=[str(p) for p in Path(sys.argv[1]).rglob('*') if p.is_file() and p.name!='kayit.json'][:60];print('@@'+json.dumps([[str(x) for x in y] for y in uzman.kontroller(l)]))", klasor], 90, dissiz=True)
-        l = json.loads(o.rsplit("@@", 1)[1]) if kd == 0 and "@@" in o else None
-        return None if l is None else [] if any(x[1] != "True" for x in l) else ["%s: %s" % (x[0], x[2][:80]) for x in l] or ["bu dosyalara hiç denetim koşmuyor"]
+        kd, o = _kos(k, ["-c", "import json,sys;from pathlib import Path;from bilgin_ekip import uzman;l=[str(p) for p in Path(sys.argv[1]).rglob('*') if p.is_file() and p.name!='kayit.json' and '.pio' not in p.parts][:60];print('@@'+json.dumps([[str(y[0]),bool(y[1]),str(y[2])] for y in uzman.kontroller(l)]))", klasor], 90, dissiz=True)
+        return json.loads(o.rsplit("@@", 1)[1]) if kd == 0 and "@@" in o else None
     except (ValueError, IndexError):
         return None
     finally:
         shutil.rmtree(k, ignore_errors=True)
+
+
+def eski_teslim(r, yeni, klasor):
+    """Yanlış teslim edilmiş iş klasörü, yeni kodun teslim denetiminden hâlâ geçiyor mu? Döner: geçen denetimler ([] = artık geri çevriliyor) ya da None (bakılamadı)."""
+    l = teslim_dene(r, yeni, klasor)
+    return None if l is None else [] if any(not x[1] for x in l) else ["%s: %s" % (x[0], x[2][:80]) for x in l] or ["bu dosyalara hiç denetim koşmuyor"]
 
 
 def _beceri_sina(r, ey, ny, fark):
