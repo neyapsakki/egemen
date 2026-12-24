@@ -237,14 +237,83 @@ def hareket(p, kare_sn=4, en=240):
     return {"alan": round(o, 2), "donuk": o < DURGUN, "kare": i, "hareketli_yuzde": round(float((np.array(l) > 1).mean() * 100))}
 
 
+# ------------------------------------------------------------------ motor ayarı: bu kartta gerçekten görüntü üreten bayraklar
+# 2.9.4 (iş 204): motor hata vermeden bembeyaz, sesi patlak video üretti (hesap taşması). Hangi ayarın çalıştığı küçük bir denemeyle bulunur ve saklanır.
+AYARLAR = [("özgün", ["--mmap", "--flash-attn", "auto"]), ("yazı kodlayıcı ayrı", ["--mmap", "--flash-attn", "auto,te=off"]), ("belleğe eşlemesiz", ["--flash-attn", "auto,te=off"]),
+           ("yazı ve görüntü çözücü ayrı", ["--mmap", "--flash-attn", "auto,te=off,vae=off"]), ("yazı kodlayıcı işlemcide", ["--mmap", "--flash-attn", "auto,te=off", "--backend", "te=cpu"]),
+           ("hızlı dikkat kapalı", ["--mmap", "--flash-attn", "off"]), ("eski", ["--mmap", "--flash-attn", "on"])]
+
+
+def _ayar_dosya():
+    return KLASOR / "motor-ayari.json"
+
+
+def motor_ayari():
+    try:
+        d = json.loads(_ayar_dosya().read_text(encoding="utf-8"))
+        if d.get("motor") == resim.ETIKET and isinstance(d.get("ek"), list):
+            return d["ek"]
+    except (OSError, ValueError):
+        pass
+    return AYARLAR[0][1]
+
+
+def bos_mu(p):
+    """Görüntü var mı: bembeyaz, simsiyah ya da dümdüz mü? Döner: (boş mu, ölçü)"""
+    import cv2
+    c, l = cv2.VideoCapture(str(p)), []
+    n = int(c.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    for i in sorted({0, 1, n // 3, n // 2, 2 * n // 3, max(0, n - 2)}):
+        c.set(cv2.CAP_PROP_POS_FRAMES, i)
+        ok, k = c.read()
+        if ok:
+            l.append((float(k.std()), float(k.mean())))
+    c.release()
+    if not l:
+        return True, "açılamadı"
+    duz = sum(s < 6 for s, _ in l)
+    return duz >= max(1, len(l) / 2), "sapma %.0f, parlaklık %.0f" % (sorted(s for s, _ in l)[len(l) // 2], sorted(m for _, m in l)[len(l) // 2])
+
+
+def ayar_bul(soyle=lambda m: None, iptal=lambda: False, denenen=None):
+    """Bilinen ayarları küçük bir sahneyle (256×448, 25 kare) sırayla dener; görüntü üreten ilk ayarı saklar. Döner: ayarın adı ya da None. Ekran kartı boşaltılmış olmalı."""
+    d = KLASOR / "ayar-deneme"
+    d.mkdir(parents=True, exist_ok=True)
+    not_ = []
+    try:
+        for ad, ek in AYARLAR:
+            if ek == denenen or iptal():
+                continue
+            c = d / "a.webm"
+            c.unlink(missing_ok=True)
+            t0 = time.time()
+            kod, e = _kos(komut("A golden crusty loaf of bread on a wooden table, steam rises, the camera slowly moves closer.", c, "dikey", 1, 7, taslak=True, ek=ek, olcu=(256, 448)), 420, iptal)
+            if kod or not c.is_file():
+                h = [x for x in e.splitlines() if re.search(r"(?i)\[E\]|error|failed|unknown", x)]
+                not_.append("%s: çalışmadı (%s)" % (ad, " / ".join(h[-1:])[:140]))
+                continue
+            b, o = bos_mu(c)
+            not_.append("%s: %s (%s, %.0f sn)" % (ad, "boş" if b else "GÖRÜNTÜ VAR", o, time.time() - t0))
+            soyle("🔧 Video motoru ayarı deneniyor — " + not_[-1])
+            if not b:
+                _ayar_dosya().write_text(json.dumps({"motor": resim.ETIKET, "ad": ad, "ek": ek, "not": not_, "tarih": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False, indent=1), encoding="utf-8")
+                return ad
+        (KLASOR / "motor-ayari-olmadi.json").write_text(json.dumps({"motor": resim.ETIKET, "not": not_, "tarih": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False, indent=1), encoding="utf-8")
+        return None
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 # ------------------------------------------------------------------ üretim
-def komut(istem, cikti, boyut, sure, tohum, ilk=None, son=None, taslak=False, kucult=0):
+def komut(istem, cikti, boyut, sure, tohum, ilk=None, son=None, taslak=False, kucult=0, ek=None, olcu=None):
     n = max(25, min(241, round(sure * KARE_SN / 8) * 8 + 1))      # model 8n+1 kare ister; en çok 10 sn
     g, y = TABAN[boyut] if taslak else taban(boyut, n, kucult)
     k = [str(resim.motor()), "-M", "vid_gen", "--diffusion-model", str(KLASOR / "ltx-2.3-22b-distilled-1.1-Q5_K_M.gguf"), "--vae", str(KLASOR / "ltx-2.3-22b-distilled_video_vae.safetensors"),
          "--audio-vae", str(KLASOR / "ltx-2.3-22b-distilled_audio_vae.safetensors"), "--llm", str(KLASOR / "gemma-3-12b-it-qat-UD-Q4_K_XL.gguf"),
          "--embeddings-connectors", str(KLASOR / "ltx-2.3-22b-distilled_embeddings_connectors.safetensors"), "--cfg-scale", "1", "--steps", "8", "--sigmas", SIGMA, "--sampling-method", "euler",
-         "-W", str(g), "-H", str(y), "--video-frames", str(n), "--fps", str(KARE_SN), "--offload-to-cpu", "--mmap", "--flash-attn", "on", "--vae-tiling", "--temporal-tiling", "-s", str(tohum), "-p", istem]
+         "-W", str(g), "-H", str(y), "--video-frames", str(n), "--fps", str(KARE_SN), "--offload-to-cpu", "--vae-tiling", "--temporal-tiling", "-s", str(tohum), "-p", istem] + list(motor_ayari() if ek is None else ek)
+    if olcu:
+        k[k.index("-W") + 1], k[k.index("-H") + 1] = str(olcu[0]), str(olcu[1])
     if ilk:
         k += ["-i", str(ilk)]
     if son:
@@ -314,7 +383,7 @@ def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, tas
     boyut = boyut if boyut in TABAN else "dikey"
     c = Path(cikti)
     c.parent.mkdir(parents=True, exist_ok=True)
-    t0, iyi, sorun = time.time(), None, ""
+    t0, iyi, sorun, ayarlandi = time.time(), None, "", False
     ara = c.parent / (".uretim-%s" % c.stem)
     ara.mkdir(exist_ok=True)
     try:
@@ -337,6 +406,20 @@ def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, tas
                 h = [x for x in e.splitlines() if re.search(r"(?i)error|failed|out of memory|unknown|cannot", x)]
                 sorun = "motor üretemedi: %s" % (" / ".join(h[-2:])[:300] or "kod %s" % kod)
                 continue
+            b_, olc = bos_mu(ham)
+            if b_:      # hesap taştı: aynı ayarla yeniden denemek boşuna; çalışan ayar bulunur, sahne onunla üretilir
+                soyle("Motor boş (düz renk) görüntü üretti (%s); çalışan ayar aranıyor." % olc)
+                ad = ayar_bul(soyle, iptal, motor_ayari()) if not ayarlandi else None
+                ayarlandi = True
+                if ad:
+                    soyle("Video motoru «%s» ayarıyla çalışıyor; sahne yeniden üretiliyor." % ad)
+                    kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, taslak), sinir, iptal)
+                    if kod == 0 and bos_mu(ham)[0] and not taslak:      # küçük boy çalışıyor, büyütme adımı bozuyorsa büyütmesiz
+                        soyle("Büyütme adımı görüntüyü bozuyor; sahne büyütmesiz üretiliyor.")
+                        taslak = True
+                        kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, True), sinir, iptal)
+                if not ad or kod or not ham.is_file() or bos_mu(ham)[0]:
+                    raise Hata("video motoru bu bilgisayarda boş görüntü üretiyor; denenen ayarlar canli\\motor-ayari-olmadi.json dosyasında")
             g, y = SON[boyut]
             r = subprocess.run([medya.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(ham), "-vf", "scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,crop=%d:%d,format=yuv420p" % (g, y, g, y),
                                 "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-r", str(KARE_SN), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(ara / "son.mp4")],

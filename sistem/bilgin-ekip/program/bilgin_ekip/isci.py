@@ -629,7 +629,8 @@ class Isci:
                                 sonuc = film.calistir(self, is_, b)
                             except Exception as h:      # noqa: BLE001
                                 log.warning("film", exc_info=True)
-                                b.olay("🔁 Film düzeneği olmadı (%s); başka yoldan yapılıyor." % str(h)[:160])
+                                b.olay("🔁 Film düzeneği olmadı: %s" % str(h)[:200])
+                                sonuc = {"durum": "basarisiz", "sonuc": "Film yapılamadı: %s\n\nÇizilen kareler işin «film» klasöründe duruyor; yeniden istenince kaldığı yerden sürer. Resimleri yan yana dizip «video» diye vermiyorum." % str(h)[:300], "dogrulama": "", "dogrulama_gecti": False, "danisma": None, "dosyalar": []}
                         if not sonuc and arastir.uygun(is_):      # 2.5.9: kısa araştırma sabit sırayla; olmazsa ajan
                             try:
                                 sonuc = arastir.calistir(is_, b, self.model)
