@@ -1311,9 +1311,11 @@ class Motor:
     def _masa_kaniti(self):
         """Bilgisayar işinde (site aç, pencere kapat) programın KENDİ gördüğü: komutun çıktısı + şu an gerçekten açık olan pencereler. Denetçi sözle değil bununla karar verir (iş 89)."""
         k = [x for x in getattr(self, "_adimlar", None) or [] if re.search(r"bilgin_ekip\.masa\s+(ac|baslat|kapat|tus|not-yaz)\b", str(x.get("hedef") or "")) and re.search(r"✔|kapatıldı:", str(x.get("cikti") or ""))]
+        olcum = [x for x in getattr(self, "_adimlar", None) or [] if re.search(r"bilgin_ekip\.masa\s+(klasor|durum|buyuk)\b", str(x.get("hedef") or "")) and not x.get("hata") and len(str(x.get("cikti") or "")) > 30][-2:]
+        o = ["✔ programın kendi ölçümü (doğru say): %s" % x["cikti"].strip()[:1200] for x in olcum]      # iş 92: 134 dosya doğru sayılmıştı, denetçi «kanıt yok» dedi
         if not k:
-            return []
-        l = ["✔ bilgisayar komutu: %s → %s" % (re.search(r"bilgin_ekip\.masa\s+(.{1,160})", x["hedef"])[1], x["cikti"].strip().split("\n")[0][:200]) for x in k[-4:]]
+            return o
+        l = o + ["✔ bilgisayar komutu: %s → %s" % (re.search(r"bilgin_ekip\.masa\s+(.{1,160})", x["hedef"])[1], x["cikti"].strip().split("\n")[0][:200]) for x in k[-4:]]
         try:
             from . import masa
             on, p = masa.pencereler()

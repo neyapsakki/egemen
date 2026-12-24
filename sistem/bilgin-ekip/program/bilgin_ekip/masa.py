@@ -519,7 +519,7 @@ def main(a):
         tus(a[1])
         print("✔")
         return 0
-    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · baslat PROGRAM [dosya] · not-yaz "yazı" · durum · klasor indirilenler|masaüstü|belgeler|YOL · buyuk KLASÖR · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
+    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · baslat PROGRAM [dosya] · not-yaz «yazı» · durum · klasor indirilenler|masaüstü|belgeler|YOL · buyuk KLASÖR · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
     return 2
 
 
