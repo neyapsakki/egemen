@@ -112,7 +112,7 @@ def _kos(k, a, sure=300, cwd=None):
         return -2, str(h)
 
 
-ACILIS = ("from bilgin_ekip import motor, isci, bilgin_mcp, beceri, uzman, araclar; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, harita, tablo, video, resim, planlayici, sema, studyo, evrak, kaynak; print('ACILDI')")
+ACILIS = ("from bilgin_ekip import motor, isci, bilgin_mcp, beceri, uzman, araclar; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, harita, tablo, video, resim, planlayici, sema, studyo, evrak, kaynak, sinema; print('ACILDI')")
 
 
 def sinama(r, yeni, deneme=None):

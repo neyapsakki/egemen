@@ -1,8 +1,8 @@
 ---
 name: ders-animasyonu
-description: Konuyu hareketli çizimle anlatan kısa video (Manim): formül, grafik, geometri, fizik animasyonu. Animasyonlu anlatım istenince kullan.
-tetik: \b(animasyon|hareketli)\w*.{0,60}\b(anlat|göster|çiz|video|ders)\w*|\b(anlat|göster)\w*.{0,40}\banimasyon\w*|\bmanim\b
-oncelik: 50
+description: Konuyu hareketli çizimle anlatan kısa video (Manim): formül, denklem, grafik, geometri. Doğa, canlı, makine, ürün sahnesi için «sinematik».
+tetik: \bmanim\b|\b(formül|denklem|geometri|matematik|türev|integral|üçgen|grafi[kğ]|pisagor|teorem|kesir|vektör)\w*.{0,80}\b(animasyon|hareketli|video)|\b(animasyon|hareketli|video)\w*.{0,80}\b(formül|denklem|geometri|matematik|türev|integral|üçgen|grafi[kğ]|pisagor|teorem|kesir)
+oncelik: 65
 ---
 # Ders animasyonu (Manim)
 

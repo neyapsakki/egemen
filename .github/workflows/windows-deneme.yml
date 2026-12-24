@@ -9,7 +9,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q pillow openpyxl httpx lxml python-docx pypdf
+      - run: pip install -q -r sistem/bilgin-ekip/program/gereksinimler.txt; python -m playwright install chromium
       - if: always()
-        shell: powershell
-        run: ./ayni_ad.ps1
+        run: python sistem/testler/yeni25/sinema_test.py

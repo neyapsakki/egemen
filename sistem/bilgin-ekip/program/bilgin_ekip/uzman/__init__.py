@@ -15,11 +15,18 @@ MODUL = {**{u: "excel" for u in (".xlsx", ".xlsm")}, **{u: "html" for u in (".ht
          **{u: "betik" for u in (".sh", ".bash", ".ps1", ".cmd", ".bat", ".service", ".timer", ".json")}}
 MODUL.update({u: "studyo" for u in (".ino", ".cir", ".sp", ".kicad_sch", ".kicad_pcb", ".step", ".stp", ".c", ".cpp", ".cc", ".sln", ".slnx")})      # 2.4: üretim stüdyosu kapıları
 OZEL_AD = {"kanit.json": "alinti", "project.godot": "studyo", "platformio.ini": "studyo", "settings.gradle": "studyo", "settings.gradle.kts": "studyo"}
-AD = {"studyo": "Stüdyo denetimi", "excel": "Excel derin denetim", "html": "Tarayıcıda deneme", "ucboyut": "3 boyut denetimi", "betik": "Betik denetimi", "alinti": "Kaynak alıntısı denetimi"}
+AD = {"studyo": "Stüdyo denetimi", "sinema": "Sahne denetimi", "excel": "Excel derin denetim", "html": "Tarayıcıda deneme", "ucboyut": "3 boyut denetimi", "betik": "Betik denetimi", "alinti": "Kaynak alıntısı denetimi"}
 BAYRAK = {"excel": "derin_excel", "html": "html_denemesi"}
 
 
 def _modul(p):
+    if Path(p).suffix.lower() in (".html", ".htm"):      # 2.7: sinema sahnesinin kendi denetçisi var (hareket, kadraj, yinelenebilirlik)
+        try:
+            with open(p, encoding="utf-8", errors="replace") as f:
+                if "/* sinema:cekirdek */" in f.read(900):
+                    return "sinema"
+        except OSError:
+            pass
     return OZEL_AD.get(Path(p).name.lower()) or MODUL.get(Path(p).suffix.lower())
 
 
