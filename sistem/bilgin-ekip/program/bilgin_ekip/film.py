@@ -132,6 +132,15 @@ def kare_istemi(p, y):
     return "%s Setting: %s. Style: %s. No text, no watermark." % (_karakterli(str(y["kare"]).strip(), p).rstrip(".") + ".", str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
 
 
+def karakterli_istem(p, y, sira):
+    """Referanslı çizim: kişiler «image 1», «image 2» diye anılır."""
+    m = str(y["kare"]).strip().rstrip(".") + "."
+    for i, x in enumerate(sira, 1):
+        m = re.sub(r"\b%s\b" % re.escape(x["ad"]), "the person from image %d" % i, m, flags=re.I)
+    return "Create a new photo. %s Setting: %s. Keep each person's face, age, body, hair, moustache and clothes exactly the same as in the reference images; change only the pose, expression, framing and place. Style: %s. No text, no watermark." % (
+        m, str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
+
+
 def hareket_istemi(p, y):
     h = _karakterli(str(y["hareket"]).strip(), p).rstrip(".") + "."
     if y.get("konusma"):
@@ -252,12 +261,35 @@ def calistir(isci, is_, b):
     try:
         g, h = [2 * x for x in canli.TABAN[p["boyut"]]]
         kg, kh = [round(x * min(1, 1344 / max(g, h)) / 16) * 16 for x in (g, h)]
+        ref = {}
+        if canli.karakter_hazir():      # her karakterin bir kez portresi çizilir; sahneler ona bakılarak çizilir (aynı yüz, aynı giysi)
+            for i, x in enumerate(p["karakterler"]):
+                k = d / ("karakter-%d.png" % (i + 1))
+                for t in range(3):
+                    if k.is_file() or b.iptal:
+                        break
+                    resim._bir("Character reference photo, waist-up, facing the camera, neutral expression, plain light grey background, even light: %s. Style: %s. No text." % (x["tarif"].strip(" ."), str(p["stil"]).strip(" .")), d / "yeni.png", 832, 1216, tohum + 31 * i + t, 600)
+                    if not resim.denetle(d / "yeni.png", 832, 1216):
+                        os.replace(d / "yeni.png", k)
+                if k.is_file():
+                    ref[x["ad"]] = k
         for y in p["sahneler"]:
             k = d / ("kare-%02d.png" % y["no"])
             for i in range(3):
                 if k.is_file() or b.iptal:
                     break
-                resim._bir(kare_istemi(p, y), d / "yeni.png", kg, kh, tohum + i * 7919, 600)
+                sira = [x for x in p["karakterler"] if x["ad"] in ref and re.search(r"\b%s\b" % re.escape(x["ad"]), str(y["kare"]), re.I)]
+                try:
+                    if not sira or i == 2:
+                        raise LookupError
+                    canli.duzenle(karakterli_istem(p, y, sira), [ref[x["ad"]] for x in sira], d / "yeni.png", kg, kh, tohum + y["no"] + i * 7919, iptal=lambda: b.iptal)
+                except (LookupError, resim.Hata) as h_:
+                    if b.iptal:
+                        break
+                    if not isinstance(h_, LookupError):
+                        log.warning("karakterli kare: %s", h_)
+                        continue
+                    resim._bir(kare_istemi(p, y), d / "yeni.png", kg, kh, tohum + i * 7919, 600)
                 if not resim.denetle(d / "yeni.png", kg, kh):
                     os.replace(d / "yeni.png", k)
             if not k.is_file() and not b.iptal:

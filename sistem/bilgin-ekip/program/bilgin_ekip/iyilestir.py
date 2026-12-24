@@ -177,7 +177,7 @@ def sinama(r, yeni, deneme=None, kati=False):
             p = kl("deneme", d)
             if p.is_file():
                 shutil.copyfile(p, y / ("onceki%d.py" % n))
-                kd, o = _kos(y, [y / ("onceki%d.py" % n)])
+                kd, o = _kos(y, [y / ("onceki%d.py" % n)], 90 if kati else 300, dissiz=kati)
                 if kd:
                     return False, "Daha önceki bir iyileştirme bozuldu (%s): %s" % (d, o.strip()[-400:])
     finally:
@@ -260,14 +260,14 @@ def dene(ad, *kalan, klasor="."):
     return True, soz + " İş bitince kendiliğinden kurulacak. Şimdi asıl işini bitir."
 
 
-def birak(r, yeni, deneme, neden, no):
-    """Denenmiş düzeltmeyi işçinin alacağı yere koyar."""
+def birak(r, yeni, deneme, neden, no, kati=False):
+    """Denenmiş düzeltmeyi işçinin alacağı yere koyar. kati: onar.py'den geldi; yerine konurken de aynı biçimde (derleme beklemeden) denenir."""
     b = kl("bekleyen", "%d-%s" % (time.time() * 1000, re.sub(r"\W+", "_", r)))
     b.mkdir(parents=True, exist_ok=True)
     (b / "yeni").write_bytes(yeni)
     if deneme:
         (b / "deneme.py").write_bytes(deneme)
-    _yaz(b / "bilgi.json", {"rel": r, "neden": neden[:500], "taban": oz(PROG / r), "is": no, "t": time.time()})
+    _yaz(b / "bilgi.json", {"rel": r, "neden": neden[:500], "taban": oz(PROG / r), "is": no, "kati": kati, "t": time.time()})
 
 
 def oneri(metin, dosya=None):
@@ -320,7 +320,7 @@ def uygula():
             if oz(PROG / r) != g.get("taban"):
                 ok, soz = False, "dosya bu arada değişmiş"
             else:
-                ok, soz = sinama(r, yeni, deneme)
+                ok, soz = sinama(r, yeni, deneme, kati=bool(g.get("kati")))
             if not ok:
                 gunluk("KONMADI %s: %s (%s)" % (r, soz, g.get("neden")))
                 continue
@@ -360,7 +360,7 @@ def _koy(r, yeni, deneme, g):
     gec = h.with_name(h.name + ".yeni")
     gec.write_bytes(yeni)
     os.replace(gec, h)
-    u[r] = {"taban": e.get("taban", g.get("taban")), "yeni": oz(h), "nedenler": (e.get("nedenler") or []) + [g.get("neden")], "denemeler": dl, "t": time.time(), "is": g.get("is")}
+    u[r] = {"taban": e.get("taban", g.get("taban")), "yeni": oz(h), "nedenler": (e.get("nedenler") or []) + [g.get("neden")], "denemeler": dl, "t": time.time(), "is": g.get("is"), "kati": bool(g.get("kati"))}
     _yaz(kl("uygulanan.json"), u)
     _yaz(kl("konan.json"), (_json(kl("konan.json"), []) + [{"rel": r, "onceki": str(on) if on.is_file() else "", "eski_kayit": e or None, "is": g.get("is"), "t": time.time()}])[-40:])
     if r.endswith(".py"):
@@ -410,7 +410,7 @@ def _yeni_surumle(r, g, su):
         if not y or y == oku(PROG / r):
             return False
         dn = [kl("deneme", x) for x in g.get("denemeler") or [] if kl("deneme", x).is_file()]
-        birak(r, y.encode("utf-8"), dn[-1].read_bytes() if dn else None, "; ".join(str(x) for x in g.get("nedenler") or [])[:480], g.get("is"))
+        birak(r, y.encode("utf-8"), dn[-1].read_bytes() if dn else None, "; ".join(str(x) for x in g.get("nedenler") or [])[:480], g.get("is"), bool(g.get("kati")))
         gunluk("YENİ SÜRÜME TAŞINIYOR %s" % r)
         return True
     except (OSError, UnicodeDecodeError):

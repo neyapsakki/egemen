@@ -731,7 +731,8 @@ if __name__ == "__main__":
             sys.exit(k_)
         elif a_[0] == "denetle":
             g_, o_ = denetle(a_[1])
-            print(o_ if g_ is not None else "DENENEMEDİ: " + o_)
+            im = {True: "✔", False: "✘"}.get(g_)      # 2.8.4: karar yazının başındaki imden okunuyor; imsiz «False» teslimi durdurmuyordu
+            print("DENENEMEDİ: " + o_ if im is None else o_ if o_.startswith(im) else im + " " + o_)
             sys.exit(0 if g_ else 1)
     except Hata as h_:
         print("✘", h_)

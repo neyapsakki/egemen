@@ -561,6 +561,8 @@ class Isci:
                     else:
                         from . import arastir, film, gelisim
                         sonuc = gelisim.istendi(self, is_, b)      # 2.7.7: «152 numaralı işte yanlış yaptın, kendini düzelt»
+                        if not sonuc and film.film_mi(is_) and not film.canli.kurulu():
+                            b.olay("🎬 Gerçek hareketli video modeli arkada iniyor (%% %d). Bitince bu işi yeniden isteyin; şimdilik çizilmiş sahneyle yapıyorum." % film.canli.yuzde())
                         if not sonuc and film.film_mi(is_) and film.canli.kurulu():      # 2.8: gerçek hareketli film, sabit düzenekle; olmazsa ajan
                             try:
                                 sonuc = film.calistir(self, is_, b)
@@ -784,7 +786,7 @@ class Isci:
 
     def _canli_indir(self):
         """2.8: gerçek hareketli video modeli (28,5 GB) arkada, kendiliğinden iner; kesilirse kaldığı yerden sürer. Kimse bir yere basmaz."""
-        from .uzman import canli, resim
+        from .uzman import canli, resim, sablon, studyo
         son = [-1]
 
         def yaz(m):
@@ -794,11 +796,20 @@ class Isci:
                 log.info("hareketli video modeli iniyor: %%%d · %s", y, m)
         while ayar.WINDOWS and not self._dur.wait(90):
             try:
-                if canli.kurulu():
+                oyun = bool(studyo.godot()) and not sablon.hazir()
+                if canli.kurulu() and canli.karakter_hazir() and not oyun:
                     return
+                if oyun and canli.kurulu():      # video modelinden sonra, karakter modelinden önce (küçük)
+                    sablon.kur(lambda m: None, self._dur.is_set)
+                    log.info("oyunu .exe yapma parçası hazır")
+                    continue
                 if resim.kurulu():
-                    canli.kur(yaz, self._dur.is_set)
-                    log.info("hareketli video modeli hazır")
+                    if not canli.kurulu():
+                        canli.kur(yaz, self._dur.is_set)
+                        log.info("hareketli video modeli hazır")
+                        continue
+                    canli.kur(lambda m: None, self._dur.is_set, canli.KARAKTER)
+                    log.info("karakter modeli hazır")
                     return
             except Exception as h:      # noqa: BLE001 — internet kesildi, disk doldu: sonra yine denenir
                 log.warning("hareketli video modeli: %s", str(h)[:200])
