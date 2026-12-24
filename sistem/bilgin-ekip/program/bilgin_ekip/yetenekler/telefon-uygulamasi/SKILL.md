@@ -14,6 +14,6 @@ oncelik: 45
 
 **Ekran:** 360-430 px genişlik; `<meta name="viewport" content="width=device-width,initial-scale=1">`; dokunma yeri en az 44 px; giriş yazısı en az 16 px; yatay kayma yok; açık ve koyu görünüm (`prefers-color-scheme`). `<title>` kısa ve Türkçe (uygulamanın adı olur).
 
-**Doğruluk:** sayı girişlerinde `inputmode="decimal"`, virgül ve nokta ikisi de kabul; boş, sıfır, eksi ve çok büyük değerde NaN / Infinity göstermesin; para `Intl.NumberFormat('tr-TR')`. Silme iki dokunuşla.
+**Doğruluk:** sayı girişlerinde `inputmode="decimal"`, virgül ve nokta ikisi de kabul; boş, sıfır, eksi ve çok büyük değerde NaN / Infinity göstermesin; para `Intl.NumberFormat('tr-TR')`. Silme iki dokunuşla. Tarih ekranda Türkçe okunur: `new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'long',weekday:'long'})` → «24 Aralık Perşembe» («2026-12-24» yalnız kayıtta kalır).
 
-Bitmeden `bilgin_denetle` ile tarayıcıda dene; hesap varsa bilinen bir örnekle sonucu karşılaştır.
+Bitmeden `bilgin_denetle` ile BİR KEZ tarayıcıda dene (o düğmelere basar, kaydı yeniden açar); ayrıca sunucu kurup elle gezinme, dosya yolu `bilgin_tarayici` ile doğrudan açılır (`uygulama.html`); hesap varsa bilinen bir örnekle sonucu karşılaştır.

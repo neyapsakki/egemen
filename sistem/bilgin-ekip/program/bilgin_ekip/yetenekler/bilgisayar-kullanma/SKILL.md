@@ -1,7 +1,7 @@
 ---
 name: bilgisayar-kullanma
-description: Bu bilgisayarın masaüstünü kullanma — site / program açma, arama yapma, pencere kapatma, ekran resmi, ses, Not Defteri'ne yazma, ayar bakma. «bilgisayarımda … aç / ara / yaz / kapat» isteklerinde kullan.
-tetik: (bilgisayar(ım|ımda|ımdan|da|dan)?|masaüstü|ekran(ım|ımda|da)?|tarayıcı(yı|dan|da)?|chrome|edge|firefox|pencere|sekme|not defteri)\b.{0,80}\b(aç|ara|yaz|gir|kapat|göster|başlat|oynat|bak)\w*|\b(youtube|haber|google)\S*.{0,40}\b(aç|gir|ara)\w*
+description: Bu bilgisayarın masaüstünü kullanma ve durumuna bakma — site / program açma, neden yavaş, disk ve bellek, arama yapma, pencere kapatma, ekran resmi, ses, Not Defteri'ne yazma, ayar bakma. «bilgisayarımda … aç / ara / yaz / kapat» isteklerinde kullan.
+tetik: \b(yavaş|kasıyor|donuyor|disk\w*|bellek|belleğ\w*|ram|işlemci\w*|yönetici|indirilenler)\b|(bilgisayar(ım|ımda|ımdan|da|dan)?|masaüstü|ekran(ım|ımda|da)?|tarayıcı(yı|dan|da)?|chrome|edge|firefox|pencere|sekme|not defteri)\b.{0,80}\b(aç|ara|yaz|gir|kapat|göster|başlat|oynat|bak)\w*|\b(youtube|haber|google)\S*.{0,40}\b(aç|gir|ara)\w*
 oncelik: 60
 ---
 # Bilgisayarı kullanma
@@ -21,7 +21,11 @@ oncelik: 60
 | Ses, oynat / durdur | `python -m bilgin_ekip.masa tus ses_kis` (ses_ac, ses_kapat, oynat, sonraki, masaustu) |
 | Not Defteri'nde yazı | yazıyı `not.txt` dosyasına yaz, `Start-Process notepad not.txt` ile aç |
 | Program aç | `Start-Process excel` · bulunamazsa Başlat menüsündeki kısayolu ara |
-| Bilgi (disk, bellek, IP, sürüm) | PowerShell ile al, düz cümleyle söyle |
+| Yavaş mı, bellek, işlemci, ısı, disk, yönetici miyim | `python -m bilgin_ekip.masa durum` (hepsi tek seferde, 2 saniye) |
+| En çok yer kaplayanlar | `python -m bilgin_ekip.masa buyuk E:\` (ya da bir klasör) |
+| Başka bilgi (IP, sürüm, dosya sayısı) | tek PowerShell komutu |
+
+**Bilgi isteyen sorularda** cevap = komutun verdiği sayılar, düz ve kısa cümleyle: önce sorunun cevabı, sonra en çok üç ayrıntı. Aynı ölçümü ikinci kez alma, dosya yazma, tablo yapma. `llama-server`, `opencode`, `python -m bilgin_ekip` SENİN parçalarındır: «beynim 20 GB kullanıyor» diye söyle, yabancı program gibi anlatma.
 
 **Doğrulama:** `masa ac` «✔ Açıldı, ekranda: Furkan - YouTube…» yazdıysa iş BİTMİŞTİR. Aynı siteyi yeniden açma, ayrıca ekran resmi alıp resme bakma, madde madde kanıt toplama. Açtığın yalnız istenen pencerelerdir; kullanıcı «açık kalsın» demediyse bile kapatma, istemediği hiçbir pencereye dokunma.
 

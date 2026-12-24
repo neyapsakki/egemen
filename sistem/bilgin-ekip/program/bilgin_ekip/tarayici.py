@@ -16,6 +16,7 @@ PARAMETRELER = {"type": "object", "properties": {
     "eylem": {"type": "string", "enum": ["ac", "oku", "tikla", "yaz", "tus", "kaydir", "geri", "ekran", "bekle", "kapat"]},
     "adres": {"type": "string"}, "hedef": {"type": "string"}, "alan": {"type": "string"}, "metin": {"type": "string"},
     "tus": {"type": "string"}, "sn": {"type": "integer"}}, "required": ["eylem"]}
+KENDI = re.compile(r"(?i)^(file://|https?://(localhost|127\.0\.0\.1)(:\d+)?(/|$))")
 RISKLI = re.compile(r"gönder|gonder|satın|satin|öde|ode\b|sipariş|siparis|sepete|sil\b|kaldır|onayla|kaydet|yayımla|yayınla|abone|giriş yap|"
                     r"oturum aç|kaydol|üye ol|submit|send|buy|pay|order|checkout|delete|remove|confirm|publish|subscribe|sign in|log ?in|sign up|register", re.I)
 
@@ -109,7 +110,7 @@ def calistir(b, eylem, adres="", hedef="", alan="", metin="", tus="", sn=2):
         if not l:
             return "«%s» sayfada bulunamadı. Önce «oku» ile sayfadaki yazılara bakın." % hedef
         yazi = (l.inner_text(timeout=3000) if l else "") or hedef
-        if RISKLI.search(yazi) or RISKLI.search(hedef or ""):
+        if (RISKLI.search(yazi) or RISKLI.search(hedef or "")) and not KENDI.match(s.url):      # kendi yaptığı sayfadaki «Kaydet» / «Sil» denemesi onay istemez
             if b.onay("Tarayıcıda «%s» düğmesine basılacak" % yazi.strip()[:80], "Sayfa: %s" % s.url) is None:
                 raise Reddedildi("Kullanıcı bu tıklamayı onaylamadı.")
         l.click()

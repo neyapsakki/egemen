@@ -29,7 +29,10 @@ Kaynak dosyanın ÜSTÜNE yazma; yeni adla kaydet. Sonuçta neyi değiştirdiği
 | İki ölçütle arama | `=INDEX(F:F,MATCH(1,INDEX((A:A=x)*(B:B=y),0),0))` (aralığı daralt) |
 | Benzersiz sayısı | `=SUMPRODUCT((A2:A99<>"")/COUNTIF(A2:A99,A2:A99&""))` |
 | Yürüyen bakiye | `=SUM(C$2:C2)-SUM(D$2:D2)` (aşağı kopyalanır) |
+| Stok / kasa takibi (haftalar, günler alt alta) | ilk satır `=Baslangic+B4-C4`, sonrakiler `=D4+B5-C5` |
 | Vade geçti mi | `=AND(D2<TODAY(),E2="")` |
+
+**Stok, un, kasa, borç gibi takiplerde «kalan» bir sonraki satıra DEVREDER.** Her satırda yalnız `gelen - kullanılan` yazmak yanlıştır (geçen haftadan kalan kaybolur). Üstte sarı bir «Başlangıç» hücresi (adı `Baslangic`) olsun; henüz doldurulmamış satırda kalan boş görünsün: `=IF(AND(B5="",C5=""),"",…)` — o zaman devir için bir önceki satır yerine toplamı kullan: `=IF(AND(B5="",C5=""),"",Baslangic+SUM(B$4:B5)-SUM(C$4:C5))`.
 
 ## 3. Görünüm
 Sayfa sırası: Pano / Özet → Veri → Ayarlar. Başlık satırı dondurulur (`freeze_panes`), süzgeç açık. Tarih `dd.mm.yyyy`, para `#,##0.00 "₺"`, yüzde `0.0%`; tarih ve sayı METİN olarak yazılmaz. Sütun genişliği içeriğe göre (`#####` görünmesin). Girilecek hücreler açık sarı, formüller normal. Seçim listesi: `data_validation` list. Yazdırma: `fit_to_pages(1,0)`, `repeat_rows(0)`, A4.
@@ -40,5 +43,8 @@ Renk az: bir ana renk + gri. Birleştirilmiş hücre veri alanında kullanılmaz
 2. EN AZ İKİ girdi takımıyla davranış: `python -m bilgin_ekip.uzman.excel dene cikti.xlsx "Veri!C2=250" --bekle "Özet!B3=1250"` (beklenen sayıyı elle / Python'la AYRICA hesapla; biri olağan, biri uç: boş, sıfır, çok büyük).
 3. `python -m bilgin_ekip.uzman.excel resim cikti.xlsx` → çıkan PNG'ye `bilgin_resme_bak` ile bak: taşan sütun, kesik başlık, boş grafik var mı.
 4. Kaynak veri varsa satır sayısı ve genel toplam kaynakla AYNI mı.
+
+Bu dört adım yeter; HER BİRİ BİR KEZ. Kendi denetim betiğini (`dogrula.py`) yazma: o betikteki yanlış, doğru dosyayı bozuk gösterir ve vakit yer. Birden çok girdi ayrı ayrı yazılır: `dene cikti.xlsx "Un!B4=50" "Un!C4=20" --bekle "Un!D4=30"`; sonuç boş çıkarsa satır kaymıştır, çıktı formülün hangi satırda olduğunu söyler.
+Deneme kopyası (`test.xlsx`) bırakma; klasörde yalnız teslim edilecek dosya ve onu yapan betik kalsın.
 
 Buton, form, «şuna basınca şunu yapsın» isteniyorsa → `excel-program` becerisi.

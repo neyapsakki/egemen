@@ -45,14 +45,14 @@ def alinti_var_mi(alinti, derlem):
     return False
 
 
-def _cagir(model, mesajlar, aile, tohum):
+def _cagir(model, mesajlar, aile, tohum, sure=900):
     from .llm import json_cikar
-    kw = dict(dusunme="high", butce=4096, en_cok=8192) if aile is None else dict(dusunme="off", en_cok=3000)
-    c = model.sohbet(mesajlar, sure=900, json_kip=True, aile=aile, tohum=tohum, dil_denetimi=False, **kw)
+    kw = dict(dusunme="high", butce=4096, en_cok=8192) if aile is None else dict(dusunme="off", en_cok=3000 if sure > 200 else 700)
+    c = model.sohbet(mesajlar, sure=sure, json_kip=True, aile=aile, tohum=tohum, dil_denetimi=False, **kw)
     return json_cikar(c.icerik) or {}
 
 
-def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu=""):
+def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=False, ornek=0):
     """maddeler: [{"no","metin"}] (yalnız kanıtsız olanlar). ciktilar: denetçiye gösterilecek metin. derlem: alıntı aranacak tüm metin.
     Döner: {"maddeler": {no: {"karar": karsilandi|karsilanmadi|belirsiz, "alinti", "oylar": [...]}}, "ek_eksikler": [...], "oy_veren": n}"""
     if not maddeler:
@@ -62,12 +62,16 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu=""):
     kullanici = ("İSTEK:\n%s\n\nKABUL MADDELERİ (her biri için karar ver):\n%s\n\nPROGRAMIN YAPTIĞI KESİN KONTROLLER:\n%s\n\nÇIKTILAR:\n%s" %
                  (istek[:8000], liste, kapi_raporu[:3000] or "(yok)", ciktilar[:30000]))
     mesaj = [{"role": "system", "content": ISTEM}, {"role": "user", "content": kullanici}]
+
+    def karsilar(j, no):
+        m = next((y for y in (j.get("maddeler") or []) if isinstance(y, dict) and str(y.get("no", "")).upper() == no), None)
+        return bool(m and m.get("karsilandi")) and alinti_var_mi(m.get("alinti"), derlem_n)
     oylar, hatalar = [], []
     kilit = threading.Lock()
 
-    def oy(ad, model, aile, tohum):
+    def oy(ad, model, aile, tohum, mesaj=mesaj, sure=900):
         try:
-            j = _cagir(model, mesaj, aile, tohum)
+            j = _cagir(model, mesaj, aile, tohum, sure)
             with kilit:
                 oylar.append((ad, j))
         except Exception as e:      # noqa: BLE001
@@ -77,24 +81,39 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu=""):
     is_parcaciklari = []
     ek_durum = {"var": False}
 
-    def ek_oy():      # işlemcide; açılması (diskten yükleme) dahil ana modelin iki örneğiyle AYNI ANDA
+    def ek_oy(mesaj=mesaj, sure=900):      # işlemcide; «tam» denetimde ana modelin iki örneğiyle AYNI ANDA
         ek = _ek_denetci()
         if ek is not None:
             ek_durum["var"] = True
-            oy("ek_denetci", ek, "gemma", 11)
-    if _ek_kurulu():
+            oy("ek_denetci", ek, "gemma", 11, mesaj, sure)
+    if tam and _ek_kurulu():
         t = threading.Thread(target=ek_oy, daemon=True)
         t.start()
         is_parcaciklari.append(t)
-    n_ornek = 2 if ayar.duzenek("denetci_cift") else 1
+    n_ornek = ornek or (2 if ayar.duzenek("denetci_cift") else 1)
     for i in range(n_ornek):      # ekran kartında tek yuva: sırayla
         oy("ana_%d" % (i + 1), ana_model, None, 101 + i)
     for t in is_parcaciklari:
         t.join(900)
+    hakem = set()
+    if not tam and len(oylar) == 2:
+        # 2.5.7: ek denetçi işlemcide 76 token/sn okuyor; her işte 2-3 dakika bekletiyordu (iş 54: 119 sn, iş 58: 179 sn). Artık yalnız iki örnek
+        # ANLAŞAMADIĞINDA, yalnız o maddeler için, kısa metinle HAKEM olur.
+        hakem = {x["no"] for x in maddeler if karsilar(oylar[0][1], x["no"]) != karsilar(oylar[1][1], x["no"])}
+        if hakem and _ek_kurulu():
+            kisa = "İSTEK:\n%s\n\nKABUL MADDELERİ (her biri için karar ver):\n%s\n\nPROGRAMIN YAPTIĞI KESİN KONTROLLER:\n%s\n\nÇIKTILAR:\n%s" % (
+                istek[:1500], "\n".join("%s. %s" % (x["no"], x["metin"]) for x in maddeler if x["no"] in hakem), kapi_raporu[:1200] or "(yok)", ciktilar[:6000])
+            ek_oy([mesaj[0], {"role": "user", "content": kisa}], 100)
+        elif not hakem and _ek_kurulu():
+            ek_durum["var"] = None      # gerek kalmadı
+    elif ornek == 1 and not tam:
+        ek_durum["var"] = None
     sonuc, ek_eksik = {}, []
     for x in maddeler:
         kararlar, alinti = [], ""
         for ad, j in oylar:
+            if ad == "ek_denetci" and not tam and x["no"] not in hakem:
+                continue
             m = next((y for y in (j.get("maddeler") or []) if isinstance(y, dict) and str(y.get("no", "")).upper() == x["no"]), None)
             ok = bool(m and m.get("karsilandi")) and alinti_var_mi(m.get("alinti"), derlem_n)
             if ok and not alinti:
@@ -107,6 +126,8 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu=""):
             karar = "karsilandi"
         elif not any(k["karsilandi"] for k in kararlar):
             karar = "karsilanmadi"
+        elif x["no"] in hakem and len(kararlar) == 3:
+            karar = "karsilandi" if sum(k["karsilandi"] for k in kararlar) == 2 else "karsilanmadi"
         else:
             karar = "belirsiz"
         sonuc[x["no"]] = {"karar": karar, "alinti": alinti, "oylar": kararlar}
@@ -115,7 +136,7 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu=""):
             if isinstance(e, str) and e.strip() and e.strip() not in ek_eksik:
                 ek_eksik.append(e.strip()[:300])
     return {"maddeler": sonuc, "ek_eksikler": ek_eksik[:6], "oy_veren": len(oylar), "hatalar": hatalar,
-            "ek_denetci": "var" if ek_durum["var"] else "yok"}
+            "ek_denetci": "var" if ek_durum["var"] else "gerekmedi" if ek_durum["var"] is None else "yok"}
 
 
 def _ek_kurulu():

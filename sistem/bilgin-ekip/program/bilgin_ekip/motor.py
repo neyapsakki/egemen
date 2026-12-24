@@ -42,7 +42,7 @@ log = logging.getLogger("ekip.motor")
 
 FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 2400, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
         "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 3, "baglam_orani": 0.70, "komut_sn": 300,
-        "dusun_sn": 1500}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
+        "dusun_sn": 1500, "hedefli_sn": 150}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
 TALIMAT = """Sen kullanıcının kişisel bilgisayarında çalışan yardımcısın. Her zaman Türkçe yaz. İşi gerçekten yap; soru sorma, onay bekleme.
 Kurallar:
@@ -64,6 +64,7 @@ HEDEFLI = """Kontrol programı şu maddeler için KANIT bulamadı:
 
 Her biri için: (1) gerçekten yapıldı mı bak, eksikse ŞİMDİ tamamla; (2) maddenin karşılandığını gösteren, çalışma klasöründe
 çalıştırılabilecek bir doğrulama komutu ver (komutu program çalıştıracak; senin sözüne bakılmaz).
+Komut kısa olsun: hazırladığın programı / dosyayı doğrudan çalıştır ya da tek satırlık bir komut yaz. Bunun için yeni denetim betiği YAZMA; en çok birkaç araç çağrısı yap.
 En sonda YALNIZ şu biçimde bir JSON bloğu yaz:
 ```json
 {"kanitlar":[{"madde":"M2","komut":"<komut>","beklenen_cikis":0,"beklenen_metin":"<çıktıda geçmesi gereken kısa yazı>"}]}
@@ -112,6 +113,19 @@ def kullanici_gibi(dosyalar, kanitlar):
             l.append(("Kullanıcı gibi deneme «%s»" % ad, False, ("son denemede olmayan adım var: " + str(k[-1].get("cikti"))[:500]) if k else
                       "yapılmadı. İsteğin adımlarını boş açılıştan başlayarak dene: python -m bilgin_ekip.uzman.html dene %s \"yaz=…\" \"tus=Enter\" \"gor=…\" \"yenile\" \"gor=…\"" % ad))
     return l
+
+
+_DENETCIYE = re.compile(r"\*\*M\d|(?i:doğrulama komutu|her madde için)|\bM\d{1,2}\b\W{0,4}(:|\[|→|-|–)|\bKanıt:|denetçi|her madde karşılan|## (Objective|Work State)")
+
+
+_DENEME_ADI = re.compile(r"(?i)^(test|deneme|kopya|gecici|geçici|tmp|temp)[_-]?\d*\.(xlsx|xlsm|docx|pptx|pdf|csv|txt|png|jpg|html)$|-gorunum-\d+\.png$|^cikis\.txt$|^hata\.txt$")
+
+
+def teslimlik(yollar, istek=""):
+    """2.5.7 (iş 58): ajanın kendi deneme kopyaları (test.xlsx … test4.xlsx, …-gorunum-1.png) telefona gitmez. İstekte adı geçen ya da tek ürün olan kalır."""
+    ist = (istek or "").lower()
+    kalan = [p for p in yollar if not _DENEME_ADI.search(os.path.basename(p)) or os.path.basename(p).lower() in ist]
+    return kalan or list(yollar)
 
 
 def yalin_yazi(parcalar, son_arac=0):
@@ -745,6 +759,9 @@ class Motor:
         kanitsiz = [x for x in maddeler if x["durum"] == "kanitsiz"]
         if not kanitsiz or not oturum or not ayar.duzenek("hedefli_kontrol") or self._sure_bitti(bitis):
             return ""
+        if profil == "belge" and len(k_.get("kanit") or []) >= 2:
+            return ""      # 2.5.7 (iş 58): Excel / Word dosyasını motor zaten açıp yeniden hesapladı; ajan kendi denetim betiğindeki yanlışla 2 dakika uğraşıyordu. Denetçi belgeyi görür.
+        bitis = min(bitis, time.time() + FREN["hedefli_sn"])
         b.olay("🔎 Kanıtı bulunamayan %d madde için hedefli kontrol…" % len(kanitsiz))
         c = self._calistir_guvenli(b, HEDEFLI % "\n".join("%s. %s" % (x["no"], x["metin"]) for x in kanitsiz), oturum, "ajan", bitis, kayit,
                                    is_, profil, kilit_blok)
@@ -783,11 +800,13 @@ class Motor:
         kanitsiz = [x for x in maddeler if x["durum"] == "kanitsiz"]
         if not kanitsiz:
             return None
-        b.olay("⚖ %d madde denetçiye gidiyor (ana model 2 temiz örnek%s)…" % (len(kanitsiz), " + ek denetçi" if D._ek_kurulu() else ""))
+        # 2.5.7 (iş 62): dosya üretilmeyen, yalnız bakıp söyleme işinde («en çok yer kaplayan klasörler») tek örnek yeter; ikinci örnek ve hakem işin kendisinden uzun sürüyordu
+        tek = 1 if not self._uretilenler(b, once) and not is_.get("kritik") and not is_.get("_sinav") else 0
+        b.olay("⚖ %d madde denetçiye gidiyor%s…" % (len(kanitsiz), " (tek bakış)" if tek else " (ana model 2 temiz örnek%s)" % ("; anlaşamazlarsa ek denetçi" if D._ek_kurulu() else "")))
         ciktilar, derlem = self._denetci_girdisi(b, once, son_cevap)
         istek = is_["metin"] + (("\n\nEk talimat:\n" + is_["talimat"]) if is_.get("talimat") else "")
         try:
-            r = D.incele(istek, kanitsiz, ciktilar, derlem, self._model(), "\n".join(k_.get("kanit") or []))
+            r = D.incele(istek, kanitsiz, ciktilar, derlem, self._model(), "\n".join(k_.get("kanit") or []), tam=bool(is_.get("kritik")), ornek=tek)
         except Exception as e:      # noqa: BLE001  denetim yapılamazsa «geçti» denmez
             log.exception("denetçi")
             for x in kanitsiz:
@@ -804,7 +823,7 @@ class Motor:
                 ("%s (%s)" % ("denetçiler anlaşamadı" if x["durum"] == "belirsiz" else "denetçiler karşılanmadı dedi", oy))
         b.olay("⚖ Denetçi: %d uygun, %d eksik, %d belirsiz%s." % (
             sum(1 for x in kanitsiz if x["durum"] == "denetci_gecti"), sum(1 for x in kanitsiz if x["durum"] == "denetci_kaldi"),
-            sum(1 for x in kanitsiz if x["durum"] == "belirsiz"), "" if r.get("ek_denetci") == "var" else " (ek denetçi yok)"))
+            sum(1 for x in kanitsiz if x["durum"] == "belirsiz"), {"var": " (ek denetçi de baktı)", "gerekmedi": ""}.get(r.get("ek_denetci"), " (ek denetçi yok)")))
         return {"oy_veren": r.get("oy_veren"), "ek_denetci": r.get("ek_denetci"), "ek_eksikler": r.get("ek_eksikler"), "hatalar": r.get("hatalar")}
 
     def _denetci_girdisi(self, b, once, son_cevap):
@@ -1012,12 +1031,15 @@ class Motor:
     def _sade_cevap(self, is_, b, kayit, k_, son_cevap, once):
         """2.5.5: düzeltme turlarından sonra son yazı işin sahibine değil denetçiye yazılmış oluyor («M4 üç kez reddedildi, dogrula.py…»).
         Dosya / masaüstü işlerinde kullanıcıya kısa, sade bir söz yazılır; asıl yazı kayıtta kalır. Olmazsa eskisi gösterilir."""
-        if (k_["gecti"] and len(kayit.get("denemeler") or []) < 2) or kayit.get("profil") == "arastirma" or is_.get("_sinav") or callable(is_.get("_gizli_test")):
+        ic = bool(_DENETCIYE.search(son_cevap or ""))      # 2.5.7: «M2: … Kanıt: python cuma.py …» gibi rapor, tek dosyalık programda da kullanıcıya gitmez
+        if (k_["gecti"] and len(kayit.get("denemeler") or []) < 2 and not ic) or kayit.get("profil") == "arastirma" or is_.get("_sinav") or callable(is_.get("_gizli_test")):
             return son_cevap
         try:
-            dosya = [os.path.basename(p) for p in self._uretilenler(b, once) if not str(p).endswith((".py", ".json"))]
-            if not dosya and kayit.get("profil") not in ("medya", "genis", "belge"):
+            dosya = [os.path.basename(p) for p in teslimlik(self._uretilenler(b, once), is_.get("metin")) if not str(p).endswith((".py", ".json"))]
+            if not dosya and kayit.get("profil") not in ("medya", "genis", "belge") and not ic:
                 return son_cevap
+            kod = [] if dosya else [os.path.basename(p) for p in self._uretilenler(b, once) if not re.match(r"(dogrula|test_|deneme|kayit)", os.path.basename(str(p)))]
+            dosya = dosya or kod
             from . import ozet
             eksik = [str(x).split(": ")[0][:200] for x in k_.get("eksikler") or []][:4]      # 2.5.6: tamamlanmamış işte de sade söz; eksik saklanmaz
             kaynak = "İSTEK: %s\n\nHAZIR DOSYALAR: %s\n\nSAĞLANAN MADDELER:\n%s\n\n%sEKİBİN SON NOTU:\n%s" % (
@@ -1025,7 +1047,7 @@ class Motor:
                 "OLMAYANLAR (bunu açıkça söyle):\n%s\n\n" % "\n".join("- " + x for x in eksik) if eksik and not k_["gecti"] else "", (son_cevap or "")[-5000:])
             m = [{"role": "system", "content":
                   ("İş bitti." if k_["gecti"] else "İş TAM bitmedi; bunu ilk cümlede söyle.") + " İşi isteyen kişiye (bilgisayardan anlamaz) sonucu yaz: 2-4 kısa ve sade Türkçe cümle. Ne hazır, nerede / nasıl kullanılır, bilmesi gereken bir eksik varsa o. "
-                  "Yalnız sana verilen bilgiyi kullan; vermediğimi ekleme, övme, hitap sözü (abi vb.) kullanma. Komut, kod, JSON, madde numarası, denetçi, kanıt, betik (.py) adı YAZMA."},
+                  "Yalnız sana verilen bilgiyi kullan; vermediğimi ekleme, övme, hitap sözü (abi vb.) kullanma. Komut, kod, JSON, madde numarası, denetçi, kanıt%s YAZMA." % ("" if kod else ", betik (.py) adı")},
                  {"role": "user", "content": kaynak}]
             for n in range(2):
                 c = self._model().sohbet(m, dusunme="off", en_cok=600, sure=90).icerik.strip()
@@ -1033,10 +1055,17 @@ class Motor:
                     kayit["son_ham"] = (son_cevap or "")[:6000]
                     return c
                 m = m + [{"role": "assistant", "content": c[:1500]}, {"role": "user", "content": "Olmadı: verilmeyen bir sayı, kod ya da madde numarası var. Sayı yazmadan, iki üç cümleyle yeniden yaz."}]
-            return son_cevap
+            return self._yedek_soz(son_cevap, dosya, k_) if ic else son_cevap
         except Exception:      # noqa: BLE001 — özet yazılamadıysa iş yine teslim edilir
             log.warning("sade cevap", exc_info=True)
             return son_cevap
+
+    @staticmethod
+    def _yedek_soz(son_cevap, dosya, k_):
+        """Model sade yazamadıysa denetçi raporu yerine kısa, kesin söz (dosya yoksa eski yazı kalır; bilgi kaybolmaz)."""
+        if not dosya:
+            return son_cevap
+        return "%s: %s. Bilgisayardaki «Yapılanlar» sayfasından açabilirsiniz." % ("Hazır ve denendi" if k_["gecti"] else "Hazır ama tam bitmedi, bakılması gerek", ", ".join(dosya[:5]))
 
     def _ders_al(self, is_, b, kayit, ilk_kapi, k_):
         """Sayaçlar ve yeni ders YALNIZ kesin kontrol sonucuyla (deneme / sınav işleri deftere girmez)."""
@@ -1397,7 +1426,7 @@ class Motor:
                  "yeni_ders": kayit.get("yeni_ders") or [], "yontem": kayit.get("yontem"), "yeni_beceri": kayit.get("yeni_beceri"), "test_degisti": [os.path.basename(p) for p in k_.get("test_degisti") or []]}
         motor.update(enerji)
         return {"durum": durum, "sonuc": (cevap or "(cevap yok)") + ek + alt, "dogrulama": dogrulama,
-                "dogrulama_gecti": bool(k_["gecti"] and kanit == "kesin"), "danisma": md, "dosyalar": dosyalar[-20:], "motor": motor}
+                "dogrulama_gecti": bool(k_["gecti"] and kanit == "kesin"), "danisma": md, "dosyalar": teslimlik(dosyalar, is_.get("metin"))[-20:], "motor": motor}
 
     @staticmethod
     def _dogrulama_metni(k_, mad, b, dis):

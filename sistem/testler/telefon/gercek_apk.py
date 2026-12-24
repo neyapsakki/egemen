@@ -48,5 +48,5 @@ gor("ayarlar"); d("Ayarlar'da «Ekran yardımcısı» kartı", a and "Ekran yard
 if var:
     sh("input tap %d %d" % var); time.sleep(4); x = agac(); gor("ekran-yardimcisi"); d("«Kur» ekran yardımcısının sayfasını açtı", "Egemen ekran yardımcısı" in x and "Ekranı görme izni" in x, yaz(x))
 sh("settings put secure enabled_accessibility_services %s/com.bilgin.egemen.ekran.EkranServisi; settings put secure accessibility_enabled 1; am start -W -a android.settings.SETTINGS" % PK); time.sleep(6)
-gor("dugme"); w = sh("dumpsys window windows"); d("izin verilince düğme başka uygulamanın üstünde (gerçek APK)", re.search(r"u0 com\.bilgin\.egemen\}:[\s\S]{0,900}?ty=ACCESSIBILITY_OVERLAY", w), [l.strip() for l in w.split("\n") if "egemen" in l or "ty=" in l][:20])
+gor("dugme"); w = sh("dumpsys window windows"); d("izin verilince düğme başka uygulamanın üstünde (gerçek APK)", re.search(r"u0 com\.bilgin\.egemen\}:[\s\S]{0,900}?ty=(?:ACCESSIBILITY_OVERLAY|2032)\b", w), [l.strip() for l in w.split("\n") if "egemen" in l or "ty=" in l][:20])
 c = sh("logcat -d -b crash"); d("çökme yok", PK not in c, c[:2000]); print("SNC SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata, "(%d OK)" % ok); open(O + "/apk-logcat.txt", "w").write(sh("logcat -d -t 3000")); sys.exit(bool(hata))

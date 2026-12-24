@@ -38,7 +38,7 @@ def baglam(is_id, klasor):
         d = Depo()      # Depo'ya bağlı değilse notlar araçları kendi hatasını yazar
     except Exception:      # noqa: BLE001
         d = None
-    b = A.Baglam(is_id or "mcp", klasor, olay=lambda m, t="adim": False, depo=d)
+    b = A.Baglam(int(is_id) if str(is_id or "").isdigit() else is_id or "mcp", klasor, olay=lambda m, t="adim": False, depo=d)
     b.model = Model()
     return b
 

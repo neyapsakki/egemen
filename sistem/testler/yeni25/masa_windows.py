@@ -23,6 +23,8 @@ t = time.time(); r = c("ac", "example.com", "https://www.iana.org", "--tarayici"
 r = c("ac", "file:///C:/Windows/win.ini"); d("dosya adresi açılmaz", r.returncode == 1, r.stdout); r = c("ac", "https://a.example/x", "--tarayici", "opera"); d("bilinmeyen tarayıcı", r.returncode == 1, r.stdout)
 r = c("kapat", "Example"); d("pencere kapatıldı", "kapatıldı" in r.stdout and bekle(lambda: not any("Example" in x and "Edge" in x for x in M.pencereler()[1]), 10), (r.stdout, M.pencereler())); d("Not Defteri'ne dokunulmadı", any("yarin" in x for x in M.pencereler()[1]))
 d("ses tuşu", c("tus", "ses_kis").returncode == 0 and c("tus", "sil").returncode == 2); d("masaüstünü göster", M.yap("masaustu", KOK)[0] == "cevap")
+t = time.time(); g = M.saglik(); r = c("durum"); print("SNC", r.stdout.replace("\n", " | ")); d("bilgisayarın durumu (%.1f sn)" % (time.time() - t), "Bellek: yüzde" in r.stdout and "İşlemci: yüzde" in r.stdout and "C: " in r.stdout and "Yönetici yetkisi" in r.stdout and len(g["surec"]) > 10, (r.stdout, r.stderr[-300:]))
+t = time.time(); r = c("buyuk", "C:\\Program Files"); print("SNC", r.stdout[:300].replace("\n", " | ")); d("büyük klasörler (%.1f sn)" % (time.time() - t), r.returncode == 0 and r.stdout.count("GB") >= 5, (r.stdout[:300], r.stderr[-300:]))
 k = KOK / "isler/3"; k.mkdir(parents=True); (k / "kayit.json").write_text('{"is":{"metin":"deneme"},"durum":"teslim","cevap":"oldu"}', "utf-8"); Y.uret(KOK); Y.kisayol(KOK)
 m = subprocess.run(["powershell", "-NoProfile", "-Command", "[Environment]::GetFolderPath('Desktop')"], capture_output=True, text=True).stdout.strip(); d("masaüstüne kısayol", (Path(m) / "Egemen - Yapilanlar.lnk").is_file(), m)
 subprocess.run(["taskkill", "/IM", "notepad.exe", "/F"], capture_output=True)
