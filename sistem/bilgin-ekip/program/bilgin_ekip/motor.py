@@ -557,7 +557,8 @@ def _izle(b, p, c, sure, vekil=None):
         if not durdur["neden"]:
             durdur["neden"] = neden
             isnesnesi.oldur(p)
-    bas_an = oncelik.an(b)
+    from . import nobet
+    bas_an, son_arac_bitti = oncelik.an(b), [0.0]
 
     def bekci():      # ajan uzun süre sessiz kalsa da (model düşünürken) «Durdur» bir saniyede işlesin
         while p.poll() is None and not durdur["neden"] and not durdur.get("bitti"):
@@ -571,9 +572,13 @@ def _izle(b, p, c, sure, vekil=None):
                 b.olay("⛔ Son komut geri dönmedi (kapanmayan bir program başlatılmış olabilir); kesildi, başka yoldan sürdürülüyor.")
                 kes("komut_takildi")
                 return
+            if vekil is not None and vekil.acik == 0 and son_arac_bitti[0] > vekil.son and time.time() - son_arac_bitti[0] > 60:      # 2.9.4: araç bitti ama ajan modele dönmüyor (iş 203: her resimden sonra 5 dakika)
+                nobet.COZULEN[0] += 1
+                nobet.yaz("🔓 Araç bitti ama ajan bir dakikadır sürdürmüyor; oturum yeniden açılıyor, iş kaldığı yerden sürüyor.", b)
+                kes("komut_takildi")
+                return
             time.sleep(1)
     threading.Thread(target=bekci, daemon=True).start()
-    from . import nobet
     threading.Thread(target=nobet.boru_bekcisi, args=(b, p, vekil, lambda: bool(durdur["neden"])), daemon=True).start()      # 2.9.2: biten komutun arkada kalanı işi bekletmesin
     sayac, hata_sayac, gorulen, son_bildirim, zor = {}, {}, set(), 0.0, []
     try:
@@ -596,6 +601,7 @@ def _izle(b, p, c, sure, vekil=None):
             st = pp.get("state") or {}
             if pp.get("type") == "tool" and st.get("status") in ("completed", "error") and pp.get("id") not in gorulen:
                 gorulen.add(pp.get("id"))
+                son_arac_bitti[0] = time.time()
                 arac = pp.get("tool") or "?"
                 if arac not in ("todowrite", "todoread"):
                     c.son_arac = len(c.metin)

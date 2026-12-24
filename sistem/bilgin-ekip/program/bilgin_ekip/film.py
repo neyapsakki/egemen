@@ -252,7 +252,7 @@ def telefona(c, sure):
 _NE = 'Bu resme ilk kez bakıyorsun. İlk bakışta ne görüyorsun? Yalnız JSON: {"ana":"en belirgin nesne ya da kişi, Türkçe","olan":"ne oluyor, tek cümle","bozuk":"parmak, yüz, nesne biçimi bozuksa neresi; yoksa boş"}'
 _UYAR = """Çizilmesi istenen kare: {kare}
 Resmi hiç bilgisi olmayan biri şöyle gördü: {gorulen}
-Bu resim istenen kare olarak bir filmde kullanılabilir mi? Ana nesneler ilk bakışta DOĞRU tanınmalı (ekmek ekmeğe, fırın fırına benzemeli), anlatılan iş görülmeli, belirgin bozukluk olmamalı. Küçük farkları (renk tonu, arka plan ayrıntısı) sorun etme.
+Bu resim istenen kare olarak bir filmde kullanılabilir mi? Ana nesneler ilk bakışta DOĞRU tanınmalı (ekmek ekmeğe, fırın fırına benzemeli), anlatılan iş görülmeli, belirgin bozukluk olmamalı. Çekim açısı, yakınlık, renk tonu, arka planda fazladan eşya, kişinin tam pozu SORUN DEĞİLDİR; yalnız ana nesne tanınmıyorsa, anlatılan iş hiç görünmüyorsa ya da el, yüz, nesne belirgin bozuksa «uygun» false olur.
 Yalnız JSON: {{"uygun":true/false,"eksik":"Türkçe, tek kısa cümle; uygunsa boş","duzelt":"ENGLISH, 10-25 words: concrete visual description of what must be drawn differently (shape, texture, colour, size, position); uygunsa boş"}}"""
 
 
@@ -378,7 +378,7 @@ def calistir(isci, is_, b):
             if b.iptal:
                 break
             c = d / ("sahne-%02d.mp4" % y["no"])
-            if c.is_file():
+            if c.is_file() and not canli.bos_mu(c)[0]:
                 continue
             t1 = time.time()
             try:

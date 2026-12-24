@@ -25,4 +25,15 @@ sor(M + A(1)); a = [x for x in GEL[1]["messages"] if x["role"] == "assistant"][0
 sor(M + A(1) + A(2)); d("bütün adımlarınki, aynı hâliyle", [x.get("reasoning_content") for x in GEL[2]["messages"] if x["role"] == "assistant"] == ["Önce Oturum'u düzelteceğim 1.", "Önce Oturum'u düzelteceğim 2."])
 sor(M + A(1) + [{"role": "user", "content": "yeni istek"}]); d("yeni istekten önceki düşünceler gönderilmez", not [x for x in GEL[3]["messages"] if "reasoning_content" in x])
 RED[0] = True; n = len(GEL); k, v = sor(M + A(1)); d("sunucu kabul etmezse düşüncesiz yeniden sorulur, istek düşmez", k == 200 and b"tool_calls" in v and len(GEL) == n + 2 and V.dusunce_kapali, (k, len(GEL) - n)); sor(M + A(1)); d("sonra hiç gönderilmez", "reasoning_content" not in json.dumps(GEL[-1]))
+# resim için model inerken yarım kalan akış
+class S2(S):
+    def do_POST(s):
+        s.rfile.read(int(s.headers["Content-Length"])); s.send_response(200); s.send_header("Content-Type", "text/event-stream"); s.send_header("Transfer-Encoding", "chunked"); s.end_headers()
+        p = b"data: " + json.dumps({"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "r1", "function": {"name": "bilgin_resim_uret", "arguments": '{"istem":"ekmek"}'}}]}, "finish_reason": None}]}).encode() + b"\n\n"
+        s.wfile.write(b"%x\r\n%s\r\n" % (len(p), p)); s.wfile.flush(); time.sleep(BEK[0]); s.connection.close(); s.close_connection = True
+    def finish(s): pass
+BEK = [1]; import time; sv2 = http.server.ThreadingHTTPServer(("127.0.0.1", 0), S2); sv2.handle_error = lambda *a: None; threading.Thread(target=sv2.serve_forever, daemon=True).start(); V.kapat()
+IND = []; V = K.Vekil("http://127.0.0.1:%d" % sv2.server_address[1], seviye="low", butce=512, en_cok=1000, kart=lambda i: IND.append((i, V.acik)) or True)
+t = time.time(); k, v = sor(M); d("yarım kalan akış düzgün bitirilir (%.1f sn)" % (time.time() - t), k == 200 and time.time() - t < 6 and b'"finish_reason":"tool_calls"' in v and v.rstrip().endswith(b"[DONE]"), v[-300:])
+BEK[0] = 2; th = threading.Thread(target=sor, args=(M,)); th.start(); time.sleep(.5); V.kart_islemi("birak"); d("kart, süren akış bitmeden boşaltılmaz", IND[-1] == ("birak", 0), IND); V.kart_islemi("al")
 V.kapat(); print("HATASIZ" if not hata else "HATA %d" % hata); os._exit(bool(hata))
