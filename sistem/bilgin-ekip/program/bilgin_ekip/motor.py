@@ -115,7 +115,8 @@ def kullanici_gibi(dosyalar, kanitlar):
     return l
 
 
-_DENETCIYE = re.compile(r"\*\*M\d|(?i:doğrulama komutu|her madde için)|\bM\d{1,2}\b\W{0,4}(:|\[|→|-|–)|\bKanıt:|denetçi|her madde karşılan|## (Objective|Work State)")
+_DENETCIYE = re.compile(r"\*\*M\d|(?i:doğrulama komutu|her madde için)|\bM\d{1,2}\b\W{0,4}(:|\[|→|-|–)|\bKanıt:|denetçi|her madde karşılan|## (Objective|Work State)"
+                        r"|\"kanitlar\"\s*:|(?i:\b(?:tüm|bütün|her) madde\w* (?:doğrulan|karşılan|geç|tamam)|önceki yanıtım|temiz bir yanıt|doğrulama (?:script|betiğ|betik))")
 
 
 def duz_yazi(c):
@@ -1441,11 +1442,21 @@ class Motor:
         return l
 
     # ---------------------------------------------------------------- sonuç
+    @staticmethod
+    def _aynen_duruyor(x):
+        """2.5.7 (iş 76): yedek, komutta adı geçen her dış dosya için alınır (betiği yalnız ÇALIŞTIRMAK da dahil). İş sonunda dosya yedeğiyle bire bir aynıysa dokunulmamıştır."""
+        try:
+            if not x.get("vardi") or not x.get("yedek") or os.path.getsize(x["yol"]) != os.path.getsize(x["yedek"]):
+                return False
+            return Path(x["yol"]).read_bytes() == Path(x["yedek"]).read_bytes()
+        except OSError:
+            return False      # silinmiş ya da okunamıyor: uyarı kalır
+
     def _son(self, b, is_, k_, cevap, t0, kayit, once, durum=None, olcer=None):
         sure = time.time() - t0
         degisen = self._degisenler(once)
         mad = k_.get("maddeler") or []
-        dis = [x for x in kayit.get("dis_etki") or []]
+        dis = [x for x in kayit.get("dis_etki") or [] if not self._aynen_duruyor(x)]
         geri_alinamaz = any(x.get("vardi") for x in dis)      # iş klasörü dışında var olan bir dosyaya dokunuldu
         kanit = "kesin" if k_.get("kesin_tam") else ("destek" if any(x["durum"] in ("destek_gecti", "denetci_gecti") for x in mad) or
                                                      k_.get("destek") else "yok")

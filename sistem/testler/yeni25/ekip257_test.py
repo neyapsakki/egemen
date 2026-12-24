@@ -91,6 +91,11 @@ d("yalnız denetçi görüşü kaldıysa ayırt edilir", MO.Motor._yalniz_gorus(
 _c = "## Cevap\n\n**Ayda 7.776 lira** tutar.\n\n### Hesap\n- Toplam güç: 3 × 4,5 = 13,5 kW\n- C# ile #1 numara"
 d("başlık işaretleri atılır, yazı kalır", MO.duz_yazi(_c) == "**Ayda 7.776 lira** tutar.\n\nHesap:\n- Toplam güç: 3 × 4,5 = 13,5 kW\n- C# ile #1 numara", MO.duz_yazi(_c))
 d("kod ve başlıksız yazı değişmez", all(MO.duz_yazi(x) == x for x in ("```\n# yorum\n```", "Düz cevap.", "", None)))
+_y, _k = Path(T) / "dis.py", Path(T) / "dis_yedek.py"; _y.write_text("a=1"); _k.write_text("a=1"); _x = {"vardi": True, "yol": str(_y), "yedek": str(_k)}
+d("yalnız çalıştırılan dış dosya «dokunuldu» sayılmaz", MO.Motor._aynen_duruyor(_x)); _y.write_text("a=2"); d("aynı boyda değişen dosya uyarılır", not MO.Motor._aynen_duruyor(_x)); _y.unlink(); d("silinen dosya uyarılır", not MO.Motor._aynen_duruyor(_x))
+d("yedeği olmayan dış dosya uyarılır", not MO.Motor._aynen_duruyor({"vardi": True, "yol": str(_k), "yedek": None}))
+for _s, _b in (("Kontrol ettiği sorunlar önceki yanıtımdaki metin hataları", 1), ("**Tüm maddeler doğrulandı.** x", 1), ('{"kanitlar":[', 1), ("Doğrulama scripti: E:/x", 1), ("Etiket sayfası hazır.", 0), ("Sözleşmenin tüm maddeleri kısaca şöyle: kira 3 yıl.", 0), ("Bütün ekmekler sayıldı, geçen yıla göre artış var.", 0)):
+    d("iç konuşma süzgeci: " + _s[:30], bool(MO._DENETCIYE.search(_s)) == bool(_b))
 # Excel
 import xlsxwriter
 p = str(Path(T) / "un.xlsx"); k = xlsxwriter.Workbook(p); w = k.add_worksheet("Un"); w.write("C1", 10); k.define_name("Baslangic", "=Un!$C$1")
