@@ -196,6 +196,9 @@ class Kilit:
             return False
 
 
+GUNCELLEME_BEKLER = 600
+
+
 class Isci:
     def __init__(self, depo=None, sunucu=None, model_=None, model_yonet=True):
         self.depo = depo or Depo()
@@ -266,8 +269,13 @@ class Isci:
                     log.info("telefondan güncelleme istendi: %s", j["guncelle"].get("surum"))
                     d_ = getattr(self, "_deneme", None)
                     if d_ is not None and self.calisan:      # 2.7.6 (iş 151): güncelleme, kendi deneme işimizin bitmesini 35 dakika bekledi; deneme bırakılır, kullanıcının işi ise beklenir
-                        d_.iptal = True
-                        log.info("güncelleme için deneme işi bırakılıyor: %s", self.calisan)
+                        def birak_(d_=d_, no=self.calisan):      # 2.8.10: yarıda kesilen denemeler «kaldı» yazılıyordu; bitmesi için 10 dakika tanınır
+                            if self._deneme is d_ and not d_.iptal and guncelle.suruyor():
+                                d_.iptal = True
+                                log.info("güncelleme için deneme işi bırakılıyor: %s", no)
+                        z_ = threading.Timer(GUNCELLEME_BEKLER, birak_)
+                        z_.daemon = True
+                        z_.start()
             return j
         except DepoHata as h:
             if h.durum == 401:
@@ -686,13 +694,23 @@ class Isci:
                     self._programi_koru()
                     son_is = time.time()
                     continue
+                from . import hedef
+                if getattr(self, "_hedef_sirasi", True):      # 2.9: her işten sonra bir el «geçene kadar» listesi
+                    self._hedef_sirasi = False
+                    hedef.tohum()
+                    if hedef.sira(self):
+                        self._programi_koru()
+                        son_is = time.time()
+                        continue
                 is_ = self.depo.al("is" if self.sohbet_ayri else None)
                 if is_:
                     self.is_yap(is_)
                     self._programi_koru()
                     gelisim.not_al(is_)
-                    bekle, son_is = 1.0, time.time()
+                    son_is, self._hedef_sirasi = time.time(), True
+                    bekle = 1.0
                     continue
+                self._hedef_sirasi = True      # kuyruk boş: listeye devam
                 if self.sohbette:
                     son_is = time.time()
                 if gelisim.uygun(son_is):      # 2.7: 15 dakikadır boş, başında kimse yok
