@@ -316,7 +316,11 @@ class Isci:
                 try:
                     if not oturumda_mi() and ayar.WINDOWS:
                         raise OSError("bilgisayarda oturum açık değil")
-                    durum, cevap, dosya = masa.yap(str(y["hizli"])[:40], Path(t))
+                    if y["hizli"] == "program":      # 2.5.9: «Claude'u aç» süren işi beklemeden
+                        r = masa.hemen(str(y.get("istek") or "")[:160])
+                        durum, cevap, dosya = ("cevap" if r[0] else "basarisiz", r[1], None) if r else ("basarisiz", "Bunu tanımıyorum.", None)
+                    else:
+                        durum, cevap, dosya = masa.yap(str(y["hizli"])[:40], Path(t))
                     if dosya:
                         self.depo.dosya_gonder(iid, str(dosya))
                 except DepoHata as h:
@@ -529,7 +533,16 @@ class Isci:
                         from . import karsi
                         sonuc = karsi.calistir(is_, b, self.model)
                     else:
-                        sonuc = self._asil_is(is_, b)
+                        from . import arastir
+                        sonuc = None
+                        if arastir.uygun(is_):      # 2.5.9: kısa araştırma sabit sırayla; olmazsa ajan
+                            try:
+                                sonuc = arastir.calistir(is_, b, self.model)
+                            except Exception:      # noqa: BLE001
+                                log.warning("hızlı araştırma", exc_info=True)
+                            if not sonuc and not b.iptal:
+                                b.olay("🔁 Kısa yoldan yeterli kaynak çıkmadı; ayrıntılı araştırmaya geçiliyor.")
+                        sonuc = sonuc or self._asil_is(is_, b)
                 except DepoHata:
                     raise
                 except Exception as h:      # noqa: BLE001 — iş «çalışıyor»da asılı kalıp sonsuza dek yeniden denenmesin
