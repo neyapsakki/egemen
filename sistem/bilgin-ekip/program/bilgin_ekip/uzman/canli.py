@@ -96,6 +96,11 @@ def etiket():
     return VIDEO_ETIKET if m and VIDEO_ETIKET in str(m) else resim.ETIKET
 
 
+def uzanti():
+    """Yeni motor sesli WebM yazamıyor («requires FFmpeg», iş 211: sahne bitti, kaydedilemedi); AVI'yi sesiyle kendisi yazar."""
+    return ".avi" if etiket() == VIDEO_ETIKET else ".webm"
+
+
 def motor_kur(yaz=print):
     """Video motorunun sabit sürümü (~0,9 GB). GitHub'ın yayımladığı SHA-256 özetiyle doğrulanır, açılıp denenir; olmazsa eski motor kullanılır."""
     import zipfile
@@ -338,7 +343,7 @@ def ayar_bul(soyle=lambda m: None, iptal=lambda: False, denenen=None):
         for ad, ek in AYARLAR:
             if ek == denenen or iptal():
                 continue
-            c = d / "a.webm"
+            c = d / ("a" + uzanti())
             c.unlink(missing_ok=True)
             t0 = time.time()
             kod, e = _kos(komut("A golden crusty loaf of bread on a wooden table, steam rises, the camera slowly moves closer.", c, "dikey", 1, 7, taslak=True, ek=ek, olcu=(256, 448)), 420, iptal)
@@ -374,6 +379,8 @@ def komut(istem, cikti, boyut, sure, tohum, ilk=None, son=None, taslak=False, ku
         k += ["--end-img", str(son)]
     if not taslak:
         k += ["--hires", "--hires-upscalers-dir", str(KLASOR / "buyutucu"), "--hires-upscaler", "ltx-2.3-spatial-upscaler-x2-1.1", "--hires-steps", "3", "--hires-sigmas", SIGMA2]
+    if str(cikti).lower().endswith(".avi"):
+        k += ["--compression-quality", "97"]
     return k + ["-o", str(cikti)]
 
 
@@ -422,11 +429,17 @@ def kare_uydur(p, boyut, hedef):
 
 _SADE = {"GGML_CUDA_DISABLE_FUSION": "1", "GGML_CUDA_DISABLE_CUTE_FATTN": "1", "GGML_CUDA_DISABLE_CUTLASS_FATTN": "1"}
 # Motor çökerse (bellek yetmezliği değil) aynı boyda sırayla daha korumalı çalıştırma: (ad, ek bayrak, ortam)
-KALKAN = [("önden yükleme kapalı", ["--disable-prefetch"], {}), ("önden yükleme kapalı, sade çekirdekler", ["--disable-prefetch"], _SADE), ("hızlı dikkat kapalı", ["--disable-prefetch", "--flash-attn", "off"], _SADE)]
+# İş 211-212: çökme rastgele geliyor ve önden yükleme açıkken çok daha sık; kapalıyken büyütmeli tam boy sahne 138 sn'de bitti. Yine çökerse hazır gelen başka dikkat çekirdeği denenir.
+KALKAN = [("önden yükleme kapalı", ["--disable-prefetch"], {}), ("ikinci dikkat çekirdeği", ["--disable-prefetch", "--sage-attn"], {}), ("aynı ayarla bir daha", ["--disable-prefetch"], {}),
+          ("hızlı dikkat kapalı", ["--disable-prefetch", "--flash-attn", "off"], _SADE)]
+
+
+def _kalkanlar():
+    return KALKAN if etiket() == VIDEO_ETIKET else [("", [], {}), ("sade çekirdekler", [], _SADE)]      # eski motor yeni bayrakları tanımaz
 
 
 def basamak(yeni=None, alan="basamak", en_cok=3):
-    """Bu kartta en son çalışan boy basamağı (0 = iki aşamalı büyütme, 1-3 = doğrudan büyük, orta, küçük); her sahnede baştan çökmesin. alan="kalkan2": en son çalışan koruma."""
+    """Bu kartta en son çalışan boy basamağı (0 = iki aşamalı büyütme, 1-3 = doğrudan büyük, orta, küçük); her sahnede baştan çökmesin. alan="kalkan3": en son çalışan koruma."""
     try:
         d = json.loads(_ayar_dosya().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -437,7 +450,7 @@ def basamak(yeni=None, alan="basamak", en_cok=3):
         d[alan] = yeni
         KLASOR.mkdir(parents=True, exist_ok=True)
         _ayar_dosya().write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
-    return min(en_cok, max(0, int(d.get(alan) or 0)))
+    return min(len(_kalkanlar()) - 1 if alan == "kalkan3" else en_cok, max(0, int(d.get(alan) or 0)))
 
 
 def _cokme_yaz(e, boy, kalkan, kod):
@@ -478,22 +491,22 @@ def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, tas
         i2 = kare_uydur(son, boyut, ara / "son.png") if son else None
         for n in range(max(1, deneme)):
             t = int(tohum) + n * 7919 if tohum not in (None, "") else random.randrange(1, 2 ** 31)
-            ham = ara / ("ham%d.webm" % n)
+            ham = ara / ("ham%d%s" % (n, uzanti()))
             ek = "" if n == 0 else " The scene is alive with clear, continuous, natural motion from the first frame to the last."
             # sırayla: iki aşamalı (büyütmeli) → doğrudan büyük → orta → küçük. Bellek yetmezse, motor çökerse ya da görüntü boşsa sıradakine geçilir; çalışan basamak hatırlanır.
-            BAS = [None] + DOGRUDAN[boyut]
-            i_, k_ = 3 if taslak else basamak(), basamak(alan="kalkan2")
+            BAS, KL = [None] + DOGRUDAN[boyut], _kalkanlar()
+            i_, k_ = 3 if taslak else basamak(), basamak(alan="kalkan3")
             k0 = k_
             while True:
                 ham.unlink(missing_ok=True)
-                kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, bool(BAS[i_]), olcu=BAS[i_]) + KALKAN[k_][1], sinir, iptal, KALKAN[k_][2])
+                kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, bool(BAS[i_]), olcu=BAS[i_]) + KL[k_][1], sinir, iptal, KL[k_][2])
                 olmadi = bool(kod) or not ham.is_file() or ham.stat().st_size < 5000
                 bos = not olmadi and bos_mu(ham)
                 if not olmadi and not bos[0]:
                     break
                 h = [x for x in e.splitlines() if re.search(r"(?i)error|failed|out of memory|unknown|cannot", x)] if olmadi else []
                 if olmadi:
-                    _cokme_yaz(e, BAS[i_], KALKAN[k_][0], kod)
+                    _cokme_yaz(e, BAS[i_], KL[k_][0], kod)
                 sorun = "motor üretemedi: %s" % (" / ".join(h[-2:])[:300] or "kod %s" % kod) if olmadi else "video motoru bu bilgisayarda boş görüntü üretiyor (%s); denenen ayarlar canli\\motor-ayari-olmadi.json dosyasında" % bos[1]
                 if bos and bos[0] and not ayarlandi:      # hesap taştı: çalışan ayar bulunur, aynı basamak yeniden denenir
                     ayarlandi = True
@@ -503,9 +516,9 @@ def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, tas
                         raise Hata(sorun)
                     soyle("Video motoru «%s» ayarıyla çalışıyor; sahne yeniden üretiliyor." % ad)
                     continue
-                if olmadi and not BELLEK.search(e) and k_ < min(len(KALKAN) - 1, k0 + (2 if i_ else 1)) and not iptal():      # çöktü: önce aynı boy, daha korumalı
+                if not (olmadi and BELLEK.search(e)) and k_ < len(KL) - 1 and not iptal():      # çöktü: önce aynı boy, daha korumalı
                     k_ += 1
-                    soyle("Video motoru çöktü; aynı boy «%s» ile yeniden deneniyor." % KALKAN[k_][0])
+                    soyle(("Video motoru çöktü" if olmadi else "Görüntü boş çıktı") + "; aynı boy «%s» ile yeniden deneniyor." % KL[k_][0])
                     continue
                 if i_ == 3 or iptal():
                     break
@@ -516,7 +529,7 @@ def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, tas
             if olmadi or bos[0]:
                 continue
             basamak(i_)
-            basamak(k_, "kalkan2")
+            basamak(k_, "kalkan3")
             g, y = SON[boyut]
             r = subprocess.run([medya.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(ham), "-vf", "scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,crop=%d:%d,format=yuv420p" % (g, y, g, y),
                                 "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-r", str(KARE_SN), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(ara / "son.mp4")],
