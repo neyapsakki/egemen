@@ -52,7 +52,7 @@ def baslat(komut, **kw):
         if not is_:
             raise OSError("CreateJobObject")
         bilgi = GENIS()
-        bilgi.Basic.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        bilgi.Basic.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | 0x800      # 0x800: yalnız açıkça isteyen (masa.disarida) işten ayrılabilir; ötekiler iş bitince kapanır
         if not k32.SetInformationJobObject(wintypes.HANDLE(is_), JobObjectExtendedLimitInformation, ctypes.byref(bilgi), ctypes.sizeof(bilgi)):
             raise OSError("SetInformationJobObject")
     except Exception:      # noqa: BLE001 — iş nesnesi kurulamazsa eski yol (taskkill yedeği hâlâ çalışır)

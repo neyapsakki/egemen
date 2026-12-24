@@ -153,7 +153,7 @@ class Vekil:
                             Vekil.duzelt(j)
                             for m in j["messages"] if vekil.yasak else ():
                                 if isinstance(m, dict) and m.get("role") == "tool" and m.get("tool_call_id") in vekil.yasak:
-                                    m["content"] = "YAPILMADI (güvenlik kuralı). " + vekil.yasak[m["tool_call_id"]]
+                                    m["content"] = "YAPILMADI (kural). " + vekil.yasak[m["tool_call_id"]]
                             if ayar.duzenek("kisa_tarif"):
                                 arac_kisalt(j)
                             uz = cikti.mesajlari_kisalt(j, cikti_klasor) if ayar.duzenek("uzun_cikti") else 0
