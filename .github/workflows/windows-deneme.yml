@@ -11,4 +11,5 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -q pillow openpyxl httpx lxml python-docx pypdf
       - if: always()
-        run: python sistem/testler/yeni25/ekip_guncelle_windows.py
+        shell: powershell
+        run: ./ayni_ad.ps1
