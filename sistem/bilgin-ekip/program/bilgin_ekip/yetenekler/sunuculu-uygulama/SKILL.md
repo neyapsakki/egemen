@@ -11,7 +11,7 @@ oncelik: 54
 1. `<beceri klasörü>/scripts/iskelet.py` dosyasını istenen adla kopyala (`copy` / `cp`).
 2. Yalnız en üstteki **AYAR** bölümünü isteğe göre düzenle (`bilgin_satir_duzenle`): `BASLIK`, `YOL` (istenen /api adresi harfi harfine), `ALANLAR` (istenen alan adları harfi harfine), `DURUM`, `SIRALA`, `TOPLA`.
    Örnek — «/api/siparis, {"ad":"Ahmet","adet":5}»: `YOL = "/api/siparis"`, `ALANLAR = [("ad", "Ad", "text", True, None), ("adet", "Adet", "number", True, None)]`, `SIRALA = ""`.
-3. Dene (arka planda aç, iki istek at, kapat) — tek komutta:
+3. Dene: `python -m bilgin_ekip.dene sunucu app.py "GET /" "GET /api/siparisler"` (kendisi açar, istekleri atar, kapatır). Sunucuyu `python app.py` ya da `Start-Process` ile AÇMA: komut geri dönmez. Ekleyip silmeyi de görmek için:
 ```python
 import json, subprocess, sys, time, urllib.request as u
 p = subprocess.Popen([sys.executable, "app.py", "8791"]); time.sleep(1.5)

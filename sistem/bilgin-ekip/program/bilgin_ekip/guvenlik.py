@@ -58,7 +58,7 @@ _ACAR = re.compile(r"(?i)(?:\bstart-process|\bsaps|(?:^|[;&|({]\s*|/c\s+)start|\
 _KAPANSIN = re.compile(r"(?i)-passthru|-wait\b|headless|--user-data-dir|--remote-debugging|/automation|-windowstyle\s+hidden")
 
 
-def arac_yasagi(ad, arg):
+def arac_yasagi(ad, arg, kok=None):
     """Ajanın araç çağrısı çalışmadan ÖNCE sorulur. Döner: neden yapılmayacağı ve ne yapılacağı (modele aynen gider) ya da None."""
     ad, arg = (ad or "").lower(), arg if isinstance(arg, dict) else {}
     if ad == "masaustu_process" and str(arg.get("mode") or "list").lower() != "list":
@@ -71,6 +71,16 @@ def arac_yasagi(ad, arg):
     y = str(arg.get("command") or "") if kom else " ".join(str(v) for k, v in arg.items() if isinstance(v, str) and k.lower() in ("filepath", "path", "yol", "pattern", "url", "adres")) if ad in ("read", "edit", "grep", "glob", "list") or ad.startswith("bilgin_") else ""
     if _OZEL_KAYIT.search(y) and "--user-data-dir" not in y:
         return "Tarayıcının geçmişine, çerezlerine, şifrelerine ve oturum dosyalarına bakmak yasak: kullanıcının özel kaydıdır. Hangi sayfanın açık olduğunu öğrenmek için: python -m bilgin_ekip.masa pencereler."
+    if kom and "bilgin_ekip.dene" not in y:      # iş 86: açıkta başlatılan sunucu yüzünden komut hiç dönmedi
+        for f in re.findall(r"(?i)(?:^|[\s;&|(\"'])(?:python[w]?|py|node)(?:\.exe)?[\"']?(?:\s+-\w+)*\s+[\"']?([^\s\"';|&]+\.(?:py|js|mjs))\b", y):
+            try:
+                p = Path(f) if os.path.isabs(f) else Path(str(arg.get("workdir") or kok or ".")) / f
+                from .dene import KAPANMAZ
+                if p.is_file() and p.stat().st_size < 2_000_000 and KAPANMAZ.search(p.read_text(encoding="utf-8", errors="replace")):
+                    return ("«%s» kapanmayan bir program (sunucu / pencere); böyle başlatırsan komut hiç dönmez. Sunucuyu dene: python -m bilgin_ekip.dene sunucu %s \"GET /\" \"POST /api/… {\\\"ad\\\":\\\"Ahmet\\\"}\" "
+                            "(kendisi açar, istekleri atar, kapatır). Pencereli programda yalnız bilgin_denetle yeter." % (p.name, p.name))
+            except OSError:
+                pass
     if kom and _ACAR.search(y) and not _KAPANSIN.search(y):
         return "Böyle açılan pencere iş bitince kapanır. Site için: python -m bilgin_ekip.masa ac ADRES · program için: python -m bilgin_ekip.masa baslat PROGRAM [dosya]."
     if kom and _KAPAT_RX.search(y) and (_KULLANICI_PROG.search(y) or _AD_ILE.search(y)):

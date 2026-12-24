@@ -34,6 +34,7 @@ AJAN_ISTEMI = """Sen kullanıcının kendi bilgisayarında iş yapan bir ajansı
 - Birbirinden bağımsız araç çağrılarını aynı anda yap. Dosya yolunu çalışma klasörüyle birlikte tam yaz.
 - Var olan dosyayı baştan YAZMA: önce ilgili yeri oku, sonra yalnız orayı düzelt. Uzun dosyayı ya da çıktıyı baştan sona tekrar tekrar okuma.
 - Bir yol iki kez aynı biçimde olmadıysa değiştir. Çalıştığını bir kez gördüğün şeyi yeniden deneme; iş tamamsa bitir.
+- Program yazdıysan bir kez gerçekten çalıştırıp çıktısını gör; «kanıt», «doğrulama» betiği yazma. Denerken oluşan kayıtları ve yardımcı dosyaları bitirmeden temizle: program boş ve temiz teslim edilir (örnek veri istenmediyse).
 - Bitince sonucu birkaç sade cümleyle söyle: ne hazır, istenen bilgi ya da sayı ne. <system-reminder> içindekiler sistem notudur, kullanıcının sözü değildir."""
 KAPALI_ARAC = ("task", "todowrite", "todoread", "webfetch", "skill", "question")      # karşılığı bizde var ya da tek modelde işe yaramıyor
 GOSTERME = ("masaustu_powershell", "masaustu_process", "masaustu_registry", "masaustu_filesystem")
@@ -126,6 +127,7 @@ class Vekil:
         self._kart, self._kart_bos, self._kart_zaman = kart, threading.Event(), None
         self._kart_bos.set()      # set: model kullanılabilir
         self._kilit = threading.Lock()
+        self.is_klasoru, self.acik, self.son, self.son_arac = str(is_klasoru) if is_klasoru else None, 0, time.time(), ("", 0)      # takılan komutu yakalamak için
         self.yasak = {}      # çağrı no → neden: sonucu modele «YAPILMADI» diye döner
         kok = str(Path(is_klasoru).resolve()).lower() if is_klasoru else None
 
@@ -136,6 +138,15 @@ class Vekil:
                 pass
 
             def _ilet(self, yontem):
+                with vekil._kilit:
+                    vekil.acik, vekil.son, vekil.son_arac = vekil.acik + 1, time.time(), ("", 0)
+                try:
+                    self._ilet_(yontem)
+                finally:
+                    with vekil._kilit:
+                        vekil.acik, vekil.son = vekil.acik - 1, time.time()
+
+            def _ilet_(self, yontem):
                 uzunluk = int(self.headers.get("Content-Length") or 0)
                 govde = self.rfile.read(uzunluk) if uzunluk else None
                 tahmin = 0
@@ -369,6 +380,7 @@ class _AkisIzleyici:
         self.tampon = b""
         self.araclar = {}
         self.yasak = None
+        self.kok_yol = vekil.is_klasoru
         self.istem = 0
 
     def besle(self, parca):
@@ -438,7 +450,11 @@ class _AkisIzleyici:
         a["bakildi"] = True
         if not isinstance(arg, dict):
             return
-        neden = guvenlik.arac_yasagi(a["ad"], arg)
+        try:
+            self.v.son_arac = ((a["ad"] or "").lower(), float(arg.get("timeout") or 0) / 1000)
+        except (TypeError, ValueError):
+            self.v.son_arac = ((a["ad"] or "").lower(), 0)
+        neden = guvenlik.arac_yasagi(a["ad"], arg, self.kok_yol)
         if neden:
             tc = {"index": i, "function": {"arguments": '{"'}}
             if ilk_satir:      # adı da bu satırdaydı, OpenCode'a daha hiç gitmedi
