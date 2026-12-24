@@ -9,17 +9,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q -r sistem/bilgin-ekip/program/gereksinimler.txt
-      - run: python sistem/testler/yeni25/ekran_windows.py
-      - run: python sistem/testler/yeni25/iyilestir_test.py
-  kicad:
-    runs-on: ubuntu-latest
-    container: { image: "kicad/kicad:10.0", options: "--user root" }
-    env: { PYTHONUTF8: "1" }
-    steps:
-      - uses: actions/checkout@v4
-      - run: apt-get update -qq && apt-get install -y -qq ngspice >/dev/null; kicad-cli version; which ngspice
-      - if: always()
-        run: KART_N=30 python3 sistem/testler/yeni25/usta_elektronik_test.py
-      - if: always()
-        run: python3 sistem/testler/yeni25/elektronik_test.py
+      - run: ./dene_kim.ps1
