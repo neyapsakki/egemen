@@ -1,8 +1,9 @@
 {
-"depo": "2.6.0",
+"depo": "2.6.1",
 "ekip": "2.9.10",
 "yenilikler": [
-"Önceden yapılmış Linux gibi sayfalar da Yapılanlar'a gelir; gidemezse kendisi yeniden dener"
+"Hatırlatmada son söylenen saat alınır: «6.30, 7 gibi, hatta 8'e» → 08:00 (Egemen kendisi düzeltti)",
+"«Ocak'ın 3'ünde», «ayın 14'ünde», «7 buçuğa» anlaşılır"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -11,7 +12,7 @@
 "depo/aktar.py": "8e2e19b6cf191621a3c7bf77534e19e126a2c309f30c53870941ee4aa54cd29d",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "903750fc09c76f2a7f126dee8b2a4443dd6d3e34dbec3e553abb33ba19483f06",
+"depo/ayar.py": "97c0be1e67d3de23eba6dbc7dee51f6fc3afd795b41d7d6ed4b1644ef84dc7d4",
 "depo/bildirim.py": "63e9b2283d94d5aefb6377df4d7bb83f6dc8dc225bb3132b942de662f1cca63b",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -27,7 +28,7 @@
 "depo/gizli.py": "1afd7604e63cdc4c6a6cb808c8e2eb66574067644588d2e02e5513b6f9f3e6cf",
 "depo/guncelle.py": "675b4738dd761f485b7ee39ec8f33d59a944795906958cb2e824e93bd6239a93",
 "depo/guvenli_adres.py": "612e2067e45b1e1b600672ce2cf57bb8d443062490445ebc56a1909f8f6eb0c1",
-"depo/jarvis.py": "820069fdd5d6176d08c6b79ccf68507208de1d0401c4cb298ead5f40299ec3d1",
+"depo/jarvis.py": "70e6fb46213de711c2fedcaf18cccca9684400eefdaf7a6d322721ba3a65d810",
 "depo/kanun.py": "b8985fb983d5e68f6d550101088aaad901a18c8010ebb7ceb4e6891907bb6f58",
 "depo/kesin.py": "87a732a56bff4619946763704295b639fbee273a54e711fe9daff150f6b64e7b",
 "depo/kimlik.py": "d53607d3d5cc1e8f52fa499aeecb1103dec586e18a8043e3586d78552bd6f32f",
