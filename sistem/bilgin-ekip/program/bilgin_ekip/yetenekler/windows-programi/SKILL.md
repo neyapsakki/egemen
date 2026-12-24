@@ -13,9 +13,10 @@ Yalnız telefonda ya da tek ekranda kullanılacaksa önce «telefon-uygulamasi»
 3. Her hesap için `Testler/Test.cs`'e `Dene("ad", beklenen == çıkan);` ekle; sıfır, boş, eksi ve büyük sayıyı da sına.
 4. `bilgin_studyo(islem="denetle", dosya="program/<Ad>.sln")`: uyarı bile hata sayılır, testler koşar. Geçmeden «hazır» deme.
 5. Teslim: `bilgin_studyo(islem="csharp_yayinla", dosya="program/<Ad>.csproj")` → kurulum istemeyen tek `.exe`.
+6. Yayından sonra exe «var» diye bırakılmaz: `yayin/<Ad>.exe` gerçekten çalıştırılır, istenen **her** işlev UIA ile denenir (alanlara yaz, düğmeye tıkla) ve her adımda ilgili denetimin değeri UIA'dan okunup deneme yazısına geçirilir (yazılan not, seçilen notun metin alanına çıkıyor mu; liste satırı, silinen satır). Her işlevden sonra `pencere.png` çekilir. Kanıtı olmayan işlev için «hazır» denmez; `denetle` True cevabı tek başına yeterli sayılmaz.
 
 - Türkçe: sayı okurken `CultureInfo.GetCultureInfo("tr-TR")`; büyük / küçük harfte de aynı kültür (i / İ).
 - Veri dosyası `Environment.SpecialFolder.LocalApplicationData` altında; önce `.yeni` adıyla yaz, sonra `File.Replace`. Kapanırken sormadan kaydet.
 - Yazı en az 12 punto, düğme en az 44 piksel; pencere büyüyünce yerleşim bozulmasın (`TableLayoutPanel`, `Dock`).
 - `async void` yalnız olay işleyicisinde; uzun iş ekranı dondurmasın.
-Cevapta: ne yapıyor, nerede duruyor, neler sınandı. Ekran gözle denenmediyse yaz.
+Cevapta: ne yapıyor, nerede duruyor, neler sınandı. Her işlev için UIA'dan okunan denetim değerini ve çekilen `pencere.png` yolunu yaz; okunan değer yoksa o işlevi «hazır» sayma. Ekran hiç denenmediyse bunu açıkça yaz.

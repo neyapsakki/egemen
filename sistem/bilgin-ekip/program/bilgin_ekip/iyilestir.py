@@ -135,6 +135,40 @@ def _kos(k, a, sure=300, cwd=None, dissiz=False, maket=False):
 ACILIS = ("from bilgin_ekip import motor, isci, bilgin_mcp, beceri, uzman, araclar; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, harita, tablo, video, resim, planlayici, sema, studyo, evrak, kaynak, sinema; print('ACILDI')")
 
 
+ORNEKLER = r"""
+import json, re, tempfile
+from pathlib import Path
+from bilgin_ekip.uzman import studyo as S
+t, l = Path(tempfile.mkdtemp()), {}
+def kur(ad, metin):
+    k = t / ad; k.mkdir(); (k / "kayit.json").write_text(json.dumps({"metin": metin, "is": {"metin": metin}}, ensure_ascii=False), "utf-8"); return k
+k = kur("android", "Telefonuma «Ekmek Sayacı» adlı bir Android uygulaması yap: MainActivity'de toplam görünsün, «Ekle» düğmesi olsun, SharedPreferences ile saklansın."); S.android_iskelet(k / "uygulama", "Ekmek Sayacı", "com.bilgin.ekmek"); l["android"] = k / "uygulama/settings.gradle"
+k = kur("arduino", "Arduino Uno için «Yanıp Sönen» lamba yaz: 13 numaralı LED saniyede bir yansın, BeklemeSuresi değiştirilebilsin."); (k / "lamba.ino").write_text("// KART: uno\nconst int LED = 13;\nvoid setup() { pinMode(LED, OUTPUT); }\nvoid loop() { digitalWrite(LED, HIGH); delay(1000); digitalWrite(LED, LOW); delay(1000); }\n", "utf-8"); l["arduino"] = k / "lamba.ino"
+k = kur("pio", "PlatformIO projesi olarak ESP32 «Merhaba» programı yaz, SeriEkran hızı 115200 olsun."); (k / "src").mkdir(); (k / "platformio.ini").write_text("[env:esp32dev]\nplatform = espressif32\nboard = esp32dev\nframework = arduino\n"); (k / "src/main.cpp").write_text("#include <Arduino.h>\nvoid setup() { Serial.begin(115200); }\nvoid loop() { Serial.println(1); delay(1000); }\n"); l["pio"] = k / "platformio.ini"
+o = {}
+for ad, d in l.items():
+    try:
+        g, y = S.denetle(d)
+    except Exception as h:
+        g, y = "hata", type(h).__name__
+    o[ad] = [g, re.sub(r"[\d.]+", "#", str(y).replace(str(t), ""))[:160]]
+print("@@" + json.dumps(o, ensure_ascii=False))
+"""
+
+
+def ornek_farki(y, e):
+    """2.9.8 (iş 207): yeni denetim kuralı, hiçbir kusuru olmayan üç örnek işe (Android, Arduino, PlatformIO) da takılıyor mu? Eski ve yeni program aynı örneklere aynı cevabı vermeli. Döner: söz ya da ''."""
+    c = []
+    for a in (y, e):
+        (a / "ornekler.py").write_text(ORNEKLER, encoding="utf-8")
+        kd, o = _kos(a, [a / "ornekler.py"], 120, dissiz=True, maket=True)
+        if "@@" not in o:
+            return ""      # örnekler kurulamadı: bu yüzden geri çevrilmez
+        c.append(json.loads(o.rsplit("@@", 1)[1].splitlines()[0]))
+    f = [k for k in c[0] if c[0][k] != c[1][k] and c[0][k][0] is False]
+    return "Kuralın çok geniş: kusursuz bir %s işini de geri çeviriyor (%s). Yalnız bu işteki yanlışa bak; iş metnindeki sözcükleri aramak gibi genel kural koyma." % (f[0], c[0][f[0]][1]) if f else ""
+
+
 def sinama(r, yeni, deneme=None, kati=False):
     """Döner: (geçti mi, söz). yeni: dosyanın yeni içeriği (bayt); deneme: deneme betiğinin içeriği (bayt) ya da None.
     kati (onar.py): deneme eski programda «böyle bir işlev yok» diye değil, assert ile kalmalı — yoksa hiç çağrılmayan bir işlev eklenip «düzeldi» denebiliyor (iş 165)."""
@@ -195,6 +229,9 @@ def sinama(r, yeni, deneme=None, kati=False):
         kd, o = _kos(y, ["-m", "bilgin_ekip", "anayasa"], 300)
         if kd:
             return False, "Dokuz temel kabiliyetten biri bozuldu: %s" % " | ".join(x for x in o.splitlines() if "✘" in x)[:500]
+        gen = ornek_farki(y, e) if r == "uzman/studyo.py" else ""
+        if gen:
+            return False, gen
         for n, d in enumerate(kayit.get("denemeler") or []):
             p = kl("deneme", d)
             if p.is_file():
@@ -405,6 +442,10 @@ def _koy(r, yeni, deneme, g):
         _yaz(kl("deneniyor.json"), {"rel": r, "onceki": str(on) if on.is_file() else "", "acilis": 0, "t": time.time(), "eski_kayit": e or None})
 
 
+# Bakımda zararlı bulunan kendi iyileştirmelerim: imza → neden (iyi olanlar sürümün içine alındı)
+GERI_CEKILEN = {"9832a4fbe42ca3cc484116c8d5a897a6711bbfc7728a9f3b837fd1cc75706bb9": "video çizilmeden yapılan sahne denetimini de geri çeviriyordu, süre payını 0,15 saniyeden 1 saniyeye gevşetiyordu"}
+
+
 # ------------------------------------------------------------------ bekçi (calis.cmd, Ekip'ten önce)
 def bekci():
     """Güncellemeden sonra iyileştirmeleri yeniden koyar; iki açılışta sağlam çalışamayan değişikliği geri alır."""
@@ -418,6 +459,13 @@ def bekci():
     u, deg = _json(kl("uygulanan.json"), {}), False
     for r, g in list(u.items()):
         s, su = oz(PROG / r), kl("dosya", r)
+        if g.get("yeni") in GERI_CEKILEN:
+            if s == g.get("yeni") and kl("taban", r).is_file():
+                shutil.copyfile(kl("taban", r), PROG / r)
+            gunluk("GERİ ÇEKİLDİ (sürümle) %s: %s" % (r, GERI_CEKILEN[g["yeni"]]))
+            u.pop(r)
+            deg = True
+            continue
         if s == g.get("yeni"):
             continue
         if s == g.get("taban") and su.is_file() and IZINLI.match(r):      # güncelleme aynı eski dosyayı koymuş: iyileştirme geri gelir

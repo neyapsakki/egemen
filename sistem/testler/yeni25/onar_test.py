@@ -49,8 +49,38 @@ r = O.onar(Mo("NEDEN: denetçi yanlış\nDOSYA: motor.py\nDEĞİŞİKLİK: .xyz 
 d("çekirdek dosya: öneri yazılır, değişmez", not r["ok"] and "öneri" in r["soz"] and any(Y.kl("oneri").glob("*/oneri.md")), r)
 d("kod suçlu değilse dokunmaz", not O.onar(Mo("NEDEN: bilgi eksik\nDOSYA: YOK"), 152, kl, {})["ok"] and not Y.bekleyen_var())
 # yama denemeden geçse de eldeki yanlış teslim hâlâ geçiyorsa kabul edilmez (iş 170)
-BOS = '=== BUL\n        return None, "«gomulu» paketi kurulu değil"\n    y = d.read_text("utf-8", "replace")\n=== KOY\n        return False, "✘ paket yok"\n    y = d.read_text("utf-8", "replace")\n=== DENEME\nimport tempfile\nfrom pathlib import Path\nfrom bilgin_ekip.uzman import studyo\nk = Path(tempfile.mkdtemp()) / "a.ino"; k.write_text("x")\nassert studyo.denetle(k)[0] is False\n=== SON'
-kayit(156); mo = Mo(YERC, BOS, KOD); r = O.onar(mo, 156, ayar.ISLER / "156", Y._json(ayar.ISLER / "156/kayit.json", {}), "tek .ino istiyordum"); d("eldeki yanlış teslimi geri çevirmeyen yama reddedilir", r["ok"] and "ASIL yanlış teslimin" in mo.g[2], (r, mo.g[2:])); shutil.rmtree(Y.kl("bekleyen"), ignore_errors=True)
+BOS = '=== BUL\n    if not py("gomulu").is_file():\n        return None, "«gomulu» paketi kurulu değil"\n=== KOY\n    if not py("gomulu").is_file():\n        return False, "✘ paket yok"\n=== DENEME\nimport tempfile\nfrom pathlib import Path\nfrom bilgin_ekip.uzman import studyo\nk = Path(tempfile.mkdtemp()) / "a.ino"; k.write_text("x")\nassert studyo.denetle(k)[0] is False\n=== SON'
+kayit(156); mo = Mo(YERC, BOS, KOD); r = O.onar(mo, 156, ayar.ISLER / "156", Y._json(ayar.ISLER / "156/kayit.json", {}), "tek .ino istiyordum"); d("eldeki yanlış teslimi geri çevirmeyen yama reddedilir", r["ok"] and ("ASIL yanlış teslimin" in mo.g[2] or "çok geniş" in mo.g[2]), (r, mo.g[2:])); shutil.rmtree(Y.kl("bekleyen"), ignore_errors=True)
+# 2.9.8: genel kural, eskiden geçen doğru işi geri çevirirse reddedilir (iş 207: «iş metnindeki her söz denemelerde geçmeli»)
+kayit(160, dosya=("taslak.ino",)); kayit(161, gecti=False, dosya=("taslak2.ino",)); ESK = Y.teslim_dene; ZIYA = []
+def _td(r_, yeni_, kl_): ZIYA.append((r_, Path(kl_).name)); return [["denetle", not (r_ and Path(kl_).name == "160"), "✘ söz geçmiyor"]]
+Y.teslim_dene = _td; bz = O.bozulan_teslim("uzman/studyo.py", b"x", ayar.ISLER / "161"); d("doğru teslimi bozan kural yakalanır", "iş 160" in bz and "söz geçmiyor" in bz, bz)
+Y.teslim_dene = lambda *a: [["denetle", True, ""]]; d("bozmuyorsa söz yok", O.bozulan_teslim("uzman/studyo.py", b"x", ayar.ISLER / "161") == "")
+p_ = ayar.ISLER / "162"; (p_ / "u").mkdir(parents=True); (p_ / "u/settings.gradle").write_text("x"); l_ = O.iyi_teslimler(p_); d("Android'de eski iş yoksa iskelet denenir", len(l_) == 1 and l_[0][2] and (l_[0][1] / "uygulama/settings.gradle").is_file() and "Ekle" in (l_[0][1] / "kayit.json").read_text("utf-8"), l_)
+st_ = ayar.KOK / "studyo/android/gradle/g/bin"; st_.mkdir(parents=True, exist_ok=True); (st_ / ("gradle.bat" if os.name == "nt" else "gradle")).write_text("exit 1\n"); (st_ / ("gradle.bat" if os.name == "nt" else "gradle")).chmod(0o755)
+KY = (KP / "bilgin_ekip/uzman/studyo.py").read_text("utf-8"); BA = """        if not gradle():
+            return None, "«android» paketi kurulu değil"
+        gw ="""; KTU = KY.replace(BA, BA.replace("        gw =", """        import json as j_
+        if any(x not in " ".join(q.read_text("utf-8") for q in d.parent.rglob("*Test.kt")) for x in re.findall("«(.+?)»", j_.loads((d.parent.parent / "kayit.json").read_text("utf-8"))["metin"])):
+            return False, "✘ iş metnindeki söz denemelerde geçmiyor"
+        gw =""")); IYIK = KY.replace(BA, BA.replace("        gw =", """        if (d.parent / "BOZUK").exists():
+            return False, "✘ bozuk"
+        gw =""")); assert KTU != KY != IYIK
+DEN = b"""import tempfile
+from pathlib import Path
+from bilgin_ekip.uzman import studyo
+k = Path(tempfile.mkdtemp()); (k / "u").mkdir(); (k / "kayit.json").write_text('{"metin": "\\u00abzor\\u00bb"}', "utf-8"); (k / "u/settings.gradle").write_text("x"); (k / "u/BOZUK").write_text("x")
+g, y = studyo.denetle(k / "u/settings.gradle")
+assert g is False and ("bozuk" in y or "denemelerde" in y), y
+"""
+g_ = Y.sinama("uzman/studyo.py", KTU.encode("utf-8"), DEN, kati=True); d("her doğru işe takılan kural sınamada reddedilir", not g_[0] and "çok geniş" in g_[1] and "android" in g_[1], g_)
+g_ = Y.sinama("uzman/studyo.py", IYIK.encode("utf-8"), DEN, kati=True); d("dar kural geçer", g_[0], g_); shutil.rmtree(ayar.KOK / "studyo")
+Y.teslim_dene = ESK; [shutil.rmtree(ayar.ISLER / x) for x in ("160", "161", "162")]
+# 2.9.8: bakımda zararlı bulunan eski iyileştirme sürümle geri çekilir
+SP = KP / "bilgin_ekip/uzman/sinema.py"; SE = SP.read_bytes(); SY = SE + b"\n# zararli\n"; import hashlib
+Y.kl("taban", "uzman/sinema.py").parent.mkdir(parents=True, exist_ok=True); Y.kl("taban", "uzman/sinema.py").write_bytes(SE); Y.kl("dosya", "uzman/sinema.py").parent.mkdir(parents=True, exist_ok=True); Y.kl("dosya", "uzman/sinema.py").write_bytes(SY)
+Y.GERI_CEKILEN[hashlib.sha256(SY).hexdigest()] = "deneme"; Y._yaz(Y.kl("uygulanan.json"), {"uzman/sinema.py": {"taban": Y.oz(SP), "yeni": hashlib.sha256(SY).hexdigest(), "nedenler": ["x"]}}); Y.bekci(); d("zararlı iyileştirme geri konmaz", SP.read_bytes() == SE and "uzman/sinema.py" not in Y._json(Y.kl("uygulanan.json"), {}))
+SP.write_bytes(SY); Y._yaz(Y.kl("uygulanan.json"), {"uzman/sinema.py": {"taban": hashlib.sha256(SE).hexdigest(), "yeni": hashlib.sha256(SY).hexdigest(), "nedenler": ["x"]}}); Y.bekci(); d("yerindeyse aslı döner", SP.read_bytes() == SE); Y._yaz(Y.kl("uygulanan.json"), {})
 # uçtan uca: düzelt → koy → aynı işi yeniden yap
 class I:
     def __init__(s, mo, yap): s.model, s.yap, s.n = mo, yap, 0
