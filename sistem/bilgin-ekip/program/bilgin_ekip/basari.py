@@ -33,8 +33,36 @@ Kurallar:
 - Yalnız kayıtta GERÇEKTEN yapılmış şeyleri yaz; tahmin ve genel öğüt («dikkatli ol») yazma. İşe yaramayan denemeyi «dikkat»e yaz.
 - Bu işe özel dosya adı, kişi adı, tarih, tutar yazma; yerine <girdi dosyası>, <çıktı dosyası> gibi yaz.
 - «ne_zaman»: bu yöntemin hangi tür işlerde kullanılacağı, tek cümle, işi anlatan anahtar sözcüklerle.
+- Şunları ASLA yazma (programın kendisi yapıyor, işi uzatıyor): ayrı kanıt / doğrulama betiği yazmak, M1-M2 diye madde saydırmak, alfabe denetimi, süreç kapatmak, arka planda sunucu başlatmak,
+  her bağlantıyı yeniden sorgulamak, ortamı uzun uzun yoklamak, sonucu ikinci kez denemek. Yöntem işi KISALTMALI: en kısa yoldan bitiren adımlar.
 - İş tek adımlık / sıradan ise ve yeniden kullanılacak bir yöntem yoksa {"bos": true} döndür.
 Yalnız JSON: {"ad":"en çok 5 sözcük","ne_zaman":"…","adimlar":["…"],"komutlar":["yeniden kullanılacak komut kalıbı"],"dogrulama":"nasıl kanıtlanır","dikkat":["…"]}"""
+
+
+# 2.5.8 (24.12.2026): öğrenilmiş yöntemler okununca görüldü — «sunucuyu Get-Process python | Stop-Process -Force ile kapat» (bütün python'lar, ekibin kendisi dâhil), «dogrula.py yaz,
+# M1…M8», «alfabe kontrolü», «her bağlantıyı yeniden sorgula». Bir kez olmuş her şey yöntem sayılıp «aynen izle» diye veriliyordu; işler bu yüzden uzuyordu.
+ISRAF = re.compile(
+    r"stop-process|taskkill|get-process|\bkill\b|start-process|http\.server|subprocess\.popen|arka planda (?:başlat|baslat)|start-sleep|"
+    r"(?:doğrulama|dogrulama|kanıt|kanit|doğrula|dogrula)[ >]*(?:betiğ|betig|script|\.py|\.sh)|dogrula\.(?:py|sh)|<do[gğ]rul[^>]*>|\bM(?:\d|#|\.\.)|alfabe|allowlist|\\x00-\\x7F|u\+x|"
+    r"invoke-webrequest|useragent|user-agent|(?:yeniden|tekrar|ikinci kez) (?:çalıştırıp|koşup|koşturup)|bağımsız ikinci|"
+    r"en az (?:iki|üç|dört) farklı|farklı (?:girdi|argüman) (?:setleri|kümeleri)|ortamı (?:yokla|sabitle)|(?:yeniden|tekrar) teyit|"
+    r"localhost:\d|http sunucusu kur|doğrulamayı dosya olarak|her madde(?:yi|ye| için| ayrı)|regex ile (?:çıkar|say)|(?:madde|bağlantı|kaynakça) (?:sayısı|adedi)", re.I)
+
+
+def sadele(govde):
+    """Öğrenilmiş yöntemden boşa zaman harcatan ya da zararlı adımları çıkarır. Geriye iki adımdan az kalırsa '' (yöntem kullanılmaz)."""
+    m = re.search(r"(?s)^(.*?## Adımlar\n)(.*?)(?=\n## |\Z)", govde)
+    if not m:
+        return govde
+    ad = [re.sub(r"^\d+\.\s*", "", x) for x in m[2].strip().split("\n") if x.strip() and not ISRAF.search(x)][:6]
+    if len(ad) < 2:
+        return ""
+    s = m[1] + "\n".join("%d. %s" % (i, x) for i, x in enumerate(ad, 1)) + "\n"
+    for b, g in re.findall(r"(?s)\n## ([^\n]+)\n(.*?)(?=\n## |\Z)", govde[m.end():]):
+        l = [x for x in g.strip().split("\n") if x.strip() and not ISRAF.search(x)]
+        if [x for x in l if not x.startswith("```")]:
+            s += "\n## %s\n%s\n" % (b, "\n".join(l))
+    return s
 
 
 def _vt():
@@ -82,11 +110,15 @@ def bul(metin, tur=""):
         _durum(en[1], "emekli")
         return None
     from .beceri import on_bilgi
-    return en[1], on_bilgi(f.read_text(encoding="utf-8", errors="replace"))[1].strip(), en[2]
+    g = sadele(on_bilgi(f.read_text(encoding="utf-8", errors="replace"))[1].strip())
+    if not g:
+        emekli(en[1])
+        return None
+    return en[1], g.strip(), en[2]
 
 
 def istem_parcasi(x):
-    return ("\n\nDAHA ÖNCE BAŞARILAN YÖNTEM (benzer bir iş %s böyle yapıldı ve kesin kontrolden geçti; uyuyorsa aynen izle, uymuyorsa bırak):\n%s" % (
+    return ("\n\nDAHA ÖNCE BAŞARILAN YÖNTEM (benzer bir iş %s böyle yapıldı ve kesin kontrolden geçti; uyuyorsa bu yoldan git, uymuyorsa bırak; kısaltabiliyorsan kısalt):\n%s" % (
         "birkaç kez" if x[2] == "kalici" else "bir kez", x[1][:3500]))
 
 
@@ -194,6 +226,9 @@ def yaz(j, is_, calisan, calisma=""):
         govde += "\n## Doğrulama\n%s\n" % dog
     if dik:
         govde += "\n## Dikkat\n%s\n" % "\n".join("- " + x for x in dik)
+    govde = sadele(govde)
+    if not govde:
+        return None
     g = ayar.BECERILER / (".yeni-" + k.name)
     shutil.rmtree(g, ignore_errors=True)
     g.mkdir(parents=True)
@@ -216,7 +251,9 @@ def yaz(j, is_, calisan, calisma=""):
 
 
 def deger_mi(kayit, k_):
-    """Yöntem çıkarmaya değer mi: program kontrolü geçti, açıkta madde yok, gerçek emek (en az 3 başarılı araç adımı) var."""
+    """Yöntem çıkarmaya değer mi: program kontrolü geçti, açıkta madde yok, gerçek emek (en az 3 başarılı araç adımı) var. 2.5.8: dolambaçlı iş (3'ten çok tur) örnek alınmaz."""
+    if len(kayit.get("denemeler") or []) > 3:
+        return False
     return bool(k_.get("gecti") and k_.get("test_var") and k_.get("gecen") and not k_.get("belirsiz") and not k_.get("kanitsiz")) and sum(1 for a in kayit.get("adimlar") or [] if not a.get("hata")) >= 3
 
 

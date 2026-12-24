@@ -120,8 +120,8 @@ def _arac_istegi(klasor, profil):
         return ("Not edildi: bu işte «%s» araç grubu kapalı. Bu denemeyi elindeki araçlarla bitir; gerekiyorsa sonraki deneme geniş "
                 "araçlarla açılacak." % grup)
     return {"ad": "arac_grubu_iste", "aciklama": "İşi yapmak için listende OLMAYAN bir araç grubu gerekiyorsa (ör. internet, video, belge "
-            "okuma) bunu çağır; bir sonraki deneme o araçlarla açılır.",
-            "parametreler": {"type": "object", "properties": {"grup": {"type": "string", "enum": [k for k in PROFILLER if k != profil]},
+            "okuma; «hepsi»: masaüstü denetimi, git, kitaplık belgeleri de) bunu çağır; bir sonraki deneme o araçlarla açılır.",
+            "parametreler": {"type": "object", "properties": {"grup": {"type": "string", "enum": [k for k in PROFILLER if k != profil] + ["hepsi"]},
                                                               "neden": {"type": "string"}}, "required": ["grup"]}, "islev": iste}
 
 
@@ -171,7 +171,7 @@ def calistir(is_id, klasor, profil="genis", kisa=None):
             tanim = {a: t for a, t in tanim.items() if a in kisa}
             t = _diger(gz)
             tanim[t["ad"]] = t
-    if profil != "genis":
+    if profil != "hepsi":
         t = _arac_istegi(klasor, profil)
         tanim[t["ad"]] = t
     srv = Server("bilgin")

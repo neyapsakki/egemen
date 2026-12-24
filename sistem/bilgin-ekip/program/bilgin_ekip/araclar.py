@@ -481,6 +481,7 @@ class _Metin(html.parser.HTMLParser):
 
     def metin(self):
         t = re.sub(r"[ \t\r\f\v]+", " ", "".join(self.p))
+        t = re.sub(r"(?m)^[ \-#·•|]+$", "", t)      # 2.5.8: boş liste ve başlık satırları (Vikipedi sayfasının başında yüzlerce) bağlamı dolduruyordu
         return re.sub(r"\n\s*\n+", "\n\n", t).strip()
 
 

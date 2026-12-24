@@ -41,7 +41,7 @@ from .govde import adim as adim_butce
 log = logging.getLogger("ekip.motor")
 
 FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 2400, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
-        "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 3, "baglam_orani": 0.70, "komut_sn": 300,
+        "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 3, "baglam_orani": 0.75, "komut_sn": 300,
         "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5, "gorus_sn": 240, "kesim": 5, "takilma_sn": 170}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
 TALIMAT = """Sen kullanıcının kişisel bilgisayarında çalışan yardımcısın. Her zaman Türkçe yaz. İşi gerçekten yap; soru sorma, onay bekleme.
@@ -279,9 +279,11 @@ def profil_sec(is_):
     t = {"kod": "kod", "belge": "belge", "not": "belge", "arastirma": "arastirma", "medya": "medya", "ses": "medya"}.get(tur)
     if t:
         return t
-    m = (is_.get("metin") or "").lower()
-    if re.search(r"\b(bilgisayar(ım|ımda|ımdan|da|dan)?|tarayıcı\w*|pencere\w*|not defteri\w*|sekme\w*|ekran(ım|ımda|da)?|sayfa\w*)\b.{0,80}\b(aç|kapat|gir|yaz|ara|göster)\w*", m) and not re.search(r"\b(yap|hazırla|oluştur|çiz|tasarla|indir|özetle|kodla|programla|kur)\w*", m):
+    m = (is_.get("metin") or "").replace("İ", "i").replace("I", "ı").lower()
+    if re.search(r"\b(bilgisayar(ım|ımda|ımdan|da|dan)?|tarayıcı\w*|pencere\w*|not defteri\w*|sekme\w*|ekran(ım|ımda|da)?|sayfa\w*)\b.{0,80}\b(aç|kapat|gir|yaz|ara(?!şt)|göster)\w*", m) and not re.search(r"\.html?\b|\baraştır|\b(yap|hazırla|oluştur|çiz|tasarla|indir|özetle|kodla|programla|kur)\w*", m):
         return "genis"      # 2.5.8 (iş 89-90): «YouTube sayfasını kapat» video işi sanılıyordu
+    if re.search(r"\.html?\b", m) and not re.search(r"\b(araştır|internette|video|resim üret|seslendir)", m):
+        return "kod"      # 2.5.8 (iş 95): tek dosyalık sayfa işine masaüstü araçları da yükleniyor, bağlamın yarısı baştan doluyordu
     if re.search(r"\b(video|klip|ses kaydı|seslendir|resim|resmi|fotoğraf|youtube|afiş|görsel|logo|illüstrasyon|altyazı)\w*", m) and not re.search(r"\.(py|js|ts|cs)\b", m):
         return "medya"
     if re.search(r"\b(araştır|internette|kaynak|haber|güncel|web)\w*", m) and not re.search(r"\.(py|js|ts)\b|\bkod\b", m):
@@ -293,7 +295,21 @@ def profil_sec(is_):
     return "genis"
 
 
-def mcp_tarifi(is_id, klasor, profil="genis", kart=None, kisa=None):
+# 2.5.8 (24.12.2026, ölçüldü): dört hazır sunucunun 35 aracı her oturumun başına ~9 bin birim ekliyordu; 49 binlik bağlamın yarısı iş başlamadan doluyor, ajan 15-20 adımda bir
+# «bağlam doldu» deyip her şeyi unutarak yeniden başlıyordu (iş 95: 9 oturumun 8'i). Sunucu yalnız işin sözünde gereği varsa açılır; ajan «arac_grubu_iste» derse hepsi açılır.
+HAZIR_GEREK = {
+    "masaustu": r"masaüst|\bpencere|\bekran|tıkla|\bfare\b|klavye|not defteri|tarayıcı|sekme|youtube|bilgisayar(ı|ım|ımı|ımda|da|daki|ımdaki)?\b|uygulamayı aç|programı(nı)? (aç|kapat|başlat)|hesap makinesi",
+    "git": r"\bgit\b|github|gitlab|\bcommit|\brepo",
+    "context7": r"kütüphane|kitaplı[kğ]|framework|\breact|\bvue\b|angular|django|flask|fastapi|next\.?js|tailwind|node\.?js|\bnpm\b|\bapi\b.{0,30}(belge|sürüm)|context7",
+    "getir": r"getir_fetch|mcp",
+}
+
+
+def hazir_gerekli(ad, metin):
+    return metin is None or ad not in HAZIR_GEREK or bool(re.search(HAZIR_GEREK[ad], metin.replace("İ", "i").replace("I", "ı").lower()))
+
+
+def mcp_tarifi(is_id, klasor, profil="genis", kart=None, kisa=None, metin=None):
     """OpenCode'a verilecek MCP sunucuları: Bilgin'in kendi araçları (profile göre) + ayarda açık hazır sunucular."""
     m = {"bilgin": bilgin_mcp.tarif(is_id, klasor, profil, kart, kisa)}
     if profil in ("kod", "belge") and profil != "genis":
@@ -306,6 +322,8 @@ def mcp_tarifi(is_id, klasor, profil="genis", kart=None, kisa=None):
             if not t.get("etkin") or not t.get("komut"):
                 continue
             if izinli_hazir is not None and ad not in izinli_hazir:
+                continue
+            if profil != "hepsi" and not hazir_gerekli(re.sub(r"[^a-z0-9_]", "_", ad.lower()), metin):
                 continue
             try:
                 k = Kopru._komut(Kopru.__new__(Kopru), t)
@@ -395,8 +413,12 @@ def opencode(b, mesaj, klasor, oturum=None, dusun=False, sure=900, sinav=False, 
     vekil = kodcu.Vekil(ayar.oku()["model"]["adres"], seviye=seviye, butce=butce, en_cok=en_cok, sure=min(FREN["cagri_sn"], max(60, int(sure))),
                         hedef_kilidi=kilit_blok, is_klasoru=kl, yedek_klasor=kilit / "yedek", cikti_klasor=cikti.klasor(b.calisma), kart=getattr(b, "kart", None),
                         tekrar_serbest=bool(TEKRAR_ISTENDI.search(mesaj[:12000])))
-    kisa = bilgin_mcp.kisa_liste(profil, mesaj + "\n" + kilit_blok) if adim == "ajan" and ayar.duzenek("arac_kisa") else None      # 2.5: ilk denemede işe en uygun araçlar önde
-    mcp = None if sinav and os.environ.get("BILGIN_MCP_KAPALI") else mcp_tarifi(b.is_id, kl, profil, vekil.adres + "/_bilgin/kart", kisa)
+    kisa = None      # 2.5: işe en uygun araçlar önde. 2.5.8: liste iş boyunca aynı kalır (düzeltmede 28 aracın hepsi yükleniyordu)
+    if ayar.duzenek("arac_kisa") and profil != "hepsi" and not sinav:
+        if b.__dict__.get("kisa_profil") != profil:
+            b.kisa_profil, b.kisa_arac = profil, bilgin_mcp.kisa_liste(profil, mesaj + "\n" + kilit_blok)
+        kisa = b.kisa_arac
+    mcp = None if sinav and os.environ.get("BILGIN_MCP_KAPALI") else mcp_tarifi(b.is_id, kl, profil, vekil.adres + "/_bilgin/kart", kisa, b.__dict__.get("is_metni"))
     t0 = time.time()
     p = None
     try:
@@ -1056,6 +1078,7 @@ class Motor:
                 except OSError:
                     pass
         self._metin_modeli(profil, kayit)
+        b.is_metni = is_["metin"] + " " + str(is_.get("talimat") or "")
         if self.sunucu is not None:
             b.kart = self._kart
         istek = is_["metin"] + (("\n\nKULLANICININ GETİRDİĞİ TALİMAT (buna uy):\n" + is_["talimat"]) if is_.get("talimat") else "")
@@ -1354,7 +1377,7 @@ class Motor:
 
     def _profil_genislet(self, b, profil, kayit):
         p = kabul.kilit_klasoru(b) / "arac_istegi.json"
-        if profil != "genis" and p.exists():
+        if profil != "hepsi" and p.exists():
             try:
                 j = json.loads(p.read_text(encoding="utf-8"))
                 p.unlink()
@@ -1362,7 +1385,7 @@ class Motor:
                 j = {}
             b.olay("🧰 Ajan «%s» araçlarını istedi; sonraki deneme geniş araçlarla." % j.get("grup", "geniş"))
             kayit["profil_genisledi"] = j
-            return "genis"
+            return "hepsi" if profil == "genis" or j.get("grup") == "hepsi" else "genis"
         return profil
 
     def _metin_modeli(self, profil, kayit):
