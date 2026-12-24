@@ -6,6 +6,8 @@
   python -m bilgin_ekip.uzman.sinema yap denizanasi.js --video      ayrıca denizanasi.mp4 (saniyede 60 kare, ses −14 LUFS)
   python -m bilgin_ekip.uzman.sinema denetle denizanasi.html
 
+OYUN({...}) ile aynı yoldan tek sayfalık oyun da yapılır: sablon oyun-uzay oyun.js → yap oyun.js (program oyunu kendisi oynayıp dener).
+
 Saat sanaldır: görüntü yalnız kare numarasına bağlıdır; video ile canlı sayfa birebir aynıdır. Çizim işlemcide yapılır, ekran kartındaki model yerinde kalır.
 Ses, sahnedeki olaylardan (çarpma, dönüş, atış) burada üretilir; hazır müzik dosyası kullanılmaz (telif derdi yok)."""
 import base64
@@ -59,8 +61,8 @@ def yazim(kod):
     """Çalıştırmadan görülen yanlışlar."""
     s = []
     z = re.sub(r"/\*.*?\*/|//[^\n]*", "", kod, flags=re.S)
-    if not re.search(r"\bSAHNE\s*\(", z):
-        s.append("SAHNE({...}) çağrısı yok")
+    if not re.search(r"\b(SAHNE|OYUN)\s*\(", z):
+        s.append("SAHNE({...}) ya da OYUN({...}) çağrısı yok")
     for d, n in ((r"\bMath\.random\b", "Math.random kullanılmış; kare kare yinelenemez. kur(r) içindeki r() ya da S.r() kullan"), (r"\bDate\b|performance\.now", "gerçek saat kullanılmış; verilen t'yi kullan"),
                  (r"requestAnimationFrame|setTimeout|setInterval", "kendi döngüsünü kurmuş; döngüyü çekirdek yürütür, yalnız adim ve ciz yaz"), (r"https?://|\bfetch\s*\(|new\s+Image|\bimport\b", "dışarıdan dosya istiyor; her şey kodla çizilir")):
         if re.search(d, z):
@@ -75,6 +77,11 @@ _OLC = """(n) => { const s = window.sahne; s.kare(n); const a = document.getElem
 _OZ = """(n) => { window.sahne.kare(n); const a = document.getElementById('sahne'), d = a.getContext('2d').getImageData(0, 0, a.width, a.height).data; let h = 2166136261; for (let i = 0; i < d.length; i += 28) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; }"""
 _TABLO = """(l) => { const a = document.getElementById('sahne'), W = 960, H = Math.round(960 * a.height / a.width), dik = a.height > a.width, su = dik ? 4 : 2, g = dik ? 480 : W, y = Math.round(g * a.height / a.width), k = Object.assign(document.createElement('canvas'), {width: g * su, height: y * (4 / su)}), x = k.getContext('2d');
   l.forEach((n, i) => { window.sahne.kare(n); const X = (i % su) * g, Q = Math.floor(i / su) * y; x.drawImage(a, X, Q, g, y); x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(X, Q, 74, 26); x.fillStyle = '#fff'; x.font = '16px sans-serif'; x.fillText((n / 60).toFixed(1) + ' sn', X + 8, Q + 18); }); return k.toDataURL('image/jpeg', .88); }"""
+
+
+_OYUN = """(k) => { const o = window.oyunum, a = document.getElementById('sahne'), W = 480, H = Math.round(W * a.height / a.width), t = Object.assign(document.createElement('canvas'), {width: W * 4, height: H}), x = t.getContext('2d', {willReadFrequently: true}), y = [], g = []; let ms = 0;
+  const cek = (i, ad) => { const z = performance.now(); o.ciz(); ms = Math.max(ms, performance.now() - z); y.push(...o.yazilar()); x.drawImage(a, i * W, 0, W, H); const d = x.getImageData(i * W, 0, W, H).data; let s = 0, q = 0, n = 0; for (let j = 0; j < d.length; j += 404) { const v = d[j] * .3 + d[j+1] * .59 + d[j+2] * .11; s += v; q += v * v; n++; } g.push(Math.sqrt(Math.max(0, q / n - (s / n) ** 2))); x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(i * W, 0, 170, 26); x.fillStyle = '#fff'; x.font = '16px sans-serif'; x.fillText(ad, i * W + 8, 18); };
+  cek(0, 'açılış'); o.basla(); o.oyna(6, k, 11); cek(1, '6. saniye'); o.oyna(14, k, 12); cek(2, 'sonra: puan ' + o.durum().puan); if (o.durum().hal === 'oyun') { o.oyna(240, 'bos'); } cek(3, 'bitiş'); return {y, g, ms, son: o.durum(), jpg: t.toDataURL('image/jpeg', .88)}; }"""
 
 
 class _Sayfa:
@@ -121,6 +128,8 @@ def _dene(html_yolu, kayma=0):
             l.append(re.sub(r" @\d+", "", x) + (" (satır %d%s)" % (sh, "" if n[0] > kayma else "; oradan verilen değer yanlış") if sh else ""))
         return l[:5]
     try:
+        if not p.hata and p.s.evaluate("!!window.oyunum"):
+            return _dene_oyun(p)
         if p.hata or not p.s.evaluate("!!window.sahne"):
             return h() or ["Sahne açılmadı; SAHNE({...}) çalışmıyor."], [], None, None
         n = p.s.evaluate("sahne.kareSayisi")
@@ -195,6 +204,44 @@ def _dene(html_yolu, kayma=0):
         return h(), bilgi, None, None
     finally:
         p.kapat()
+
+
+def _dene_oyun(p):
+    """Oyunu ekransız gerçekten oynar: boş durarak, rastgele basarak, sahnenin kendi bot()'uyla."""
+    sorun, bilgi, W, H = [], [], *p.s.evaluate("[document.getElementById('sahne').width, document.getElementById('sahne').height]")
+    kos = lambda sn, g, t: p.s.evaluate("([s, g, t]) => { oyunum.basla(); return oyunum.oyna(s, g, t); }", [sn, g, t])      # noqa: E731
+    bot = p.s.evaluate("oyunum.botVar")
+    bos = kos(240, "bos", 1)
+    for t in (3, 4, 5, 6):
+        kos(60, "rastgele", t)
+    if bos["hal"] != "bitti":
+        bilgi.append("oyuncu hiçbir şey yapmazsa oyun bitmiyor (bilerek mi?)")
+    if bot:
+        l = [kos(45, "bot", t) for t in (1, 2, 3)]
+        puan = sorted(x["puan"] for x in l)
+        bilgi.append("bot 45 saniyede %s puan aldı, %s; boş duran %s puan, %.0f saniye dayandı" % (" / ".join("%g" % x for x in puan), ", ".join("yandı" if x["hal"] == "bitti" else "sürüyor" for x in l), "%g" % bos["puan"], bos["sure"]))
+        if puan[1] <= bos["puan"]:
+            sorun.append("oynayan (bot %g puan) boş durandan (%g puan) iyi değil: oyun kazandırmıyor ya da bot(S) yanlış" % (puan[1], bos["puan"]))
+        if max(x["sure"] for x in l) < 8:
+            sorun.append("bot 8 saniye bile dayanamadı; oyun çok zor ya da bot(S) yanlış")
+    else:
+        sorun.append("bot(S) yok: denetçinin oyunu oynayabilmesi için, o anki en iyi hamleyi döndüren küçük bir bot(S) yaz (ör. { x: enYakin.x })")
+    if kos(0.1, "bos", 9)["hal"] != "oyun":
+        sorun.append("bitince yeniden başlamıyor")
+    p.s.reload(wait_until="load")
+    d = p.s.evaluate(_OYUN, "bot" if bot else "rastgele")
+    if sum(x < 6 for x in d["g"][:3]):
+        sorun.append("ekran boş ya da tek renk görünüyor")
+    y = d["y"]
+    sorun += list(dict.fromkeys(["«%s» ekrandan taşıyor" % u[0][:40] for u in y if u[1] < 0 or u[3] > W or u[2] < 0 or u[4] > H] + ["«%s» okunmayacak kadar küçük" % u[0][:40] for u in y if u[5] < H * .016]))[:4]
+    bilgi.append("%dx%d, kare en çok %d ms" % (W, H, d["ms"]))
+    if d["ms"] > 60:
+        bilgi.append("çizim ağır; telefonda takılabilir (gölge ve parıltı sayısını azalt)")
+    if p.dis:
+        sorun.append("internetten dosya istiyor: " + p.dis[0])
+    if p.hata:
+        sorun += [re.sub(r" @\d+", "", x) for x in dict.fromkeys(p.hata)][:4]
+    return sorun, bilgi, {"oyun": True}, base64.b64decode(d["jpg"].split(",")[1])
 
 
 # ------------------------------------------------------------------ ses
@@ -432,6 +479,12 @@ def yap(p, video=False):
             dosya.append(k)
         if sorun:
             return False, sorun, bilgi, dosya
+        if iz.get("oyun"):
+            h = p.with_name(p.stem + ".html")
+            if p.suffix.lower() == ".js":
+                h.write_text(y, encoding="utf-8", newline="\n")
+                dosya.insert(0, h)
+            return True, [], bilgi + (["oyunun videosu olmaz; .html dosyası yeterli"] if video else []), dosya
         c = _Sayfa(d)
         try:
             n, boy, tanim = c.s.evaluate("[sahne.kareSayisi, sahne.boy, sahne.ses]")

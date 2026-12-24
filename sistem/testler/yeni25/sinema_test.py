@@ -6,8 +6,8 @@ from bilgin_ekip import beceri, uzman; from bilgin_ekip.uzman import sinema as S
 hata = 0
 def d(ad, k, e=""):
     global hata; hata += not k; print("SNC", "✔" if k else "✘", ad, "" if k else str(e)[:900], flush=True)
-HZ = S.sahneler(); d("hazır sahneler ve açıklamaları", set(HZ) == {"balik", "dalga", "ekmek", "kalp", "motor"} and all(len(x) > 60 for x in HZ.values()), HZ)
-for ad in HZ:
+HZ = S.sahneler(); d("hazır sahneler ve açıklamaları", set(HZ) == {"balik", "dalga", "ekmek", "kalp", "motor", "oyun-uzay"} and all(len(x) > 60 for x in HZ.values()), HZ)
+for ad in [x for x in HZ if not x.startswith("oyun")]:
     assert S.main(["sablon", ad, ad + ".js"]) == 0; t = time.time(); ok, s, b, l = S.yap(ad + ".js"); d("%s geçer (%.1f sn) %s" % (ad, time.time() - t, b), ok and [x.suffix for x in l] == [".html", ".jpg"] and "data:audio/mpeg" in l[0].read_text("utf-8")[:60000] + l[0].read_text("utf-8"), s)
     d("  tek dosya, internetsiz", not re.search(r"https?://", l[0].read_text("utf-8")))
 d("üstüne yazmaz", S.main(["sablon", "balik", "balik.js"]) == 1); d("denetçi sahneyi tanır", uzman.denetle(K / "balik.html")[:2] == (True, "sinema")); Path("duz.html").write_text("<!doctype html><body>merhaba</body>", "utf-8"); d("başka sayfa kendi denetçisinde", uzman._modul("duz.html") == "html")
