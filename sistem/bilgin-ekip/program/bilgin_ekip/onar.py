@@ -43,10 +43,10 @@ Kurallar:
 - Yanlış senin kodundan değilse (eksik bilgi, imkânsız istek) DOSYA satırına YOK yaz.
 
 Tam bu biçimde cevap ver, başka bir şey yazma:
-NEDEN: <bir cümle: neden oldu>
+NEDEN: <en çok 20 sözcük, yazılımdan anlamayan birine söyler gibi: neden oldu>
 DOSYA: <tek dosya, ör. uzman/studyo.py>
-DEĞİŞİKLİK: <bir iki cümle: hangi işlev ne yapmalı>
-KONTROL: <iş yeniden yapılınca klasöre bakıp doğruluğu anlayacak dosya kuralları, virgülle: +*.ino olmalı, -platformio.ini olmamalı demektir; yazılamıyorsa YOK>"""
+DEĞİŞİKLİK: <en çok 40 sözcük: hangi işlev ne yapmalı>
+KONTROL: <iş yeniden yapılınca klasöre bakıp doğruluğu anlayacak dosya kuralları, yalnız virgülle ayrılmış, açıklamasız: +*.ino, -platformio.ini (artı olmalı, eksi olmamalı demek; dosya adı her seferinde değişebilir, uzantıyla yaz); dosya kuralıyla anlaşılmıyorsa YOK>"""
 
 YAMA = """Şimdi düzeltmeyi yaz. Dosya: {dosya}
 NEDEN: {neden}
@@ -64,7 +64,7 @@ Biçim (aynen; açıklama, ``` yok). Birden çok yer değişecekse BUL/KOY çift
 <onun yerine gelecek satırlar; eklemede eski satırları da yaz>
 {deneme}=== SON
 
-Kurallar: en küçük değişiklik; işlev adlarını ve değişkenlerini koru; yalnız standart kitaplık ve dosyada zaten içe alınanlar; mevcut doğru kullanımı bozma (hangi durumda uygulanacağını dar tut)."""
+Kurallar: en küçük değişiklik; yeni işlev yazarsan işte kullanılan işlevden GERÇEKTEN çağrılsın; işlev adlarını ve değişkenlerini koru; yalnız standart kitaplık ve dosyada zaten içe alınanlar; mevcut doğru kullanımı bozma (hangi durumda uygulanacağını dar tut)."""
 
 DENEME = """=== DENEME
 <5-25 satırlık Python. Kendi başına çalışır, ESKİ kodda assert ile KALIR, yenisinde GEÇER. Örnek başlangıç:
@@ -72,7 +72,7 @@ import json, tempfile
 from pathlib import Path
 from {modul} import {ad}
 k = Path(tempfile.mkdtemp())
-Dosyaları k içinde kendin kur (iş klasöründe her zaman kayit.json bulunur: {{"metin": "<iş metni>"}}). İnternete çıkma, derleyici ya da program çalıştırmaya dayanma: kurulu olmayabilir. Bozulmaması gereken bir durumu da bir assert ile dene.>
+Dosyaları k içinde kendin kur (iş klasöründe her zaman kayit.json bulunur: {{"metin": "<iş metni>"}}). İnternete çıkma, derleyici ya da program çalıştırmaya dayanma: kurulu olmayabilir. Yalnız dosyada ZATEN VAR olan işlevi (işte kullanılanı, ör. studyo.denetle) çağır; yeni eklediğin işlevi doğrudan çağırma. Bozulmaması gereken bir durumu da bir assert ile dene.>
 """
 
 
@@ -166,6 +166,24 @@ def kontrol_et(kural, klasor):
     return kotu
 
 
+def giderildi_mi(model, sikayet, klasor, cevap):
+    """Aynı iş yeniden yapıldı: şikâyet edilen yanlış ortada mı? Dosyalara ve cevaba bakar. Döner: (True | False | None, alıntı)"""
+    y, top = [], 0
+    for p in sorted(Path(klasor).rglob("*")):
+        if p.is_file() and p.name != "kayit.json" and p.stat().st_size < 200000 and top < 40000:
+            try:
+                v = p.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                v = "(düz yazı değil, %d bayt)" % p.stat().st_size
+            y.append("--- %s\n%s" % (p.relative_to(klasor), v[:14000]))
+            top += len(y[-1])
+        elif p.is_file() and p.name != "kayit.json":
+            y.append("--- %s (%d bayt)" % (p.relative_to(klasor), p.stat().st_size))
+    c = _sor(model, [{"role": "user", "content": "Bir işte şu yanlış yapılmıştı:\n«%s»\n\nİş yeniden yapıldı. Çıkan dosyalar:\n%s\n\nVerilen cevap:\n%s\n\nAYNI YANLIŞ hâlâ var mı? Yalnız buna bak. İlk satıra VAR ya da YOK yaz, ikinci satıra bunu gösteren yeri dosyadan harfi harfine kopyala." % (sikayet[:1500], "\n".join(y) or "(dosya yok)", str(cevap)[:4000])}], 1024, 1800, 90)
+    m = re.search(r"(?m)^\W*(VAR|YOK)\b", c)
+    return (None if not m else m[1] == "YOK"), " ".join(c.splitlines()[1:])[:200].strip()
+
+
 def _sor(model, mesajlar, butce, en_cok=6000, sure=150):
     c = model.sohbet(mesajlar, dusunme="low", butce=butce, en_cok=en_cok, sure=sure, dil_denetimi=False)
     return re.sub(r"(?s)<think>.*?</think>", "", c.icerik or "").strip()
@@ -226,7 +244,7 @@ def onar(model, no, klasor, k, sikayet="", onceki="", iptal=lambda: False, soyle
             yeni, soz = uygula(eski, l)
             ok = yeni is not None
             if ok:
-                ok, soz = iyilestir.sinama(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None)
+                ok, soz = iyilestir.sinama(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, kati=True)
         log.info("onarım %s, %d. tur (%.0f sn): %s %s", no, tur, time.time() - t0, "✔" if ok else "✘", soz[:300])
         if ok:
             iyilestir.birak(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, neden, str(no))

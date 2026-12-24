@@ -115,8 +115,9 @@ def _kos(k, a, sure=300, cwd=None):
 ACILIS = ("from bilgin_ekip import motor, isci, bilgin_mcp, beceri, uzman, araclar; from bilgin_ekip.uzman import excel, vba, html, ucboyut, parca, belge, iso, betik, alinti, harita, tablo, video, resim, planlayici, sema, studyo, evrak, kaynak, sinema; print('ACILDI')")
 
 
-def sinama(r, yeni, deneme=None):
-    """Döner: (geçti mi, söz). yeni: dosyanın yeni içeriği (bayt); deneme: deneme betiğinin içeriği (bayt) ya da None."""
+def sinama(r, yeni, deneme=None, kati=False):
+    """Döner: (geçti mi, söz). yeni: dosyanın yeni içeriği (bayt); deneme: deneme betiğinin içeriği (bayt) ya da None.
+    kati (onar.py): deneme eski programda «böyle bir işlev yok» diye değil, assert ile kalmalı — yoksa hiç çağrılmayan bir işlev eklenip «düzeldi» denebiliyor (iş 165)."""
     r = rel(r)
     if ".." in r or not IZINLI.match(r):
         return False, "«%s» buradan değişmez: iş denetleyen / güvenliği sağlayan çekirdek ya da tanınmayan dosya. Fikrini yaz: python -m bilgin_ekip.iyilestir oneri \"…\"" % r
@@ -155,12 +156,16 @@ def sinama(r, yeni, deneme=None):
         y, e = _agac(r, yeni), _agac(r, None)
         for a in (y, e):
             (a / "deneme.py").write_bytes(deneme)
-        kd, o = _kos(y, [y / "deneme.py"])
+        kd, o = _kos(y, [y / "deneme.py"], 60 if kati else 300)
+        if kd == -1:
+            return False, "Deneme çok uzun sürdü (%s): derleyici, indirme ya da başka program çalıştıran yola girmesin; denetimin en başında karar verdir." % o
         if kd:
             return False, "Deneme YENİ programda geçmedi (çıkış %s): %s" % (kd, o.strip()[-700:])
-        kd, _ = _kos(e, [e / "deneme.py"])
+        kd, eo = _kos(e, [e / "deneme.py"], 60 if kati else 300)
         if kd == 0:
             return False, "Deneme eski programda da geçiyor: iyileşmeyi göstermiyor. Düzelttiğin sorunu gerçekten yakalayan bir deneme yaz."
+        if kati and "AssertionError" not in eo:
+            return False, "Deneme eski programda assert ile değil, başka bir hatayla kaldı (%s). Yeni eklediğin işlevi doğrudan çağırma; programın ZATEN VAR olan, işte kullanılan işlevini (ör. studyo.denetle) çağır: yeni işlevin oradan gerçekten çağrıldığı görülsün." % (eo.strip().splitlines() or ["?"])[-1][:200]
         kd, o = _kos(y, ["-c", ACILIS], 180)
         if kd or "ACILDI" not in o:
             return False, "Program bu değişiklikle açılmıyor: %s" % o.strip()[-500:]

@@ -1,0 +1,247 @@
+"""2.8 — Gerçek hareketli video (işletme sahibi 24.12.2026: «Bu resimden ibaret… buna video deme»). LTX-2.3 (22 milyar değişken, damıtılmış 1.1): resimden ya da yazıdan
+sesli, hareketli sahne; hepsi bu bilgisayarda, ücretsiz. Motor, resim üretmedeki aynı küçük program (stable-diffusion.cpp).
+
+  python -m bilgin_ekip.uzman.canli kur                                             (bir kez, ~28,5 GB; kesilirse kaldığı yerden sürer)
+  python -m bilgin_ekip.uzman.canli yap "istem" --resim kare.png --cikti sahne.mp4 [--sure 5] [--boyut dikey] [--taslak]
+  python -m bilgin_ekip.uzman.canli hareket video.mp4                               (gerçekten hareket var mı, yoksa yakınlaştırılmış resim mi)
+
+Her sahne üretildikten sonra ölçülür: kamera hareketi çıkarılınca geriye hareket kalmıyorsa «video» sayılmaz, başka tohumla yeniden üretilir.
+Lisans: LTX-2 Community (yıllık geliri 10 milyon doların altındaki işletmeye ticari kullanım serbest). Yapmaz: çıplaklık, gerçek kişinin yüzüyle oynama."""
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from .. import ayar
+from . import resim
+
+KLASOR = ayar.KOK / "canli"
+_U = "https://huggingface.co/unsloth/LTX-2.3-GGUF/resolve/main/"
+MODEL = {
+    "ltx-2.3-22b-distilled-1.1-Q5_K_M.gguf": (_U + "distilled-1.1/ltx-2.3-22b-distilled-1.1-Q5_K_M.gguf", "5be111c2880b06569b182ab7b1917b613535e8b62f386f7782e988cd7db1b693", 15930424352),
+    "gemma-3-12b-it-qat-UD-Q4_K_XL.gguf": ("https://huggingface.co/unsloth/gemma-3-12b-it-qat-GGUF/resolve/main/gemma-3-12b-it-qat-UD-Q4_K_XL.gguf", "da98f81c86916ed1c76b3eeda56b25cb7b8352b01093e2edb8028110fe2cb53b", 7432229248),
+    "ltx-2.3-22b-distilled_embeddings_connectors.safetensors": (_U + "text_encoders/ltx-2.3-22b-distilled_embeddings_connectors.safetensors", "c61cbb396e2a8175d8b2da51f0fdac885a4ccd22c9f64dafa5aa2c455dc8a507", 2312144712),
+    "ltx-2.3-22b-distilled_video_vae.safetensors": (_U + "vae/ltx-2.3-22b-distilled_video_vae.safetensors", "e68d6d8f8a42942ac9b862cc315beb3bc30805a8876c7ad63ba5bf7a2b8e168a", 1452256522),
+    "ltx-2.3-22b-distilled_audio_vae.safetensors": (_U + "vae/ltx-2.3-22b-distilled_audio_vae.safetensors", "3cd6a6eb8cb28f5ecc12f1f3126952b2a3d2b0b42ad3270e63cefafafe0d9b57", 364853140),
+    "buyutucu/ltx-2.3-spatial-upscaler-x2-1.1.safetensors": ("https://huggingface.co/Lightricks/LTX-2.3/resolve/main/ltx-2.3-spatial-upscaler-x2-1.1.safetensors", "5f416311fa8172b65af67530758964708d29a317b830d689a51143b7f91913ed", 995743560),
+}
+TABAN = {"dikey": (544, 960), "yatay": (960, 544), "kare": (736, 736)}      # ×2 büyütülür: 1088×1920 → 1080×1920
+SON = {"dikey": (1080, 1920), "yatay": (1920, 1080), "kare": (1080, 1080)}
+SIGMA, SIGMA2, KARE_SN = "1.0,0.99375,0.9875,0.98125,0.975,0.909375,0.725,0.421875,0.0", "0.85,0.725,0.421875,0.0", 24
+DURGUN = 0.8      # kamera hareketi çıkarılınca karelerin ortalama % kaçı değişiyor (ortanca). Ölçüm 24.12: donuk reklam 0,2 · gerçek kısa filmler 7 ve 20
+Hata = resim.Hata
+
+
+def _tamam(a):
+    p = KLASOR / a
+    return p.is_file() and p.stat().st_size == MODEL[a][2]
+
+
+def kurulu():
+    return bool(resim.motor() and all(_tamam(a) for a in MODEL))
+
+
+def yuzde():
+    """İnen kısım (telefonda «% kaç» için)."""
+    t = sum(b for _, _, b in MODEL.values())
+    v = 0
+    for a, (_, _, b) in MODEL.items():
+        for p in (KLASOR / a, *((KLASOR / a).parent.glob(Path(a).name + ".*") if (KLASOR / a).parent.is_dir() else ())):
+            if p.is_file():
+                v += min(b, p.stat().st_size)
+                break
+    return int(100 * v / t)
+
+
+def kur(yaz=print):
+    from .iso import indir_dogrula
+    if not resim.motor():
+        resim.kur(yaz)
+    kalan = [a for a in MODEL if not _tamam(a)]
+    if not kalan:
+        yaz("✔ hareketli video zaten kurulu")
+        return
+    KLASOR.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(str(KLASOR)).free < sum(MODEL[a][2] for a in kalan) + 20 * 1024 ** 3:
+        raise Hata("diskte yer az; %.0f GB boş yer gerekli" % (sum(MODEL[a][2] for a in kalan) / 1024 ** 3 + 20))
+    for a in kalan:
+        yaz("• %s iniyor (%.1f GB)" % (Path(a).name, MODEL[a][2] / 1e9))
+        (KLASOR / a).parent.mkdir(parents=True, exist_ok=True)
+        indir_dogrula(MODEL[a][0], MODEL[a][1], KLASOR / a, yaz)
+    yaz("✔ hareketli video hazır")
+
+
+# ------------------------------------------------------------------ ölçüm
+def hareket(p, kare_sn=4, en=240):
+    """Kamera kayması / yakınlaşması çıkarıldıktan sonra karenin yüzde kaçı değişiyor? Döner: {"alan", "donuk", "kare"} ya da None (açılamadı)."""
+    import cv2
+    import numpy as np
+    c = cv2.VideoCapture(str(p))
+    f = c.get(cv2.CAP_PROP_FPS) or 24
+    adim, once, l, i = max(1, round(f / kare_sn)), None, [], 0
+    while c.grab():
+        if i % adim == 0:
+            ok, k = c.retrieve()
+            if not ok:
+                break
+            g = cv2.cvtColor(k, cv2.COLOR_BGR2GRAY)
+            g = cv2.resize(g, (en, max(16, round(g.shape[0] * en / g.shape[1]))), interpolation=cv2.INTER_AREA)
+            if once is not None:
+                w = np.float32([[1, 0, 0], [0, 1, 0]])
+                a = cv2.goodFeaturesToTrack(once, 300, .01, 6)
+                if a is not None and len(a) > 8:
+                    b, s, _ = cv2.calcOpticalFlowPyrLK(once, g, a, None)
+                    s = s.ravel() == 1
+                    if s.sum() > 8:
+                        m, _ = cv2.estimateAffinePartial2D(a[s], b[s], ransacReprojThreshold=1.0)
+                        w = m.astype(np.float32) if m is not None else w
+                y = cv2.warpAffine(once, w, (g.shape[1], g.shape[0]), borderMode=cv2.BORDER_REPLICATE)
+                d = cv2.absdiff(cv2.GaussianBlur(y, (0, 0), 1.2), cv2.GaussianBlur(g, (0, 0), 1.2))[8:-8, 8:-8]
+                l.append(float((d > 10).mean() * 100))
+            once = g
+        i += 1
+    c.release()
+    if not l:
+        return None
+    o = float(np.median(l))
+    return {"alan": round(o, 2), "donuk": o < DURGUN, "kare": i, "hareketli_yuzde": round(float((np.array(l) > 1).mean() * 100))}
+
+
+# ------------------------------------------------------------------ üretim
+def komut(istem, cikti, boyut, sure, tohum, ilk=None, son=None, taslak=False):
+    g, y = TABAN[boyut]
+    n = max(25, min(241, round(sure * KARE_SN / 8) * 8 + 1))      # model 8n+1 kare ister; en çok 10 sn
+    k = [str(resim.motor()), "-M", "vid_gen", "--diffusion-model", str(KLASOR / "ltx-2.3-22b-distilled-1.1-Q5_K_M.gguf"), "--vae", str(KLASOR / "ltx-2.3-22b-distilled_video_vae.safetensors"),
+         "--audio-vae", str(KLASOR / "ltx-2.3-22b-distilled_audio_vae.safetensors"), "--llm", str(KLASOR / "gemma-3-12b-it-qat-UD-Q4_K_XL.gguf"),
+         "--embeddings-connectors", str(KLASOR / "ltx-2.3-22b-distilled_embeddings_connectors.safetensors"), "--cfg-scale", "1", "--steps", "8", "--sigmas", SIGMA, "--sampling-method", "euler",
+         "-W", str(g), "-H", str(y), "--video-frames", str(n), "--fps", str(KARE_SN), "--offload-to-cpu", "--mmap", "--flash-attn", "on", "--vae-tiling", "--temporal-tiling", "-s", str(tohum), "-p", istem]
+    if ilk:
+        k += ["-i", str(ilk)]
+    if son:
+        k += ["--end-img", str(son)]
+    if not taslak:
+        k += ["--hires", "--hires-upscalers-dir", str(KLASOR / "buyutucu"), "--hires-upscaler", "ltx-2.3-spatial-upscaler-x2-1.1", "--hires-steps", "3", "--hires-sigmas", SIGMA2]
+    return k + ["-o", str(cikti)]
+
+
+def _kos(k, sure, iptal=lambda: False):
+    """Motoru çalıştırır; çıktı günlüğe akar. Süre dolarsa ya da iş bırakılırsa motor kapatılır."""
+    ayar.GUNLUK.mkdir(parents=True, exist_ok=True)
+    g, t0 = ayar.GUNLUK / "canli.log", time.time()
+    with open(g, "wb") as f:
+        p = subprocess.Popen(k, stdout=f, stderr=subprocess.STDOUT, creationflags=resim.PENCERESIZ, cwd=str(resim.motor().parent), stdin=subprocess.DEVNULL)
+        try:
+            while p.poll() is None:
+                if iptal():
+                    raise Hata("Yarıda bırakıldı.")
+                if time.time() - t0 > sure:
+                    raise Hata("Sahne %d dakikada bitmedi." % (sure / 60))
+                time.sleep(.3)
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait(30)
+    return p.returncode, g.read_text(encoding="utf-8", errors="replace")[-60000:]
+
+
+def kare_uydur(p, boyut, hedef):
+    """Resmi sahnenin en-boy oranına ortadan kırpıp küçültür (motor resmi esnetebiliyor)."""
+    from PIL import Image, ImageOps
+    g, y = [2 * x for x in TABAN[boyut]]
+    with Image.open(p) as im:
+        ImageOps.fit(ImageOps.exif_transpose(im).convert("RGB"), (g, y), Image.LANCZOS).save(hedef)
+    return hedef
+
+
+def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, taslak=False, deneme=2, soyle=lambda m: None, sinir=2400, iptal=lambda: False):
+    """Bir sahne üretir. Ekran kartı ÖNCEDEN boşaltılmış olmalı (film.py / arac yapar). Döner: {"yol", "sure", "tohum", "hareket", "taslak", "uretim_sn"}"""
+    from .. import medya
+    istem = " ".join(str(istem or "").split())
+    if len(istem) < 10:
+        raise Hata("Sahnede ne olacağı yazılmamış.")
+    u = resim.uygun_mu(istem)
+    if u:
+        raise Hata(u)
+    if not kurulu():
+        raise Hata("Hareketli video modeli daha inmedi (%% %d)." % yuzde())
+    boyut = boyut if boyut in TABAN else "dikey"
+    c = Path(cikti)
+    c.parent.mkdir(parents=True, exist_ok=True)
+    t0, iyi, sorun = time.time(), None, ""
+    ara = c.parent / (".uretim-%s" % c.stem)
+    ara.mkdir(exist_ok=True)
+    try:
+        i1 = kare_uydur(ilk, boyut, ara / "ilk.png") if ilk else None
+        i2 = kare_uydur(son, boyut, ara / "son.png") if son else None
+        for n in range(max(1, deneme)):
+            t = int(tohum) + n * 7919 if tohum not in (None, "") else random.randrange(1, 2 ** 31)
+            ham = ara / ("ham%d.webm" % n)
+            ek = "" if n == 0 else " The scene is alive with clear, continuous, natural motion from the first frame to the last."
+            kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, taslak), sinir, iptal)
+            if (kod or not ham.is_file()) and not taslak and re.search(r"(?i)out of memory|failed to allocate|alloc.*fail|cudaMalloc", e):
+                soyle("Ekran kartının belleği büyük boya yetmedi; aynı sahne küçük boyda üretilip büyütülüyor.")
+                taslak = True
+                kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, True), sinir, iptal)
+            if kod or not ham.is_file() or ham.stat().st_size < 5000:
+                h = [x for x in e.splitlines() if re.search(r"(?i)error|failed|out of memory|unknown|cannot", x)]
+                sorun = "motor üretemedi: %s" % (" / ".join(h[-2:])[:300] or "kod %s" % kod)
+                continue
+            g, y = SON[boyut]
+            r = subprocess.run([medya.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(ham), "-vf", "scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,crop=%d:%d,format=yuv420p" % (g, y, g, y),
+                                "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-r", str(KARE_SN), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(ara / "son.mp4")],
+                               capture_output=True, timeout=900, creationflags=resim.PENCERESIZ)
+            if r.returncode:
+                sorun = "mp4'e çevrilemedi: %s" % r.stderr.decode("utf-8", "replace")[-200:]
+                continue
+            o = hareket(ara / "son.mp4")
+            v = {"yol": str(c), "sure": medya.sure_sn(ara / "son.mp4"), "tohum": t, "hareket": o, "taslak": taslak}
+            if o and (iyi is None or o["alan"] > iyi["hareket"]["alan"]):
+                os.replace(ara / "son.mp4", c)
+                iyi = v
+            if o and not o["donuk"]:
+                break
+            soyle("Sahne resim gibi durgun çıktı (hareket %s); yeniden üretiyorum." % (o or {}).get("alan"))
+    finally:
+        shutil.rmtree(ara, ignore_errors=True)
+    if not iyi:
+        raise Hata(sorun or "Sahne üretilemedi.")
+    iyi["uretim_sn"] = round(time.time() - t0)
+    return iyi
+
+
+def main(a):
+    al = lambda x, v=None: a[a.index(x) + 1] if x in a else v      # noqa: E731
+    try:
+        if a[:1] == ["kur"]:
+            kur(lambda m: print(m, flush=True))
+            return 0
+        if a[:1] == ["hareket"] and len(a) == 2:
+            o = hareket(a[1])
+            print("✘ açılamadı" if not o else "%s hareket %.2f%s" % ("✘ DURGUN: bu video değil, yakınlaştırılmış resim;" if o["donuk"] else "✔ gerçek hareket var;", o["alan"], ""))
+            return 0 if o and not o["donuk"] else 1
+        if a[:1] == ["yap"] and len(a) > 1:
+            ok, neden = resim._kart("birak")
+            if not ok:
+                raise Hata("Ekran kartı boşaltılamadı: %s" % neden)
+            try:
+                v = yap(a[1], al("--cikti", "sahne.mp4"), al("--resim"), al("--son"), float(al("--sure", 5)), al("--boyut", "dikey"), al("--tohum"), "--taslak" in a, soyle=lambda m: print("• " + m, flush=True))
+            finally:
+                resim._kart("al")
+            print("✔ " + json.dumps(v, ensure_ascii=False))
+            return 0
+    except (Hata, OSError, RuntimeError, ValueError, IndexError) as e:
+        print("✘ %s" % e)
+        return 1
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.exit(main(sys.argv[1:]))

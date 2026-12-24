@@ -558,8 +558,14 @@ class Isci:
                         from . import karsi
                         sonuc = karsi.calistir(is_, b, self.model)
                     else:
-                        from . import arastir, gelisim
+                        from . import arastir, film, gelisim
                         sonuc = gelisim.istendi(self, is_, b)      # 2.7.7: «152 numaralı işte yanlış yaptın, kendini düzelt»
+                        if not sonuc and film.film_mi(is_) and film.canli.kurulu():      # 2.8: gerçek hareketli film, sabit düzenekle; olmazsa ajan
+                            try:
+                                sonuc = film.calistir(self, is_, b)
+                            except Exception as h:      # noqa: BLE001
+                                log.warning("film", exc_info=True)
+                                b.olay("🔁 Film düzeneği olmadı (%s); başka yoldan yapılıyor." % str(h)[:160])
                         if not sonuc and arastir.uygun(is_):      # 2.5.9: kısa araştırma sabit sırayla; olmazsa ajan
                             try:
                                 sonuc = arastir.calistir(is_, b, self.model)
@@ -637,6 +643,7 @@ class Isci:
         threading.Thread(target=self._nabiz_dongusu, daemon=True).start()
         threading.Thread(target=self._anayasa, daemon=True).start()
         threading.Thread(target=self._saglam, daemon=True).start()
+        threading.Thread(target=self._canli_indir, daemon=True).start()
         from . import telegram, zamanli
         kanal = telegram.Kanal(self.depo, lambda: "Asıl bilgisayar çalışıyor. Model: %s. Çalışan iş: %s" % (self.model_durum, self.calisan or "yok"))
         kanal_acik = False
@@ -769,6 +776,29 @@ class Isci:
                 log.info("iyileştirme sağlam: %s", d["rel"])
         except Exception:      # noqa: BLE001
             log.warning("iyileştirme", exc_info=True)
+
+    def _canli_indir(self):
+        """2.8: gerçek hareketli video modeli (28,5 GB) arkada, kendiliğinden iner; kesilirse kaldığı yerden sürer. Kimse bir yere basmaz."""
+        from .uzman import canli, resim
+        son = [-1]
+
+        def yaz(m):
+            y = canli.yuzde()
+            if y >= son[0] + 5:
+                son[0] = y
+                log.info("hareketli video modeli iniyor: %%%d", y)
+        while ayar.WINDOWS and not self._dur.wait(90):
+            try:
+                if canli.kurulu():
+                    return
+                if resim.kurulu():
+                    canli.kur(yaz)
+                    log.info("hareketli video modeli hazır")
+                    return
+            except Exception as h:      # noqa: BLE001 — internet kesildi, disk doldu: sonra yine denenir
+                log.warning("hareketli video modeli: %s", str(h)[:200])
+                if self._dur.wait(1800):
+                    return
 
     def _anayasa(self):
         """2.3: açılışta dokuz temel kabiliyet denenir; eksik varsa günlüğe ve telefondaki bilgisayar durumuna yazılır. Eski çıktı kayıtları temizlenir."""

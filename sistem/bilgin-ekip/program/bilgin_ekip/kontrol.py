@@ -280,6 +280,12 @@ def hepsi(dosyalar, cevap, istek, girdiler, son_bitis, gezilen):
                 l += excel(p)
             elif u in VIDEO | SES:
                 l += medya(p)
+                if u in VIDEO and re.search(r"(?i)\b(?:reklam|tanıtım|animasyon|hareketli|kısa film|çizgi film|canlandır)\w*", istek or ""):
+                    from .uzman import canli      # 2.8: yakınlaştırılmış tek resim «video» diye teslim edilmişti (iş 156)
+                    o = canli.hareket(p)
+                    if o:
+                        l.append(_k("Hareket «%s»" % Path(p).name, not o["donuk"], "görüntüde gerçek hareket var (%.1f)" % o["alan"] if not o["donuk"] else
+                                    "görüntü donuk: tek resim yakınlaştırılmış / kaydırılmış gibi (hareket %.2f; en az %.1f). Sahnede bir şeyler gerçekten hareket etmeli" % (o["alan"], canli.DURGUN)))
         except Exception as e:      # noqa: BLE001 — kontrolün kendisi bozulursa iş «kaldı» sayılmaz
             log.warning("kontrol çalışmadı %s: %s", p, e)
     try:      # 2.2: uzman denetçileri — yeniden hesaplama, tarayıcıda deneme, su geçirmezlik, betik sözdizimi

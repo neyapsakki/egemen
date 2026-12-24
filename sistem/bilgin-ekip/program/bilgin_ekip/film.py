@@ -1,0 +1,325 @@
+"""2.8 — «Film / reklam / animasyon videosu yap»: sabit düzenek. Senaryoyu, kare ve hareket istemlerini yerel model yazar; PROGRAM sırayla kareleri çizdirir, sahneleri gerçek
+hareketle ürettirir (uzman/canli.py), sesi, altyazıyı ve kurguyu yapar, donuk sahneyi yeniden ürettirir. İşletme sahibi 24.12.2026: «Millet kocaman animasyon videosu yapıyor, ben niye aşağı kalayım».
+
+Neden ajan değil: uzun film saatler sürer, tek araç çağrısı 10 dakikayla sınırlı; ayrıca ajan aynı işi (iş 156) donuk resimle bitirip «video» demişti.
+Ara ürünler «film» klasöründe kalır: iş yarıda kesilirse kaldığı yerden sürer."""
+import json
+import logging
+import math
+import os
+import re
+import subprocess
+import time
+from pathlib import Path
+
+from . import ayar, guvenlik
+from .llm import json_cikar
+from .uzman import canli, resim
+
+log = logging.getLogger("ekip.film")
+EN_UZUN_SN, SAHNE_SN, KUME = 600, 5, 6
+_YAP = re.compile(r"\b(yap|üret|çek|hazırla|oluştur|çiz|kur|tasarla|istiyorum|lazım|olsun)\w*\b")
+_FILM = re.compile(r"\b(?:reklam|tanıtım|kısa|animasyon|çizgi|sinematik|hareketli|komik|dikey|yatay|instagram|tiktok|reels|\d+\s*(?:saniye|dakika|sn|dk)\w*)\b.{0,40}\b(?:video|film|klip)\w*|\b(?:video|film|klip)\w*.{0,30}\b(?:reklam|tanıtım|animasyon|çizgi)\w*|\banimasyon(?:u|unu|lu)?\b")
+_DEGIL = re.compile(r"\b(?:kes|kırp|birleştir|altyazı ekle|özetle|dök|indir|küçült|sıkıştır|dönüştür|izle|bul|araştır|formül|matematik|manim|ders|geogebra|html|sayfa|site|kod|program|excel|sunum|grafik|tablo)\w*\b|https?://|youtube")
+
+BASLIK = """Sen kısa film yönetmeni ve senaristsin. Müşterinin isteğinden {sn} saniyelik, {n} sahnelik bir film planla. Yalnız JSON yaz:
+{{"ad":"kısa Türkçe ad","boyut":"dikey|yatay","stil":"English, one sentence: overall look, lens, light, palette; same for every scene",
+"karakterler":[{{"ad":"USTA","tarif":"English, 25-45 words, FIXED look: age, body, face, hair, exact clothes and colours"}}],
+"mekan":"English, 20-40 words, the fixed place",
+"sahneler":["Türkçe tek cümle: 1. sahnede ne OLUR", "..."]}}
+Kurallar: tam {n} sahne; ilk sahne ilk iki saniyede ilgi çeksin, son sahne marka / kapanış. Her sahnede gözle görülür bir HAREKET olsun (biri bir şey yapar, bir şey dökülür, yükselir, kırılır). En çok 3 karakter; ürün reklamında karakter şart değil, yalnız eller de olur.
+Gerçek, tanınan kişi, bilinen çizgi film karakteri ya da başkasının markası kullanma. Telefon, reklam, sosyal medya işi ise boyut dikey."""
+
+SAHNE = """Filmin planı: {plan}
+
+Şimdi yalnız {a}–{b}. sahnelerin çekim ayrıntısını yaz. Yalnız JSON: {{"sahneler":[{{"no":{a},"kare":"...","hareket":"...","sure":5,"anlatici":"","konusan":"","konusma":"","yazi":""}}]}}
+- kare: ENGLISH, 30-60 words. The first frame as a still photo: who (karakteri yalnız ADIYLA yaz, tarifini program ekler), pose, framing (close-up / medium / wide), foreground, background. No text in the image.
+- hareket: ENGLISH, 30-70 words, present tense, only what CHANGES: the main action step by step, then secondary motion (steam rises, hair moves, dust, light), then ONE camera move and where it ends, then the sounds heard. Never repeat what is already visible. Never write "static".
+- sure: 4 ile 8 arası saniye.
+- anlatici: Türkçe dış ses cümlesi, saniyede en çok 2 sözcük; gerekmiyorsa boş. konusan + konusma: sahnedeki karakter konuşuyorsa adı ve Türkçe sözü (en çok 10 sözcük). İkisi aynı sahnede olmaz.
+- yazi: ekranda büyük görünecek kısa Türkçe söz (en çok 5 sözcük; marka, slogan); gerekmiyorsa boş."""
+
+
+def istenen_sure(m):
+    m = m.lower()
+    x = re.search(r"(\d+(?:[.,]\d+)?|yarım|bir|iki|üç|dört|beş|on)\s*(dakika|dk|saniye|sn)", m)
+    if not x:
+        return 20
+    s = {"yarım": .5, "bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "on": 10}.get(x[1]) or float(x[1].replace(",", "."))
+    return int(max(5, min(EN_UZUN_SN, s * (60 if x[2] in ("dakika", "dk") else 1))))
+
+
+def film_mi(is_):
+    m = re.sub(r"\s+", " ", str(is_.get("metin") or "").replace("İ", "i").replace("I", "ı").lower())
+    return bool((is_.get("tur") or "otomatik") in ("otomatik", "medya", "video") and 10 <= len(m) <= 6000 and not is_.get("talimat") and not is_.get("_sinav")
+                and _FILM.search(m) and _YAP.search(m) and not _DEGIL.search(m))
+
+
+def _iste(model, sistem, soru, sart, en_cok=6000):
+    """JSON ister; şart sağlanmazsa neyin eksik olduğunu söyleyip iki kez daha sorar."""
+    msj, neden = [{"role": "system", "content": sistem}, {"role": "user", "content": soru}], ""
+    for _ in range(3):
+        c = model.sohbet(msj, dusunme="off", en_cok=en_cok, sure=240, json_kip=True, dil_denetimi=False).icerik
+        j = json_cikar(c)
+        neden = sart(j) if isinstance(j, dict) else "Geçerli JSON değil."
+        if not neden:
+            return j
+        msj = msj[:2] + [{"role": "assistant", "content": (c or "")[:6000]}, {"role": "user", "content": "Olmadı: %s Bütün JSON'u baştan, doğru yaz." % neden}]
+    raise resim.Hata("Senaryo yazılamadı: %s" % neden)
+
+
+def _ing(s):
+    return len(re.findall(r"[çğıöşüÇĞİÖŞÜ]", s)) <= 2
+
+
+def senaryo(model, istek, sn):
+    n = max(1, round(sn / SAHNE_SN))
+
+    def s1(j):
+        if len(j.get("sahneler") or []) != n:
+            return "%d sahne olmalı, %d yazmışsın." % (n, len(j.get("sahneler") or []))
+        return "" if _ing(str(j.get("stil"))) and len(str(j.get("stil"))) > 15 else "stil İngilizce ve dolu olmalı."
+    p = _iste(model, BASLIK.format(sn=sn, n=n), istek, s1)
+    p["karakterler"] = [x for x in p.get("karakterler") or [] if isinstance(x, dict) and x.get("ad") and x.get("tarif")][:3]
+    p["boyut"] = p.get("boyut") if p.get("boyut") in canli.TABAN else "dikey"
+    plan = json.dumps(p, ensure_ascii=False)
+    l = []
+    for a in range(1, n + 1, KUME):
+        b = min(n, a + KUME - 1)
+
+        def s2(j, a=a, b=b):
+            x = j.get("sahneler") or []
+            if len(x) != b - a + 1:
+                return "%d–%d arası %d sahne olmalı." % (a, b, b - a + 1)
+            for y in x:
+                if len(str(y.get("kare"))) < 40 or len(str(y.get("hareket"))) < 40:
+                    return "Her sahnede kare ve hareket dolu olmalı."
+                if not _ing(str(y.get("kare"))) or not _ing(re.sub(r"[\"'«“].*?[\"'»”]", "", str(y.get("hareket")))):
+                    return "kare ve hareket İngilizce olmalı."
+                if resim.uygun_mu(str(y.get("kare")) + " " + str(y.get("hareket"))):
+                    return "Uygunsuz içerik var; çıkar."
+            return ""
+        l += _iste(model, "Sen görüntü yönetmenisin. İstenen JSON dışında bir şey yazma.", SAHNE.format(plan=plan, a=a, b=b), s2)["sahneler"]
+    for i, y in enumerate(l, 1):
+        y["no"] = i
+        soz = " ".join(str(y.get(k) or "") for k in ("anlatici", "konusma"))
+        try:
+            s = float(y.get("sure") or 5)
+        except (TypeError, ValueError):
+            s = 5
+        y["sure"] = round(max(3, min(10, max(s, len(soz.split()) / 2.1 + .6))), 1)
+    # toplam süre istenene yaklaşsın (konuşması olan sahne kısalmaz)
+    top = sum(y["sure"] for y in l)
+    if top > sn * 1.1:
+        for y in l:
+            soz = " ".join(str(y.get(k) or "") for k in ("anlatici", "konusma"))
+            y["sure"] = round(max(3, len(soz.split()) / 2.1 + .6 if soz.strip() else 0, y["sure"] * sn / top), 1)
+    p["sahneler"] = l
+    return p
+
+
+def _karakterli(metin, p):
+    """Karakter adını sabit tarifiyle değiştirir: her karede aynı kişi çizilsin."""
+    for x in p["karakterler"]:
+        r = re.compile(r"\b%s\b" % re.escape(x["ad"]), re.I)
+        if r.search(metin):
+            metin = r.sub(lambda m: "(%s)" % x["tarif"].strip(" ."), metin, count=1)
+            metin = r.sub("the same person", metin)
+    return metin
+
+
+def kare_istemi(p, y):
+    return "%s Setting: %s. Style: %s. No text, no watermark." % (_karakterli(str(y["kare"]).strip(), p).rstrip(".") + ".", str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
+
+
+def hareket_istemi(p, y):
+    h = _karakterli(str(y["hareket"]).strip(), p).rstrip(".") + "."
+    if y.get("konusma"):
+        h += " Looking natural, the person speaks in Turkish with clear lip movement, saying: \"%s\"" % str(y["konusma"]).strip()
+    return h + " Style: %s." % str(p["stil"]).strip(" .")
+
+
+# ------------------------------------------------------------------ ses, altyazı, kurgu
+def _ff(k, sure=1800, cwd=None):
+    from . import medya
+    r = subprocess.run([medya.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", *map(str, k)], capture_output=True, timeout=sure, creationflags=resim.PENCERESIZ, cwd=cwd)
+    if r.returncode:
+        raise resim.Hata("Kurgu yapılamadı: %s" % r.stderr.decode("utf-8", "replace")[-300:])
+
+
+def _ass(p, w, h, l):
+    """Altyazı: üç dört sözcüklük parçalar, kalın beyaz, siyah kenarlı; ekran yazısı ortada büyük."""
+    b = round(min(w, h) * .062)
+    s = ["[Script Info]", "ScriptType: v4.00+", "PlayResX: %d" % w, "PlayResY: %d" % h, "WrapStyle: 0", "", "[V4+ Styles]",
+         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+         "Style: Alt,Arial,%d,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,%d,1,2,%d,%d,%d,162" % (b, max(2, b // 14), w // 12, w // 12, round(h * .17)),
+         "Style: Buyuk,Arial,%d,&H0048C8FF,&H00FFFFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,%d,2,8,%d,%d,%d,162" % (round(b * 1.55), max(3, b // 11), w // 14, w // 14, round(h * .14)),
+         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
+    z = lambda t: "%d:%02d:%05.2f" % (t // 3600, t % 3600 // 60, t % 60)      # noqa: E731
+    for bas, son, st, y in l:
+        s.append("Dialogue: 0,%s,%s,%s,,0,0,0,,{\\fad(80,80)}%s" % (z(bas), z(son), st, re.sub(r"[{}\\\n]", " ", y)))
+    Path(p).write_text("\n".join(s) + "\n", encoding="utf-8-sig")
+
+
+def _parcala(soz, bas, sure):
+    k = soz.split()
+    g = [" ".join(k[i:i + 4]) for i in range(0, len(k), 4)]
+    if len(g) > 1 and len(g[-1].split()) == 1:
+        g[-2:] = [g[-2] + " " + g[-1]]
+    top, t, l = sum(len(x) for x in g) or 1, bas, []
+    for x in g:
+        s = sure * len(x) / top
+        l.append((t, t + s, "Alt", x))
+        t += s
+    return l
+
+
+def _benzer(a, b):
+    import difflib
+    n = lambda s: re.sub(r"[^a-zçğıöşü ]", "", s.replace("İ", "i").replace("I", "ı").lower()).strip()      # noqa: E731
+    return difflib.SequenceMatcher(None, n(a), n(b)).ratio()
+
+
+def kurgu(p, d, b, cikti):
+    """Sahneleri, dış sesi, altyazıyı birleştirir."""
+    from . import medya
+    w, h = canli.SON[p["boyut"]]
+    alt, par, t = [], [], 0.0
+    for y in p["sahneler"]:
+        f = d / ("sahne-%02d.mp4" % y["no"])
+        s = medya.sure_sn(f)
+        o = d / ("kurgu-%02d.mp4" % y["no"])
+        ses = d / ("ses-%02d.mp3" % y["no"])
+        soz = str(y.get("anlatici") or y.get("konusma") or "").strip()
+        if ses.is_file():
+            ks = min(medya.sure_sn(ses), s)
+            # dış ses varken ortam sesi kısılır; karakterin kendi sesi anlaşılmadıysa tamamen susturulup seslendirme konur
+            _ff(["-i", f, "-i", ses, "-filter_complex", "[0:a]volume=%s[o];[1:a]adelay=250|250,volume=1.4[k];[o][k]amix=2:duration=first:normalize=0,alimiter=limit=.95[a]" % ("0.25" if y.get("anlatici") else "0.05"),
+                 "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", "%.3f" % s, o])
+            alt += _parcala(soz, t + .25, ks)
+        else:
+            _ff(["-i", f, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", "%.3f" % s, o])
+            alt += _parcala(soz, t + .3, max(1, s - .8)) if soz else []
+        if y.get("yazi"):
+            alt.append((t + .3, t + s - .1, "Buyuk", str(y["yazi"]).strip()[:60]))
+        par.append(o)
+        t += s
+    (d / "liste.txt").write_text("".join("file '%s'\n" % x.name for x in par), encoding="utf-8")
+    _ass(d / "alt.ass", w, h, alt)
+    _ff(["-f", "concat", "-safe", "0", "-i", "liste.txt", "-vf", "ass=alt.ass", "-af", "loudnorm=I=-15:TP=-1.5:LRA=11", "-c:v", "libx264", "-crf", "19", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+         "-movflags", "+faststart", Path(cikti).resolve()], cwd=str(d))
+    return t
+
+
+def telefona(c, sure):
+    """Telefona gidecek kopya (dosya sınırı 15 MB): sığıyorsa kendisi."""
+    if c.stat().st_size < 14.5e6:
+        return c
+    hiz = int(14e6 * 8 / sure) - 100000
+    g, o = (720 if hiz > 1200000 else 540), c.with_name(c.stem + "-telefon.mp4")
+    _ff(["-i", c, "-vf", "scale='if(gt(iw,ih),-2,%d)':'if(gt(iw,ih),%d,-2)'" % (g, g), "-c:v", "libx264", "-b:v", hiz, "-maxrate", hiz, "-bufsize", hiz * 2, "-preset", "slow", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", o])
+    return o
+
+
+# ------------------------------------------------------------------ iş
+def calistir(isci, is_, b):
+    """Döner: sonuç sözlüğü ya da None (ajan yapsın)."""
+    from . import medya
+    t0, istek = time.time(), guvenlik.sir_ort(re.sub(r"[ \t]+", " ", is_["metin"]).strip())
+    sn = istenen_sure(istek)
+    d = Path(b.calisma) / "film"
+    d.mkdir(parents=True, exist_ok=True)
+    sp = d / "senaryo.json"
+    b.olay("🎬 Senaryo yazılıyor (%d saniyelik film)…" % sn)
+    try:
+        p = json.loads(sp.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        p = senaryo(isci.model, istek, sn)
+        sp.write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
+    n = len(p["sahneler"])
+    b.olay("📝 «%s»: %d sahne. Kareler çiziliyor…" % (p.get("ad"), n))
+    durgun, donmus, sesli, tohum = [], [], 0, 1 + sum(map(ord, istek)) % 100000
+    # dış ses (işlemcide)
+    for y in p["sahneler"]:
+        if y.get("anlatici") and not (d / ("ses-%02d.mp3" % y["no"])).is_file():
+            _seslendir(b, d, y["no"], y["anlatici"])
+            y["sure"] = round(min(10, max(y["sure"], medya.sure_sn(d / ("ses-%02d.mp3" % y["no"])) + .6)), 1)
+    s = isci.sunucu if isci.model_yonet else None
+    hangi = (s.hangisi or "ana") if s else "ana"
+    if s:
+        s.birakildi = True
+        s.durdur()
+    try:
+        g, h = [2 * x for x in canli.TABAN[p["boyut"]]]
+        kg, kh = [round(x * min(1, 1344 / max(g, h)) / 16) * 16 for x in (g, h)]
+        for y in p["sahneler"]:
+            k = d / ("kare-%02d.png" % y["no"])
+            for i in range(3):
+                if k.is_file() or b.iptal:
+                    break
+                resim._bir(kare_istemi(p, y), d / "yeni.png", kg, kh, tohum + i * 7919, 600)
+                if not resim.denetle(d / "yeni.png", kg, kh):
+                    os.replace(d / "yeni.png", k)
+            if not k.is_file() and not b.iptal:
+                raise resim.Hata("%d. sahnenin karesi çizilemedi." % y["no"])
+        for y in p["sahneler"]:
+            if b.iptal:
+                break
+            c = d / ("sahne-%02d.mp4" % y["no"])
+            if c.is_file():
+                continue
+            t1 = time.time()
+            try:
+                v = canli.yap(hareket_istemi(p, y), c, d / ("kare-%02d.png" % y["no"]), sure=y["sure"], boyut=p["boyut"], tohum=tohum + y["no"], soyle=b.olay, iptal=lambda: b.iptal)
+            except resim.Hata:
+                if b.iptal:
+                    break
+                raise
+            if v["hareket"] and v["hareket"]["donuk"]:
+                durgun.append(y["no"])
+            kalan = (time.time() - t1) * (n - y["no"])
+            b.olay("🎥 %d / %d sahne hazır (%.0f sn)%s" % (y["no"], n, time.time() - t1, "; yaklaşık %d dakika kaldı" % math.ceil(kalan / 60) if y["no"] < n else ""))
+    finally:
+        if s:
+            s.birakildi = False
+            s.hazirla(hangi.rstrip("*"))
+    if b.iptal:
+        return {"durum": "iptal", "sonuc": "Film yarıda bırakıldı; %d sahne hazır, yeniden istenirse kaldığı yerden sürer." % len(list(d.glob("sahne-*.mp4"))), "dogrulama": "", "dogrulama_gecti": False, "danisma": None, "dosyalar": []}
+    for y in p["sahneler"]:      # karakterin Türkçesi anlaşılıyor mu? Anlaşılmıyorsa kendi sesimizle
+        if y.get("konusma") and not (d / ("ses-%02d.mp3" % y["no"])).is_file():
+            sesli += 1
+            try:
+                duy = " ".join(x[2] for x in medya.yaziya_cevir(d / ("sahne-%02d.mp4" % y["no"])))
+            except Exception:      # noqa: BLE001
+                log.warning("konuşma denetimi", exc_info=True)
+                duy = ""
+            if _benzer(duy, y["konusma"]) < .6:
+                donmus.append(y["no"])
+                _seslendir(b, d, y["no"], y["konusma"])
+    b.olay("✂️ Kurgu, ses ve altyazı yapılıyor…")
+    ad = re.sub(r"[^\w-]+", "-", str(p.get("ad") or "film")).strip("-")[:40] or "film"
+    c = Path(b.calisma) / (ad + ".mp4")
+    sure = kurgu(p, d, b, c)
+    o = canli.hareket(c)
+    tel = telefona(c, sure)
+    gecti = bool(o and not o["donuk"] and abs(medya.sure_sn(c) - sure) < 1.5 and not durgun)
+    son = "«%s» hazır: %.0f saniye, %d sahne, gerçek hareketli görüntü. Dosya: %s%s" % (p.get("ad"), sure, n, c.name, "" if tel == c else " (telefona sığması için küçültülmüş kopyası: %s)" % tel.name)
+    son += "\n\n" + "\n".join("%d. %s" % (i, x if isinstance(x, str) else x.get("anlatici") or "") for i, x in enumerate(json.loads(sp.read_text(encoding="utf-8")).get("ozet") or [str(y.get("anlatici") or y.get("konusma") or y.get("yazi") or "").strip() or "(sessiz sahne)" for y in p["sahneler"]], 1))
+    if durgun:
+        son += "\n\nDikkat: %s. sahne iki denemede de durgun kaldı." % ", ".join(map(str, durgun))
+    if donmus:
+        son += "\n\n%s. sahnede karakterin kendi sesi anlaşılır Türkçe çıkmadı; üstüne seslendirme koydum, dudak hareketi tam tutmayabilir." % ", ".join(map(str, donmus))
+    son += "\n\nBeğenmediğin sahnenin numarasını ve nasıl olmasını istediğini yaz."
+    kan = "Sahneler tek tek ölçüldü: kamera hareketi çıkarılınca karenin ortanca %%%.1f'i değişiyor (donuk resimde %%1'in altında) · %.0f dakikada üretildi" % ((o or {}).get("alan") or 0, (time.time() - t0) / 60)
+    (Path(b.calisma) / "kayit.json").write_text(json.dumps({"id": is_.get("id"), "is": {"metin": istek, "tur": is_.get("tur")}, "metin": istek, "durum": "teslim" if gecti else "danisma", "cevap": son, "sure_sn": round(time.time() - t0, 1),
+                                                              "motor": {"profil": "film", "denemeler": [], "adimlar": []}, "hareket": o, "kapi": {"gecti": gecti, "eksikler": [] if gecti else ["durgun sahne: %s" % durgun]}}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {"durum": "teslim" if gecti else "danisma", "sonuc": son, "dogrulama": kan, "dogrulama_gecti": gecti, "danisma": None, "dosyalar": [str(tel)]}
+
+
+def _seslendir(b, d, no, soz):
+    from types import SimpleNamespace
+
+    from . import medya
+    r = medya.seslendir(SimpleNamespace(calisma=d, degisiklik=[], kanitlar=[]), str(soz), "ses-%02d" % no)
+    if not (d / ("ses-%02d.mp3" % no)).is_file():
+        raise resim.Hata("Seslendirme olmadı: %s" % r[:200])
