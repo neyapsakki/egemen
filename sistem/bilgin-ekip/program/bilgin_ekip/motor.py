@@ -816,6 +816,8 @@ class Motor:
             return ""
         if profil == "belge" and len(k_.get("kanit") or []) >= 2:
             return ""      # 2.5.7 (iş 58): Excel / Word dosyasını motor zaten açıp yeniden hesapladı; ajan kendi denetim betiğindeki yanlışla 2 dakika uğraşıyordu. Denetçi belgeyi görür.
+        if profil == "medya" and any(re.search(r"(?:Ses|Video) «", str(x)) for x in k_.get("kanit") or []):
+            return ""      # iş 75: sesi / videoyu motor baştan sona çözdü (süre, sessizlik, siyah kare); ajan aynı şeyi kendi betiğiyle 6,7 dakikada yapıyordu
         bitis = min(bitis, time.time() + FREN["hedefli_sn"])
         b.olay("🔎 Kanıtı bulunamayan %d madde için hedefli kontrol…" % len(kanitsiz))
         c = self._calistir_guvenli(b, HEDEFLI % "\n".join("%s. %s" % (x["no"], x["metin"]) for x in kanitsiz), oturum, "ajan", bitis, kayit,

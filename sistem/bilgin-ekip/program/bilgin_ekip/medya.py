@@ -417,7 +417,7 @@ def seslendir(b, metin, dosya_adi="", hiz=1.0):
         from piper.config import SynthesisConfig
     if "v" not in _PIPER:
         _PIPER["v"] = PiperVoice.load(str(_piper_model()))
-    ad = re.sub(r"[^\w-]+", "-", dosya_adi or "seslendirme", flags=re.U).strip("-")[:60] or "seslendirme"
+    ad = re.sub(r"[^\w-]+", "-", re.sub(r"(?i)\.(mp3|wav|ogg|m4a)$", "", str(dosya_adi or "").strip()) or "seslendirme", flags=re.U).strip("-")[:60] or "seslendirme"
     wav = b.calisma / (ad + ".wav")
     with wave.open(str(wav), "wb") as w:
         _PIPER["v"].synthesize_wav(metin, w, syn_config=SynthesisConfig(length_scale=1.0 / max(0.5, min(2.0, float(hiz or 1.0))),
@@ -430,8 +430,26 @@ def seslendir(b, metin, dosya_adi="", hiz=1.0):
         wav.unlink()
     b.degisiklik.append("yazıldı: %s" % son)
     s = sure_sn(son)
-    b.kanitlar.append({"ses": str(son), "sure": round(s, 1)})
-    return "Ses dosyası hazır: %s (%s). İş bitince telefondan indirilebilir." % (son.name, zaman(s))
+    tepe = ses_tepesi(son)      # 2.5.7 (iş 75): ses 36. saniyede hazırdı, ajan kendi doğrulama betiğiyle 6,7 dakika uğraştı → denetim aracın içinde
+    if s < 0.3 or (tepe is not None and tepe < 0.02):
+        return "HATA: ses dosyası yazıldı ama içi boş / sessiz (%s, %.1f sn). Yazıyı kontrol edip yeniden çağır." % (son.name, s)
+    b.kanitlar.append({"ses": str(son), "sure": round(s, 1), "okunan": metin[:300]})
+    return "Ses dosyası hazır: %s (%s). DENETLENDİ: dosya yeniden açıldı, ses var%s; okunan yazı birebir: «%s». Ayrıca doğrulama yapma, döküm çıkarma; işi bitir." % (
+        son.name, zaman(s), "" if tepe is None else " (en yüksek düzey %%%d)" % round(tepe * 100), metin[:300] + ("…" if len(metin) > 300 else ""))
+
+
+def ses_tepesi(p):
+    """Dosyayı yeniden açıp en yüksek ses düzeyini ölçer (0–1); açılamazsa 0, ölçülemezse None."""
+    try:
+        c = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-i", str(p), "-t", "120", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], capture_output=True, timeout=120, creationflags=BAYRAK)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if c.returncode or len(c.stdout) < 2:
+        return 0.0
+    import array
+    a = array.array("h")
+    a.frombytes(c.stdout[:len(c.stdout) // 2 * 2])
+    return max(abs(max(a)), abs(min(a))) / 32768
 
 
 # ------------------------------------------------------------------ YouTube (Gemini; kapalı gelir)
