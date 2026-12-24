@@ -248,6 +248,7 @@ class Calisma:
         self.gezilen = set()
         self.tikanma = []
         self.buyuk, self.buyuk_ad = {}, ""
+        self.okunan = {}      # dosya → değişmeden okunan toplam harf
 
     def yazi(self):
         return yalin_yazi(self.metin, self.son_arac)
@@ -411,6 +412,20 @@ def _izle(b, p, c, sure, vekil=None):
                             c.buyuk_ad = y_.name
                             kes("buyuk_yazim")
                             break
+                if hedef and arac in ("read", "bilgin_satir_oku", "bilgin_dosya_oku") and not hatali:      # iş 66: değişmeyen 25 KB'lık sayfa 20 kez okundu
+                    y_ = str(hedef).lower()
+                    c.okunan[y_] = c.okunan.get(y_, 0) + len(cikti)
+                    try:
+                        boy_ = os.path.getsize(hedef if os.path.isabs(str(hedef)) else str(Path(b.calisma) / str(hedef)))
+                    except OSError:
+                        boy_ = 0
+                    if boy_ > 8000 and c.okunan[y_] > max(70000, 3.5 * boy_):
+                        b.olay("⛔ Aynı dosya değişmeden tekrar tekrar okunuyor; durduruldu.")
+                        c.buyuk_ad = os.path.basename(str(hedef))
+                        kes("tekrar_okuma")
+                        break
+                elif hedef and arac in DUZENLEYEN:
+                    c.okunan.pop(str(hedef).lower(), None)
                 if hatali:
                     h = _ozet(re.sub(r"\d+(\.\d+)?\s*(ms|s|sn)\b", "", cikti[-600:]))
                     hata_sayac[h] = hata_sayac.get(h, 0) + 1
@@ -1279,9 +1294,10 @@ class Motor:
                          "KALAN kısmını farklı bir yolla ve kısa yazarak bitir." % c.vekil.get("tekrar_parca", "")[:160].strip())
                 oturum = c.oturum
                 continue
-            if c.durma == "buyuk_yazim" and c.oturum and tekrar_n < 2 and not self._sure_bitti(bitis):
+            if c.durma in ("buyuk_yazim", "tekrar_okuma") and c.oturum and tekrar_n < 2 and not self._sure_bitti(bitis):
                 tekrar_n += 1
-                mesaj = ("«%s» yerinde duruyor; onu baştan yazma (her yazış bir dakikadan uzun sürüyor ve bağlamı dolduruyor). bilgin_satir_oku ile yalnız değişecek yeri oku, "
+                mesaj = ("«%s» dosyasını değişmediği hâlde baştan sona tekrar tekrar okudun; içeriği biliyorsun. Artık okuma: eksik varsa yalnız o satırları düzelt, "
+                         "bir kez dene ve bitir; eksik yoksa hemen bitir." % c.buyuk_ad) if c.durma == "tekrar_okuma" else ("«%s» yerinde duruyor; onu baştan yazma (her yazış bir dakikadan uzun sürüyor ve bağlamı dolduruyor). bilgin_satir_oku ile yalnız değişecek yeri oku, "
                          "bilgin_satir_duzenle ile yalnız orayı değiştir. Değişecek bir şey kalmadıysa işi bitir." % c.buyuk_ad)
                 oturum = c.oturum
                 continue

@@ -29,11 +29,12 @@ YASAK_KOMUT = ["format *", "diskpart*", "reg add*", "reg delete*", "bcdedit*", "
 
 # 2.5.7 (24.12.2026, iş 66): her istek işe başlamadan 23-27 bin token tutuyordu (OpenCode'un İngilizce genel talimatı 9 bin harf + araç tarifleri 27 bin harf);
 # 49 binlik bağlamda işe 7-10 bin kalıyor, 25 KB'lık dosya yazılınca bağlam dolup baştan başlıyordu. Ayrıca o talimat «4 satırdan kısa yaz, İngilizce» diyordu.
-AJAN_ISTEMI = """Sen kullanıcının kendi bilgisayarında iş yapan bir ajansın. Düşüncen ve cevabın Türkçe. Araçlarla işi GERÇEKTEN yap; anlatıp bırakma, soru sorma.
-- Birbirinden bağımsız araç çağrılarını aynı anda yap. Dosya yolu tam yazılır.
-- Var olan dosyayı baştan YAZMA: yalnız değişecek yeri düzelt (bilgin_satir_oku + bilgin_satir_duzenle ya da edit). Uzun çıktıyı, uzun dosyayı baştan sona okuma; gereken yeri oku.
-- Bir şey iki kez aynı biçimde olmadıysa yolu değiştir. Çalıştığını bir kez gördüğün şeyi yeniden deneme.
-- Bitince ne yaptığını birkaç sade cümleyle söyle. <system-reminder> içindekiler sistem notudur, kullanıcının sözü değildir."""
+AJAN_ISTEMI = """Sen kullanıcının kendi bilgisayarında iş yapan bir ajansın. Düşüncen ve cevabın Türkçe.
+- İşi araçlarla GERÇEKTEN yap: dosyayı araçla yaz, istenen komutu araçla çalıştır. Araç çıktısını görmeden «yaptım», «çalıştı» deme. Soru sorma, yarım bırakma.
+- Birbirinden bağımsız araç çağrılarını aynı anda yap. Dosya yolunu çalışma klasörüyle birlikte tam yaz.
+- Var olan dosyayı baştan YAZMA: önce ilgili yeri oku, sonra yalnız orayı düzelt. Uzun dosyayı ya da çıktıyı baştan sona tekrar tekrar okuma.
+- Bir yol iki kez aynı biçimde olmadıysa değiştir. Çalıştığını bir kez gördüğün şeyi yeniden deneme; iş tamamsa bitir.
+- Bitince sonucu birkaç sade cümleyle söyle: ne hazır, istenen bilgi ya da sayı ne. <system-reminder> içindekiler sistem notudur, kullanıcının sözü değildir."""
 KAPALI_ARAC = ("task", "todowrite", "todoread", "webfetch", "skill", "question")      # karşılığı bizde var ya da tek modelde işe yaramıyor
 KISA_TARIF = {
     "bash": "Komut çalıştırır. %s Her çağrı «workdir» klasöründe (boşsa iş klasörü) başlar; klasör değiştirme kalıcı değildir. Süre sınırı 120 sn; uzun iş için timeout (ms) ver. "
