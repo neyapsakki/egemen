@@ -35,13 +35,16 @@ def _json(model, sistem, soru, en_cok=700):
         return {}
 
 
+_SABLON = re.compile(r"(?i)needs (?:more|additional) citations|^find sources:|learn how and when to remove|unsourced material|bu madde.{0,60}(?:kaynak|genişlet|taslak)|wayback machine|^[-\s]*↑|^\W*\^|çerez|cookie|gizlilik politika|tüm hakları saklı|all rights reserved")
+
+
 def paragraflar(yazi):
     """Sayfa yazısı → gövde paragrafları (menü, kaynakça, tek sözcüklü satırlar atılır)."""
     yazi = re.split(r"(?im)^\W*(?:kaynakça|references|dış bağlantılar|external links|ayrıca bakınız|see also)\W*(?:\[.*)?$", yazi or "")[0] if len(yazi or "") > 3000 else yazi or ""
     l = []
     for p in re.split(r"\n{1,}", yazi):
         p = re.sub(r"\[\s*(?:\d+|[a-z]|kaynak belirtilmeli|citation needed|düzenle.{0,30}|edit)\s*\]", "", re.sub(r"\s+", " ", p)).strip()
-        if len(p) >= 70 and p.count(" ") >= 8 and p not in l:
+        if len(p) >= 70 and p.count(" ") >= 8 and p not in l and not _SABLON.search(p):
             l.append(p[:1500])
     return l
 

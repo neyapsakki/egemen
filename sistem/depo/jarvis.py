@@ -275,6 +275,11 @@ _HIZLI = [(re.compile(r"\bses\w*\s+(?:biraz\s+|iyice\s+)?(?:kis|azalt|dusur)\w*"
           (re.compile(r"\bnot defteri\w*['’]?\w*\s+ac\w*"), "ac:notepad", "Not Defteri açıldı."), (re.compile(r"\bhesap makinesi\w*\s+ac\w*"), "ac:calc", "Hesap Makinesi açıldı."), (re.compile(r"\b(?:dosya gezgini|dosyalar|bilgisayarim simgesi)\w*\s+ac\w*"), "ac:explorer", "Dosyalar açıldı.")]
 
 
+# 2.5.1: «Claude'u aç», «bilgisayarımda Steam'i aç» → program 1-3 saniyede açılır, süren işi beklemez (Ekip 2.5.9). Ses tanıma «Claude»u çoğu zaman «cloud / klod» yazıyor.
+_PROG_AC = re.compile(r"^(?:(?:asıl |benim )?bilgisayar\w*\s+)?(?:claude|cloud|klod|kloud|claud|clod|klot|excel|word|powerpoint|steam|moonlight|discord|spotify|paint|autocad|photoshop|obs|visual studio code|chrome|edge|firefox)\s?['’]?[a-zıüöğşç]{0,3}(?:\s+(?:programını|programı|uygulamasını|uygulaması))?\s+(?:aç|açar mısın|açsana|açıver|başlat)(?:[,.]? (?:ve )?açık kalsın)?[.! ]*$")
+_AC_KISA = re.compile(r"^[^,.:;!?\\/]{2,60}\s+(?:aç|açar mısın|açsana|açıver|başlat|başlatır mısın)(?: lütfen)?(?:[,.]? (?:ve )?açık kalsın)?[.! ]*$")
+
+
 def duz(t):
     """Türkçe harfsiz yazılsa da anlaşılsın («ne yapiyor» = «ne yapıyor»)."""
     return kucuk(t).translate(str.maketrans("çğıöşüâî", "cgiosuai"))
@@ -374,6 +379,26 @@ def telefon_isi_mi(m):
     return no.pop() if a and _TEL_KONUS.search(k[:a.start()] + " " + (a.group(0) if a.group(0) == "konus" else "") + " " + k[a.end():]) else ""
 
 
+# 2.5.1 (24.12.2026 09:50): «Bilgisayarımın ekranını aç, … PIN kodu» bilgisayara iş olarak gitti, 1 dakikada bitmeyecek bir uğraş başladı ve PIN iş kaydına yazıldı.
+# Windows kilit ekranına hiçbir program yazamaz (güvenli masaüstü); hemen söylenir, PIN hiçbir yere yazılmaz.
+KILIT_CEVABI = ("Bilgisayarın kilidini ben açamam: Windows, kilit ekranında hiçbir programın yazmasına izin vermez. Moonlight ile bağlanıp PIN'inizi kendiniz girin. "
+                "Bilgisayar kilitliyken de dosya, hesap, araştırma gibi işleri yaparım; yalnız ekranda pencere açamam. PIN'inizi bana yazmayın; bunu saklamadım.")
+_SIR = r"(?:p[iı]n|şifre|parola)\w*"      # kucuk(): PIN → pın
+
+
+def kilit_istegi(metin):
+    t = kucuk(metin)
+    if re.search(r"\b(telefon|tablet|dosya|pdf|excel|word|zip|site|hesab|wi-?fi|modem|nasıl|neden|hatırlat|kapı|program|uygulama)", t) or not re.search(r"\b(bilgisayar|pc\b|ekran|oturum|windows)", t):
+        return False
+    return bool(re.search(r"\bkili[dt]\w*\b.{0,25}\b(aç|kaldır|çöz)", t) or re.search(_SIR, t) and re.search(r"\b(aç|gir|yaz)(?!ık)", t))
+
+
+def sir_gizle(metin):
+    """PIN / şifre isteyen cümlede sayıyı ve «şifrem …» sözcüğünü örter."""
+    m = re.sub(r"\d{4,}", "••••", metin)
+    return re.sub(r"(?i)(%s(?:\s+kodu\w*)?\s*[:=]\s*)\S+" % _SIR, r"\1••••", m)
+
+
 def niyet(metin, simdi=None):
     """Döner: {"tur": hatirlat|not|uyandir|uyut|hatirlatma_sil|not_sil|is|soru, ..., "degistirir": bool}"""
     ham = " ".join(str(metin or "").split())
@@ -384,6 +409,8 @@ def niyet(metin, simdi=None):
     if m and re.search(r"takip|takibe|fiyat.*(haber|izle|düş|in)|haber ver", t):
         h_ = re.search(r"(\d[\d.,]*)\s*(?:tl|lira|₺)?['’]?\w*\s*(?:altına|inince|düşünce|inerse|düşerse)", kucuk(ham.replace(m.group(0), " ")))
         return {"tur": "takip", "adres": m.group(0).rstrip(").,;»\"'"), "hedef": h_.group(1) if h_ else None, "degistirir": False}
+    if kilit_istegi(ham):
+        return {"tur": "kilit", "degistirir": False}
     if telefon_isi_mi(ham):
         return {"tur": "telefon", "metin": ham, "degistirir": False}
     if _HSIL.search(t):
@@ -408,6 +435,8 @@ def niyet(metin, simdi=None):
     if _UYANDIR.search(t):
         return {"tur": "uyandir", "degistirir": False}
     m = _IS.search(t)
+    if not m and _PROG_AC.search(t):
+        return {"tur": "pc_is", "metin": ham, "degistirir": False}
     if not m and _PC_DE.search(t) and (_EYLEM.search(t) or _SITE_FIIL.search(t)) and not _PC_SORU.search(t) and not _HATIRLAT.search(t):
         return {"tur": "pc_is", "metin": ham, "degistirir": False}      # «bilgisayarımdan YouTube'u aç, Furkan yaz»
     if m:
@@ -702,6 +731,10 @@ def pc_isi(metin, oturum, kim, sesli=False):
             if x["durum"] in EP.BITMIS:
                 return _cevap(oturum, (x.get("sonuc") or "Açıldı.").strip(), "pc", sesli)
             time.sleep(.12)
+    if not s and _AC_KISA.search(t) and _surum_en_az(2, 5, 9):      # Başlat menüsündeki program: tanınmazsa her zamanki yol
+        x = EP.hizli({"soru": metin, "hizli": "program", "istek": str(metin)[:160]}, kim)
+        if x and (x["durum"] == "cevap" or not (x.get("sonuc") or "").startswith("Bunu tanımıyorum")):
+            return _cevap(oturum, (x.get("sonuc") or "Yapılamadı.").strip(), "pc", sesli)
     iid, soz = _is_ver(metin, metin, kim)
     return _cevap(oturum, soz, "komut", sesli, is_id=iid)
 
@@ -954,8 +987,8 @@ def yap(n, oturum, kim, sesli=False):
         ek = " Sayfa fiyatını açıkça belirtmiyor, bu sayı tahmin; yanlışsa Araçlar → Takip'ten silin." if x["yontem"] == "yazi" else ""
         return _cevap(oturum, "Takibe aldım: «%s», şu an %s. %s%s" % (x["ad"], x["yazi"], ("%s fiyatına inince haber vereceğim." % x["hedef_yazi"]) if x["hedef"] else "Değişince haber vereceğim.", ek), "komut", sesli,
                       yapilan={"tur": "takip", "id": tid})
-    if t == "uyandir" and _pc_durum()["cevrimici"]:
-        return _cevap(oturum, "Asıl bilgisayar zaten açık ve bağlı; şu an onunla konuşuyorsunuz. Orada ne yapmamı istersiniz?", "komut", sesli)
+    if t == "kilit":
+        return _cevap(oturum, KILIT_CEVABI, "komut", sesli)
     if t == "pc_is":
         return pc_isi(n["metin"], oturum, kim, sesli)
     if t == "telefon":
@@ -978,7 +1011,10 @@ def yap(n, oturum, kim, sesli=False):
         return _cevap(oturum, c + ("\n⟦ekran:%d⟧" % iid if iid else ""), "komut", sesli)
     if t == "uyandir":
         try:
+            acik = _pc_durum()["cevrimici"]      # 24.12.2026: yeni kapanan bilgisayar 90 sn daha «açık» görünüyor, uyandırma geri çevriliyordu; sinyal açık bilgisayara zarar vermez
             u = EP.uyandir()
+            if acik:
+                return _cevap(oturum, "Asıl bilgisayar zaten açık görünüyor; yeni kapattıysanız diye uyandırma sinyalini de gönderdim. Açıksa orada ne yapmamı istersiniz?", "komut", sesli)
             return _cevap(oturum, "Uyandırma sinyali gönderildi: %s. Açılması bir iki dakika sürebilir." % u["ad"], "komut", sesli)
         except EP.Hata as h:
             return _cevap(oturum, str(h), "komut", sesli)
@@ -1020,6 +1056,8 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None):
     oturum = re.sub(r"[^\w-]", "", str(oturum or "varsayilan"))[:40] or "varsayilan"
     if not metin:
         raise Hata("Bir şey söyleyin ya da yazın.")
+    if kilit_istegi(metin):
+        metin = sir_gizle(metin)
     k = konusma_istegi(metin)
     if k:
         g = gecmis_mesajlar(oturum, 200)
@@ -1293,7 +1331,8 @@ def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
     if b in ("pc", "bulut") and mesajlar:
         c = hitapsiz(c, _metin_al(mesajlar[-1].get("content")))
     if mesajlar and b not in ("iptal", "yok"):
-        konusma_kendiliginden(_metin_al(mesajlar[-1].get("content")).strip(), c, "Egemen telefon (%s)" % cihaz["ad"])
+        son_ = _metin_al(mesajlar[-1].get("content")).strip()
+        konusma_kendiliginden(sir_gizle(son_) if kilit_istegi(son_) else son_, c, "Egemen telefon (%s)" % cihaz["ad"])
     return c, b
 
 
@@ -1308,6 +1347,8 @@ def _telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
     if not gecmis or gecmis[-1]["role"] != "user":
         raise Hata("Soru boş.")
     metin = " ".join(gecmis[-1]["content"].split())[:4000]
+    if kilit_istegi(metin):
+        metin = sir_gizle(metin)
     k = konusma_istegi(metin)
     if k:
         return konusma_yaz([{"role": m.get("role"), "content": _metin_al(m.get("content"))} for m in mesajlar[:-1]], k, kim)[0], "komut"

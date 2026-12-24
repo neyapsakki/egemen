@@ -1062,7 +1062,7 @@ class Motor:
             s = r["maddeler"].get(x["no"]) or {"karar": "belirsiz"}
             x["durum"] = {"karsilandi": "denetci_gecti", "karsilanmadi": "denetci_kaldi"}.get(s["karar"], "belirsiz")
             ad_ = {"ana_1": "ana model 1", "ana_2": "ana model 2", "ek_denetci": "ek denetçi"}
-            oy = ", ".join("%s: %s" % (ad_.get(o["oy"], o["oy"]), "evet" if o["karsilandi"] else "hayır") for o in s.get("oylar") or [])
+            oy = ", ".join("%s: %s" % (ad_.get(o["oy"], o["oy"]), "evet" if o["karsilandi"] else "evet, alıntısı bulunamadı" if o.get("evet") else "hayır") for o in s.get("oylar") or [])
             x["kanit"] = ("alıntı: «%s» (%s)" % (s.get("alinti", "")[:120], oy)) if x["durum"] == "denetci_gecti" else \
                 ("%s (%s)%s" % ("denetçiler anlaşamadı" if x["durum"] == "belirsiz" else "denetçiler karşılanmadı dedi", oy,
                                 next((" — neden: " + re.sub(r"\s+", " ", o["neden"])[:220] for o in s.get("oylar") or [] if not o["karsilandi"] and o.get("neden")), "")))

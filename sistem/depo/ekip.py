@@ -154,12 +154,63 @@ def nabiz(isci, surum, bilgi, ip=None):
             komut = json.loads(k["deger"])
         except ValueError:
             komut = None
-    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "komut": komut, "ayarlar": _dugmeler(), "sohbet_ayri": True, "sohbet_bekle": 20}
+    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "komut": komut, "ayarlar": _dugmeler(), "sohbet_ayri": True, "sohbet_bekle": 20, "guncelle": _guncelle_al(isci["id"])}
 
 
 def _dugmeler():
     from . import dugme
     return dugme.isciye()
+
+
+def _guncelle_al(iid):
+    """2.5.2: telefondaki «Güncelle» (Asıl bilgisayar). İstek bir kez verilir; 10 dakikadan eskiyse düşer."""
+    a = "ekip_guncelle_%d" % iid
+    with vt.Islem() as c:
+        k = c.execute("SELECT deger FROM ayar WHERE anahtar = ?", (a,)).fetchone()
+        if not k:
+            return None
+        c.execute("DELETE FROM ayar WHERE anahtar = ?", (a,))
+    try:
+        d = json.loads(k["deger"])
+        if isinstance(d, str):
+            d = json.loads(d)
+        return {"surum": d["surum"]} if time.time() - d["t"] < 600 else None
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+@_ana
+def guncelleme_durumu():
+    """Asıl bilgisayardaki Ekip'in sürümü ve güncellemesinin nerede olduğu."""
+    i = next(iter(durum()["isciler"]), None)
+    if not i:
+        return {"var": False}
+    g = (i["bilgi"] or {}).get("guncelleme") or {}
+    bekliyor = vt.tek("SELECT deger FROM ayar WHERE anahtar = ?", "ekip_guncelle_%d" % i["id"])
+    son = bool(g.get("suruyor")) and not i["cevrimici"]      # kurulurken Ekip birkaç dakika kapanır
+    d = {"var": True, "id": i["id"], "surum": i["surum"], "cevrimici": i["cevrimici"], "destek": [int(x) for x in re.findall(r"\d+", str(i["surum"] or "0"))[:3]] >= [2, 5, 9],
+         "suruyor": bool(bekliyor or g.get("suruyor")), "asama": "Bilgisayara iletiliyor…" if bekliyor else str(g.get("asama") or "")[:150], "hata": str(g.get("hata") or "")[:300], "son_is": None}
+    if son and i["son"] and time.time() - i["son"] > 1800:
+        d.update(suruyor=False, asama="", hata="Bilgisayar güncelleme sırasında yarım saattir ses vermiyor. Açık olduğundan emin olun.")
+    if g.get("hedef") and g.get("bitti"):
+        d["son_is"] = {"hedef": g["hedef"], "bitti": True, "tamam": bool(g.get("tamam")), "basla": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(g.get("t") or 0)), "yazi": []}
+    return d
+
+
+@_ana
+def guncelle_iste(surum, kim):
+    d = guncelleme_durumu()
+    if not d["var"] or not d["cevrimici"]:
+        raise Hata("Bilgisayar kapalı ya da uykuda. Önce «Bilgisayarı uyandır» deyin.")
+    if not d["destek"]:
+        raise Hata("Bilgisayardaki sürüm (%s) telefondan güncellenmeyi bilmiyor; bir kez bilgisayardan güncellenmeli." % d["surum"])
+    if d["suruyor"]:
+        raise Hata("Güncelleme zaten sürüyor.")
+    if not re.fullmatch(r"\d+(\.\d+){1,3}", str(surum or "")):
+        raise Hata("Sürüm anlaşılamadı.")
+    with vt.Islem() as c:
+        vt.ayar_yaz(c, "ekip_guncelle_%d" % d["id"], {"surum": str(surum), "t": time.time()})
+        vt.gecmis_yaz(c, kim, "guncelle", "ekip %s" % surum, ayrinti={"onceki": d["surum"]})
 
 
 KOMUTLAR = {"uyu": "Asıl bilgisayar uyusun", "model_bosalt": "Ekran kartı boşaltılsın (model kapatılsın)", "model_yukle": "Model yeniden yüklensin"}

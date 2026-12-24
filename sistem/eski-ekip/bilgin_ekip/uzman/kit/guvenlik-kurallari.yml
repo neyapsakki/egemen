@@ -1,7 +1,0 @@
-rules:
-  - {id: eval, languages: [python], severity: ERROR, message: "Dışarıdan gelen yazıyı çalıştırıyor (eval/exec).", pattern-either: [{pattern: eval($X)}, {pattern: exec($X)}]}
-  - {id: kabuk, languages: [python], severity: ERROR, message: "Komut kabukta birleştirilerek çalışıyor (komut enjeksiyonu).", pattern-either: [{pattern: "subprocess.$F($A + $B, ..., shell=True, ...)"}, {pattern: "os.system($A + $B)"}, {pattern: "os.system(f\"...{$X}...\")"}]}
-  - {id: sql, languages: [python], severity: ERROR, message: "SQL yazı birleştirerek kuruluyor (SQL enjeksiyonu). Soru işaretli parametre kullanın.", pattern-either: [{pattern: "$C.execute($A + $B, ...)"}, {pattern: "$C.execute(\"...\" % $X, ...)"}, {pattern: "$C.execute(f\"...{$X}...\", ...)"}]}
-  - {id: html, languages: [javascript, typescript], severity: ERROR, message: "Dışarıdan gelen yazı kaçışlanmadan HTML'e konuyor (XSS).", patterns: [{pattern: "$E.innerHTML = $X"}, {pattern-not: "$E.innerHTML = \"...\""}, {pattern-not: "$E.innerHTML = '...'"}]}
-  - {id: js-eval, languages: [javascript, typescript], severity: ERROR, message: "eval / new Function ile kod çalıştırıyor.", pattern-either: [{pattern: eval($X)}, {pattern: "new Function(...)"}]}
-  - {id: tls, languages: [python], severity: ERROR, message: "Güvenlik sertifikası denetimi kapatılmış (verify=False).", pattern: "$F(..., verify=False, ...)"}

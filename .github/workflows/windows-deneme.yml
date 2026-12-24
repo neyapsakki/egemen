@@ -5,13 +5,10 @@ jobs:
     runs-on: windows-latest
     env: { PYTHONUTF8: "1", PYTHONIOENCODING: utf-8 }
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -q pillow openpyxl httpx lxml python-docx pypdf
       - if: always()
-        run: python sistem/testler/yeni25/arastir_canli.py
-      - if: always()
-        run: python sistem/testler/yeni25/arastir_test.py
-      - if: always()
-        run: python sistem/testler/yeni25/arama_test.py
+        run: python sistem/testler/yeni25/ekip_guncelle_windows.py

@@ -83,6 +83,24 @@ def bak():
     return dict(durum(), yeni=j["depo"] if _s(j["depo"]) > _s(ayar.SURUM) else "", son=j["depo"], yenilikler=[str(x)[:200] for x in j.get("yenilikler") or []][:12])
 
 
+def ekip_bak():
+    """2.5.2: Asıl bilgisayardaki Ekip için yeni sürüm var mı."""
+    from . import ekip as EP
+    _, j = _liste()
+    d = EP.guncelleme_durumu()
+    son = str(j.get("ekip") or "")
+    yeni = son if d["var"] and isinstance(j.get("ekip_dosyalar"), dict) and re.fullmatch(r"\d+(\.\d+){1,3}", son) and _s(son) > _s(str(d["surum"] or "0")) else ""
+    return dict(d, yeni=yeni, son=son, yenilikler=[str(x)[:200] for x in j.get("yenilikler") or []][:12])
+
+
+def ekip_basla(surum, kim):
+    from . import ekip as EP
+    _, j = _liste()
+    if j.get("ekip") != surum:
+        raise Hata("Bu arada başka bir sürüm yayımlandı (%s). Yeniden bakın." % j.get("ekip"))
+    EP.guncelle_iste(surum, kim)
+
+
 def _sonuc_yolu():
     return os.path.join(KL, "SONUC.json")
 

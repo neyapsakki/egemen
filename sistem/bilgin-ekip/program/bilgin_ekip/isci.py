@@ -75,6 +75,14 @@ def _kopru():
         return False
 
 
+def _guncelleme():
+    from . import guncelle
+    try:
+        return guncelle.durum()
+    except Exception:      # noqa: BLE001
+        return {}
+
+
 def ozellikler():
     """Telefondaki «Özellikler / Tanıtım» ekranı için: hangi yetenek bu bilgisayarda hazır? (10 dk'da bir hesaplanır)"""
     if time.time() - _OZ["t"] < 600 and _OZ["v"]:
@@ -208,7 +216,7 @@ class Isci:
         g = M.nvidia() or {}
         a = ayar.oku()["model"]
         return dict(self.ag, model=a.get("ad"), model_durum=self.model_durum, ekran_karti=g.get("ad"), vram_bos_mb=g.get("bos_mb"),
-                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, uyku=uyku.durum(), ozellik=dict(ozellikler(), anayasa_eksik=_OZ.get("anayasa") or []))
+                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, uyku=uyku.durum(), guncelleme=_guncelleme(), ozellik=dict(ozellikler(), anayasa_eksik=_OZ.get("anayasa") or []))
 
     def model_ac(self):
         if not self.model_yonet:
@@ -245,6 +253,10 @@ class Isci:
                 self.telefon_ayari(j["ayarlar"])
             if j.get("komut"):
                 self.komut_isle(j["komut"])
+            if isinstance(j.get("guncelle"), dict):      # 2.5.9: telefondaki «Güncelle» (yalnız yönetici, iki dokunuş)
+                from . import guncelle
+                if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.sohbette)):
+                    log.info("telefondan güncelleme istendi: %s", j["guncelle"].get("surum"))
             return j
         except DepoHata as h:
             if h.durum == 401:
@@ -628,6 +640,10 @@ class Isci:
                         zamanli.denetle(self.depo)
                     except Exception:      # noqa: BLE001
                         log.warning("zamanlanmış görev denetimi", exc_info=True)
+                from . import guncelle
+                if guncelle.suruyor():      # güncelleme isteniyor: yeni iş alınmaz, süren iş biter
+                    self._dur.wait(3)
+                    continue
                 is_ = self.depo.al("is" if self.sohbet_ayri else None)
                 if is_:
                     self.is_yap(is_)

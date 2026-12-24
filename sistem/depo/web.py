@@ -1673,6 +1673,9 @@ async def api_ekip_komut(r):
 async def api_ekip_isler(r):
     if r.method == "POST":
         g = await govde(r)
+        from . import jarvis as _J
+        if _J.kilit_istegi(str(g.get("metin") or "")[:400]):
+            return JSONResponse({"ok": False, "hata": _J.KILIT_CEVABI}, 400)
         iid = await asyncio.to_thread(EP.is_ekle, g.get("metin"), g.get("tur"), r.state.kul["ad"], bool(g.get("ek_var")), bool(g.get("kritik")), bool(g.get("gece")), {"karsi": bool(g.get("karsi"))})
         return JSONResponse({"ok": True, "id": iid})
     return JSONResponse({"ok": True, "isler": await asyncio.to_thread(EP.isler)})
@@ -2152,8 +2155,13 @@ async def api_guncelle(r):
     """2.3: Depo'yu telefondan yenileme. Kaynak değiştirilemez: yalnız işletmenin kendi deposu."""
     if r.method == "POST":
         g = await govde(r)
+        if g.get("ekip"):      # 2.5.2: Asıl bilgisayardaki yapay zekâ
+            await asyncio.to_thread(GU.ekip_basla, str(g.get("surum") or ""), r.state.kul["ad"])
+            return JSONResponse(dict(await asyncio.to_thread(EP.guncelleme_durumu), ok=True), headers=_J0)
         await asyncio.to_thread(GU.basla, str(g.get("surum") or ""), r.state.kul["ad"])
         return JSONResponse(dict(await asyncio.to_thread(GU.durum), ok=True), headers=_J0)
+    if r.query_params.get("ekip"):
+        return JSONResponse(dict(await asyncio.to_thread(GU.ekip_bak if r.query_params.get("bak") else EP.guncelleme_durumu), ok=True), headers=_J0)
     return JSONResponse(dict(await asyncio.to_thread(GU.bak if r.query_params.get("bak") else GU.durum), ok=True), headers=_J0)
 
 

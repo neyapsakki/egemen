@@ -2,7 +2,7 @@
 #   Sunucu (C:\BilginDepo)  : Depo 2.4.1  → cevabı kaçırmayan hoca, sıcaklık kaydı; telefonu yedekle (iPhone / Android), telefondan güncelleme, fiş hafızası, söz takibi, uygulamalarım, gece işi, yedek denemesi; çelişen notlar, Araçlar, 3 boyutlu dosya
 #   Asıl   (E:\BilginEkip)  : Bilgin Ekip 2.5.3 → kaynak denetimi, Windows programı, internetsiz Vikipedi, ürün maliyeti; kesin planlayıcı, şema, toplantı özeti, karşı görüş, sesli özet, boşta uyku; Anayasa'nın dokuz kabiliyeti (kaynak/ANAYASA.md), Excel / Linux / tarayıcı / sanal bilgisayar / 3 boyut uzmanlıkları
 # Önce yedek alınır, yeni sürüm yerine konmadan DENENİR, açılmazsa eski sürüm kendiliğinden geri gelir. Soru sorulmaz. Yeniden çalıştırmak zararsızdır.
-param([string]$Uzaktan = '')      # telefondaki «Güncelle» düğmesi: sonuç bu dosyaya yazılır; yönetici izni isteyen parçalar atlanır
+param([string]$Uzaktan = '', [string]$UzakEkip = '')      # telefondaki «Güncelle» düğmesi: sonuç bu dosyaya yazılır; yönetici izni isteyen parçalar atlanır. UzakEkip: aynı düğmenin Asıl bilgisayar için olanı
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -42,6 +42,7 @@ function Saglik($surum, $sn) {
   return $false
 }
 $sonuc = New-Object System.Collections.ArrayList
+function UzakSonuc($tamam) { [IO.File]::WriteAllText($UzakEkip, (ConvertTo-Json -Compress @{ tamam = $tamam; hedef = (Surum (Join-Path $PKT 'ekip\program\bilgin_ekip\__init__.py')); sonuc = @($sonuc); t = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }), (New-Object Text.UTF8Encoding $false)) }
 
 # ==================================================================== SUNUCU: Depo
 function DepoGuncelle {
@@ -267,6 +268,7 @@ function EkipGuncelle {
   [IO.File]::WriteAllText((Join-Path $K "GERI-AL-$eski-SURUMUNE.cmd"), $geri, (New-Object Text.UTF8Encoding $false))
   }
   Yaz "✔ Bilgin Ekip $yeni kuruldu" 'Green'; [void]$sonuc.Add("Bilgin Ekip $yeni kuruldu (önceki: $eski)")
+  if ($UzakEkip) { UzakSonuc $true }      # telefon «kuruldu»yu yardımcı parçaları beklemeden görsün
 
   EkipEksikler $K $PY
   if ($paralel) {      # öteki pencerenin indirmesi yavaşlamasın: önce o bitsin
@@ -422,7 +424,7 @@ function StudyoKur($K, $PY) {      # 12 alanın araçları (bilim, elektronik, m
 $hata = $false
 try {
   $birsey = $false
-  if (Test-Path (Join-Path $Depo 'depo\ayar.py')) { $birsey = $true; try { DepoGuncelle } catch { $hata = $true; Yaz ("OLMADI (Sunucu): " + $_.Exception.Message) 'Red'; [void]$sonuc.Add('Depo güncellenemedi: ' + $_.Exception.Message) } }
+  if (-not $UzakEkip -and (Test-Path (Join-Path $Depo 'depo\ayar.py'))) { $birsey = $true; try { DepoGuncelle } catch { $hata = $true; Yaz ("OLMADI (Sunucu): " + $_.Exception.Message) 'Red'; [void]$sonuc.Add('Depo güncellenemedi: ' + $_.Exception.Message) } }
   if ($Ekip -and -not $Uzaktan) { $birsey = $true; try { EkipGuncelle } catch { $hata = $true; Yaz ("OLMADI (Asıl bilgisayar): " + $_.Exception.Message) 'Red'; [void]$sonuc.Add('Bilgin Ekip güncellenemedi: ' + $_.Exception.Message) } }
   if (-not $birsey) { $hata = $true; Yaz 'Bu bilgisayarda ne Bilgin Depo (C:\BilginDepo) ne Bilgin Ekip (E:\BilginEkip) bulundu.' 'Red' }
 } finally {
@@ -432,5 +434,9 @@ try {
   foreach ($x in $sonuc) { Yaz (' - ' + $x) }
   Yaz (' Süre: {0} dk {1} sn · Günlük: {2}' -f [Math]::Floor($sn / 60), ($sn % 60), $script:LOG)
   if ($Uzaktan) { [IO.File]::WriteAllText($Uzaktan, (ConvertTo-Json -Compress @{ tamam = -not $hata; hedef = (Surum (Join-Path $PKT 'depo\ayar.py')); sonuc = @($sonuc); t = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }), (New-Object Text.UTF8Encoding $false)) }
+  if ($UzakEkip) {
+    if (-not (Test-Path $UzakEkip) -or $hata) { UzakSonuc (-not $hata) }
+    Unregister-ScheduledTask -TaskName 'BilginEkipGuncelle' -TaskPath '\Bilgin\' -Confirm:$false -ErrorAction SilentlyContinue
+  }
   if ($hata) { Yaz ' Bu pencerenin görüntüsünü Claude''a gönderin.' 'Yellow' }
 }
