@@ -1,7 +1,10 @@
 {
-"depo": "2.4.8",
-"ekip": "2.5.6",
-"yenilikler": [],
+"depo": "2.4.9",
+"ekip": "2.5.7",
+"yenilikler": [
+"Telefonla konuşma hazırlığı: «Ahmet'i ara, şunu sor» (küçük bir kart gerekir)",
+"Kart takılı mı, ne yapabiliyor: yapay zekâ kendisi biliyor"
+],
 "dosyalar": {
 "egemen-kur.ps1": "eb78cd5a431b8063c35ab44db96a4171c1afabf495cbbe9e6790a21532823809",
 "depo/__init__.py": "26ad72257b6ee9e234654412d6150c8e5f1705b09da327f6b403540db1a6cef2",
@@ -9,7 +12,7 @@
 "depo/aktar.py": "8e2e19b6cf191621a3c7bf77534e19e126a2c309f30c53870941ee4aa54cd29d",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "a945878e0952d0e0dca704d6d9536d782c877bc8a6e78a81733101981c764bd9",
+"depo/ayar.py": "8bd47d15660ced9ad7ddd8dc1118cb6bf0a5a95851d9c9d6ddb428dd05b4affb",
 "depo/bildirim.py": "ab8c868fde32e4211136c01b67702feaf26c9d06505a6415cb904e19796a3b08",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -24,7 +27,7 @@
 "depo/gizli.py": "1afd7604e63cdc4c6a6cb808c8e2eb66574067644588d2e02e5513b6f9f3e6cf",
 "depo/guncelle.py": "2d4f8c83957aae311a2323c24371645f31f6816e3c5ec0325986d017f9568872",
 "depo/guvenli_adres.py": "612e2067e45b1e1b600672ce2cf57bb8d443062490445ebc56a1909f8f6eb0c1",
-"depo/jarvis.py": "994bb961b54a02bb43e58598a499b7a382a4872e04c221faf4081773b9f9bde8",
+"depo/jarvis.py": "104c76a62addf4533917ea96b94b37a565dc148897b8c311de7ece8d7760f494",
 "depo/kesin.py": "87a732a56bff4619946763704295b639fbee273a54e711fe9daff150f6b64e7b",
 "depo/kimlik.py": "d53607d3d5cc1e8f52fa499aeecb1103dec586e18a8043e3586d78552bd6f32f",
 "depo/kisi_sesi.py": "db0d588abb6b11b9231282c3d0bab00511fb2ce54ff53c9d63bf7c856815883b",

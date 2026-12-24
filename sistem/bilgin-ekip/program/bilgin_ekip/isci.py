@@ -66,6 +66,15 @@ def _hafiza_sayi():
         return 0
 
 
+def _kopru():
+    """2.5.7: telefonla konuşma kartı takılı mı (yalnız USB listesine bakar, kartı açmaz)."""
+    try:
+        from .gorusme import kart_bul
+        return bool(kart_bul())
+    except ImportError:
+        return False
+
+
 def ozellikler():
     """Telefondaki «Özellikler / Tanıtım» ekranı için: hangi yetenek bu bilgisayarda hazır? (10 dk'da bir hesaplanır)"""
     if time.time() - _OZ["t"] < 600 and _OZ["v"]:
@@ -81,7 +90,7 @@ def ozellikler():
          "mcp": sorted(k for k, t in (a.get("mcp", {}).get("sunucular") or {}).items() if t.get("etkin")),
          "oturumda": oturumda_mi(), "bulut": bool((a.get("bulut") or {}).get("etkin")),
          "telegram": bool((a.get("telegram") or {}).get("etkin") and (a.get("telegram") or {}).get("izinli")),
-         "zamanli": [g.get("ad") for g in a.get("zamanli") or [] if isinstance(g, dict) and g.get("etkin")], "hafiza": _hafiza_sayi()}
+         "zamanli": [g.get("ad") for g in a.get("zamanli") or [] if isinstance(g, dict) and g.get("etkin")], "hafiza": _hafiza_sayi(), "kopru": _kopru()}
     _OZ.update(t=time.time(), v=v)
     return v
 
@@ -470,10 +479,13 @@ class Isci:
                 is_ = dict(is_, ek_yollari=yollar)
                 sec = is_.get("secenek") if isinstance(is_.get("secenek"), dict) else {}
                 b.model = self.model
+                from . import gorusme
                 try:
                     if is_.get("tur") == "toplanti":
                         from . import toplanti
                         sonuc = toplanti.calistir(is_, b, self.model)
+                    elif gorusme.is_mi(is_["metin"]):      # 2.5.7: «0532… ara, şunu sor» — görüşmeyi kendisi yapar
+                        sonuc = gorusme.is_calistir(is_, b, self.model)
                     elif sec.get("karsi"):
                         from . import karsi
                         sonuc = karsi.calistir(is_, b, self.model)

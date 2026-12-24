@@ -148,8 +148,33 @@ def durgun(p):
     return sorun, bilgi
 
 
+def _yana_tasan(p):
+    """Yazdırınca yana ikinci sayfaya taşan sayfalar (iş 58: «Notlar» sütunu ayrı kâğıda düşüyordu)."""
+    try:
+        import openpyxl
+        l = []
+        for s in openpyxl.load_workbook(p).worksheets:
+            if s.sheet_state != "visible" or (s.sheet_properties.pageSetUpPr and s.sheet_properties.pageSetUpPr.fitToPage) or (s.page_setup.scale or 100) < 100:
+                continue
+            g = 0
+            for i in range(1, s.max_column + 1):
+                d = next((x for x in s.column_dimensions.values() if x.min and x.min <= i <= (x.max or x.min)), None)
+                g += 0 if d and d.hidden else (d.width if d and d.width else 8.43)
+            if g > (135 if s.page_setup.orientation == "landscape" else 90):
+                l.append(s.title)
+        return l
+    except Exception:      # noqa: BLE001
+        return []
+
+
 def denetle(p, sure=180):
     """Kesin denetim: (geçti mi, [sorun], [bilgi]). Hesap motoru yoksa yalnız durgun kurallar."""
+    ok, sorun, bilgi = _denetle(p, sure)
+    t = _yana_tasan(p)
+    return ok, sorun, bilgi + (["UYARI: «%s» yazdırınca yana ikinci kâğıda taşıyor; sayfa.set_landscape() / fit_to_pages(1, 0) ekle" % "», «".join(t)] if t else [])
+
+
+def _denetle(p, sure=180):
     sorun, b = durgun(p)
     bilgi = ["%d formül, %d sayfa%s" % (b.get("formul", 0), len(b.get("sayfa", [])), ", makrolu" if b.get("makro") else "")]
     if sorun or not (b.get("formul") or b.get("makro")):
@@ -195,15 +220,42 @@ def _esit(a, b):
     return str(a if a is not None else "").strip() == str(b).strip()
 
 
-def dene(p, girdiler, beklenen, sure=120):
-    """Girdileri yazar, yeniden hesaplar, beklenenle karşılaştırır. Döner: (geçti, [satır])."""
+def _girdi_ayir(l):
+    """["S!B4=50; S!C4=20", "--bekle", "S!D4=30"] → (girdiler, beklenen). Ajan ayrı ayrı da, noktalı virgülle de yazıyor; ikisi de olur."""
+    l = [y for x in l for y in (re.split(r"\s*;\s*(?=[^;=]*!\$?[A-Z]{1,3}\$?\d+\s*=)", x) if x != "--bekle" else [x]) if y.strip()]
+    i = l.index("--bekle") if "--bekle" in l else len(l)
+    return dict(_deg(x) for x in l[:i]), dict(_deg(x) for x in l[i + 1:])
+
+
+def _yakin_formul(p, ad):
+    """«D4 boş» yerine nerede olduğu: aynı sütundaki formüller (ajan satırı bir kaydırınca dakikalarca aramasın)."""
+    try:
+        import openpyxl
+        s, h = ad.rsplit("!", 1)
+        sf = openpyxl.load_workbook(p)[s.strip("'")]
+        su = re.match(r"\$?([A-Z]+)", h)[1]
+        f = [(c.row, c.value) for c in sf[su] if isinstance(c.value, str) and c.value.startswith("=")]
+        return " · hücrede: %s · %s sütunundaki formüller: %s" % (sf[h.replace("$", "")].value, su, "%s%d (%s) … %s%d" % (su, f[0][0], f[0][1][:40], su, f[-1][0]) if f else "yok")
+    except Exception:      # noqa: BLE001
+        return ""
+
+
+def dene(p, girdiler, *ek, sure=120):
+    """Girdileri yazar, yeniden hesaplar, beklenenle karşılaştırır. Döner: (geçti, [satır]).
+    dene(p, {"S!B4": 50}, {"S!D4": 50}) ya da komut satırındaki gibi dene(p, "S!B4=50", "--bekle", "S!D4=50")."""
+    if isinstance(girdiler, dict):
+        beklenen = ek[0] if ek else {}
+    else:
+        girdiler, beklenen = _girdi_ayir(([girdiler] if isinstance(girdiler, str) else list(girdiler)) + list(ek))
+    if not beklenen:
+        return False, ["beklenen değer verilmedi: dene dosya.xlsx \"Sayfa!B4=50\" \"Sayfa!C4=20\" --bekle \"Sayfa!D4=30\""]
     r = calistir(p, [{"yaz": girdiler}, {"oku": list(beklenen)}], sure=sure)
     if r is None:
         return None, ["LibreOffice yok"]
     if not r["tamam"]:
         return False, [r.get("hata", "?")]
     o = r["adimlar"][1]["oku"]
-    l = [("✔" if _esit(o[a], b) else "✘") + " %s = %s (beklenen %s)" % (a, o[a], b) for a, b in beklenen.items()]
+    l = [("✔" if _esit(o[a], b) else "✘") + " %s = %s (beklenen %s)" % (a, o[a], b) + ("" if _esit(o[a], b) else _yakin_formul(p, a)) for a, b in beklenen.items()]
     return all(x[0] == "✔" for x in l), l
 
 
@@ -350,8 +402,7 @@ def main(a):
         print("\n".join(["✔ SORUN YOK" if ok else "✘ SORUN VAR"] + ["- " + x for x in s] + ["· " + x for x in b]))
         return 0 if ok else 1
     if k == "dene":
-        i = a.index("--bekle") if "--bekle" in a else len(a)
-        ok, l = dene(p, dict(_deg(x) for x in a[2:i]), dict(_deg(x) for x in a[i + 1:]))
+        ok, l = dene(p, *(a[2:] or [""]))
         print("\n".join(l))
         return 0 if ok else 1
     if k == "makro":

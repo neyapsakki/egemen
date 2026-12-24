@@ -60,6 +60,7 @@ def main(argv=None):
     ay = a.add_parser("ayar-yaz")      # kurulum: ayarı dosyadan alır (boru ve tırnak sorunu olmasın)
     ay.add_argument("dosya")
     a.add_parser("bagli-mi")
+    a.add_parser("telefon-koprusu")      # 2.5.7: ESP32 kartına yazılım yükler, telefonla eşleştirir
     a.add_parser("anayasa")      # 2.3: olmazsa olmaz dokuz kabiliyeti gerçekten çalıştırarak dener
     g = p.parse_args(argv)
     if g.komut in ("sinav", "olc", "ilk-gun", "ayar-bul", "mtp-dene"):
@@ -327,6 +328,9 @@ def main(argv=None):
         print("✔ Medya hazır.")
         return 0
 
+    if g.komut == "telefon-koprusu":
+        from .gorusme import kur
+        return kur()
     if g.komut == "sinav":
         from .sinav import calistir
         return calistir(g.adlar)

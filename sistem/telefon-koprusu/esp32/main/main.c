@@ -13,6 +13,7 @@
 #include "esp_bt_main.h"
 #include "esp_gap_bt_api.h"
 #include "esp_hf_client_api.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/ringbuf.h"
@@ -31,6 +32,7 @@ static SemaphoreHandle_t s_yaz;
 static esp_bd_addr_t s_telefon;
 static volatile bool s_var, s_bagli, s_ses;
 static volatile uint32_t s_dusen;
+static volatile int64_t s_esle_son;      /* eşleşme yalnız «eslestir» komutundan sonraki 2 dakikada kabul edilir */
 
 static void cerceve(uint8_t tur, const uint8_t *v, uint16_t n)
 {
@@ -115,7 +117,7 @@ static void hf(esp_hf_client_cb_event_t o, esp_hf_client_cb_param_t *p)
 
 static void gap(esp_bt_gap_cb_event_t o, esp_bt_gap_cb_param_t *p)
 {
-    if (o == ESP_BT_GAP_CFM_REQ_EVT) esp_bt_gap_ssp_confirm_reply(p->cfm_req.bda, true);      /* yalnız «eslestir» komutundan sonra görünür olunur */
+    if (o == ESP_BT_GAP_CFM_REQ_EVT) esp_bt_gap_ssp_confirm_reply(p->cfm_req.bda, esp_timer_get_time() < s_esle_son);
     if (o == ESP_BT_GAP_AUTH_CMPL_EVT) durum("eslesme %d", p->auth_cmpl.stat == ESP_BT_STATUS_SUCCESS);
 }
 
@@ -128,7 +130,7 @@ static void komut(char *m)
     } else if (!strcmp(m, "ac")) esp_hf_client_answer_call();
     else if (!strcmp(m, "kapat")) esp_hf_client_reject_call();
     else if (!strcmp(m, "hat")) esp_hf_client_connect_audio(s_telefon);
-    else if (!strcmp(m, "eslestir")) { esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_GENERAL_DISCOVERABLE); durum("gorunur 1"); }
+    else if (!strcmp(m, "eslestir")) { s_esle_son = esp_timer_get_time() + 120000000LL; esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_GENERAL_DISCOVERABLE); durum("gorunur 1"); }
     else if (!strcmp(m, "durum")) durum("hazir bagli=%d hat=%d dusen=%lu", s_bagli, s_ses, (unsigned long)s_dusen);
     else durum("hata komut");
 }
@@ -196,7 +198,8 @@ void app_main(void)
     if (nvs_open("kopru", NVS_READONLY, &h) == ESP_OK) { s_var = nvs_get_blob(h, "tel", s_telefon, &n) == ESP_OK; nvs_close(h); }
     durum("hazir bagli=0 hat=0 dusen=0");
     for (;;) {      /* telefon menzile girince kendisi bağlanır */
-        if (s_var && !s_bagli) esp_hf_client_connect(s_telefon);
+        if (s_esle_son && esp_timer_get_time() > s_esle_son) { s_esle_son = 0; esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_NON_DISCOVERABLE); }
+        if (s_var && !s_bagli && !s_esle_son) esp_hf_client_connect(s_telefon);
         vTaskDelay(pdMS_TO_TICKS(15000));
     }
 }

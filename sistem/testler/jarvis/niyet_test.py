@@ -52,3 +52,11 @@ _B = [("Peki asıl bilgisayar benim bilgisayarımda şu an ne yapıyor? Yani nel
       ("yarın dokuzda ekranı kontrol etmeyi hatırlat", "hatirlat"), ("bu uygulama ne yapıyor", "soru"), ("Ahmet ne yapıyor", "soru"), ("bilgisayarımda ekran resmi alan program yap", "pc_is"), ("ekip ne yapıyor", "pc_durum"), ("bana resmi gönder", "soru"), ("yarın ne yapıyoruz", "soru"), ("annem ne yapıyor", "soru"), ("bilgisayarımın markası ne", "soru"), ("bilgisayar almak istiyorum hangisi iyi", "soru")]
 for _m, _b in _B:
     _t = _J.niyet(_m)["tur"]; print("OK" if _t == _b else "HATA", "bilgisayar niyeti", _m[:60], "→", _t)
+# ---- 2.4.9: telefonla konuşma işi; Depo ile Ekip aynı kuralı kullanır
+import sys as _s, os as _o
+_s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "..", "..", "bilgin-ekip", "program"))
+from bilgin_ekip import gorusme as _g
+for _m, _b in (("0532 111 22 33 numarasını ara, yarın gelemeyeceğimi söyle", 1), ("Berberi ara 0376 213 12 12 cumartesi için randevu al", 1), ("Ahmet Yılmaz, +90 532 111 22 33 numarasını ara, yarın 9'da geleceğimi haber ver", 1),
+               ("Ayşe Hanım, 0(532) 111-22-33 numarasını ara, siparişi sor", 1), ("Ahmet Yilmaz, 05321112233 numarasını ara, yarin gelemeyecegimi soyle", 1), ("0532 111 22 33 numarasını rehbere kaydet", 0), ("yarın 9'da 0532 111 22 33'ü aramamı hatırlat", 0), ("Ali'yi ara", 0), ("112'yi ara yangın var de", 0),
+               ("0532 111 22 33 ve 0533 111 22 33 numaralarını ara, sor", 0), ("Fatura no 5321112233 olan kaydı ara", 0), ("https://x.com/a sayfasında 0532 111 22 33 ara", 0)):
+    _t = _J.niyet(_m)["tur"]; print("OK" if (_t == "telefon") == bool(_b) and bool(_g.is_mi(_m)) == bool(_b) else "HATA", "telefon görüşmesi", _m[:60], "→", _t, _g.is_mi(_m))

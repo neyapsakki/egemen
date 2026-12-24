@@ -281,6 +281,21 @@ def konusma_kendiliginden(soru, cevap, kim):
         defter("jarvis", "konusma_not_hata", str(h)[:200])
 
 
+# 2.4.9: «0532 … numarasını ara, yarın gelemeyeceğimi söyle» → görüşmeyi Asıl'daki ekip yapar (köprü kartıyla). Kural gorusme.is_mi ile aynıdır.
+_NUMARA = re.compile(r"(?<![\d.,])(?:\+?90|0)?[\s(]*[2-5]\d{2}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}(?![\d])")
+_TEL_ARA = re.compile(r"\b(ara|arayip|arayarak|arar misin|arasin|arayiver|telefon et|telefon edip|konus)\b")
+_TEL_KONUS = re.compile(r"\b(soyle\w*|sor\w*|konus\w*|iste|teyit\w*|ogren\w*|randevu\w*|siparis\w*|bildir\w*|haber ver\w*|ilet\w*|de\b|rica\w*|hatirlat\w*|davet\w*|iptal\w*|onayla\w*)")
+
+
+def telefon_isi_mi(m):
+    no = {re.sub(r"[^\d+]", "", x) for x in _NUMARA.findall(m or "")}
+    if len(no) != 1 or len(m) > 1500:
+        return ""
+    k = duz(_NUMARA.sub(" ", m))
+    a = _TEL_ARA.search(k)
+    return no.pop() if a and _TEL_KONUS.search(k[:a.start()] + " " + (a.group(0) if a.group(0) == "konus" else "") + " " + k[a.end():]) else ""
+
+
 def niyet(metin, simdi=None):
     """Döner: {"tur": hatirlat|not|uyandir|uyut|hatirlatma_sil|not_sil|is|soru, ..., "degistirir": bool}"""
     ham = " ".join(str(metin or "").split())
@@ -291,6 +306,8 @@ def niyet(metin, simdi=None):
     if m and re.search(r"takip|takibe|fiyat.*(haber|izle|düş|in)|haber ver", t):
         h_ = re.search(r"(\d[\d.,]*)\s*(?:tl|lira|₺)?['’]?\w*\s*(?:altına|inince|düşünce|inerse|düşerse)", kucuk(ham.replace(m.group(0), " ")))
         return {"tur": "takip", "adres": m.group(0).rstrip(").,;»\"'"), "hedef": h_.group(1) if h_ else None, "degistirir": False}
+    if telefon_isi_mi(ham):
+        return {"tur": "telefon", "metin": ham, "degistirir": False}
     if _HSIL.search(t):
         return {"tur": "hatirlatma_sil", "degistirir": True}
     if _NSIL.search(t) and not _HATIRLAT.search(t):
@@ -501,6 +518,12 @@ def oz_bilgi(telefon=None):
             dene(f)
     l.append("Yapabildiklerin: telefonda uygulama açma, düğmeye basma, yazı yazma, arama, ekranı okuma, not alma, hatırlatma; bilgisayarda site ve program açma, ekranının resmini gösterme, sesini ayarlama, internette araştırma, "
              "program / internet sayfası / telefon uygulaması yazma, Excel, Word, PDF, sunum, resim, ses, video, devre çizimi, 3 boyutlu parça, plan ve vardiya hazırlama; komutları kendin çalıştırırsın, kullanıcıya komut yazdırmazsın.")
+    def kopru():
+        o = ((EP.durum().get("isciler") or [{}])[0].get("bilgi") or {}).get("ozellik") or {}
+        return "Telefonla konuşma: «Ahmet'i ara, yarın gelemeyeceğimi söyle» denirse kişiyi arar, yapay zekâ olduğunu söyleyip onun adına konuşur, sonucu yazarsın. " + \
+            ("Bunun kartı bilgisayara takılı." if o.get("kopru") else "Bunun için bilgisayara küçük bir ESP32 kartı takılması gerekiyor; şu an takılı değil, bu yüzden henüz yapamazsın. «Ahmet'i ara» derse yalnız aramayı başlatırsın.")
+    with vt.ana():
+        dene(kopru)
     l.append("Yapmadıkların: şifre ve banka ekranına dokunmazsın, para harcamazsın, gönderme ve silmeden önce sorarsın; bilgisayar kapalıyken bu işleri yapamazsın. Yaptığın dosyalar Depo → Asistan'da işin altında durur.")
     return "\nKENDİ DURUMUN (kesin ve güncel bilgidir; kendinle, işlerinle, saatle ilgili soruyu buradan cevapla, «bilgim yok» deme; sorulmadan sayıp dökme; burada olmayanı uydurma):\n- " + "\n- ".join(l)
 
@@ -806,6 +829,13 @@ def yap(n, oturum, kim, sesli=False):
         return _cevap(oturum, "Asıl bilgisayar zaten açık ve bağlı; şu an onunla konuşuyorsunuz. Orada ne yapmamı istersiniz?", "komut", sesli)
     if t == "pc_is":
         return pc_isi(n["metin"], oturum, kim, sesli)
+    if t == "telefon":
+        i = (EP.durum().get("isciler") or [{}])[0]
+        if [int(x) for x in re.findall(r"\d+", str(i.get("surum") or "0"))[:3]] < [2, 5, 7]:
+            return _cevap(oturum, "Telefonla konuşma için Asıl bilgisayardaki ekibin 2.5.7 sürümüne geçmesi gerekiyor. Kimse aranmadı.", "komut", sesli)
+        iid = EP.is_ekle(n["metin"], "otomatik", kim)
+        return _cevap(oturum, "📞 Arıyorum. Yapay zekâ olduğumu baştan söyleyeceğim; görüşme bitince ne konuştuğumuzu buraya yazacağım (iş %d)." % iid if i.get("cevrimici") else
+                      "Asıl bilgisayar kapalı; açılınca arayacağım (iş %d). İstemezseniz İşler sayfasından iptal edin." % iid, "komut", sesli, is_id=iid)
     if t == "pc_durum":
         return _cevap(oturum, pc_ne_yapiyor(kim), "komut", sesli)
     if t == "pc_hizli":

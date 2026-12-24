@@ -192,9 +192,11 @@ d("denetçi: iki örnek anlaşamadı → «belirsiz» → kullanıcı bakmalı (
 
 ayar.yaz({"denetci": {"etkin": True}})
 r, cag, ol, b, s = kos("hedefli_yalan", "haftalık satış raporunu rapor.md olarak yaz", tur="belge")
-d("ek denetçi: işlemcide açıldı, üçüncü oy verdi (2 + 1)", r["motor"]["denetci"]["ek_denetci"] == "var" and r["motor"]["denetci"]["oy_veren"] == 3
+d("ek denetçi: iki örnek anlaşınca bekletmez (2.5.7)", r["motor"]["denetci"]["ek_denetci"] == "gerekmedi" and r["motor"]["denetci"]["oy_veren"] == 2
   and madde(r)["durum"] == "denetci_gecti", (r["motor"]["denetci"], r["motor"]["maddeler"]))
-d("ek denetçi: oylarda görünüyor", "ek denetçi: evet" in madde(r)["kanit"], madde(r))
+r, cag, ol, b, s = kos("anlasmazlik", "haftalık satış raporunu rapor.md olarak yaz ANLASMAZLIK", tur="belge")
+d("ek denetçi: anlaşmazlıkta hakem oldu (2 + 1), karar çoğunlukla", r["motor"]["denetci"]["ek_denetci"] == "var" and r["motor"]["denetci"]["oy_veren"] == 3
+  and "ek denetçi: hayır" in madde(r)["kanit"] and madde(r)["durum"] == "denetci_kaldi", (madde(r), r["motor"]["denetci"]))
 r, cag, ol, b, s = kos("anlasmazlik", "haftalık satış raporunu rapor.md olarak yaz HATALI", tur="belge")
 d("ek denetçi: hepsi «hayır» → karşılanmadı", madde(r)["durum"] == "denetci_kaldi", r["motor"]["maddeler"])
 MD.DENETCI.durdur()
