@@ -87,7 +87,7 @@ c_, _ = izle2([hy_(i_, i_ % 4 == 0) for i_ in range(16)]); d("olağan dene-düze
 MO.FREN["zorlanma_sn"] = _es
 c_, _ = izle2([hy_(i_) for i_ in range(14)]); d("ilk beş dakikada kesilmez", c_.durma == "", c_.durma)
 G = lambda **k: dict({"gecti": False, "test_var": True, "gecen": 2, "toplam": 2, "maddeler": [{"durum": "denetci_kaldi"}, {"durum": "kesin_gecti"}]}, **k)
-d("yalnız denetçi görüşü kaldıysa ayırt edilir", MO.Motor._yalniz_gorus(G()) and not MO.Motor._yalniz_gorus(G(gecen=1)) and not MO.Motor._yalniz_gorus(G(maddeler=[{"durum": "kesin_kaldi"}, {"durum": "denetci_kaldi"}])) and not MO.Motor._yalniz_gorus(G(test_var=False)))
+d("yalnız denetçi görüşü kaldıysa ayırt edilir", MO.Motor._yalniz_gorus(G()) and not MO.Motor._yalniz_gorus(G(gecen=1)) and not MO.Motor._yalniz_gorus(G(maddeler=[{"durum": "kesin_kaldi"}, {"durum": "denetci_kaldi"}])) and MO.Motor._yalniz_gorus(G(test_var=False)) and not MO.Motor._yalniz_gorus(G(test_var=False, maddeler=[{"durum": "denetci_kaldi"}, {"durum": "belirsiz"}, {"durum": "denetci_gecti"}])))
 _c = "## Cevap\n\n**Ayda 7.776 lira** tutar.\n\n### Hesap\n- Toplam güç: 3 × 4,5 = 13,5 kW\n- C# ile #1 numara"
 d("başlık işaretleri atılır, yazı kalır", MO.duz_yazi(_c) == "**Ayda 7.776 lira** tutar.\n\nHesap:\n- Toplam güç: 3 × 4,5 = 13,5 kW\n- C# ile #1 numara", MO.duz_yazi(_c))
 d("kod ve başlıksız yazı değişmez", all(MO.duz_yazi(x) == x for x in ("```\n# yorum\n```", "Düz cevap.", "", None)))

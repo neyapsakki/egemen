@@ -42,7 +42,7 @@ log = logging.getLogger("ekip.motor")
 
 FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 2400, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
         "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 3, "baglam_orani": 0.70, "komut_sn": 300,
-        "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
+        "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5, "gorus_sn": 240}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
 TALIMAT = """Sen kullanıcının kişisel bilgisayarında çalışan yardımcısın. Her zaman Türkçe yaz. İşi gerçekten yap; soru sorma, onay bekleme.
 Kurallar:
@@ -717,9 +717,13 @@ class Motor:
 
     @staticmethod
     def _yalniz_gorus(k_):
-        """Programın kendi (kesin) kontrolleri geçti, geriye yalnız yapay zekâ denetçisinin görüşü kaldı mı?"""
+        """Programın kendi (kesin) kontrolleri geçti, geriye yalnız yapay zekâ denetçisinin görüşü kaldı mı? Kesin testi olmayan işte (grafik, resim, yazı)
+        maddelerin çoğu uygun bulunduysa yine «görüş» sayılır (iş 72: grafik 1. dakikada hazırdı, görüş için 9,6 dakika daha uğraşıldı, sonuç güzelleşmedi)."""
         mad = k_.get("maddeler") or []
-        return bool(not k_["gecti"] and k_["test_var"] and k_["gecen"] == k_["toplam"] and any(x["durum"] == "denetci_kaldi" for x in mad)
+        iyi = sum(str(x["durum"]).endswith("_gecti") for x in mad)
+        if not k_["test_var"]:
+            return bool(not k_["gecti"] and mad and iyi * 2 >= len(mad) and any(x["durum"] == "denetci_kaldi" for x in mad) and not any(x["durum"] == "kesin_kaldi" for x in mad))
+        return bool(not k_["gecti"] and k_["gecen"] == k_["toplam"] and any(x["durum"] == "denetci_kaldi" for x in mad)
                     and not any(x["durum"] == "kesin_kaldi" for x in mad))
 
     def _madde_kontrol(self, k, b, t0):
@@ -1014,11 +1018,12 @@ class Motor:
             # temiz sayfa açılmaz. Hiçbir dosyayı değiştirmeyen düzeltme de yinelenmez.
             while not k_["gecti"] and n < (1 if self._yalniz_gorus(k_) and not kritik else FREN["duzeltme"]) and not self._sure_bitti(bitis) and oturum:
                 n += 1
+                bitis_d = min(bitis, time.time() + FREN["gorus_sn"]) if self._yalniz_gorus(k_) and not kritik else bitis
                 onceki, eski_eksik = _anlik(b.calisma), list(k_["eksikler"])
                 kayit["kademe"] = 2
                 b.olay("🔁 Düzeltme %d/%d (derin düşünme)…" % (n, FREN["duzeltme"]))
                 c = self._calistir_guvenli(b, "Kontrol şu sorunları buldu; düzelt, kendin yeniden dene:\n%s\n\nKanıt:\n%s" % (
-                    "\n".join("- " + e for e in k_["eksikler"]), "\n".join(k_["kanit"])[-3000:]), oturum, "duzeltme", bitis, kayit, is_, profil,
+                    "\n".join("- " + e for e in k_["eksikler"]), "\n".join(k_["kanit"])[-3000:]), oturum, "duzeltme", bitis_d, kayit, is_, profil,
                     kilit_blok, durum=durum)
                 oturum = c.oturum or oturum
                 profil = self._profil_genislet(b, profil, kayit)
