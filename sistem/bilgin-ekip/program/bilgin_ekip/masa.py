@@ -121,13 +121,14 @@ def site_ac(adresler, tarayici=None, sn=15):
     if not exe:
         return False, "%s bu bilgisayarda yok. Olanlar: %s" % (tarayici or "Tarayıcı", ", ".join(a for a in TARAYICI if _exe(a)) or "-")
     once = set(pencereler()[1])
+    marka = "Chrome" if "chrome" in exe.lower() else "Edge" if "msedge" in exe.lower() else "Firefox"
     subprocess.Popen([exe] + (["--no-first-run", "--no-default-browser-check", "--new-window"] if "firefox" not in exe else ["-new-window"]) + adresler)
     son = time.time() + sn
     yeni = []
     while time.time() < son:
         time.sleep(.7)
-        yeni = [x for x in pencereler()[1] if x not in once and re.search(r"\S.* [-–—] .*(Chrome|Edge|Firefox)\W*$", x)]      # çeviri balonu gibi küçük pencereler sayılmaz
-        if yeni and not any(re.search(r"(?i)yeni sekme|new tab|about:blank|^https?:|www\.", x) for x in yeni):
+        yeni = [x for x in pencereler()[1] if x not in once and re.search(r"\S.* [-–—] .*%s\W*$" % marka, x)]      # çeviri balonu gibi küçük pencereler sayılmaz
+        if yeni and not any(re.search(r"(?i)yeni sekme|new tab|untitled|adsız|about:blank|^https?:|^[\w-]+(\.[\w-]+)+(/\S*)? [-–—]", x) for x in yeni):
             break
     if yeni:
         return True, yeni[0]
