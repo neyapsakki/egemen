@@ -107,6 +107,7 @@ def _mtpsiz(bay):
 GUVENLI_SURUM = "2.5.4"
 GUVENLI_ADAY = [(65536, 512), (65536, 256), (49152, 512), (49152, 256), (40960, 256), (32768, 256)]      # (okuma penceresi, bir seferde okunan)
 GUVENLI_BOS_MB = 600
+KATMAN_ADIM, KATMAN_EN_COK, KATMAN_MB = 3, 9, 400      # 2.5.6: kart dolunca kaç uzman katmanı işlemciye alınır; bir katman ~400 MB
 
 
 def _bayrak_deger(bay, ad):
@@ -176,6 +177,9 @@ class Sunucu:
         self.paylasilan0 = None         # model açıldığında karttan taşmış olan pay (karşılaştırma tabanı)
         self.tasma_n = 0
         self.birakildi = False      # resim üretilirken kart bilerek boşaltıldı: kimse modeli geri yüklemesin
+        self.katman = 0             # 2.5.6: kart doluyken işlemciye alınan uzman katmanı sayısı (0 = hepsi kartta)
+        self.katman_t = 0.0
+        self._hiz_yer, self._hizlar = None, []
         self.cokmeler = []          # 2.5.4: beklenmedik kapanmalar (zaman, CUDA mı)
         global SON
         SON = self
@@ -217,6 +221,8 @@ class Sunucu:
         k += _temizle(bay)
         if ana and a.get("mmproj") and "draft-mtp" not in bay:      # #30307: göz dosyası + MTP resimli istekte sunucuyu düşürür
             k += ["--mmproj", a["mmproj"]] + (["--no-mmproj-offload"] if self.goz_islemcide else [])
+        if ana and self.katman and bayraklar is None:
+            k += ["--n-cpu-moe", str(self.katman)]
         k += _temizle(list(ek if ek is not None else (a.get("ek_bayraklar") or [])))
         return k
 
@@ -247,6 +253,9 @@ class Sunucu:
                     self.son_hata = self._son_satirlar()
                     log.error("model sunucusu kapandı: %s", self.son_hata[-400:])
                     self.surec = None
+                    if self.katman and bayraklar is None and ek is None:      # bu ayarla açılmıyorsa bildiğimiz ayara dönülür
+                        self.katman, self.katman_t = 0, time.time() + 86400
+                        return self.baslat(hangisi, ek, bekle, bayraklar)
                     return False
                 if self.calisiyor_mu():
                     self.son_kullanim = time.time()
@@ -261,8 +270,14 @@ class Sunucu:
                         if g and g["bos_mb"] < 350:
                             log.info("göz dosyası karta sığmadı (%d MB boş kaldı); işlemcide açılıyor", g["bos_mb"])
                             self.goz_islemcide = True
+                            self.durdur()      # 2.5.6: kapatılmadan çağrılınca «zaten açık» deyip dönüyor, göz kartta kalıp taşırıyordu (24.12.2026 02:17)
                             return self.baslat(hangisi, ek, bekle, bayraklar)
+                    if hangisi == "ana" and not goz and not self.katman and time.time() > self.katman_t and bayraklar is None and ek is None and (nvidia() or {}).get("bos_mb", 9999) < 300:
+                        self._katman_ayarla(KATMAN_ADIM, "açılışta kartta yer kalmadı")      # tarayıcı / oyun açıkken başlatıldıysa baştan taşmasın
+                        self.durdur()
+                        return self.baslat(hangisi, ek, bekle, bayraklar)
                     self.paylasilan0 = paylasilan_mb(self.surec.pid)
+                    self._hizlar = []
                     return True
                 if taban is not None:
                     d = kart_dolu_mb()
@@ -271,6 +286,63 @@ class Sunucu:
             self.son_hata = "Model %d sn içinde hazır olmadı." % (bekle or 600)
             self.durdur()
             return False
+
+    def _katman_ayarla(self, n, neden):
+        self.katman, self.katman_t = n, time.time()
+        log.warning("%s: %d katmanın uzmanları işlemciye alınıyor", neden, n)
+
+    def _hiz_oku(self):
+        """Günlükteki son «tg_3s = … t/s» sayıları: üretim SÜRERKEN 3 saniyelik hız."""
+        try:
+            b = os.path.getsize(self.cikti_dosya)
+            if self._hiz_yer is None or self._hiz_yer > b:
+                self._hiz_yer = b
+                return
+            with open(self.cikti_dosya, "rb") as f:
+                f.seek(max(self._hiz_yer, b - 200_000))
+                y = f.read(200_000)
+            self._hiz_yer = b
+        except OSError:
+            return
+        t = time.time()
+        self._hizlar = [x for x in self._hizlar if t - x[0] < 40] + [(t, float(x)) for x in re.findall(rb"tg_3s =\s*([\d.]+) t/s", y)]
+
+    def hiz_bak(self):
+        """2.5.6 (24.12.2026 02:26): açılan haber sayfaları kartın belleğini doldurdu, üretim 150'den 4-20'ye düştü; eski denetim yalnız çalıştırma BİTİNCE baktığı için
+        tek yazı 5 dakika sürdü. Artık üretim sürerken bakılır: yarım dakika boyunca hız ölçülenin %30'unun altındaysa ve kart doluysa birkaç katman işlemciye alınıp
+        model yeniden açılır (yarıda kalan istek kendiliğinden yinelenir). Kart boşalınca eski hâline döner. Döner: söz ya da ''."""
+        self._hiz_oku()
+        if not self.surec or self.surec.poll() is not None or self.hangisi != "ana" or self.goz_acik or self.katman >= KATMAN_EN_COK or time.time() < self.katman_t + 60:
+            return ""
+        h = [x for _, x in self._hizlar]
+        if len(h) < 7 or self._hizlar[-1][0] - self._hizlar[0][0] < 18:
+            return ""
+        orta = sorted(h)[len(h) // 2]
+        o = ayar.oku().get("olcum") or {}
+        try:
+            en = max([x.get("uretim_tps") or 0 for x in (o.get("sonuclar") or []) + (o.get("guvenli") or [])] or [0])
+        except (AttributeError, TypeError):
+            en = 0
+        if not en or orta > en * .3:
+            return ""
+        bos = (nvidia() or {}).get("bos_mb", 9999)
+        p = paylasilan_mb(self.surec.pid)
+        artis = p - self.paylasilan0 if p is not None and self.paylasilan0 is not None else 0
+        if bos > 450 and artis < 400:
+            self._hizlar = []
+            return ""
+        with self._kilit:
+            self._katman_ayarla(min(KATMAN_EN_COK, self.katman + KATMAN_ADIM), "kart taştı (hız %.0f, olması gereken %.0f, boş %s MB, taşan %s MB)" % (orta, en, bos, artis))
+            self.durdur()
+            self.baslat("ana")
+        return "Açık pencereler ekran kartının belleğini doldurmuş, model yavaşlamıştı (hız %.0f, olması gereken %.0f). Yer açılıp sürdürülüyor." % (orta, en)
+
+    def katman_geri(self):
+        """Kart boşaldıysa tam hıza dönülür (iş başlarken bakılır)."""
+        if self.katman and time.time() - self.katman_t > 300 and (nvidia() or {}).get("bos_mb", 0) > 900 + self.katman * KATMAN_MB:
+            log.info("kart boşaldı; bütün katmanlar yeniden karta alınıyor")
+            self.katman, self.katman_t = 0, time.time()
+            self.durdur()
 
     def bekci_bak(self):
         """2.5.4: model sunucusu kendiliğinden kapandıysa HEMEN yeniden açar (önceden işin süresi dolana kadar 6-8 dakika beklenirdi, 23.12.2026).
@@ -419,6 +491,7 @@ class Sunucu:
     def hazirla(self, hangisi="ana"):
         """İş başlamadan: model açık değilse aç (açıksa hemen döner)."""
         self.son_kullanim = time.time()
+        self.katman_geri()
         if self.hangisi == hangisi and self.goz_acik == self._goz_gerek(hangisi) and self.calisiyor_mu():
             return True
         return self.baslat(hangisi)

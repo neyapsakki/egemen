@@ -88,6 +88,45 @@ def _ortam():
     return komut_ortami()
 
 
+# 2.5.6: opencode bağlamı sıkıştırınca kendi iç özetini ve «devam et» sözünü de yazı diye verir; kullanıcı «## Objective … Next Move» görüyordu
+_IC_OZET = re.compile(r"(?m)^#{1,4}\s*(Objective|Goal|Work State|Next Move|Next Steps|Relevant Files|Important Details)\b")
+_IC_SOZ = re.compile(r"(?i)^\s*(continue if you have next steps|stop and ask for clarification)")
+
+
+def kullanici_gibi(dosyalar, kanitlar):
+    """2.5.6 (24.12.2026, iş 50): sayfanın kendi denemesi geçiyor ama gerçek sayfada hiçbir komut çalışmıyordu (deneme ayrı, hazır bir başlangıç kullanıyordu).
+    Yazı kutusu / düğmesi olan sayfa, boş hâliyle açılıp kullanıcı gibi denenmeden «bitti» sayılmaz. Döner: [(ad, geçti, kanıt)]."""
+    l = []
+    for p in [x for x in dosyalar if str(x).lower().endswith((".html", ".htm"))][:3]:
+        try:
+            y = Path(p).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if "BILGIN_TEST" not in y or not re.search(r"(?i)<(input|textarea|select)\b", y) or (Path(p).parent / "v86.wasm").is_file():
+            continue
+        ad = os.path.basename(p)
+        k = [x for x in kanitlar if "uzman.html dene" in str(x.get("komut")) and ad in str(x.get("komut"))]
+        if k and "HEPSİ OLDU" in str(k[-1].get("cikti")):
+            l.append(("Kullanıcı gibi deneme «%s»" % ad, True, "boş açılıştan başlayıp denendi"))
+        else:
+            l.append(("Kullanıcı gibi deneme «%s»" % ad, False, ("son denemede olmayan adım var: " + str(k[-1].get("cikti"))[:500]) if k else
+                      "yapılmadı. İsteğin adımlarını boş açılıştan başlayarak dene: python -m bilgin_ekip.uzman.html dene %s \"yaz=…\" \"tus=Enter\" \"gor=…\" \"yenile\" \"gor=…\"" % ad))
+    return l
+
+
+def yalin_yazi(parcalar, son_arac=0):
+    """Ajanın yazdıklarından işin sahibine gidecek olanı: iç özetler atılır; son araçtan SONRAKİ yazı asıl cevaptır
+    («şimdi şunu deneyeyim» gibi ara sözler değil). Son yazı çok kısa, öncekiler doluysa (önce rapor, sonra «bitti») hepsi verilir."""
+    temiz = lambda l: [x for x in l if x and x.strip() and len(_IC_OZET.findall(x)) < 2 and not _IC_SOZ.search(x)]
+    hepsi, son = temiz(parcalar), "\n".join(temiz(parcalar[son_arac:])).strip()
+    if len(son) >= 200:
+        return son
+    dolu = [x for x in temiz(parcalar[:son_arac]) if len(x) >= 400]
+    if son and not dolu:
+        return son
+    return "\n".join(dolu[-2:] + ([son] if son else [])).strip() or "\n".join(hepsi[-2:]).strip()
+
+
 def _ozet(x):
     return hashlib.sha1(json.dumps(x, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()[:16]
 
@@ -189,10 +228,14 @@ def mcp_tarifi(is_id, klasor, profil="genis", kart=None, kisa=None):
 class Calisma:
     def __init__(self):
         self.metin, self.araclar, self.hatalar, self.stderr = [], [], [], ""
+        self.son_arac = 0      # son (iş yapan) araçtan önceki yazı sayısı
         self.oturum, self.cikis, self.durma, self.sure = None, None, "", 0.0
         self.vekil = {}
         self.gezilen = set()
         self.tikanma = []
+
+    def yazi(self):
+        return yalin_yazi(self.metin, self.son_arac)
 
 
 class Tikanma:
@@ -324,6 +367,8 @@ def _izle(b, p, c, sure, vekil=None):
             if pp.get("type") == "tool" and st.get("status") in ("completed", "error") and pp.get("id") not in gorulen:
                 gorulen.add(pp.get("id"))
                 arac = pp.get("tool") or "?"
+                if arac not in ("todowrite", "todoread"):
+                    c.son_arac = len(c.metin)
                 girdi = st.get("input") or {}
                 imza = _ozet([arac, girdi])
                 sayac[imza] = sayac.get(imza, 0) + 1
@@ -429,6 +474,8 @@ class EnIyi:
 
 # ------------------------------------------------------------------ motor
 class Motor:
+    _tazeleme = 0
+
     def __init__(self, sunucu=None, model=None):
         self.sunucu = sunucu
         self.model = model
@@ -554,6 +601,9 @@ class Motor:
         istek = (is_.get("metin") or "") + " " + (is_.get("talimat") or "")
         for ad, ok, kanit in kontrol.hepsi(dosyalar, son_cevap, istek, girdiler, durum.get("son_bitis", ""), gezilen):
             ekle(ad, ok, kanit)
+        if not is_.get("_sinav") and not callable(is_.get("_gizli_test")) and ayar.duzenek("html_denemesi"):
+            for ad, ok, kanit in kullanici_gibi(dosyalar, b.kanitlar):
+                ekle(ad, ok, kanit)
         if ayar.duzenek("kaynak_kapisi"):      # 2.5: uydurma / geri çekilmiş makale «bitti» sayılmaz
             from .uzman import kaynak
             yazi = "\n".join([son_cevap or ""] + [(Path(p).read_text(encoding="utf-8", errors="replace")[:400000] if _metin_mi(p) else _belge_yazisi(p, 400000)) for p in dosyalar
@@ -698,7 +748,7 @@ class Motor:
         b.olay("🔎 Kanıtı bulunamayan %d madde için hedefli kontrol…" % len(kanitsiz))
         c = self._calistir_guvenli(b, HEDEFLI % "\n".join("%s. %s" % (x["no"], x["metin"]) for x in kanitsiz), oturum, "ajan", bitis, kayit,
                                    is_, profil, kilit_blok)
-        metin = "\n".join(c.metin)
+        metin = "\n".join(x for x in c.metin if len(_IC_OZET.findall(x)) < 2 and not _IC_SOZ.search(x))
         from .llm import json_cikar
         j = json_cikar(metin) or {}
         for z in (j.get("kanitlar") or [])[:12]:
@@ -792,6 +842,7 @@ class Motor:
         from .enerji import Olcer
         t0 = time.time()
         olcer = Olcer()
+        self._tazeleme = 0
         kritik = bool(is_.get("kritik"))
         bitis = t0 + FREN["kritik_is_sn" if kritik else "is_sn"]
         profil = profil_sec(is_)
@@ -877,7 +928,7 @@ class Motor:
             c = self._calistir_guvenli(b, ilk_mesaj, None, "ajan", bitis, kayit, is_, profil, kilit_blok, durum=durum)
             oturum = c.oturum
             profil = self._profil_genislet(b, profil, kayit)
-            son_cevap = "\n".join(c.metin)
+            son_cevap = c.yazi()
             k_ = self._kapi_tam(is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor, ilk=True)
             son_cevap = k_.pop("_cevap", son_cevap)
             ilk_kapi = {"gecti": k_["gecti"], "eksikler": list(k_["eksikler"])}
@@ -892,7 +943,7 @@ class Motor:
                     kilit_blok, durum=durum)
                 oturum = c.oturum or oturum
                 profil = self._profil_genislet(b, profil, kayit)
-                son_cevap = "\n".join(c.metin) or son_cevap
+                son_cevap = c.yazi() or son_cevap
                 k_ = self._kapi_tam(is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor)
             # ---------------------------------------------- Kademe 3: temiz oturum + devir notu (xhigh)
             n = 0
@@ -904,7 +955,7 @@ class Motor:
                 c = self._calistir_guvenli(b, "%s\n\n%s" % (talimat, devir), None, "temiz", bitis, kayit, is_, profil, kilit_blok, durum=durum)
                 oturum = c.oturum or oturum
                 profil = self._profil_genislet(b, profil, kayit)
-                son_cevap = "\n".join(c.metin) or son_cevap
+                son_cevap = c.yazi() or son_cevap
                 k_ = self._kapi_tam(is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor)
             # ---------------------------------------------- Kademe 4: kritik + testli → bağımsız ikinci aday
             if kritik and k_["test_var"] and not (k_["gecti"] and k_["gecen"] == k_["toplam"]) and not self._sure_bitti(bitis):
@@ -926,7 +977,7 @@ class Motor:
                     c = self._calistir_guvenli(b, "%s\n\nİŞ:\n%s\n\nKABUL LİSTESİ:\n%s\n\nÇalışma klasörü: %s" % (
                         talimat, istek2 + ekler, kabul.liste_metni(maddeler), b.calisma), None, "temiz", bitis, kayit, is_, profil, kilit_blok,
                         durum=dict(durum, istek=istek2 + ekler))
-                    son_cevap = "\n".join(c.metin) or son_cevap
+                    son_cevap = c.yazi() or son_cevap
                     k_ = self._kapi_tam(is2, b, t0, son_cevap, once, maddeler, durum, kayit, c.oturum, bitis, profil, kilit_blok, rekor)
             # ---------------------------------------------- en iyi hâl
             if rekor.puan is not None and k_["puan"] < rekor.puan and rekor.geri_yukle():
@@ -961,23 +1012,28 @@ class Motor:
     def _sade_cevap(self, is_, b, kayit, k_, son_cevap, once):
         """2.5.5: düzeltme turlarından sonra son yazı işin sahibine değil denetçiye yazılmış oluyor («M4 üç kez reddedildi, dogrula.py…»).
         Dosya / masaüstü işlerinde kullanıcıya kısa, sade bir söz yazılır; asıl yazı kayıtta kalır. Olmazsa eskisi gösterilir."""
-        if not k_["gecti"] or len(kayit.get("denemeler") or []) < 2 or kayit.get("profil") == "arastirma" or is_.get("_sinav") or callable(is_.get("_gizli_test")):
+        if (k_["gecti"] and len(kayit.get("denemeler") or []) < 2) or kayit.get("profil") == "arastirma" or is_.get("_sinav") or callable(is_.get("_gizli_test")):
             return son_cevap
         try:
             dosya = [os.path.basename(p) for p in self._uretilenler(b, once) if not str(p).endswith((".py", ".json"))]
             if not dosya and kayit.get("profil") not in ("medya", "genis", "belge"):
                 return son_cevap
             from . import ozet
-            kaynak = "İSTEK: %s\n\nHAZIR DOSYALAR: %s\n\nSAĞLANAN MADDELER:\n%s\n\nEKİBİN SON NOTU:\n%s" % (
-                is_["metin"][:3000], ", ".join(dosya) or "(dosya yok)", "\n".join("- " + x["metin"][:300] for x in k_.get("maddeler") or []), (son_cevap or "")[-5000:])
-            c = self._model().sohbet([{"role": "system", "content":
-                "İş bitti. İşi isteyen kişiye (bilgisayardan anlamaz) sonucu yaz: 2-4 kısa ve sade Türkçe cümle. Ne hazır, nerede / nasıl kullanılır, bilmesi gereken bir eksik varsa o. "
-                "Yalnız sana verilen bilgiyi kullan; vermediğimi ekleme, övme. Komut, kod, JSON, madde numarası, denetçi, kanıt, betik (.py) adı YAZMA."},
-                {"role": "user", "content": kaynak}], dusunme="off", en_cok=600, sure=90).icerik.strip()
-            if not 20 <= len(c) <= 1500 or "```" in c or not ozet.sayilar(c) <= ozet.sayilar(kaynak):
-                return son_cevap
-            kayit["son_ham"] = (son_cevap or "")[:6000]
-            return c
+            eksik = [str(x).split(": ")[0][:200] for x in k_.get("eksikler") or []][:4]      # 2.5.6: tamamlanmamış işte de sade söz; eksik saklanmaz
+            kaynak = "İSTEK: %s\n\nHAZIR DOSYALAR: %s\n\nSAĞLANAN MADDELER:\n%s\n\n%sEKİBİN SON NOTU:\n%s" % (
+                is_["metin"][:3000], ", ".join(dosya) or "(dosya yok)", "\n".join("- " + x["metin"][:300] for x in k_.get("maddeler") or [] if not str(x.get("durum")).endswith("_kaldi")),
+                "OLMAYANLAR (bunu açıkça söyle):\n%s\n\n" % "\n".join("- " + x for x in eksik) if eksik and not k_["gecti"] else "", (son_cevap or "")[-5000:])
+            m = [{"role": "system", "content":
+                  ("İş bitti." if k_["gecti"] else "İş TAM bitmedi; bunu ilk cümlede söyle.") + " İşi isteyen kişiye (bilgisayardan anlamaz) sonucu yaz: 2-4 kısa ve sade Türkçe cümle. Ne hazır, nerede / nasıl kullanılır, bilmesi gereken bir eksik varsa o. "
+                  "Yalnız sana verilen bilgiyi kullan; vermediğimi ekleme, övme, hitap sözü (abi vb.) kullanma. Komut, kod, JSON, madde numarası, denetçi, kanıt, betik (.py) adı YAZMA."},
+                 {"role": "user", "content": kaynak}]
+            for n in range(2):
+                c = self._model().sohbet(m, dusunme="off", en_cok=600, sure=90).icerik.strip()
+                if 20 <= len(c) <= 1500 and "```" not in c and not re.search(r"\bM\d+\b", c) and ozet.sayilar(c) <= ozet.sayilar(kaynak):
+                    kayit["son_ham"] = (son_cevap or "")[:6000]
+                    return c
+                m = m + [{"role": "assistant", "content": c[:1500]}, {"role": "user", "content": "Olmadı: verilmeyen bir sayı, kod ya da madde numarası var. Sayı yazmadan, iki üç cümleyle yeniden yaz."}]
+            return son_cevap
         except Exception:      # noqa: BLE001 — özet yazılamadıysa iş yine teslim edilir
             log.warning("sade cevap", exc_info=True)
             return son_cevap
@@ -1017,7 +1073,8 @@ class Motor:
         if k_["gecti"] and k_["kanitsiz"] and ilk and (self._uretilenler(b, once) or profil == "kod"):      # bilgi işinde komutla kanıt aranmaz
             metin = self.hedefli(b, is_, oturum, k_, maddeler, bitis, kayit, profil, kilit_blok)
             if metin:
-                son_cevap = re.sub(r"```json\s*\{\s*\"kanitlar\".*?```", "", metin, flags=re.S).strip() or son_cevap
+                y_ = re.sub(r"```json\s*\{\s*\"kanitlar\".*?```", "", metin, flags=re.S).strip()
+                son_cevap = y_ if len(y_) >= .6 * len(son_cevap or "") else son_cevap      # 2.5.6: kanıt turunun kısa sözü asıl cevabın yerine geçmesin
                 k_ = self._kapi_olay(b, self.kapi(is_, b, t0, son_cevap, once, maddeler, durum))
         if k_["gecti"] and k_["kanitsiz"] and not self._sure_bitti(bitis):
             d = self.denetle(is_, b, maddeler, once, son_cevap, k_)
@@ -1141,6 +1198,17 @@ class Motor:
                     self.sunucu.baslat(self.sunucu.hangisi or "ana")
                 kayit["denemeler"][-1]["durma"] = "altyapi_hatasi"
                 continue
+            pc = str(c.vekil.get("tekrar_parca") or "").strip()
+            if c.vekil.get("tekrar_kesildi") and self.sunucu and self._tazeleme < 2 and (len(set(pc)) <= 2 or tekrar_n >= 1):
+                # 2.5.6 (24.12.2026 02:46, iş 50): model önbelleği bozulunca HER istek tek harf yazıp kesildi; 14 deneme boşa gitti. Model tazelenince düzeliyor.
+                self._tazeleme += 1
+                b.olay("🧯 Model bozuk yazı üretmeye başladı; tazelenip aynı yerden sürdürülüyor.")
+                kayit["denemeler"][-1]["durma"] = "model_tazelendi"
+                self.sunucu.durdur()
+                self.sunucu.baslat(self.sunucu.hangisi or "ana")
+                if c.oturum:
+                    oturum, mesaj = c.oturum, "Teknik bir kesinti oldu. Kaldığın yerden sürdür; yaptıkların yerinde duruyor."
+                continue
             if c.vekil.get("tekrar_kesildi") and not c.durma and c.oturum and tekrar_n < 2 and not self._sure_bitti(bitis):
                 tekrar_n += 1
                 b.olay("⛔ Model aynı şeyi tekrarlamaya başladı; yazması kesildi, farklı yoldan sürdürülüyor (%d/2)." % tekrar_n)
@@ -1210,7 +1278,7 @@ class Motor:
         c = self._calistir_guvenli(b2, ilk_mesaj.replace(str(kok), str(aday)) + "\n\nYaklaşım: önce testi / beklenen sonucu yaz, sonra en küçük "
                                    "değişiklikle yap.", None, "temiz", bitis, kayit, is_, profil, kilit_blok,
                                    durum=dict(durum, once=None, gezilen=set(durum.get("gezilen") or ())))
-        cevap2 = "\n".join(c.metin)
+        cevap2 = c.yazi()
         donusum = {p: str(aday / Path(p).relative_to(kok)) for p in once["_ozet"]}
         once2 = dict(once, _kok=str(aday), _ozet={donusum[p]: v for p, v in once["_ozet"].items()},
                      _icerik={donusum[p]: v for p, v in once["_icerik"].items() if p in donusum},
@@ -1282,11 +1350,9 @@ class Motor:
             md = danisma.hazirla(is_, {"tur": is_.get("tur"), "ozet": "", "adimlar": []}, [], k_["eksikler"], k_["eksikler"], self._ilgili(once))
             cevap = (cevap + "\n\n" if cevap else "") + "⚠ Kontrolden geçemedi: " + "; ".join(k_["eksikler"])[:800] + "\nDanışma dosyası hazır."
         elif durum == "dogrulanamadi":
-            neden = []
-            if k_.get("belirsiz"):
-                neden.append("denetçilerin anlaşamadığı madde: %s" % ", ".join(k_["belirsiz"]))
-            if k_.get("kanitsiz"):
-                neden.append("kanıtı bulunamayan madde: %s" % ", ".join(k_["kanitsiz"]))
+            neden, me = [], {x["no"]: x["metin"].strip().rstrip(".")[:140] for x in mad}      # 2.5.6: «M3, M4» değil, maddenin kendisi yazılır
+            for x in list(k_.get("belirsiz") or []) + list(k_.get("kanitsiz") or []):
+                neden.append("«%s» kendim tam deneyemedim" % me.get(x, x))
             if geri_alinamaz:
                 neden.append("iş klasörü dışında %d dosyaya dokunuldu (yedekleri alındı)" % sum(1 for x in dis if x.get("vardi")))
             if is_.get("kritik") and kanit != "kesin":

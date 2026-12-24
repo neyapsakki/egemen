@@ -27,7 +27,8 @@ def dongu(s, en_az=600, kez=4):
         return None
     ornek = s[-p:]
     if not ornek.strip() or len(set(ornek.strip())) <= 2:      # ----- , boşluk, 0,0,0,0: ancak çok uzunsa
-        en_az, kez = max(en_az, 3000), 40
+        tek = set(ornek.strip()) or {" "}
+        en_az, kez = (max(en_az, 900), 200) if len(tek) == 1 and not tek & set("-=_ .*#0~│─|") and en_az < 4000 else (max(en_az, 3000), 40)      # 2.5.6: «/////» gibi bozuk üretim daha erken kesilir
     uz = 0
     while uz + p <= n - p and s[n - uz - 2 * p: n - uz - p] == ornek:
         uz += p

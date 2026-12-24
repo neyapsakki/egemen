@@ -18,5 +18,5 @@ d("betik adı modele hazır dosya diye verilmedi", "HAZIR DOSYALAR: un_takibi.xl
 C[0] = "Dosyada 9999 satır var, hepsi hazır ve kullanıma uygun."; d("uydurma sayı: eskisi kalır", f()[0] == E)
 C[0] = "```python\nprint(1)\n``` böyle çalıştırın lütfen"; d("kod içeren: eskisi kalır", f()[0] == E)
 C[0] = None; d("model yoksa: eskisi kalır", f()[0] == E)
-C[0] = "Dosyanız hazır, açıp kullanabilirsiniz efendim."; n = len(IST); d("tek denemede, araştırmada, kalan işte, sınavda dokunulmaz", all(x[0] == E for x in (f(1), f(2, "arastirma"), f(2, "belge", dict(K, gecti=False)), f(2, "belge", K, dict(is_, _sinav=True)))) and len(IST) == n)
+C[0] = "Dosyanız hazır, açıp kullanabilirsiniz efendim."; n = len(IST); d("tek denemede, araştırmada, sınavda dokunulmaz", all(x[0] == E for x in (f(1), f(2, "arastirma"), f(2, "belge", K, dict(is_, _sinav=True)))) and len(IST) == n); r, ky = f(2, "belge", dict(K, gecti=False, eksikler=["M3 Toplam satırı: «x» yok"])); d("kalan işte de sade söz; olmayan modele açıkça verilir", r == C[0] and "OLMAYANLAR" in IST[-1][1]["content"] and "Toplam satırı" in IST[-1][1]["content"] and "TAM bitmedi" in IST[-1][0]["content"], IST[-1])
 print("SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))

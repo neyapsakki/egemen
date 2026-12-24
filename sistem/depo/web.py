@@ -1281,7 +1281,7 @@ async def v1_egemen(r):
             if ne == "kisi":
                 i = await asyncio.to_thread(KS.kaydet, urllib.parse.unquote(r.query_params.get("ad") or ""), x, kim, r.query_params.get("id"))
                 return JSONResponse({"ok": True, "id": i, "kisiler": await asyncio.to_thread(KS.liste)})
-            p, k = await asyncio.gather(S.cevir(x, kesin=True, onceki="YouTube'u aç, Google'da ara, WhatsApp, Instagram, Chrome, Haritalar, Ayarlar, geri dön, aşağı in, bunu not al, hatırlat."), asyncio.to_thread(_kim, x))
+            p, k = await asyncio.gather(S.cevir(x, kesin=True, onceki="Claude'u aç, YouTube'u aç, TikTok'u aç, Google'da ara, WhatsApp, Instagram, Chrome, Haritalar, Ayarlar, geri dön, aşağı in, bunu not al, hatırlat."), asyncio.to_thread(_kim, x))
             return JSONResponse({"ok": True, "metin": " ".join(t for _, _, t in p if t).strip(), "kim": k})
         g = await govde(r) if r.method == "POST" else {}
         g = g if isinstance(g, dict) else {}

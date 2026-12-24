@@ -123,6 +123,9 @@ SISTEM_EKRAN = (" Kullanıcı şu an telefonunda bir uygulamaya bakıyor; ekran�
 YAP = " Kullanıcı telefonunda bir şey YAPMANI isterse (uygulama açma, düğmeye basma, yazı yazma, arama, kaydırma) bunu yapabilirsin: «yapamam» deme, YALNIZ şunu yaz: [[YAP]]. Soru soruyorsa bunu yazma, cevap ver."
 BILG = " Bir şeyi telefonda değil BİLGİSAYARINDA yapmanı isterse yalnız şunu yaz: [[BILGISAYAR]]"
 YAP_ESKI = " Kullanıcı telefonunda bir şey yapmanı isterse (uygulama açma, yazı yazma, arama) «yapamam» deme; «YouTube'u aç ve kek tarifi ara» gibi kısa söylerse yapacağını tek cümleyle belirt."
+# 2.4.8 (24.12.2026 01:59: «Claude'u başlatıyorum» dedi, açılmadı): yapılmamış iş yapılmış gibi söylenmez
+_YAPIYOR = re.compile(r"(?i)\b(aç|başlat|tetikl|tıkl|bas|gir|kaydır|yaz|dokun)\w*(ıyorum|iyorum|uyorum|üyorum|acağım|eceğim|dım|dim|tım|tim)\b|\bbirazdan açılır")
+ANLAMADIM = "Bunu yapabilmem için ne açılacağını tek cümlede söyleyin, örneğin «Claude'u aç»."
 _YAP = re.compile(r"\[\[\s*YAP\s*\]\]", re.I)
 
 
@@ -174,6 +177,18 @@ def _sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=2
     if NOT_AL.search(soru) and GOSTER.sub("", NOT_AL.sub("", soru)).strip(" .,!") == "":      # «bunu not al», «ekranı nota ekle»
         r = not_ekle(dict(g, metin=sec or ek), resim if not sec and (len(ek) < 40 or "ekran" in soru.lower()) else None, kim)
         return {"cevap": "Aldım: «%s» notuna ekledim." % r["baslik"], "beyin": "komut", "not": r}
+    if J.niyet(soru)["tur"] == "pc_ekran":      # 2.4.8: bilgisayarın ekranı panele gelir
+        durum("Bilgisayarın ekranı alınıyor…")
+        c, iid = J.pc_ekran(kim)
+        y = {"cevap": c, "beyin": "komut"}
+        if iid and g.get("resim_olur"):
+            import base64
+            from . import ekip as EP
+            with open(EP.dosya_yolu(iid, "ekran.jpg"), "rb") as f:
+                y["resim"] = base64.b64encode(f.read()).decode()
+        elif iid:
+            y["cevap"] += " Resmi bu sürüm gösteremiyor; uygulamanın yeni sürümünde burada görünecek, şimdilik Depo → Egemen'den isteyin."
+        return y
     if J.niyet(soru)["tur"] not in ("soru", "bos"):      # «yarın 9'da hatırlat», «bilgisayarı uyandır»: ekranla ilgisi yok
         c, b = J.telefon_cevap(cihaz, [{"role": "user", "content": soru}], durdur=durdur)
         return {"cevap": c, "beyin": b}
@@ -191,13 +206,25 @@ def _sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=2
     def son(c, b):      # yapılacak iş modelin değil kullanıcının sözüdür: ekrandaki bir yazı telefona / bilgisayara iş yaptıramaz
         if re.search(r"(?i)\[\[\s*B[İIiı]LG[İIiı]SAYAR\s*\]\]", c):
             return {"cevap": J.pc_isi(soru, "cihaz-%d" % cihaz["id"], kim, True)["cevap"], "beyin": "komut"}
-        return {"cevap": "", "beyin": b, "yonet": True} if g.get("yonet_olur") and _YAP.search(c) else {"cevap": _YAP.sub("", c).strip(), "beyin": b}
+        iddia = bool(EMIR.search(J.kucuk(soru)) or re.search(r"(?i)açılmadı|açmadın|olmadı|yapmadın", soru)) and bool(_YAPIYOR.search(c)) and not _YAP.search(c)
+        if iddia and not g.get("yonet_olur"):
+            return {"cevap": ANLAMADIM, "beyin": b}
+        return {"cevap": "", "beyin": b, "yonet": True} if g.get("yonet_olur") and (iddia or _YAP.search(c)) else {"cevap": J.hitapsiz(_YAP.sub("", c).strip(), soru), "beyin": b}
     kd = g.get("kim") if isinstance(g.get("kim"), dict) else {}
     if kd.get("ad"):
         sis += " Şu an konuşan kişi: %s." % _yazi(kd["ad"], 40)
     ic = "%s\n\n<ekran uygulama=\"%s\" baslik=\"%s\">\n%s\n</ekran>%s" % (soru, uyg.replace('"', "'"), _yazi(g.get("baslik"), 200).replace('"', "'"), ek or "(yazı yok)", ("\n\n<secili>\n%s\n</secili>" % sec) if sec else "")
     from . import ekip as EP
     pc, beyin, hata, iid = J._pc_durum(), None, None, None
+    if gor and pc.get("mesgul"):      # 2.4.8: gören modeli açmak süren işi böler ve soruyu dakikalarca bekletirdi (24.12.2026 02:15); ekrandaki yazıyla hemen cevap verilir
+        if len(ek) < 15 and resim:
+            durum("Ekrandaki yazı okunuyor…")
+            ek = _resimden_yazi(resim) or ek
+            ic = "%s\n\n<ekran uygulama=\"%s\">\n%s\n</ekran>" % (soru, uyg.replace('"', "'"), ek or "(yazı yok)")
+        if len(ek) < 15 and not sec:
+            return {"cevap": "Bu ekranda yazı yok, resme bakmam gerekiyor; bilgisayar şu an başka iş yapıyor. " + J.pc_ne_yapiyor(kim), "beyin": "komut"}
+        gor = False
+        sis += " Şu an resmin kendisine değil yalnız ekrandaki yazıya bakabiliyorsun; gerekiyorsa bunu kısaca söyle."
     try:
         if not gor and (not ozel or g.get("buluta")) and J.bulut_acik_mi():
             try:
@@ -214,7 +241,7 @@ def _sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=2
                 return {"cevap": "Bu ekranda kişisel bilgi var (%s); buluta göndermedim. %s" % (ozel, n), "beyin": beyin, "bulut_sorulur": True}
             return {"cevap": n + (" Resme yalnız o bakabiliyor." if gor else "") + " «Bilgisayarı uyandır» diyebilirsiniz.", "beyin": beyin}
         durum("Asıl bilgisayar ekrana bakıyor…" if gor else "Asıl bilgisayar düşünüyor…")
-        yuk = json.dumps({"soru": soru, "gecmis": gec + [{"role": "user", "content": ic}], "sistem": sis, "ekran": True}, ensure_ascii=False)
+        yuk = json.dumps({"soru": soru, "gecmis": gec + [{"role": "user", "content": ic}], "sistem": sis + J.oz_bilgi(g.get("telefon")), "ekran": True}, ensure_ascii=False)
         with vt.ana():
             iid = EP.is_ekle(yuk, "sohbet", kim, ek_bekle=gor)
             if gor:
@@ -313,7 +340,9 @@ def adim(cihaz, g, durum=lambda m: None, durdur=lambda: False):
     if len(gec) >= 12:
         return {"eylem": "sor", "metin": "12 adımda bitiremedim. Buradan siz devam edin ya da başka türlü söyleyin."}
     tr = lambda o: "[%s] %s%s%s" % (o["n"], _yazi(o.get("yazi"), 120).replace("\n", " ") or "(adsız)", " · yazı kutusu" if o.get("yaz") else "", " · dokunulur" if o.get("tikla") else "")      # noqa: E731
-    ic = "İSTEK: %s\nAÇIK UYGULAMA: %s (%s)\nŞİMDİYE KADAR YAPILAN: %s\n<ekran>\n%s\n</ekran>\nSıradaki tek adım (yalnız JSON):" % (istek, _yazi(g.get("uygulama"), 80), pk, " → ".join(gec) or "hiçbir şey", "\n".join(tr(o) for o in og if not o.get("sifre")) or "(okunacak öğe yok)")
+    ks = [m for m in (g.get("gecmis") or [])[-6:] if isinstance(m, dict) and _yazi(m.get("content"))]      # 2.4.8: «tamam, aç hadi» tek başına anlaşılmaz
+    once = ("ÖNCEKİ KONUŞMA (yalnız isteği anlamak için):\n" + "\n".join("%s: %s" % ("Kullanıcı" if m.get("role") == "user" else "Sen", _yazi(m.get("content"), 300)) for m in ks) + "\n") if ks else ""
+    ic = once + "İSTEK: %s\nAÇIK UYGULAMA: %s (%s)\nŞİMDİYE KADAR YAPILAN: %s\n<ekran>\n%s\n</ekran>\nSıradaki tek adım (yalnız JSON):" % (istek, _yazi(g.get("uygulama"), 80), pk, " → ".join(gec) or "hiçbir şey", "\n".join(tr(o) for o in og if not o.get("sifre")) or "(okunacak öğe yok)")
     ozel = J.kisisel_mi(ic) or OZEL.search(pk)
     from . import ekip as EP
     pc = J._pc_durum()
