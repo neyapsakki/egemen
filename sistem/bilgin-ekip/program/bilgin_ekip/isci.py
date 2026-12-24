@@ -786,7 +786,7 @@ class Isci:
 
     def _canli_indir(self):
         """2.8: gerçek hareketli video modeli (28,5 GB) arkada, kendiliğinden iner; kesilirse kaldığı yerden sürer. Kimse bir yere basmaz."""
-        from .uzman import canli, resim
+        from .uzman import canli, resim, sablon, studyo
         son = [-1]
 
         def yaz(m):
@@ -796,12 +796,18 @@ class Isci:
                 log.info("hareketli video modeli iniyor: %%%d · %s", y, m)
         while ayar.WINDOWS and not self._dur.wait(90):
             try:
-                if canli.kurulu() and canli.karakter_hazir():
+                oyun = bool(studyo.godot()) and not sablon.hazir()
+                if canli.kurulu() and canli.karakter_hazir() and not oyun:
                     return
+                if oyun and canli.kurulu():      # video modelinden sonra, karakter modelinden önce (küçük)
+                    sablon.kur(lambda m: None, self._dur.is_set)
+                    log.info("oyunu .exe yapma parçası hazır")
+                    continue
                 if resim.kurulu():
                     if not canli.kurulu():
                         canli.kur(yaz, self._dur.is_set)
                         log.info("hareketli video modeli hazır")
+                        continue
                     canli.kur(lambda m: None, self._dur.is_set, canli.KARAKTER)
                     log.info("karakter modeli hazır")
                     return

@@ -73,6 +73,8 @@ def kontroller(dosyalar, en_cok=12):
             continue
         ok, m, y = denetle(p)
         satir = [x.lstrip("-·✘ ").strip() for x in y.splitlines()[1:] if x.strip()] if ok is not None else [y]
+        if ok is False and not satir:      # 2.8.6 (iş 180): tek satırlık ret yazısı kayboluyor, ajana «✘ … sorun yok» deniyordu
+            satir = [y.lstrip("-·✘ ").strip()]
         if ok is None:
             if y:
                 l.append(("%s «%s»" % (AD[m], Path(p).name), True, "denenemedi: " + " ".join(y.split())[:300]))

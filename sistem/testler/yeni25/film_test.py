@@ -96,5 +96,9 @@ os.remove(C.KLASOR / "alt/m.bin"); (C.KLASOR / "alt/m.bin.yarim").write_bytes(VE
 C.MODEL = {"alt/b.bin": (u, "0" * 64, len(VER))}
 try: C.kur(lambda m: None); d("bozuk dosya", False)
 except R.Hata as e: d("bozuk dosya kabul edilmez", "bozuk" in str(e) and not (C.KLASOR / "alt/b.bin").exists())
+# Godot şablonu: SHA-512, doğru klasör adı
+import io, zipfile; from bilgin_ekip.uzman import sablon as SB
+os.environ["APPDATA"] = os.environ["XDG_DATA_HOME"] = str(K / "appdata"); g_ = io.BytesIO(); z_ = zipfile.ZipFile(g_, "w"); [z_.writestr("templates/" + x, os.urandom(500000)) for x in SB.ISTENEN + ("web_release.zip",)]; z_.close(); VER = g_.getvalue()
+C.DIGER[SB.AD] = (u, hashlib.sha512(VER).hexdigest(), len(VER)); SB.kur(lambda m: None); d("Godot şablonu yerine konur, fazlası silinir", SB.hazir() and SB.yer().name == "4.7.2.stable" and not (SB.yer() / "web_release.zip").exists() and not (C.KLASOR / SB.AD).exists(), list(SB.yer().glob("*")))
 big = K / "b.mp4"; big.write_bytes(f.read_bytes()); d("küçük film olduğu gibi gider", F.telefona(big, 10) == big)
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))

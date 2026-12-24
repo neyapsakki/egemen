@@ -7,6 +7,7 @@ sesli, hareketli sahne; hepsi bu bilgisayarda, ücretsiz. Motor, resim üretmede
 
 Her sahne üretildikten sonra ölçülür: kamera hareketi çıkarılınca geriye hareket kalmıyorsa «video» sayılmaz, başka tohumla yeniden üretilir.
 Lisans: LTX-2 Community (yıllık geliri 10 milyon doların altındaki işletmeye ticari kullanım serbest). Yapmaz: çıplaklık, gerçek kişinin yüzüyle oynama."""
+import hashlib
 import http.client
 import json
 import os
@@ -47,8 +48,11 @@ DURGUN = 0.8      # kamera hareketi çıkarılınca karelerin ortalama % kaçı 
 Hata = resim.Hata
 
 
+DIGER = {}      # başka parçaların büyük dosyaları (sablon.py): ad → (adres, özet, boy)
+
+
 def _kunye(a):
-    return MODEL.get(a) or KARAKTER[a]
+    return MODEL.get(a) or KARAKTER.get(a) or DIGER[a]
 
 
 def _tamam(a):
@@ -65,6 +69,15 @@ def kurulu():
 
 
 PARCA = 32 << 20
+
+
+def _ozet(p, bek):
+    """Özetin türü beklenenin uzunluğundan: 64 harf SHA-256, 128 harf SHA-512."""
+    z = hashlib.sha512() if len(bek) == 128 else hashlib.sha256()
+    with open(p, "rb") as f:
+        for v in iter(lambda: f.read(1 << 22), b""):
+            z.update(v)
+    return z.hexdigest()
 
 
 def _durum(a):
@@ -84,7 +97,7 @@ def yuzde():
 def indir(a, yaz=print, kol=8, dur=lambda: False):
     """Sekiz koldan, 32 MB'lık parçalarla (24.12: tek kol saniyede 0,85 MB geliyordu, 28 GB dokuz saat sürerdi). Kesilirse biten parçalar durur; sonunda özet denetlenir."""
     import threading
-    from .iso import UA, _ozet
+    from .iso import UA
     adres, oz, boy = _kunye(a)
     h = KLASOR / a
     y, dp = h.with_name(h.name + ".iniyor"), KLASOR / (a + ".parcalar")
@@ -147,7 +160,7 @@ def indir(a, yaz=print, kol=8, dur=lambda: False):
         x.join()
     if len(bitti) < n:
         raise Hata("indirme yarım kaldı (%%%d): %s; kaldığı yerden sürer" % (100 * len(bitti) / n, hata[1][:150]))
-    if _ozet(y) != oz:
+    if _ozet(y, oz) != oz:
         y.unlink()
         dp.unlink(missing_ok=True)
         raise Hata("%s bozuk indi (özet tutmadı); silindi, baştan inecek" % h.name)
