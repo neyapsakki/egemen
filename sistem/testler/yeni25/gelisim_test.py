@@ -36,6 +36,8 @@ class S(I):
 d("hata işçiyi düşürmez", G.calistir(S()) and not G.suruyor())
 # nabız: bekleyen iş → bırak
 x = isci.Isci.__new__(isci.Isci); x.depo = N(nabiz=lambda b: {"bekleyen": 1}); x.bilgi = lambda: {}; G._D["b"] = N(iptal=False); x.nabiz(); d("nabızda bekleyen iş görülünce bırakır", G._D["b"].iptal); G._D["b"] = None
+from bilgin_ekip import guncelle as GU; GU_i = GU.iste; GU.iste = lambda *a: True; x.depo = N(nabiz=lambda b: {"guncelle": {"surum": "9.9.9"}}); x.sohbette = None
+x.calisan = 5; x._deneme = N(iptal=False); x.nabiz(); d("güncelleme gelince deneme işi bırakılır", x._deneme.iptal); x._deneme = None; x.nabiz(); d("kullanıcının işine dokunulmaz", x._deneme is None); GU.iste = GU_i
 # beceri yazısı öneriye
 kl = K / "isler/gelisim-4"; os.chdir(kl); Y.al("yetenekler/evrak/SKILL.md"); h = kl / "iyilestirme/yetenekler/evrak/SKILL.md"; h.write_text(h.read_text("utf-8") + "\n- Yeni kural.\n", "utf-8"); os.environ["BILGIN_GELISIM"] = "1"; ok, s = Y.dene("yetenekler/evrak/SKILL.md", "yeni bir kural eklendi buraya"); os.environ.pop("BILGIN_GELISIM"); d("beceri yazısı kendiliğinden değişmez, öneri olur", ok and not Y.bekleyen_var() and list((K / "iyilestirme/oneri").glob("*/SKILL.md")), s)
 # PDF

@@ -9,10 +9,17 @@ oncelik: 60
 Formül ve geometri anlatımı için «ders-animasyonu» (Manim); canlı, doğa, fizik, makine, ürün ve reklam için bu.
 
 **Boş dosyadan başlama.** Hazır sahnelerden en yakınını kopyala, isteğe göre değiştir:
-1. `python -m bilgin_ekip.uzman.sinema liste` · `python -m bilgin_ekip.uzman.sinema sablon balik denizanasi.js` (hazırlar: `balik` canlı / kıvrılan, `dalga` 3 boyutlu bilim, `kalp` ritimle çalışan organ / makine, `ekmek` ürün tanıtımı, `motor` makine kesiti / mekanizma)
+1. `python -m bilgin_ekip.uzman.sinema liste` · `python -m bilgin_ekip.uzman.sinema sablon balik denizanasi.js` (hazırlar: `balik` canlı / kıvrılan, `dalga` 3 boyutlu bilim, `kalp` ritimle çalışan organ / makine, `urun` GERÇEK FOTOĞRAFLA ürün / yemek / dükkân tanıtımı, `motor` makine kesiti / mekanizma)
 2. Kopyayı BİR KEZ oku, sonra konuyu kendi çizimine çevir. Rengini değiştirip bırakma: istenen şeyin siluetini, parçalarını, hareketini yaz.
 3. `python -m bilgin_ekip.uzman.sinema yap denizanasi.js` → `denizanasi.html` (dokununca oynar, sesli, internetsiz) + `denizanasi-kareler.jpg`. Video istendiyse sonuna `--video` ekle → `.mp4`.
 4. `-kareler.jpg` resmine `bilgin_resme_bak` ile bak, yalnız şunu sor: «Bu ne? Kopuk, ters, üst üste binen ya da taşan parça var mı?» Ne olduğu anlaşılmıyorsa ya da kusur varsa düzelt, yeniden yap; en çok 2 tur.
+
+## Çizim mi, fotoğraf mı? (önce buna karar ver)
+Yiyecek, ürün, insan, yer, araba gibi **gerçek görünmesi gereken şeyi kodla ÇİZME**; oyuncak gibi durur (elle çizilen ekmeği fırıncı «ekmeğe benzememiş» diye geri çevirdi). `urun` sahnesini kullan:
+- Kullanıcı fotoğraf eklediyse onu kullan; en iyisi budur. Eklemediyse `bilgin_resim_uret` ile gerçekçi fotoğraf üret, sahnenin yanına `urun.jpg` adıyla koy, `bilgin_resme_bak` ile ürünün yerini öğren.
+- `BAKIS` (kamera), `BUHAR`, `YAZILAR`, `MARKA` satırlarını değiştir; gerisine dokunma. Telefon videosu 1080 x 1920, yatay 1920 x 1080.
+- Cevapta fotoğrafın üretilmiş olduğunu ve kendi fotoğrafını göndermesinin daha iyi olacağını söyle.
+Canlı, organ, makine kesiti, dalga, uzay gibi anlatım sahneleri kodla çizilir. Herhangi bir sahneye fotoğraf koymak için: `foto: { ad: 'dosya.jpg' }` → çizimde `Y.foto.ad`.
 
 ## Sahnenin yapısı
 ```js

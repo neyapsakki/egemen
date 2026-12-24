@@ -260,6 +260,10 @@ class Isci:
                 from . import guncelle
                 if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.sohbette or self._gelisimde())):
                     log.info("telefondan güncelleme istendi: %s", j["guncelle"].get("surum"))
+                    d_ = getattr(self, "_deneme", None)
+                    if d_ is not None and self.calisan:      # 2.7.6 (iş 151): güncelleme, kendi deneme işimizin bitmesini 35 dakika bekledi; deneme bırakılır, kullanıcının işi ise beklenir
+                        d_.iptal = True
+                        log.info("güncelleme için deneme işi bırakılıyor: %s", self.calisan)
             return j
         except DepoHata as h:
             if h.durum == 401:
@@ -521,6 +525,7 @@ class Isci:
             else:
                 b = Baglam(iid, ayar.ISLER / str(iid), olay=lambda m, t="adim": self.depo.olay(iid, m, t), depo=self.depo)
                 b.gece_denemesi = str(is_.get("kim") or "").startswith("Gece denemesi")
+                self._deneme = b if b.gece_denemesi else None
                 os.environ["BILGIN_GECE"] = "1" if b.gece_denemesi else "0"
                 threading.Thread(target=self._iptal_izle, args=(iid, b, bitti), daemon=True).start()
                 threading.Thread(target=self._ekrani_izle, args=(is_, b, bitti), daemon=True).start()
@@ -596,7 +601,7 @@ class Isci:
             self._yapilanlar()
         finally:
             bitti.set()
-            self.calisan = self.calisan_tur = None
+            self.calisan = self.calisan_tur = self._deneme = None
             uyku_engelle(False)
 
     @staticmethod

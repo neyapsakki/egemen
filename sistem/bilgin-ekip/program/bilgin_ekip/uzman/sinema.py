@@ -39,11 +39,31 @@ def sahneler():
     return d
 
 
-def _html(sahne, ad, ses=None):
+def _fotolar(kod, klasor):
+    """Sahnenin foto: { ad: 'dosya.jpg' } listesi → küçültülmüş, sayfaya gömülecek veri. Dosya yoksa ne yapılacağını söyler."""
+    import io
+    m = re.search(r"\bfoto\s*:\s*\{([^}]*)\}", re.sub(r"/\*.*?\*/", "", kod, flags=re.S))
+    d = {}
+    for ad, yol in re.findall(r"(\w+)\s*:\s*['\"]([^'\"]+)['\"]", m[1] if m else ""):
+        p = Path(klasor) / yol
+        if not p.is_file():
+            raise ValueError("Fotoğraf yok: «%s» sahnenin yanında olmalı. Kullanıcı fotoğraf eklediyse onu bu adla kopyala; eklemediyse bilgin_resim_uret ile gerçekçi bir fotoğraf üret (ör. «taze somun ekmek, ahşap tezgâh, sabah ışığı, yakın çekim»)." % yol)
+        from PIL import Image, ImageOps
+        i = ImageOps.exif_transpose(Image.open(p)).convert("RGB")
+        if min(i.size) < 500:
+            raise ValueError("Fotoğraf çok küçük: «%s» %dx%d; en az 1000 piksel olsun." % (yol, *i.size))
+        i.thumbnail((2400, 2400))
+        b = io.BytesIO()
+        i.save(b, "JPEG", quality=88)
+        d[ad] = "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
+    return d
+
+
+def _html(sahne, ad, ses=None, foto=None):
     g = lambda s: re.sub(r"(?i)</(script)", r"<\\/\1", s)      # noqa: E731
     ad = re.sub(r"[<>&]", " ", ad)
     return ("<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>%s</title></head><body>\n<script>%s\n%s</script>\n%s<script>/* sinema:sahne */\n%s\n/* sinema:son */</script>\n</body></html>\n"
-            % (ad, IZ, g((KIT / "cekirdek.js").read_text(encoding="utf-8")), "<script>window.SES_VERI=\"data:audio/mpeg;base64,%s\"</script>\n" % base64.b64encode(ses).decode() if ses else "", g(sahne)))
+            % (ad, IZ, g((KIT / "cekirdek.js").read_text(encoding="utf-8")), ("<script>window.SES_VERI=\"data:audio/mpeg;base64,%s\"</script>\n" % base64.b64encode(ses).decode() if ses else "") + ("<script>window.FOTO_VERI=%s</script>\n" % json.dumps(foto) if foto else ""), g(sahne)))
 
 
 def oku(p):
@@ -55,6 +75,11 @@ def oku(p):
             raise ValueError("Bu sayfa sinema sahnesi değil: %s" % Path(p).name)
         return m[1].replace("<\\/script", "</script")
     return y
+
+
+def _gomulu(p):
+    m = re.search(r"<script>window\.FOTO_VERI=(\{.*?\})</script>", Path(p).read_text(encoding="utf-8"), re.S)
+    return json.loads(m[1]) if m else None
 
 
 def yazim(kod):
@@ -99,6 +124,10 @@ class _Sayfa:
             self.s.on("console", lambda m: self.hata.append(m.text[:200]) if m.type == "error" else None)
             self.s.route(re.compile(r"^https?:"), lambda r: (self.dis.append(r.request.url[:100]), r.abort()))
             self.s.goto(Path(html_yolu).resolve().as_uri() + "#kare", wait_until="load")
+            for _ in range(200):      # gömülü fotoğraflar çözülsün
+                if self.hata or self.s.evaluate("!!window.__hazir"):
+                    break
+                self.s.wait_for_timeout(100)
         except Exception:
             self.kapat()
             raise
@@ -229,6 +258,7 @@ def _dene_oyun(p):
     if kos(0.1, "bos", 9)["hal"] != "oyun":
         sorun.append("bitince yeniden başlamıyor")
     p.s.reload(wait_until="load")
+    p.s.wait_for_function("window.__hazir", timeout=20000)
     d = p.s.evaluate(_OYUN, "bot" if bot else "rastgele")
     if sum(x < 6 for x in d["g"][:3]):
         sorun.append("ekran boş ya da tek renk görünüyor")
@@ -468,7 +498,8 @@ def yap(p, video=False):
     kl = Path(tempfile.mkdtemp(prefix="sinema_"))
     try:
         d = kl / "sahne.html"
-        y = _html(kod, ad)
+        foto = _fotolar(kod, p.parent) if p.suffix.lower() == ".js" else _gomulu(p)
+        y = _html(kod, ad, None, foto)
         d.write_text(y, encoding="utf-8", newline="\n")
         kayma = y[:y.index("/* sinema:sahne */")].count("\n") + 1
         sorun, bilgi, iz, jpg = _dene(d, kayma)
@@ -503,7 +534,7 @@ def yap(p, video=False):
             mp3 = (kl / "ses.mp3").read_bytes()
         h = p.with_name(p.stem + ".html")
         if p.suffix.lower() == ".js":
-            h.write_text(_html(kod, ad, mp3), encoding="utf-8", newline="\n")
+            h.write_text(_html(kod, ad, mp3, foto), encoding="utf-8", newline="\n")
             dosya.insert(0, h)
         if video:
             t = time.time()
@@ -545,7 +576,7 @@ def main(a):
                     else:
                         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
                             d = Path(t, "s.html")
-                            d.write_text(_html(kod, "s"), encoding="utf-8", newline="\n")
+                            d.write_text(_html(kod, "s", None, _fotolar(kod, Path(a[1]).parent)), encoding="utf-8", newline="\n")
                             s, b, _, _ = _dene(d)
                 ok, l = not s, []
             else:

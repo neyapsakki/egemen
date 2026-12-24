@@ -138,6 +138,9 @@ def linux_dene(p, sure=200):
                 y = s.evaluate(GORUNEN).split("[uçbirim]")[-1].strip()
                 if re.search(r"[#$%>]\s*$|login:\s*$", y):
                     break
+                dg = s.locator("#panel [data-t]:visible")      # 2.7.6 (iş 147): açılış düğmesine kimse basmayınca «Linux gelmedi» deniyordu; ajan 15 dakika sayfayı onarmaya çalıştı
+                if dg.count():
+                    dg.first.click(timeout=3000)
                 s.wait_for_timeout(1000)
             else:
                 return False, "Linux %d saniyede komut satırına gelmedi; ekranda: %s" % (sure, " ".join(y.split())[-200:] or "(boş)")

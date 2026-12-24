@@ -40,7 +40,7 @@ from .govde import adim as adim_butce
 
 log = logging.getLogger("ekip.motor")
 
-FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 2400, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
+FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 1500, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
         "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 3, "baglam_orani": 0.75, "komut_sn": 300,
         "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5, "gorus_sn": 240, "kesim": 5, "takilma_sn": 170}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
@@ -903,12 +903,12 @@ class Motor:
         if tur == "dosya_var":
             ok = bool(deger) and (bool(k.get("yol")) and os.path.exists(k["yol"]) or cikti_var_mi(os.path.basename(deger), b, t0))
             return ok, "var" if ok else "«%s» yok" % deger
-        if tur == "metin_var":
+        if tur == "metin_var":      # 2.7.6 (iş 151): .kicad_pcb, .ino, .svg de düz yazıdır; «LED bulunamadı» deniyordu, 1 dakikada biten kart 8 dakika uğraştırdı
             ad = os.path.basename(str(k.get("dosya") or ""))
             adaylar = [p for p in Path(b.calisma).rglob(ad or "*") if p.is_file() and not _atla(p)] if ad else []
             adaylar = ([Path(k["yol"])] if k.get("yol") and os.path.isfile(k["yol"]) else []) + adaylar
             for p in adaylar[:5]:
-                yazi = p.read_text(encoding="utf-8", errors="replace") if _metin_mi(p) else (kontrol._docx_metni(p) if p.suffix == ".docx"
+                yazi = p.read_text(encoding="utf-8", errors="replace") if _metin_mi(p) or _yazi_dosyasi(p) else (kontrol._docx_metni(p) if p.suffix == ".docx"
                                                                                               else _belge_yazisi(p, 200000))
                 if D._normal(deger) and D._normal(deger) in D._normal(yazi):
                     return True, "«%s» içinde «%s» var" % (p.name, deger[:60])

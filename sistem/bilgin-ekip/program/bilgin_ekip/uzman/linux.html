@@ -113,6 +113,7 @@ button:disabled{opacity:.45}
         ts.forEach(function (a, i) { var x = kl[i] && kl[i].damga === k.damga ? kl[i] : null, b = k.takim[a];
           h += '<button class="sec' + (i === 0 ? ' ana' : '') + '" data-t="' + a + '"><span><b>' + (AD[a] || [a])[0] + '</b><small>' + (AD[a] || ['', ''])[1] + '</small><small>' +
             (x ? 'Kaldığı yerden sürer · ' + new Date(x.tarih).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'İlk açılış: ' + Math.round(b.boyut_mb + 11) + ' MB iner, bir iki dakika sürebilir') + '</small></span></button>'; });
+        if (ts.length === 1) return baslat(ts[0]);      // tek kalıp varsa soru sorulmaz, hemen açılır
         panel(h + '</div>');
         $('panel').querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { baslat(b.dataset.t); }; });
       });
