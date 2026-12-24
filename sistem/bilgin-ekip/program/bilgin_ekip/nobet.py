@@ -14,6 +14,7 @@ log = logging.getLogger("ekip.nobet")
 WIN = os.name == "nt"
 KABUK = {"powershell", "pwsh", "cmd", "bash", "sh", "dash", "zsh"}
 BEKLE = 12      # komut verildikten sonra en az bu kadar saniye geçmeden bakılmaz
+DURGUN = 90      # komut açık ama bu kadar saniyedir ne işlemci ne disk kullanıyor: soru sorup bekliyor ya da kapanmayan bir pencere açmış
 SESSIZ = 180      # bu kadar saniye ne model ne komut ilerliyorsa «takıldı» diye yazılır
 
 
@@ -81,6 +82,32 @@ def uyeler(p):
     return set(v.l[:min(1024, v.n)]) if k.QueryInformationJobObject(w.HANDLE(h), 3, ctypes.byref(v), ctypes.sizeof(v), None) else set()
 
 
+def emek(p):
+    """Ajanın bütün ağacının şimdiye dek harcadığı (işlemci saniyesi, okunan + yazılan + öteki bayt). Artmıyorsa hiçbir şey çalışmıyordur."""
+    if not WIN:
+        c = b = 0
+        for n in uyeler(p):
+            try:
+                s = open("/proc/%d/stat" % n).read()
+                k = s[s.rindex(")") + 2:].split()
+                c += (int(k[11]) + int(k[12])) / os.sysconf("SC_CLK_TCK")
+                b += sum(int(x.split()[1]) for x in open("/proc/%d/io" % n) if x.startswith(("rchar", "wchar")))
+            except (OSError, ValueError, IndexError):
+                pass
+        return c, b
+    h = getattr(p, "_is_nesnesi", None)
+    if not h:
+        return None
+    import ctypes
+    from ctypes import wintypes as w
+
+    class S(ctypes.Structure):
+        _fields_ = [("kul", ctypes.c_int64), ("cek", ctypes.c_int64), ("a", ctypes.c_int64), ("b", ctypes.c_int64), ("s", w.DWORD * 4), ("io", ctypes.c_uint64 * 6)]
+    k, v = ctypes.WinDLL("kernel32"), S()
+    k.QueryInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD, ctypes.c_void_p]
+    return ((v.kul + v.cek) / 1e7, sum(v.io[3:6])) if k.QueryInformationJobObject(w.HANDLE(h), 8, ctypes.byref(v), ctypes.sizeof(v), None) else None
+
+
 class Boru:
     """Bir ajan sürecinin torunlarını izler: hangi süreç onun kabuğundan doğdu (kabuk ölünce üst bağı kopar; görüldükçe not edilir)."""
 
@@ -126,6 +153,7 @@ class Boru:
 def boru_bekcisi(b, p, vekil, bitti=lambda: False):
     """Ajan çalıştığı sürece: komut bitti ama ajan hâlâ onun çıktısını bekliyorsa boruyu tutan artıkları kapatır."""
     boru, bos = Boru(p.pid, lambda: uyeler(p)), 0
+    onceki, durgun = None, time.time()
     while p.poll() is None and not bitti():
         try:
             canli, artik = boru.bak()
@@ -135,15 +163,44 @@ def boru_bekcisi(b, p, vekil, bitti=lambda: False):
                 ad = boru.kapat(artik)
                 bos = 0
                 if ad:
+                    COZULEN[0] += 1
                     yaz("🔓 Komut bitmişti ama arkada kalan %s çıktıyı tutuyordu; kapatıldı, iş sürüyor (%.0f sn'de fark edildi)." % (", ".join(sorted(set(ad))[:4]), time.time() - vekil.son), b)
+            e = emek(p) if bekliyor and canli else None
+            if e is None or onceki is None or e[0] - onceki[0] > .25 or e[1] - onceki[1] > 200_000:
+                onceki, durgun = e, time.time()
+            elif time.time() - durgun > DURGUN:      # kabuk açık, bütün ağaç uykuda: yalnız o komut kapatılır, ajan sonucu görüp başka yoldan sürer
+                ad = boru.kapat(dict(artik, **{n: "komut" for n in boru.kabuk}))
+                onceki, durgun = None, time.time()
+                if ad:
+                    COZULEN[0] += 1
+                    yaz("🔓 Komut %d saniyedir hiçbir şey yapmadan bekliyordu (soru sormuş ya da kapanmayan bir pencere açmış olabilir); kapatıldı, iş sürüyor." % DURGUN, b)
         except Exception:      # noqa: BLE001 — nöbetçi işi bozmaz
             log.debug("boru", exc_info=True)
         time.sleep(.5)      # işletme sahibi 24.12: «her 0,5 saniyede bir kendisi önlem alsın»
 
 
-# ------------------------------------------------------------------ rapor
+# ------------------------------------------------------------------ Teftiş (rapor)
 SIMDI = {"is": None, "ne": "", "bas": 0.0, "son": 0.0}
+COZULEN, CANLI = [0], [0.0]      # açılıştan beri kendi çözdüğü takılma; teftişin son bakışı
 _kilit = threading.Lock()
+
+
+def durum():
+    """Teftiş: Depo'daki «Teftiş açık» yazısı buradan (nabızla gider)."""
+    a = time.time() - CANLI[0] < 30
+    return {"acik": a, "zaman": time.strftime("%H:%M:%S", time.localtime(CANLI[0])) if CANLI[0] else "", "cozulen": COZULEN[0], "ne": SIMDI["ne"][:120] if SIMDI["is"] else ""}
+
+
+def basla(isci, dur):
+    """Teftiş hep açık kalır: bir nedenle durursa yeniden açılır."""
+    def bekci():
+        while not dur.is_set():
+            t = threading.Thread(target=dongu, args=(isci, dur), daemon=True, name="teftis")
+            t.start()
+            yaz("✅ Teftiş açık")
+            while t.is_alive() and not dur.wait(5):
+                pass
+    threading.Thread(target=bekci, daemon=True).start()
 
 
 def _yol(ad):
@@ -207,6 +264,7 @@ def dongu(isci, dur):
     """5 saniyede bir bakar; nobet.json'u yazar, dakikada bir özet, takılınca uyarı."""
     son_ozet, uyarildi, onceki = 0.0, None, None
     while not dur.wait(5):
+        CANLI[0] = time.time()
         try:
             i = isci.calisan
             if onceki and i != onceki:

@@ -217,10 +217,11 @@ class Isci:
         self._dur = threading.Event()
 
     def bilgi(self):
+        from . import nobet
         g = M.nvidia() or {}
         a = ayar.oku()["model"]
         return dict(self.ag, model=a.get("ad"), model_durum=self.model_durum, ekran_karti=g.get("ad"), vram_bos_mb=g.get("bos_mb"),
-                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, uyku=uyku.durum(), guncelleme=_guncelleme(), ozellik=dict(ozellikler(), anayasa_eksik=_OZ.get("anayasa") or []))
+                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, uyku=uyku.durum(), teftis=nobet.durum(), guncelleme=_guncelleme(), ozellik=dict(ozellikler(), anayasa_eksik=_OZ.get("anayasa") or []))
 
     def model_ac(self):
         if not self.model_yonet:
@@ -666,7 +667,7 @@ class Isci:
         threading.Thread(target=self._anayasa, daemon=True).start()
         threading.Thread(target=self._saglam, daemon=True).start()
         from . import nobet
-        threading.Thread(target=nobet.dongu, args=(self, self._dur), daemon=True).start()
+        nobet.basla(self, self._dur)      # Teftiş: hep açık
         threading.Thread(target=self._canli_indir, daemon=True).start()
         from . import telegram, zamanli
         kanal = telegram.Kanal(self.depo, lambda: "Asıl bilgisayar çalışıyor. Model: %s. Çalışan iş: %s" % (self.model_durum, self.calisan or "yok"))

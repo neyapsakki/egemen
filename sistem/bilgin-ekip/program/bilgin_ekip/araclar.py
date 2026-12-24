@@ -394,7 +394,7 @@ def komut_ortami():
 
 def _derleme_ortami(env):
     """2.9.2 (iş 199): ajan kurulu JDK'yı bulamayıp yenisini indirdi; Gradle arkada açık kalan hizmetiyle 6 saniyelik derlemeyi 10 dakika bekletti. Kurulu araçlar ortamdan bulunur, arka plan hizmetleri kapalıdır."""
-    env.update(MSBUILDDISABLENODEREUSE="1", UseSharedCompilation="false", DOTNET_CLI_USE_MSBUILD_SERVER="0")
+    env.update(MSBUILDDISABLENODEREUSE="1", UseSharedCompilation="false", DOTNET_CLI_USE_MSBUILD_SERVER="0", GIT_TERMINAL_PROMPT="0", npm_config_yes="true", PIP_NO_INPUT="1")
     try:
         from .uzman import studyo
         a = studyo.android_ortam()

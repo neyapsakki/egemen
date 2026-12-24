@@ -39,6 +39,14 @@ for x in ("▶ iş 7 başladı", "ilerleme yok", "■ iş 7 bitti"): d("raporda:
 d("uyarı bir kez", m.count("ilerleme yok") == 1, m); d("adım günlüğü", "bash derle" in (ayar.ISLER / "7.kilit/adimlar.txt").read_text("utf-8")); d("anlık durum", (ayar.GUNLUK / "nobet.json").is_file())
 v, b = V(), B(); p = ajan(0, True); time.sleep(3); v.son = time.time() - 60      # kabuk nöbetçi bakamadan bitmiş
 threading.Thread(target=nobet.boru_bekcisi, args=(b, p, v), daemon=True).start(); t = time.time(); p.communicate(timeout=60); d("sonradan bakınca da bulunur (%.0f sn)" % (time.time() - t), time.time() - t < 20)
+nobet.DURGUN = 6      # soru sorup bekleyen komut
+def soran(cal):
+    p_ = Path(tempfile.mkdtemp()) / "s.py"; p_.write_text("import time\nprint('basladi',flush=True)\nt=time.time()\nwhile time.time()-t<%d: %s" % ((25, "sum(range(90000))") if cal else (60, "time.sleep(1)")))
+    return isnesnesi.baslat([PY, "-c", "import subprocess;p=subprocess.Popen(%r,stdout=subprocess.PIPE);print(p.stdout.read().decode(),flush=True)" % (["cmd", "/c", PY, str(p_)] if W else ["sh", "-c", '"%s" "%s"; true' % (PY, p_)])], stdout=subprocess.PIPE)
+for cal in (False, True):
+    v, b = V(), B(); v.son = t = time.time(); p = soran(cal); threading.Thread(target=nobet.boru_bekcisi, args=(b, p, v), daemon=True).start(); p.communicate(timeout=90); g = time.time() - t
+    d("hesap yapan sessiz komut kesilmedi (%.0f sn)" % g if cal else "uyuyan komut kapatıldı (%.0f sn)" % g, (g > 23 and not b.l) if cal else (g < 25 and any("hiçbir şey yapmadan" in x for x in b.l)), str(b.l))
 for x, y in (("is/egemen-yaz/build/reports/problems/problems-report.html", True), ("is/app/build/outputs/apk/debug/app-debug.apk", False), ("is/site/build/index.html", False), ("is/.gradle/x.txt", True)): d("derleme artığı: " + x, motor._atla(Path(x)) == y)
+z = threading.Event(); nobet.basla(i, z); time.sleep(6); q = nobet.durum(); z.set(); d('teftiş açık', q['acik'] and q['cozulen'] >= 4 and 'Teftiş açık' in (ayar.GUNLUK / 'nobet.md').read_text('utf-8'), str(q))
 e = araclar.komut_ortami(); d("derleme hizmetleri kapalı", e["MSBUILDDISABLENODEREUSE"] == "1" and e["UseSharedCompilation"] == "false")
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))
