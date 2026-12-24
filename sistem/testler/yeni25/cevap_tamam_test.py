@@ -30,4 +30,12 @@ m = Mo("M8: tamam\n```x```", "denetci_gecti"); mad, k = hal(A); c, k2 = m._cevab
 ky = {}; m = Mo(TAM, "denetci_kaldi"); [m._cevabi_tamamla(IS, b, (h := hal(A))[0], {}, "Bitti.", h[1], ky) for _ in range(4)]; d("en çok iki kez", len(m.cagri) == 2)
 k = {"gecti": True, "maddeler": [], "eksikler": []}; m = Mo("kısa", "x"); c = m._sade_cevap(IS, b, {"profil": "genis", "denemeler": [{}, {}]}, k, TAM, {}); d("açıklama istenmişse kırpılmaz", c == TAM and not m.cagri, c)
 m = Mo("Kart hazır, dosyası teslim klasöründe.", "x"); c = m._sade_cevap({"metin": "LED kartını yap"}, b, {"profil": "genis", "denemeler": [{}, {}]}, k, TAM, {}); d("istenmemişse eskisi gibi kısa", c.startswith("Kart hazır") and "2-4" in m.cagri[0][0][0]["content"], c)
+d("yazıyla uydurulan ölçü yakalanır", M.yazili_sayi("Ara mesafe tam otuz santimetre çıkar.", "a = 60 mm") and not M.yazili_sayi("Süreyi beş dakika uzatır, iki dişli döner.", "düğmeye basınca Beş  dakika eklesin") and not M.yazili_sayi("Bir saat gibi çalışır, üç tur döner. 60 mm.", "Bir saat gibi"))
+m = Mo("Ara mesafe otuz santimetre olur, kart hazır.", "x"); c = m._sade_cevap({"metin": "dişli yap"}, b, {"profil": "genis", "denemeler": [{}, {}]}, k, "Ara mesafe 60 mm.", {}); d("uydurma ölçülü söz kullanılmaz, asıl söz kalır", c == "Ara mesafe 60 mm." and len(m.cagri) == 2, c)
+# 2.7.2: söz değişince eski karar yeniden verilir
+import time; from bilgin_ekip.araclar import Baglam
+bg = Baglam("9", K / "isler/9"); (K / "isler/9/kart.txt").write_text("x"); mt = M.Motor(None, None); im = M._ozet(M._anlik(bg.calisma)); h = hash("eski söz")
+def md(): return [{"no": "M%d" % i, "metin": x, "durum": y, "kanit": "z", "kontrol": None, "_imza": im, "_soz": h} for i, (x, y) in enumerate([("Kart 40 mm", "denetci_gecti"), ("Kart 30 mm", "denetci_kaldi"), A, ("Açıklama ne işe yaradığını anlatır", "denetci_gecti")])]
+def kp(soz): l = md(); mt.kapi({"metin": "kart yap", "id": 9}, bg, time.time(), soz, {"_kok": str(bg.calisma), "_ozet": {}, "_icerik": {}, "_testler": {}, "_profil": "genis"}, l, {}); return [x["durum"] for x in l]
+d("söz aynıysa kararlar durur", kp("eski söz") == ["denetci_gecti", "denetci_kaldi", "denetci_kaldi", "denetci_gecti"], kp("eski söz")); d("söz değişince: olumsuzlar ve sözle ilgililer yeniden, dosyanın geçen maddesi durur", kp("yeni söz") == ["denetci_gecti", "kanitsiz", "kanitsiz", "kanitsiz"], kp("yeni söz"))
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))
