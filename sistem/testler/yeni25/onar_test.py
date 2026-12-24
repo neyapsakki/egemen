@@ -1,0 +1,85 @@
+"""2.7.7: yanlışını hemen düzeltme — neden/dosya, yama, kopyada deneme, geri verme, yerine koyma, aynı işi yeniden yapma, geri alma; görüntüde yazı okuma."""
+import json, os, shutil, sys, tempfile, time
+from pathlib import Path
+from types import SimpleNamespace as N
+K = Path(tempfile.mkdtemp()); os.environ["BILGIN_EKIP_KOK"] = str(K)
+KP = Path(tempfile.mkdtemp()); shutil.copytree(Path(__file__).resolve().parents[2] / "bilgin-ekip/program/bilgin_ekip", KP / "bilgin_ekip", ignore=shutil.ignore_patterns("__pycache__")); sys.path.insert(0, str(KP))
+from bilgin_ekip import ayar, gelisim as G, isci, iyilestir as Y, motor as M, onar as O, uyku
+from bilgin_ekip.uzman import studyo
+ayar.klasorleri_hazirla(); hata = 0
+def d(ad, k, e=""):
+    global hata; hata += not k; print("SNC", "✔" if k else "✘", ad, "" if k else str(e)[:900], flush=True)
+MET = "Arduino Uno için zamanlayıcı yaz"
+def kayit(no, sn=450, gecti=True, dosya=("platformio.ini", "src/main.cpp")):
+    p = ayar.ISLER / str(no); shutil.rmtree(p, ignore_errors=True); (p / "src").mkdir(parents=True)
+    for x in dosya: (p / x).parent.mkdir(exist_ok=True); (p / x).write_text("x", "utf-8")
+    (p / "kayit.json").write_text(json.dumps({"is": {"metin": MET, "tur": "otomatik"}, "metin": MET, "durum": "teslim", "sure_sn": sn, "kapi": {"gecti": gecti, "eksikler": []}, "motor": {"beceriler": ["gomulu-yazilim"], "adimlar": [{"arac": "bash", "hedef": "arduino-cli %d" % i, "hata": i % 2 == 0, "cikti": "yok"} for i in range(8)]}}, ensure_ascii=False), "utf-8")
+kayit(152)
+# parçalayıcı
+l, dn = O.parcala("laf\n=== BUL\n  a\n  b\n=== KOY\n  a\n  c\n=== BUL\nz\n=== KOY\nq\n=== DENEME\n```python\nassert 1\n```\n=== SON\n")
+d("yama parçalanır", l == [("  a\n  b", "  a\n  c"), ("z", "q")] and dn == "assert 1\n", (l, dn))
+d("tek yer şartı", O.uygula("a\na\n", [("a", "b")])[0] is None and O.uygula("a\n", [("yok", "b")])[0] is None and O.uygula("  x  \n  y\nz", [("  x\n  y", "  t")])[0] == "  t\nz")
+d("dosya kuralı", O.kontrol_et("+*.ino, -platformio.ini", ayar.ISLER / "152") == ["*.ino yok", "platformio.ini hâlâ var"] and O.kontrol_et("YOK", ayar.ISLER / "152") == [])
+YERC = "NEDEN: beceriye uyulmadı\nDOSYA: uzman/studyo.py\nDEĞİŞİKLİK: denetle geri çevirsin\nKONTROL: +*.ino, -platformio.ini"
+KOD = '''=== BUL
+    if u == ".ino":
+        return _ino(d)
+=== KOY
+    if u == ".ino":
+        return _ino(d)
+    if ad == "platformio.ini" and (d.parent / "kayit.json").is_file() and "arduino uno" in (d.parent / "kayit.json").read_text("utf-8").lower():
+        return False, "✘ Arduino Uno için tek .ino dosyası ver"
+=== DENEME
+import json, tempfile
+from pathlib import Path
+from bilgin_ekip.uzman import studyo
+k = Path(tempfile.mkdtemp()); (k / "kayit.json").write_text(json.dumps({"metin": "Arduino Uno yaz"}), "utf-8"); (k / "platformio.ini").write_text("[env:uno]", "utf-8")
+g, y = studyo.denetle(k / "platformio.ini")
+assert g is False and ".ino dosyası" in y
+=== SON'''
+class Mo:
+    def __init__(s, *c): s.c, s.g = list(c), []
+    def sohbet(s, m, **k): s.g.append(m[-1]["content"]); return N(icerik=s.c.pop(0))
+kl = ayar.ISLER / "152"
+t = time.time(); m = Mo(YERC, KOD.replace("    if u == \".ino\":\n        return _ino(d)\n=== KOY", "    if u == '.inoo':\n=== KOY"), KOD)
+r = O.onar(m, 152, kl, Y._json(kl / "kayit.json", {}), "tek .ino istiyordum")
+d("ilk yama tutmayınca hatası geri verilir, ikincisi geçer (%.0f sn)" % (time.time() - t), r["ok"] and "BUL parçası dosyada yok" in m.g[2] and Y.bekleyen_var(), r)
+d("modele yer, beceri, araç dizini, şikâyet gider", all(x in m.g[0] for x in ("tek .ino istiyordum", "gomulu-yazilim/SKILL.md", "denetle(d)", "uzman/excel.py", "arduino-cli")) and len(m.g[0]) < 60000, len(m.g[0])); shutil.rmtree(Y.kl("bekleyen"))
+r = O.onar(Mo("NEDEN: denetçi yanlış\nDOSYA: motor.py\nDEĞİŞİKLİK: .xyz eklensin\nKONTROL: YOK"), 152, kl, Y._json(kl / "kayit.json", {}))
+d("çekirdek dosya: öneri yazılır, değişmez", not r["ok"] and "öneri" in r["soz"] and any(Y.kl("oneri").glob("*/oneri.md")), r)
+d("kod suçlu değilse dokunmaz", not O.onar(Mo("NEDEN: bilgi eksik\nDOSYA: YOK"), 152, kl, {})["ok"] and not Y.bekleyen_var())
+# uçtan uca: düzelt → koy → aynı işi yeniden yap
+class I:
+    def __init__(s, mo, yap): s.model, s.yap, s.n = mo, yap, 0
+    def model_ac(s): return True
+    def _asil_is(s, is_, b):
+        s.n += 1; s.is_ = is_; p = Path(b.calisma); p.mkdir(parents=True, exist_ok=True); s.yap(p)
+        (p / "kayit.json").write_text(json.dumps({"kapi": {"gecti": True}, "sure_sn": 90}), "utf-8"); return {}
+i = I(Mo(YERC, KOD), lambda p: (p / "z.ino").write_text("x")); SOY = []
+ok, soz = G.duzelt(i, "152", "tek .ino istiyordum", soyle=SOY.append)
+d("düzeltir, yerine koyar, aynı işle kanıtlar", ok and i.n == 1 and i.is_["metin"] == MET and "Arduino Uno için tek .ino" in (Y.PROG / "uzman/studyo.py").read_text("utf-8") and "KANITLANDI" in Y.kl("gunluk.txt").read_text("utf-8"), soz)
+d("yeni kod hemen geçerli (yeniden açılmadan)", studyo.denetle(kl / "platformio.ini")[0] is False, studyo.denetle(kl / "platformio.ini")); print(soz); print(SOY)
+# işe yaramayan düzeltme geri alınır, ikinci yol denenir, sonunda eski hâl
+G_ONCE = (Y.PROG / "uzman/studyo.py").read_bytes(); BEC = '=== BUL\n# Gömülü yazılım (paket: gomulu)\n=== KOY\n# Gömülü yazılım (paket: gomulu)\n\nDeneme kuralı.\n=== SON'
+YB = YERC.replace("uzman/studyo.py", "yetenekler/gomulu-yazilim/SKILL.md"); B_ONCE = (Y.PROG / "yetenekler/gomulu-yazilim/SKILL.md").read_bytes()
+kayit(153); mo = Mo(YB, BEC, YB, BEC); i = I(mo, lambda p: (p / "platformio.ini").write_text("x")); ok, soz = G.duzelt(i, "153", "yanlış dosya")
+d("işe yaramayınca geri alır, iki yol dener, önerir", not ok and i.n == 2 and "İŞE YARAMAYAN" in mo.g[2] and (Y.PROG / "yetenekler/gomulu-yazilim/SKILL.md").read_bytes() == B_ONCE and (Y.PROG / "uzman/studyo.py").read_bytes() == G_ONCE, soz); print(soz)
+# sıra: kaldı / çok uzadı / kullanıcı «olmadı» dedi
+uyku.moonlight = lambda: False
+def sira(no, tal="", **k): kayit(no, **k); G._D["sira"] = None; G.not_al({"id": no, "talimat": tal, "tur": "otomatik"}); return G._D["sira"]
+d("sıra kuralları", sira(160) is None and sira(161, gecti=False) == ("161", "") and sira(162, sn=1500) == ("162", "") and sira(163, "olmadı, tek dosya istemiştim")[1].startswith("olmadı") and sira(164, "bir de kırmızı yap") is None)
+d("bakılan işe kendiliğinden bir daha dönmez; şikâyet gelirse döner", sira(153, gecti=False) is None and sira(153, "yanlış bu") is not None)
+kayit(170, gecti=False); G.not_al({"id": 170}); i = I(Mo("NEDEN: x\nDOSYA: YOK"), None); d("hemen: sıradaki yanlış, yeni işten önce", G.hemen(i) and not G.hemen(i) and not G.suruyor() and "BILGIN_GECE" not in os.environ)
+uyku.moonlight = lambda: True; kayit(171, gecti=False); G.not_al({"id": 171}); d("Moonlight açıkken yapmaz", not G.hemen(i))
+d("istek anlaşılır", G.istek("152 numaralı işte bir yanlış yaptın; kendi kaynak kodundan gider")[0] == "152" and G.istek("son işi yanlış yaptın, kendini düzelt")[0] == "171" and G.istek("152 numaralı işi düzelt") is None and G.istek("kendini düzelt") is None and G.istek("99999 numaralı işte yanlış yaptın kendini düzelt") is None)
+from bilgin_ekip.araclar import Baglam
+b = Baglam(200, ayar.ISLER / "200", olay=lambda m, t="adim": False); s = G.istendi(I(Mo("NEDEN: x\nDOSYA: YOK"), None), {"id": 200, "metin": "152 numaralı işte yanlış yaptın, kendini düzelt"}, b)
+d("telefondan istenince sonuç döner, kayıt yazılır", s["durum"] == "danisma" and "düzeltemedim" in s["sonuc"] and (ayar.ISLER / "200/kayit.json").is_file(), s)
+# görüntüde yazı
+from PIL import Image, ImageDraw, ImageFont
+f = next((x for x in ("C:/Windows/Fonts/arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf") if os.path.exists(x)), None)
+g = Image.new("RGB", (900, 300), "white"); ImageDraw.Draw(g).text((40, 100), "Fırından yeni çıktı", fill="black", font=ImageFont.truetype(f, 64)); g.save(K / "a.png")
+import subprocess; from bilgin_ekip import medya
+subprocess.run([medya.ffmpeg(), "-loglevel", "error", "-y", "-loop", "1", "-i", str(K / "a.png"), "-t", "2", "-pix_fmt", "yuv420p", str(K / "a.mp4")], check=True)
+d("resimde ve videoda yazı okunur; yoksa «yok» demez", M._goruntude_yazi(K / "a.png", "Fırından yeni çıktı")[0] is True and M._goruntude_yazi(K / "a.mp4", "Fırından yeni çıktı")[0] is True and M._goruntude_yazi(K / "a.mp4", "Korgun Ekmek")[0] is None, [M._goruntude_yazi(K / "a.png", "Fırından yeni çıktı"), M._goruntude_yazi(K / "a.mp4", "Fırından yeni çıktı")])
+print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))

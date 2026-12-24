@@ -230,20 +230,25 @@ def dene(ad, *kalan, klasor="."):
         return False, "Önce kopyasını al: python -m bilgin_ekip.iyilestir al %s" % r
     if len(neden) < 10:
         return False, "Neyin neden düzeldiğini bir cümleyle yaz (komutun sonuna, tırnak içinde)."
-    if r.endswith(".md") and os.environ.get("BILGIN_GELISIM") == "1":      # 2.7: boş zaman çalışması beceri yazısını kendiliğinden değiştirmez; insan bakar
+    if r.endswith(".md") and os.environ.get("BILGIN_GELISIM") == "1" and os.environ.get("BILGIN_KANIT") != "1":      # 2.7.7: arkasından aynı iş yeniden denenecekse (BILGIN_KANIT) beceri de konur; işe yaramazsa geri alınır · 2.7: boş zaman çalışması beceri yazısını kendiliğinden değiştirmez; insan bakar
         _, s = oneri("Beceri değişikliği önerisi (%s): %s" % (r, neden), p)
         return True, "Beceri yazısı boş zaman çalışmasında kendiliğinden değişmez; değişikliğin öneri olarak kaydedildi. " + s
     yeni, deneme = p.read_bytes().replace(b"\r\n", b"\n"), Path(klasor, d).read_bytes() if d else None
     ok, soz = sinama(r, yeni, deneme)
     if not ok:
         return False, soz
+    birak(r, yeni, deneme, neden, Path(klasor).resolve().name)
+    return True, soz + " İş bitince kendiliğinden kurulacak. Şimdi asıl işini bitir."
+
+
+def birak(r, yeni, deneme, neden, no):
+    """Denenmiş düzeltmeyi işçinin alacağı yere koyar."""
     b = kl("bekleyen", "%d-%s" % (time.time() * 1000, re.sub(r"\W+", "_", r)))
     b.mkdir(parents=True, exist_ok=True)
     (b / "yeni").write_bytes(yeni)
     if deneme:
         (b / "deneme.py").write_bytes(deneme)
-    _yaz(b / "bilgi.json", {"rel": r, "neden": neden[:500], "taban": oz(PROG / r), "is": Path(klasor).resolve().name, "t": time.time()})
-    return True, soz + " İş bitince kendiliğinden kurulacak. Şimdi asıl işini bitir."
+    _yaz(b / "bilgi.json", {"rel": r, "neden": neden[:500], "taban": oz(PROG / r), "is": no, "t": time.time()})
 
 
 def oneri(metin, dosya=None):
@@ -318,6 +323,7 @@ def _koy(r, yeni, deneme, g):
     os.replace(gec, h)
     u[r] = {"taban": e.get("taban", g.get("taban")), "yeni": oz(h), "nedenler": (e.get("nedenler") or []) + [g.get("neden")], "denemeler": dl, "t": time.time(), "is": g.get("is")}
     _yaz(kl("uygulanan.json"), u)
+    _yaz(kl("konan.json"), (_json(kl("konan.json"), []) + [{"rel": r, "onceki": str(on) if on.is_file() else "", "eski_kayit": e or None, "is": g.get("is"), "t": time.time()}])[-40:])
     if r.endswith(".py"):
         _yaz(kl("deneniyor.json"), {"rel": r, "onceki": str(on) if on.is_file() else "", "acilis": 0, "t": time.time(), "eski_kayit": e or None})
 

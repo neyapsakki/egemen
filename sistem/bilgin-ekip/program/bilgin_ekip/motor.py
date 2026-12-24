@@ -40,7 +40,7 @@ from .govde import adim as adim_butce
 
 log = logging.getLogger("ekip.motor")
 
-FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 2400, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
+FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 1500, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
         "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 3, "baglam_orani": 0.75, "komut_sn": 300,
         "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5, "gorus_sn": 240, "kesim": 5, "takilma_sn": 170}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
@@ -322,6 +322,36 @@ def _tur_maddesi(metin, dosyalar):
             y = [p for p in dosyalar if str(p).lower().endswith(uz) and os.path.isfile(p) and os.path.getsize(p) > 200]
             return "%s (%d KB)" % (os.path.basename(str(y[0])), os.path.getsize(y[0]) // 1024) if y else ""
     return ""
+
+
+_GORUNTU = (".mp4", ".mkv", ".mov", ".webm", ".avi", ".png", ".jpg", ".jpeg", ".webp", ".gif")
+
+
+def _goruntude_yazi(p, deger):
+    """Resimde / videoda görünen yazı, harf harf okunarak aranır (OCR). Döner: (True | None, kanıt); okunamaması «yok» demek değildir."""
+    import difflib
+    import tempfile
+    from . import medya
+    sade = lambda s: re.sub(r"[^a-z0-9]", "", str(s).lower().replace("i̇", "i").translate(str.maketrans("ıİğĞüÜşŞöÖçÇâîû", "iigguussooccaiu")))      # noqa: E731
+    ara = sade(deger)
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+            if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+                l = [p]
+            else:
+                subprocess.run([medya.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(p), "-vf", "fps=%.4f,scale='min(960,iw)':-2" % min(2, 24 / max(1, medya.sure_sn(p) or 1)), "-frames:v", "24", os.path.join(t, "k%03d.jpg")],
+                               capture_output=True, timeout=180, creationflags=0x08000000 if ayar.WINDOWS else 0)
+                l = sorted(Path(t).glob("*.jpg"))
+            for r in l:
+                o = medya.ocr(r)
+                if o is None:
+                    break
+                y = sade("".join(o))
+                if ara and (ara in y or any(difflib.SequenceMatcher(None, ara, y[i:i + len(ara)]).ratio() > .85 for i in range(0, max(1, len(y) - len(ara) + 1)))):
+                    return True, "«%s» görüntüsünde «%s» okundu" % (p.name, deger[:60])
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return None, "«%s» görüntüsünde «%s» yazısı programla okunamadı (yok demek değil)" % (p.name, deger[:60])
 
 
 def _metin_mi(p):
@@ -860,6 +890,9 @@ class Motor:
                 x["durum"], x["kanit"] = "kanitsiz", ""
                 continue
             ok, kanit = self._madde_kontrol(k, b, t0)
+            if ok is None:      # 2.7.7 (iş 156): resim / video içindeki yazı okunamadıysa «yok» denmez; ajan 8 dakika var olan yazıyı aradı
+                x["durum"], x["kanit"] = "kanitsiz", kanit
+                continue
             x["durum"], x["kanit"] = ("kesin_gecti" if ok else "kesin_kaldi"), kanit
             ekle("%s %s" % (x["no"], x["metin"][:80]), ok, kanit)
         # kullanıcının kendi testi (doğrulama komutu / gizli test) hepsi geçtiyse, kontrolsüz maddeler onunla kapsanır
@@ -908,6 +941,8 @@ class Motor:
             adaylar = [p for p in Path(b.calisma).rglob(ad or "*") if p.is_file() and not _atla(p)] if ad else []
             adaylar = ([Path(k["yol"])] if k.get("yol") and os.path.isfile(k["yol"]) else []) + adaylar
             for p in adaylar[:5]:
+                if p.suffix.lower() in _GORUNTU:
+                    return _goruntude_yazi(p, deger)
                 yazi = p.read_text(encoding="utf-8", errors="replace") if _metin_mi(p) or _yazi_dosyasi(p) else (kontrol._docx_metni(p) if p.suffix == ".docx"
                                                                                               else _belge_yazisi(p, 200000))
                 if D._normal(deger) and D._normal(deger) in D._normal(yazi):

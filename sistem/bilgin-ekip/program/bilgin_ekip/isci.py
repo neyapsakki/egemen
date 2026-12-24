@@ -249,9 +249,13 @@ class Isci:
             j = self.depo.nabiz(self.bilgi())
             self.sohbet_ayri = bool(j.get("sohbet_ayri"))
             self.sohbet_bekle = min(25, int(j.get("sohbet_bekle") or 0))
-            if j.get("bekleyen") or isinstance(j.get("guncelle"), dict):      # 2.7: boş zaman çalışması yeni işin önüne geçmez
+            kisi = j.get("bekleyen_kisi", j.get("bekleyen"))
+            if kisi or isinstance(j.get("guncelle"), dict):      # 2.7: kendini geliştirme, kullanıcının işinin önüne geçmez (2.7.7: deneme işleri onu kesmez)
                 from . import gelisim
                 gelisim.birak()
+            if j.get("bekleyen_kisi") and self.calisan and getattr(self, "_deneme", None) is not None:      # 2.7.7: kullanıcının işi deneme işinin bitmesini beklemez
+                self._deneme.iptal = True
+                log.info("kullanıcının işi için deneme işi bırakılıyor: %s", self.calisan)
             if isinstance(j.get("ayarlar"), dict):
                 self.telefon_ayari(j["ayarlar"])
             if j.get("komut"):
@@ -260,6 +264,10 @@ class Isci:
                 from . import guncelle
                 if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.sohbette or self._gelisimde())):
                     log.info("telefondan güncelleme istendi: %s", j["guncelle"].get("surum"))
+                    d_ = getattr(self, "_deneme", None)
+                    if d_ is not None and self.calisan:      # 2.7.6 (iş 151): güncelleme, kendi deneme işimizin bitmesini 35 dakika bekledi; deneme bırakılır, kullanıcının işi ise beklenir
+                        d_.iptal = True
+                        log.info("güncelleme için deneme işi bırakılıyor: %s", self.calisan)
             return j
         except DepoHata as h:
             if h.durum == 401:
@@ -521,6 +529,7 @@ class Isci:
             else:
                 b = Baglam(iid, ayar.ISLER / str(iid), olay=lambda m, t="adim": self.depo.olay(iid, m, t), depo=self.depo)
                 b.gece_denemesi = str(is_.get("kim") or "").startswith("Gece denemesi")
+                self._deneme = b if b.gece_denemesi else None
                 os.environ["BILGIN_GECE"] = "1" if b.gece_denemesi else "0"
                 threading.Thread(target=self._iptal_izle, args=(iid, b, bitti), daemon=True).start()
                 threading.Thread(target=self._ekrani_izle, args=(is_, b, bitti), daemon=True).start()
@@ -549,9 +558,9 @@ class Isci:
                         from . import karsi
                         sonuc = karsi.calistir(is_, b, self.model)
                     else:
-                        from . import arastir
-                        sonuc = None
-                        if arastir.uygun(is_):      # 2.5.9: kısa araştırma sabit sırayla; olmazsa ajan
+                        from . import arastir, gelisim
+                        sonuc = gelisim.istendi(self, is_, b)      # 2.7.7: «152 numaralı işte yanlış yaptın, kendini düzelt»
+                        if not sonuc and arastir.uygun(is_):      # 2.5.9: kısa araştırma sabit sırayla; olmazsa ajan
                             try:
                                 sonuc = arastir.calistir(is_, b, self.model)
                             except Exception:      # noqa: BLE001
@@ -596,7 +605,7 @@ class Isci:
             self._yapilanlar()
         finally:
             bitti.set()
-            self.calisan = self.calisan_tur = None
+            self.calisan = self.calisan_tur = self._deneme = None
             uyku_engelle(False)
 
     @staticmethod
@@ -651,15 +660,20 @@ class Isci:
                     continue
                 if self._iyilestirmeler():      # kendi iyileştirmesi yerine kondu: program kendini yeniden açar (calis.cmd)
                     return 0
+                from . import gelisim
+                if gelisim.hemen(self):      # 2.7.7: yanlış yaptığı işten HEMEN sonra kendi kodunu düzeltir, aynı işi yeniden yapıp kanıtlar; sonra sıradaki iş
+                    self._programi_koru()
+                    son_is = time.time()
+                    continue
                 is_ = self.depo.al("is" if self.sohbet_ayri else None)
                 if is_:
                     self.is_yap(is_)
                     self._programi_koru()
+                    gelisim.not_al(is_)
                     bekle, son_is = 1.0, time.time()
                     continue
                 if self.sohbette:
                     son_is = time.time()
-                from . import gelisim
                 if gelisim.uygun(son_is):      # 2.7: 15 dakikadır boş, başında kimse yok
                     son_is = time.time()
                     gelisim.calistir(self)
