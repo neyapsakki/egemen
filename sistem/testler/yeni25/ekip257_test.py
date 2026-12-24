@@ -78,6 +78,14 @@ c_ = izle([yz(1), yz(2), yz(3, boy=900), yz(4, boy=900), yz(5, boy=900)]); d("k�
 ok_ = lambda n, boy, arac="read": {"sessionID": "s1", "part": {"id": "o%d" % n, "type": "tool", "tool": arac, "state": {"status": "completed", "input": {"filePath": str(kl / "kasa.html"), "bas": n}, "output": "y" * boy}}}
 c_ = izle([ok_(i_, 26000, ("read", "bilgin_satir_oku", "bilgin_dosya_oku")[i_ % 3]) for i_ in range(8)]); d("değişmeyen dosyayı dördüncü kez baştan okuyunca durdurulur", c_.durma == "tekrar_okuma" and len(c_.araclar) == 4, (c_.durma, len(c_.araclar)))
 c_ = izle([ok_(1, 26000), ok_(2, 26000), yz(3, boy=900), ok_(4, 26000), ok_(5, 26000)] + [ok_(i_, 3000) for i_ in range(6, 11)]); d("değiştirip okuma ve parça parça okuma serbest", c_.durma == "", (c_.durma, len(c_.araclar)))
+hy_ = lambda n, h=True: {"sessionID": "s1", "part": {"id": "h%d" % n, "type": "tool", "tool": "bash", "state": {"status": "completed", "input": {"command": "komut %d" % n}, "output": ("Traceback: farklı hata %s" % ("abcdefghijklmnop"[n % 16] * 9)) if h else "tamam %d" % n}}}
+_es = MO.FREN["zorlanma_sn"]; MO.FREN["zorlanma_sn"] = -1
+def izle2(l, b_=None): b_ = b_ or types.SimpleNamespace(iptal=False, calisma=kl, olay=lambda m, t="": OL.append(m) and False); c_ = MO.Calisma(); MO._izle(b_, Pr(l), c_, 60); return c_, b_
+c_, b_ = izle2([hy_(i_, i_ % 3 != 0) for i_ in range(14)]); d("birbirinden farklı hatalarla uğraşırken yol değiştirilir", c_.durma == "zorlanma" and len(c_.araclar) == 8 and len(c_.son_hatalar) == 3, (c_.durma, len(c_.araclar), c_.son_hatalar))
+c_, _ = izle2([hy_(i_, i_ % 3 != 0) for i_ in range(14)], b_); d("aynı işte ikinci kez kesilmez", c_.durma == "", c_.durma)
+c_, _ = izle2([hy_(i_, i_ % 4 == 0) for i_ in range(16)]); d("olağan dene-düzelt serbest", c_.durma == "", c_.durma)
+MO.FREN["zorlanma_sn"] = _es
+c_, _ = izle2([hy_(i_) for i_ in range(14)]); d("ilk beş dakikada kesilmez", c_.durma == "", c_.durma)
 G = lambda **k: dict({"gecti": False, "test_var": True, "gecen": 2, "toplam": 2, "maddeler": [{"durum": "denetci_kaldi"}, {"durum": "kesin_gecti"}]}, **k)
 d("yalnız denetçi görüşü kaldıysa ayırt edilir", MO.Motor._yalniz_gorus(G()) and not MO.Motor._yalniz_gorus(G(gecen=1)) and not MO.Motor._yalniz_gorus(G(maddeler=[{"durum": "kesin_kaldi"}, {"durum": "denetci_kaldi"}])) and not MO.Motor._yalniz_gorus(G(test_var=False)))
 # Excel

@@ -42,7 +42,7 @@ log = logging.getLogger("ekip.motor")
 
 FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 2400, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
         "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 3, "baglam_orani": 0.70, "komut_sn": 300,
-        "dusun_sn": 1500, "hedefli_sn": 150}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
+        "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
 TALIMAT = """Sen kullanıcının kişisel bilgisayarında çalışan yardımcısın. Her zaman Türkçe yaz. İşi gerçekten yap; soru sorma, onay bekleme.
 Kurallar:
@@ -249,6 +249,7 @@ class Calisma:
         self.tikanma = []
         self.buyuk, self.buyuk_ad = {}, ""
         self.okunan = {}      # dosya → değişmeden okunan toplam harf
+        self.son_hatalar = []
 
     def yazi(self):
         return yalin_yazi(self.metin, self.son_arac)
@@ -361,7 +362,7 @@ def _izle(b, p, c, sure, vekil=None):
                 return
             time.sleep(1)
     threading.Thread(target=bekci, daemon=True).start()
-    sayac, hata_sayac, gorulen, son_bildirim = {}, {}, set(), 0.0
+    sayac, hata_sayac, gorulen, son_bildirim, zor, bas_t = {}, {}, set(), 0.0, [], time.time()
     try:
         for satir in p.stdout:
             if b.iptal:
@@ -433,6 +434,14 @@ def _izle(b, p, c, sure, vekil=None):
                         b.olay("⛔ Aynı hata %d kez tekrarlandı; bu deneme durduruldu." % hata_sayac[h])
                         kes("tekrar_hata")
                         break
+                zor.append(hatali)      # 2.5.7 (iş 67): KiCad kütüphanesi ararken 15 dk'da birbirinden farklı hatalar; hiçbiri «aynı hata» sayılmıyordu
+                if hatali:
+                    c.son_hatalar = (c.son_hatalar + [re.sub(r"\s+", " ", cikti.strip())[-160:]])[-3:]
+                if not b.__dict__.get("yol_degisti") and time.time() - bas_t > FREN["zorlanma_sn"] and len(zor) >= 8 and sum(zor[-12:]) >= FREN["zorlanma_hata"]:
+                    b.yol_degisti = True
+                    b.olay("⛔ Bu yol tutmuyor (son 12 adımın %d'i hatalı); durduruldu, daha basit bir yol denenecek." % sum(zor[-12:]))
+                    kes("zorlanma")
+                    break
                 if sayac[imza] >= FREN["ayni_arac"]:
                     b.olay("⛔ Aynı adım %d kez aynen tekrarlandı; bu deneme durduruldu." % sayac[imza])
                     kes("tekrar_eylem")
@@ -1292,6 +1301,12 @@ class Motor:
                 kayit["denemeler"][-1]["durma"] = "tekrar_uretim"
                 mesaj = ("Yazarken kendini tekrar etmeye başladın, bu yüzden yanıtın kesildi. Tekrarlanan parça: «%s»\nBaştan yazma. Şimdiye kadar yaptıklarını koru, işin "
                          "KALAN kısmını farklı bir yolla ve kısa yazarak bitir." % c.vekil.get("tekrar_parca", "")[:160].strip())
+                oturum = c.oturum
+                continue
+            if c.durma == "zorlanma" and c.oturum and not self._sure_bitti(bitis):
+                mesaj = ("Dakikalardır farklı hatalar alıyorsun; bu yol tutmuyor, onu bırak. Son hatalar: %s\nŞimdi önce iki cümleyle yaz: asıl istenen dosya / sonuç ne, onu en az parçayla veren EN BASİT yol hangisi? "
+                         "Sana verilen beceride hazır bir çağrı varsa onu kullan; yeni paket kurma, dış kütüphane arama. Sonra yalnız o yolu uygula, bir kez dene ve bitir. Gerçekten yapılamıyorsa nedenini tek cümleyle söyle ve dur."
+                         % " | ".join(c.son_hatalar))
                 oturum = c.oturum
                 continue
             if c.durma in ("buyuk_yazim", "tekrar_okuma") and c.oturum and tekrar_n < 2 and not self._sure_bitti(bitis):
