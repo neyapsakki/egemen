@@ -230,6 +230,9 @@ def dene(ad, *kalan, klasor="."):
         return False, "Önce kopyasını al: python -m bilgin_ekip.iyilestir al %s" % r
     if len(neden) < 10:
         return False, "Neyin neden düzeldiğini bir cümleyle yaz (komutun sonuna, tırnak içinde)."
+    if r.endswith(".md") and os.environ.get("BILGIN_GELISIM") == "1":      # 2.7: boş zaman çalışması beceri yazısını kendiliğinden değiştirmez; insan bakar
+        _, s = oneri("Beceri değişikliği önerisi (%s): %s" % (r, neden), p)
+        return True, "Beceri yazısı boş zaman çalışmasında kendiliğinden değişmez; değişikliğin öneri olarak kaydedildi. " + s
     yeni, deneme = p.read_bytes().replace(b"\r\n", b"\n"), Path(klasor, d).read_bytes() if d else None
     ok, soz = sinama(r, yeni, deneme)
     if not ok:

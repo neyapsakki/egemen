@@ -13,9 +13,10 @@ from .. import ayar
 MODUL = {**{u: "excel" for u in (".xlsx", ".xlsm")}, **{u: "html" for u in (".html", ".htm")},
          **{u: "ucboyut" for u in (".stl", ".3mf", ".glb", ".gltf", ".obj", ".ply", ".off")},
          **{u: "betik" for u in (".sh", ".bash", ".ps1", ".cmd", ".bat", ".service", ".timer", ".json")}}
+MODUL[".pdf"] = "pdfd"      # 2.7: ajan sorunca denetler; teslimde kontrol.py zaten bakar
 MODUL.update({u: "studyo" for u in (".ino", ".cir", ".sp", ".kicad_sch", ".kicad_pcb", ".step", ".stp", ".c", ".cpp", ".cc", ".sln", ".slnx")})      # 2.4: üretim stüdyosu kapıları
 OZEL_AD = {"kanit.json": "alinti", "project.godot": "studyo", "platformio.ini": "studyo", "settings.gradle": "studyo", "settings.gradle.kts": "studyo"}
-AD = {"studyo": "Stüdyo denetimi", "sinema": "Sahne denetimi", "excel": "Excel derin denetim", "html": "Tarayıcıda deneme", "ucboyut": "3 boyut denetimi", "betik": "Betik denetimi", "alinti": "Kaynak alıntısı denetimi"}
+AD = {"pdfd": "PDF denetimi", "studyo": "Stüdyo denetimi", "sinema": "Sahne denetimi", "excel": "Excel derin denetim", "html": "Tarayıcıda deneme", "ucboyut": "3 boyut denetimi", "betik": "Betik denetimi", "alinti": "Kaynak alıntısı denetimi"}
 BAYRAK = {"excel": "derin_excel", "html": "html_denemesi"}
 
 
@@ -61,6 +62,8 @@ def kontroller(dosyalar, en_cok=12):
             continue
         if re.search(r"[\\/](node_modules|\.git|\.venv|venv|__pycache__|dist-packages|site-packages|coverage|htmlcov)[\\/]", str(p)):
             continue
+        if m == "pdfd":
+            continue      # kontrol.py aynı denetimi yapıyor
         if m == "html":
             from . import html
             html_n += 1

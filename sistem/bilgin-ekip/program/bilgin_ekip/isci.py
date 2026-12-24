@@ -249,13 +249,16 @@ class Isci:
             j = self.depo.nabiz(self.bilgi())
             self.sohbet_ayri = bool(j.get("sohbet_ayri"))
             self.sohbet_bekle = min(25, int(j.get("sohbet_bekle") or 0))
+            if j.get("bekleyen") or isinstance(j.get("guncelle"), dict):      # 2.7: boş zaman çalışması yeni işin önüne geçmez
+                from . import gelisim
+                gelisim.birak()
             if isinstance(j.get("ayarlar"), dict):
                 self.telefon_ayari(j["ayarlar"])
             if j.get("komut"):
                 self.komut_isle(j["komut"])
             if isinstance(j.get("guncelle"), dict):      # 2.5.9: telefondaki «Güncelle» (yalnız yönetici, iki dokunuş)
                 from . import guncelle
-                if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.sohbette)):
+                if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.sohbette or self._gelisimde())):
                     log.info("telefondan güncelleme istendi: %s", j["guncelle"].get("surum"))
             return j
         except DepoHata as h:
@@ -275,10 +278,10 @@ class Isci:
         while not self._dur.is_set():
             self.nabiz()
             try:
-                uyku.bak(self.calisan or self.sohbette, uyku_engelle)
+                uyku.bak(self.calisan or self.sohbette or self._gelisimde(), uyku_engelle)
             except Exception:      # noqa: BLE001
                 log.warning("uyku denetimi", exc_info=True)
-            bos = not self.calisan and not self.sohbette
+            bos = not self.calisan and not self.sohbette and not self._gelisimde()
             self.sunucu.bosta_denetle() if bos else None
             if bos:
                 M.DENETCI.bosta_denetle()
@@ -628,7 +631,7 @@ class Isci:
         from . import telegram, zamanli
         kanal = telegram.Kanal(self.depo, lambda: "Asıl bilgisayar çalışıyor. Model: %s. Çalışan iş: %s" % (self.model_durum, self.calisan or "yok"))
         kanal_acik = False
-        son_zaman = 0.0
+        son_zaman, son_is = 0.0, time.time()
         bekle = 3.0
         while not self._dur.is_set():
             try:
@@ -652,7 +655,15 @@ class Isci:
                 if is_:
                     self.is_yap(is_)
                     self._programi_koru()
-                    bekle = 1.0
+                    bekle, son_is = 1.0, time.time()
+                    continue
+                if self.sohbette:
+                    son_is = time.time()
+                from . import gelisim
+                if gelisim.uygun(son_is):      # 2.7: 15 dakikadır boş, başında kimse yok
+                    son_is = time.time()
+                    gelisim.calistir(self)
+                    self._programi_koru()
                     continue
                 bekle = min(3.0, bekle + 0.5)      # 2.0: JARVIS soruları en geç ~3 sn'de alınır
             except DepoHata as h:
@@ -697,6 +708,11 @@ class Isci:
                     return
         except Exception:      # noqa: BLE001 — kilitli ekran vb.: iş etkilenmez
             return
+
+    @staticmethod
+    def _gelisimde():
+        from . import gelisim
+        return gelisim.suruyor()
 
     def _iyilestirmeler(self):
         """2.6.0: iş aralarında, ajanın atölyede hazırladığı iyileştirmeleri dener ve yerine koyar (iyilestir.py). Döner: yeniden açılmalı mı."""
