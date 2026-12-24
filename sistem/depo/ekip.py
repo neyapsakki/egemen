@@ -238,7 +238,7 @@ def is_ekle(metin, tur, kim, ek_bekle=False, kritik=False, gece=False, secenek=N
     metin = str(metin or "").strip()
     if not metin:
         raise Hata("Ne yapılacağını yazın.")
-    if len(metin) > 20000:
+    if len(metin) > (70000 if tur == "sohbet" else 20000):      # sohbet: konuşma + (kanun sorusunda) resmî maddeler
         raise Hata("İş metni çok uzun (en çok 20.000 karakter).")
     tur = tur if tur in TURLER else "otomatik"
     zaman = gece_zamani() if gece else None
