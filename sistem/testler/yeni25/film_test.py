@@ -57,7 +57,7 @@ OL = []; b = Baglam(5, ayar.ISLER / "5", olay=lambda m, t="adim": OL.append(m));
 t = time.time(); r = F.calistir(i, {"id": 5, "metin": "10 saniyelik reklam videosu yap", "tur": "otomatik"}, b); f = ayar.ISLER / "5/Taze-Ekmek.mp4"
 d("uçtan uca film (%.0f sn)" % (time.time() - t), r["durum"] == "teslim" and f.is_file() and abs(medya.sure_sn(f) - 10) < 1.2 and r["dosyalar"] == [str(f)], r); print(r["sonuc"]); print("\n".join(OL))
 d("model karttan iner ve geri gelir", SV.l == ["dur", "ana"] and not i.sunucu.birakildi, SV.l)
-d("bellek yetmeyince küçük boy; donuk sahne yeniden üretilir", SAY["klip"][0][1] is True and any("bir küçük boyda" in x for x in OL) and len(SAY["klip"]) == 3 and any("durgun" in x for x in OL), SAY)
+d("bellek yetmeyince küçük boy; donuk sahne yeniden üretilir", SAY["klip"][0][1] is False and any("belleği bu boya yetmedi; sahne doğrudan 832×1472" in x for x in OL) and len(SAY["klip"]) == 3 and any("durgun" in x for x in OL), SAY)
 d("anlaşılmayan Türkçe yerine seslendirme, dürüstçe söylenir", (ayar.ISLER / "5/film/ses-02.mp3").is_file() and "2. sahnede karakterin kendi sesi" in r["sonuc"])
 a = (ayar.ISLER / "5/film/alt.ass").read_text("utf-8-sig"); d("altyazı ve ekran yazısı", "Her sabah taze ekmek." in a and "Buyuk,,0,0,0,,{\\fad(80,80)}Korgun Ekmek" in a, a[-500:])
 kare = K / "k.png"; subprocess.run([medya.ffmpeg(), "-loglevel", "error", "-y", "-ss", "7", "-i", str(f), "-frames:v", "1", str(kare)], check=True); kk = cv2.imread(str(kare)); d("yazı görüntüye gömülü, 1080×1920", kk.shape == (1920, 1080, 3) and ((abs(kk[250:460].astype(int) - (72, 200, 255)).max(axis=2) < 25).sum() > 800), kk.shape)
@@ -79,7 +79,7 @@ def skos2(k, sure, iptal=lambda: False, env=None):
     vid(c, True, n) if fa in IY and not ("--hires" in k and BZ[0]) else beyaz(c, n); return 0, ""
 BZ = [False]; C._kos = skos2; C.KLASOR.mkdir(parents=True, exist_ok=True); SOY = []; v = C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, soyle=SOY.append)
 d("boş görüntü → ayar bulunur, saklanır, sahne çıkar", v["hareket"] and not v["hareket"]["donuk"] and C.motor_ayari()[-1] == "auto,te=off,vae=off" and KM[-1][0] == "auto,te=off,vae=off" and KM[1][1] == "256", (v, KM)); n = len(KM); C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("sonraki sahne ayar aramaz", len(KM) == n + 1)
-BZ[0] = True; C._ayar_dosya().unlink(); v = C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, soyle=SOY.append); d("büyütme bozuyorsa büyütmesiz, basamak hatırlanır", v["taslak"] and KM[-1][2] is False and C.basamak() == 3 and [x[1] for x in KM[-3:-1]] == ["512", "480"], KM[-5:]); n = len(KM); C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("sonraki sahne doğrudan çalışan basamaktan", len(KM) == n + 1 and KM[-1][2] is False)
+BZ[0] = True; C._ayar_dosya().unlink(); v = C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, soyle=SOY.append); d("büyütme bozuyorsa büyütmesiz, basamak hatırlanır", not v["taslak"] and KM[-1][2] is False and C.basamak() == 1 and KM[-1][1] == "832", KM[-5:]); n = len(KM); C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("sonraki sahne doğrudan çalışan basamaktan", len(KM) == n + 1 and KM[-1][2] is False)
 IY[0] = "yok"; C._ayar_dosya().unlink()
 try: C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("hiçbiri olmazsa söylenir", False)
 except R.Hata as h_: d("hiçbiri olmazsa söylenir", "boş görüntü" in str(h_) and (C.KLASOR / "motor-ayari-olmadi.json").is_file())
@@ -90,11 +90,11 @@ def skos3(k, sure, iptal=lambda: False, env=None):
     if len(CK) <= IST[0]: return 1, "[E] ggml: CUDA error: an illegal memory access was encountered"
     vid(Path(k[k.index("-o") + 1]), True, int(k[k.index("--video-frames") + 1])); return 0, ""
 C._kos = skos3; C._ayar_dosya().unlink(missing_ok=True); SOY = []; v = C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, soyle=SOY.append)
-d("çökünce aynı boy, daha korumalı", not v["taslak"] and [x[0] for x in CK] == [CK[0][0]] * 3 and [x[2] for x in CK] == [None, "1", "1"] and [x[3] for x in CK] == [False, False, True] and C.basamak(alan="kalkan") == 2 and C.basamak() == 0, CK)
-CK.clear(); IST[0] = 0; C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("sonraki sahne çalışan korumayla", len(CK) == 1 and CK[0][3])
+d("çökünce aynı boy, daha korumalı; yine çökerse doğrudan büyük", not v["taslak"] and [(x[0], x[1]) for x in CK] == [("544", True)] * 2 + [("832", False)] and [x[2] for x in CK] == [None, "1", None] and all(x[3] for x in CK) and C.basamak(alan="kalkan2") == 0 and C.basamak() == 1 and "illegal memory" in (ayar.GUNLUK / "canli-cokme.log").read_text("utf-8"), CK)
+CK.clear(); IST[0] = 0; C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("sonraki sahne çalışan korumayla", len(CK) == 1 and CK[0][0] == "832")
 CK.clear(); IST[0] = 99; C._ayar_dosya().unlink()
 try: C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, deneme=1); d("hep çökerse söylenir", False)
-except R.Hata as h_: d("hep çökerse söylenir, sonsuza kadar denenmez", "illegal memory" in str(h_) and len(CK) == 7, (len(CK), CK))
+except R.Hata as h_: d("hep çökerse söylenir, sonsuza kadar denenmez", "illegal memory" in str(h_) and len(CK) == 11, (len(CK), CK))
 # video motorunun ayrı sürümü: özetle doğrulanır, resim motoru değişmez
 import zipfile, hashlib as HL; from bilgin_ekip.uzman import iso as ISO
 ZP = K / "sd.zip"; EX = "sd-cli.exe" if os.name == "nt" else "sd-cli"
