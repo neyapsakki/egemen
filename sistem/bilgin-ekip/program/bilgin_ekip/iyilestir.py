@@ -161,7 +161,7 @@ def sinama(r, yeni, deneme=None, kati=False):
         if kd == -1:
             return False, "Deneme çok uzun sürdü (%s): derleyici, indirme ya da başka program çalıştıran yola girmesin; denetimin en başında karar verdir." % o
         if kd:
-            return False, "Deneme YENİ programda geçmedi (çıkış %s): %s" % (kd, o.strip()[-700:])
+            return False, "Deneme YENİ programda geçmedi (çıkış %s): %s" % (kd, _iz(o))
         kd, eo = _kos(e, [e / "deneme.py"], 60 if kati else 300, dissiz=kati)
         if kd == 0:
             return False, "Deneme eski programda da geçiyor: iyileşmeyi göstermiyor. Düzelttiğin sorunu gerçekten yakalayan bir deneme yaz."
@@ -179,12 +179,23 @@ def sinama(r, yeni, deneme=None, kati=False):
                 shutil.copyfile(p, y / ("onceki%d.py" % n))
                 kd, o = _kos(y, [y / ("onceki%d.py" % n)], 90 if kati else 300, dissiz=kati)
                 if kd:
-                    return False, "Daha önceki bir iyileştirme bozuldu (%s): %s" % (d, o.strip()[-400:])
+                    return False, "Daha önceki bir iyileştirme bozuldu (%s): %s" % (d, _iz(o)[:600])
     finally:
         for a in (y, e):
             if a:
                 shutil.rmtree(a, ignore_errors=True)
     return True, "%d satır değişti; deneme eskide kaldı, yenide geçti; program açılıyor; 9/9 kabiliyet yerinde%s." % (len(fark), "; önceki %d iyileştirme de sağlam" % len(kayit["denemeler"]) if kayit.get("denemeler") else "")
+
+
+def _iz(o):
+    """Uzun hata dökümünden işe yarayanı: denemenin takıldığı satır + asıl hata (yalnız kuyruk verilince model neyin yanlış olduğunu göremiyordu, iş 180)."""
+    o = o.strip()
+    s = re.findall(r'(?m)^\s*File "[^"\n]*(?:deneme|onceki\d+)\.py", line (\d+).*\n\s*(.*)', o)
+    h = re.findall(r"(?m)^(?:[A-Za-z_][\w.]*(?:Error|Exception|Interrupt|Exit)\b.*|AssertionError.*)(?:\n(?!\s*File ).*)*", o)
+    if not h:
+        return o[-700:]
+    y = (h[-1][:500] + ("\n(denemenin %s. satırı: %s)" % (s[-1][0], s[-1][1][:200]) if s else ""))
+    return y + ("\nÖnce klasörü oluştur: p.parent.mkdir(parents=True, exist_ok=True)" if "FileNotFoundError" in h[-1] else "")
 
 
 def teslim_dene(r, yeni, klasor):

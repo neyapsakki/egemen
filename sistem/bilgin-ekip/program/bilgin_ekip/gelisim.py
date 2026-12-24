@@ -102,7 +102,8 @@ def uygun(son_is, simdi=None):
 # ------------------------------------------------------------------ 2.7.7: yanlışını hemen düzelt, aynı işle kanıtla
 def _kayit(no):
     try:
-        return json.loads((ayar.ISLER / str(no) / "kayit.json").read_text(encoding="utf-8"))
+        k = json.loads((ayar.ISLER / str(no) / "kayit.json").read_text(encoding="utf-8"))
+        return None if k.get("durum") == "suruyor" else k      # iş daha bitmemiş
     except (OSError, ValueError):
         return None
 

@@ -959,6 +959,16 @@ class Motor:
     def _yasak(kmt):
         return any(fnmatch.fnmatch(kmt.strip().lower(), y.lower()) for y in kodcu.YASAK_KOMUT)
 
+    @staticmethod
+    def _is_yaz(is_, b):
+        """İş metni daha işin BAŞINDA klasörde durur: teslim denetimleri müşterinin ne istediğine bakabilsin (2.8.8, iş 180: kayıt ancak iş bitince yazıldığı için «PlatformIO istedi» istisnası denemede çalışıyor, gerçek işte çalışmıyordu)."""
+        p = b.calisma / "kayit.json"
+        try:
+            os.makedirs(b.calisma, exist_ok=True)
+            p.write_text(json.dumps({"id": is_.get("id"), "metin": is_["metin"], "is": {k: v for k, v in is_.items() if not callable(v)}, "durum": "suruyor"}, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+        except (OSError, ValueError):
+            pass
+
     def _uretilenler(self, b, once):
         disari = [d.split(": ", 1)[1] for d in b.degisiklik if d.startswith(("yazıldı: ", "değiştirildi: "))]
         return [p for p in dict.fromkeys(self._degisenler(once) + [x for x in disari if os.path.isfile(x)])
@@ -1185,6 +1195,7 @@ class Motor:
         kritik = bool(is_.get("kritik"))
         bitis = t0 + FREN["kritik_is_sn" if kritik else "is_sn"]
         profil = profil_sec(is_)
+        self._is_yaz(is_, b)
         kayit = {"kademe": 0, "denemeler": [], "durma_nedeni": "", "test_sonucu": "yok", "profil": profil, "tikanma": [], "dis_etki": [],
                  "vekil": {"istek": 0, "uretim": 0, "en_buyuk_istem": 0, "bozuk_arguman": 0, "hata": 0, "ayar_hatasi": 0, "baslik_supheli": 0},
                  "rekor_kullanildi": False, "denetci": None, "devir": 0, "model": ayar.oku()["model"].get("ad")}
@@ -1859,7 +1870,7 @@ class Motor:
             (" · %.1f Wh" % enerji["gpu_wh"]) if isinstance(enerji.get("gpu_wh"), (int, float)) else "")
         try:
             with open(b.calisma / "kayit.json", "w", encoding="utf-8") as f:
-                json.dump({"is": {k: v for k, v in is_.items() if not callable(v)}, "durum": durum, "cevap": cevap, "kapi": k_, "motor": kayit,
+                json.dump({"metin": is_["metin"], "is": {k: v for k, v in is_.items() if not callable(v)}, "durum": durum, "cevap": cevap, "kapi": k_, "motor": kayit,
                            "degisiklik": b.degisiklik, "sure_sn": round(sure, 1), "enerji": enerji}, f, ensure_ascii=False, indent=1, default=str)
             if md:
                 (b.calisma / "DANISMA.md").write_text(md, encoding="utf-8")

@@ -113,4 +113,10 @@ g = Image.new("RGB", (900, 300), "white"); ImageDraw.Draw(g).text((40, 100), "F�
 import subprocess; from bilgin_ekip import medya
 subprocess.run([medya.ffmpeg(), "-loglevel", "error", "-y", "-loop", "1", "-i", str(K / "a.png"), "-t", "2", "-pix_fmt", "yuv420p", str(K / "a.mp4")], check=True)
 d("resimde ve videoda yazı okunur; yoksa «yok» demez", M._goruntude_yazi(K / "a.png", "Fırından yeni çıktı")[0] is True and M._goruntude_yazi(K / "a.mp4", "Fırından yeni çıktı")[0] is True and M._goruntude_yazi(K / "a.mp4", "Korgun Ekmek")[0] is None, [M._goruntude_yazi(K / "a.png", "Fırından yeni çıktı"), M._goruntude_yazi(K / "a.mp4", "Fırından yeni çıktı")])
+# 2.8.8: iş metni işin başında klasörde; hata dökümü anlaşılır; süren iş «bitmiş» sayılmaz
+b9 = N(calisma=ayar.ISLER / "909"); M.Motor._is_yaz({"id": 909, "metin": "PlatformIO projesi istiyorum", "f": print}, b9); j9 = json.loads((b9.calisma / "kayit.json").read_text("utf-8"))
+d("iş metni baştan klasörde", j9["metin"] == j9["is"]["metin"] == "PlatformIO projesi istiyorum" and j9["durum"] == "suruyor", j9); d("süren iş bitmiş sayılmaz", G._kayit(909) is None and G._kayit(152) is not None)
+z = Y.sinama("uzman/studyo.py", (Y.PROG / "uzman/studyo.py").read_bytes() + b"\n# x\n", b"from pathlib import Path\nimport tempfile\nk = Path(tempfile.mkdtemp())\n(k / 'src/main.cpp').write_text('a', 'utf-8')\nassert 0\n", kati=True)
+d("hata dökümü anlaşılır", not z[0] and "FileNotFoundError" in z[1] and "4. satırı" in z[1] and "mkdir" in z[1], z)
+
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))
