@@ -40,8 +40,13 @@ def denetle(p, olcu=None, tolerans=0.2):
     sorun, b = [], m.bounds[1] - m.bounds[0]
     if not np.isfinite(m.vertices).all():
         return False, ["bozuk köşe (sayı olmayan koordinat)"], []
-    birim = "mm" if u in BASKI else "birim"
-    bilgi = ["%s × %s × %s %s" % (*("%g" % round(float(x), 2) for x in b), birim), "%d üçgen" % len(m.faces)]
+    birim, not_ = "mm" if u in BASKI else "birim", ""
+    if u in (".glb", ".gltf"):      # 2.7.2 (iş 142): glTF metre + Y yukarıdır; doğru dosyaya «0,08 birim, istenen 80» deniyordu, ajan dosyayı bozup 80 metrelik yaptı
+        if max(b) < 10:
+            b, birim = np.array([b[0], b[2], b[1]]) * 1000, "mm"
+        else:
+            birim, not_ = "mm", "birimi metre değil mm yazılmış: telefonda 1000 kat büyük açılır; doğrusu «ucboyut cevir parca.stl parca.glb»"
+    bilgi = ["%s × %s × %s %s" % (*("%g" % round(float(x), 2) for x in b), birim), "%d üçgen" % len(m.faces)] + ([not_] if not_ else [])
     if min(b) <= 0:
         sorun.append("kalınlığı yok (düz yüzey)")
     if u in BASKI:
@@ -216,6 +221,11 @@ def main(a):
         print(__doc__)
         return 2
     k, p = a[0], a[1]
+    if k == "denetle" and Path(p).suffix.lower() in (".step", ".stp"):      # STEP'in denetçisi stüdyoda
+        from . import denetle as _d
+        ok, _, y = _d(p)
+        print(y)
+        return 0 if ok is not False else 1
     if k == "denetle":
         o = [float(x) for x in a[a.index("--olcu") + 1].lower().split("x")] if "--olcu" in a else None
         ok, s, b = denetle(p, o, float(a[a.index("--tolerans") + 1]) if "--tolerans" in a else 0.2)

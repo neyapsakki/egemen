@@ -19,10 +19,10 @@ print(disli_hesap(15, 45, 2, 10, devir=1500, kw=.75))
 |---|---|
 | Dişli | `disli(z, m, kalin, delik, gobek=0, kama=0, bosalt=None)` · `disli_cifti(z1, z2, m, kalin, delik=(d1, d2))` · `disli_hesap(z1, z2, m, kalin, devir, kw)` |
 | Mil, yatak | `mil([(çap, boy), …], kama=(kademe, en, derinlik, boy))` · `mil_capi(tork_Nm, egilme_Nm)` · `rulman("6204")` · `rulman_omru("6204", yuk_N, devir)` |
-| Aktarma | `kasnak(cap, kanal, delik, profil="A")` · `kaplin(cap, boy, d1, d2)` |
+| Aktarma | `kasnak(cap, kanal, delik, profil="A")` · `kaplin(cap, boy, d1, d2)` · `kayis(motor_devir, mil_devir, motor_kasnak, eksen, guc_kw)` → büyük kasnak, kayış boyu |
 | Motor | `piston(cap, boy, pim, segman=((1.5, 3.2), (1.5, 3.2), (3, 3.2)))` · `biyel(merkez, kucuk, buyuk, kalin)` · `biyel_hesap(merkez, kalin, govde_en, kuvvet_N)` · `krank(strok, ana, kol)` · `motor_olcu(cap, strok, silindir)` |
 | Fren | `fren_diski(dis, kalin, gobek, bijon, daire)` |
-| Hesap | `elektrik_motoru(volt, watt, devir, verim, reduktor)` · `civata(8, 8.8)` · `kutle(p, ALUMINYUM)` |
+| Hesap | `elektrik_motoru(volt, watt, devir, verim, reduktor)` · `civata(8, 8.8)` · `arac_hizi(devir, vites, diferansiyel, lastik_cevresi_m)` · `kutle(p, ALUMINYUM)` |
 | Resim | `teknik_resim(p, "ad.svg", "Ad", "malzeme")` → önden, üstten, yandan, eğik + ölçüler; her parçada ver |
 
 Hazırı olmayan parça: aşağıdaki gibi kendin çiz.

@@ -54,6 +54,8 @@ print(sema("devre.kicad_sch", P, B, "Eşikli röle")); print(kart("kart.kicad_pc
 Yön: OLCUM, 1IN- ucunda → ısınınca röle ÇEKER (soğutma, alarm). Soğuyunca çeksin istenirse (mayalama ısıtıcısı) R1 ile NTC1'in yerini değiştir. D1: röle bırakınca bobinin ters gerilimi transistörü yakmasın. R3: eşikte titremesin (histerezis).
 
 Devreyi ayrıca `devre.cir` olarak kaydet; motor onu yeniden benzetir. KiCad dosyası (.kicad_sch / .kicad_pcb) üretildiyse `islem="denetle"` ile ERC / DRC temiz olmadan «hazır» deme.
+Netlist'te satırın İLK HARFİ türdür: R C L V I D Q M X; karşılaştırıcı için `B1 cikis 0 V=v(a)>v(b) ? 12 : 0`. Parça adını buna uydur (röle bobini `RL1`, LM393 `B1`); açıklamayı ayrı satıra `*` ile yaz.
+Hazır hesaplar (`from elektronik_kit import …`): `led_direnci(5, 2.0, 15)` · `zaman555(30)` → 30 saniyelik 555 devresinin direnci ve kondansatörü · `regulator_isi(24, 5, 1)` → doğrusal regülatör kaç vat ısınır, soğutucu ister mi (birkaç vatı geçiyorsa anahtarlamalı modül öner).
 Standart değer kullan (E12: 1 · 1,2 · 1,5 · 1,8 · 2,2 · 2,7 · 3,3 · 3,9 · 4,7 · 5,6 · 6,8 · 8,2). Her parçanın gücünü hesapla (P = V·I), en az iki kat paylı seç.
 
 **Can güvenliği:** şebeke gerilimi (220 V), lityum pil, yüksek akım varsa uyar; «220 V tarafını elektrikçi yapsın» de. Şebekeye doğrudan bağlanan devre tarifi verme.

@@ -356,3 +356,23 @@ def teknik_resim(parca, yol, baslik="", malzeme="", olcek=None):
         W - 20, H - 62, H - 62, H - 36, (baslik or "Parça").replace("<", ""), H - 14, " · " + malzeme if malzeme else "", ("%.1f" % (parca.volume / 1000)).replace(".", ",")))
     open(yol, "w", encoding="utf-8").write("\n".join(o))
     return yol
+
+
+def kayis(motor_devir, mil_devir, motor_kasnak, eksen, guc_kw=0.0):
+    """Kayış kasnak hesabı: {"oran","buyuk_kasnak_mm","kayis_boyu_mm","sarim_derece","kayis_hizi_m_s"[,"cevre_kuvveti_N"]}. Boy, düz / V kayış için ortalama çaptan hesaplanır; katalogdaki en yakın boy alınır, eksen gergiyle ayarlanır."""
+    o = motor_devir / mil_devir
+    d1, d2 = sorted((motor_kasnak, motor_kasnak * o))
+    if eksen <= (d1 + d2) / 2:
+        raise ValueError("Eksen arası (%g mm) kasnakların yarıçap toplamından (%g mm) büyük olmalı." % (eksen, (d1 + d2) / 2))
+    a = math.asin((d2 - d1) / 2 / eksen)
+    boy = 2 * eksen * math.cos(a) + math.pi * (d1 + d2) / 2 + a * (d2 - d1)
+    v = math.pi * motor_kasnak * motor_devir / 60000
+    s = {"oran": round(o, 3), "buyuk_kasnak_mm": round(motor_kasnak * o, 1), "kayis_boyu_mm": round(boy), "sarim_derece": round(180 - 2 * math.degrees(a)), "kayis_hizi_m_s": round(v, 2)}
+    if guc_kw:
+        s["cevre_kuvveti_N"] = round(guc_kw * 1000 / v)
+    return s
+
+
+def arac_hizi(motor_devir, vites, diferansiyel, lastik_cevresi_m):
+    """km/saat = devir ÷ (vites × diferansiyel) × lastik çevresi × 60 ÷ 1000"""
+    return round(motor_devir / (vites * diferansiyel) * lastik_cevresi_m * 60 / 1000, 1)

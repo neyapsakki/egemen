@@ -117,6 +117,25 @@ def kullanici_gibi(dosyalar, kanitlar):
     return l
 
 
+_YAZILI = re.compile(r"(?i)\b((?:(?:on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|bin|milyon|buçuk|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz)\s+){1,5})(santim\w*|milim\w*|metre\w*|derece\w*|volt\w*|amper\w*|vat\w*|lira\w*|kilo\w*|gram\w*|newton\w*|litre\w*|dakika\w*|saat\w*|saniye\w*)")
+
+
+def ic_temizle(c):
+    """2.7.3 (iş 145): cevap eksiksizdi (tork 0,191 N·m, 6,25 A, 300 devir) ama başlıklarında «(M4–M7)» geçtiği için baştan özetletildi, sayıların hepsi uçtu.
+    İç işaretler atılır, anlatım olduğu gibi kalır."""
+    c = re.sub(r"[ \t]*[(\[]\s*M\d{1,2}(?:\s*(?:[–—,-]|ve)\s*M?\d{1,2})*\s*[)\]]", "", c or "")
+    c = re.sub(r"(?m)^(\W*)M\d{1,2}(?:\s*[–-]\s*M?\d{1,2})?\s*[—–:.)-]+\s*", r"\1", c)
+    b = [x for x in re.split(r"\n{2,}", c) if not re.match(r"(?i)\W*(düzeltiyorum|önceki (yanıt|mesaj)|doğrulama\b|kanıt\b|denetim sonucu|dosya zaten)", x) and not _DENETCIYE.search(x)]
+    c = re.sub(r"\*\*(.+?)\*\*", r"\1", "\n\n".join(b), flags=re.S)
+    return duz_yazi(re.sub(r"`([^`\n]*[\\/])?([^`\n\\/]+)`", r"\2", c)).strip()
+
+
+def yazili_sayi(cevap, kaynak):
+    """2.7.2 (iş 141): «rakam yazma» denince 60 milimetre «tam otuz santimetre» olmuştu. Yazıyla verilmiş ölçü kaynakta aynen yoksa kabul edilmez."""
+    k = re.sub(r"\s+", " ", str(kaynak).lower())
+    return [m[0] for m in _YAZILI.finditer(cevap or "") if re.sub(r"\s+", " ", (m[1] + m[2][:4]).lower()) not in k]
+
+
 _ANLATIM = re.compile(r"(?i)\b(açıkla\w*|anlat\w*|teslim\w* (?:metn|yazı|söz)\w*|cevap\w*|ne işe yara\w*|dikkat ed\w*|gerekçe\w*|neden (?:böyle|bu şekilde)|bilgi ver\w*|söylen\w*|belirtil\w*)")
 _DENETCIYE = re.compile(r"\*\*M\d|(?i:doğrulama komutu|her madde için)|\bM\d{1,2}\b\W{0,4}(:|\[|→|-|–)|\bKanıt:|denetçi|her madde karşılan|## (Objective|Work State)"
                         r"|\"kanitlar\"\s*:|(?i:kabul listesi)|\bM\d{1,2}\b[^\n]{0,80}[✓✔✅]|(?i:\b(?:tüm|bütün|her) madde\w* (?:doğrulan|karşılan|geç|tamam)|önceki yanıtım|temiz bir yanıt|doğrulama (?:script|betiğ|betik))")
@@ -825,7 +844,8 @@ class Motor:
         imza = _ozet(_anlik(kok)) if kok else ""
         for x in maddeler:
             if x["durum"] in ("destek_gecti", "denetci_gecti", "denetci_kaldi", "belirsiz") and not x.get("kontrol"):
-                if x.get("_imza") == imza:
+                # 2.7.2 (iş 138, 142, 144): cevap baştan yazılsa da dosyalar aynı diye eski «hayır» kalıyor, iş haksız yere «kaldı» oluyordu. Söz değiştiyse sözle ilgili ve olumsuz kararlar yeniden verilir.
+                if x.get("_imza") == imza and (x.get("_soz") == hash(son_cevap or "") or (str(x["durum"]).endswith("_gecti") and not _ANLATIM.search(x["metin"]))):
                     continue      # önceki turun kararı korunur: dosyalar o karardan beri değişmedi
                 x["durum"], x["kanit"] = "kanitsiz", ""      # dosyalar değişti: yeniden kanıt gerekir
             k = x.get("kontrol")
@@ -1062,7 +1082,7 @@ class Motor:
             return {"hata": str(e)}
         imza = _ozet(_anlik(b.calisma))
         for x in kanitsiz:
-            x["_imza"] = imza
+            x["_imza"], x["_soz"] = imza, hash(son_cevap or "")
             s = r["maddeler"].get(x["no"]) or {"karar": "belirsiz"}
             x["durum"] = {"karsilandi": "denetci_gecti", "karsilanmadi": "denetci_kaldi"}.get(s["karar"], "belirsiz")
             ad_ = {"ana_1": "ana model 1", "ana_2": "ana model 2", "ek_denetci": "ek denetçi"}
@@ -1316,8 +1336,12 @@ class Motor:
         if (k_["gecti"] and len(kayit.get("denemeler") or []) < 2 and not ic) or kayit.get("profil") == "arastirma" or is_.get("_sinav") or callable(is_.get("_gizli_test")):
             return son_cevap
         anlat = bool(re.search(r"(?i)\b(anlat|açıkla|ne işe yara|neden böyle|nasıl çalış|nasıl kullan|neye dikkat)\w*", is_["metin"]))      # 2.7: açıklama istendiyse 2-4 cümleye kırpılmaz
-        if anlat and k_["gecti"] and not ic and 120 <= len(son_cevap or "") <= 3500 and "```" not in son_cevap:
-            return son_cevap
+        if anlat and k_["gecti"] and "```" not in (son_cevap or ""):
+            temiz = ic_temizle(son_cevap) if ic else son_cevap or ""
+            if 120 <= len(temiz) <= 4000 and not _DENETCIYE.search(temiz) and len(temiz) > .4 * len(son_cevap):
+                if ic:
+                    kayit["son_ham"] = son_cevap[:6000]
+                return temiz
         try:
             dosya = [os.path.basename(p) for p in teslimlik(self._uretilenler(b, once), is_.get("metin")) if not str(p).endswith((".py", ".json"))]
             if not dosya and kayit.get("profil") not in ("medya", "genis", "belge") and not ic:
@@ -1336,12 +1360,13 @@ class Motor:
                   ("" if dosya else "Bir şey SORULDUYSA ilk cümle sorunun cevabıdır; sayıları ve adları aynen ver. ") +
                   "Yalnız sana verilen bilgiyi kullan; vermediğimi ekleme, övme, hitap sözü (abi vb.) kullanma. Komut, kod, JSON, madde numarası, denetçi, kanıt%s YAZMA." % ("" if kod else ", betik (.py) adı")},
                  {"role": "user", "content": kaynak}]
+            sayi_ist = bool(re.search(r"(?i)\b(kaç|ne kadar|hesapla\w*)\b", is_["metin"]) and ozet.sayilar(son_cevap) - ozet.sayilar(is_["metin"]))      # sayı soruldu ve bulundu: cevapsız özet olmaz
             for n in range(2):
                 c = self._model().sohbet(m, dusunme="off", en_cok=1300 if anlat else 600, sure=90).icerik.strip()
-                if 20 <= len(c) <= (3500 if anlat else 1500) and "```" not in c and not re.search(r"\bM\d+\b", c) and ozet.sayilar(c) <= ozet.sayilar(kaynak):
+                if 20 <= len(c) <= (3500 if anlat else 1500) and "```" not in c and not re.search(r"\bM\d+\b", c) and ozet.sayilar(c) <= ozet.sayilar(kaynak) and not yazili_sayi(c, kaynak) and not (sayi_ist and not ozet.sayilar(c) - ozet.sayilar(is_["metin"])):
                     kayit["son_ham"] = (son_cevap or "")[:6000]
                     return c
-                m = m + [{"role": "assistant", "content": c[:1500]}, {"role": "user", "content": "Olmadı: verilmeyen bir sayı, kod ya da madde numarası var. Sayı yazmadan, iki üç cümleyle yeniden yaz."}]
+                m = m + [{"role": "assistant", "content": c[:1500]}, {"role": "user", "content": "Olmadı: verilmeyen bir sayı, kod ya da madde numarası var ya da sorulan sayılar eksik. Sayıyı yalnız sana verildiği gibi, rakamla ve birimiyle yaz; emin olmadığını hiç yazma, yazıyla da yazma. Yeniden yaz."}]
             return self._yedek_soz(son_cevap, dosya, k_) if ic else son_cevap
         except Exception:      # noqa: BLE001 — özet yazılamadıysa iş yine teslim edilir
             log.warning("sade cevap", exc_info=True)
