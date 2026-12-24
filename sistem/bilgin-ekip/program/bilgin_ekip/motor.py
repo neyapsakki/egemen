@@ -42,7 +42,7 @@ log = logging.getLogger("ekip.motor")
 
 FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 2400, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
         "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 3, "baglam_orani": 0.70, "komut_sn": 300,
-        "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5, "gorus_sn": 240}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
+        "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5, "gorus_sn": 240, "kesim": 5}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
 TALIMAT = """Sen kullanıcının kişisel bilgisayarında çalışan yardımcısın. Her zaman Türkçe yaz. İşi gerçekten yap; soru sorma, onay bekleme.
 Kurallar:
@@ -562,7 +562,7 @@ class EnIyi:
 
 # ------------------------------------------------------------------ motor
 class Motor:
-    _tazeleme = 0
+    _tazeleme = _kesim = 0
 
     def __init__(self, sunucu=None, model=None):
         self.sunucu = sunucu
@@ -953,7 +953,7 @@ class Motor:
         from .enerji import Olcer
         t0 = time.time()
         olcer = Olcer()
-        self._tazeleme = 0
+        self._tazeleme = self._kesim = 0
         self._adimlar = []
         kritik = bool(is_.get("kritik"))
         bitis = t0 + FREN["kritik_is_sn" if kritik else "is_sn"]
@@ -1302,6 +1302,8 @@ class Motor:
                     max(0, int((bitis - time.time()) / 60)), sonraki[:300], once["_kok"]))
 
     def _sure_bitti(self, bitis):
+        if getattr(self, "_kesim", 0) >= FREN["kesim"]:
+            return True
         return time.time() >= bitis - 30
 
     def _calistir_guvenli(self, b, mesaj, oturum, adim, bitis, kayit, is_, profil="genis", kilit_blok="", durum=None):
@@ -1353,6 +1355,13 @@ class Motor:
                     self.sunucu.baslat(self.sunucu.hangisi or "ana")
                 kayit["denemeler"][-1]["durma"] = "altyapi_hatasi"
                 continue
+            if c.vekil.get("tekrar_kesildi"):      # 2.5.7 (iş 79): model her 36 saniyede bir aynı şeyi yazıp kesildi, on dakika böyle döndü
+                self._kesim += 1
+                if self._kesim == FREN["kesim"]:
+                    b.olay("⏹ Model %d kez üst üste kendini tekrarladı; boşa uğraşılmıyor, iş burada bırakıldı." % self._kesim)
+                if self._kesim >= FREN["kesim"]:
+                    kayit["denemeler"][-1]["durma"] = c.durma = "model_tekrar"
+                    break
             pc = str(c.vekil.get("tekrar_parca") or "").strip()
             if c.vekil.get("tekrar_kesildi") and self.sunucu and self._tazeleme < 2 and (len(set(pc)) <= 2 or tekrar_n >= 1):
                 # 2.5.6 (24.12.2026 02:46, iş 50): model önbelleği bozulunca HER istek tek harf yazıp kesildi; 14 deneme boşa gitti. Model tazelenince düzeliyor.

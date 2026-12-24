@@ -25,7 +25,7 @@ PROFILLER = {
     "kod": ["studyo", "sema_ciz", "plan_yap", "satir_oku", "satir_duzenle", "kod_haritasi", "cikti_oku", "tablo_hesapla", "dosya_oku", "denetle", "beceri_ac", "belge_ara", "belge_oku", "web_ara", "web_oku", "resme_bak", "notlarda_ara", "not_oku", "hafizada_ara"],
     "belge": ["studyo", "tablo_hesapla", "plan_yap", "sema_ciz", "celiski_bul", "satir_oku", "satir_duzenle", "cikti_oku", "resim_uret", "dosya_oku", "metin_isle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "resme_bak", "beceri_ac", "denetle"],
     "arastirma": ["studyo", "cikti_oku", "celiski_bul", "tablo_hesapla", "web_ara", "web_oku", "youtube_ozetle", "notlarda_ara", "not_oku", "nota_ekle", "hafizada_ara", "dosya_oku", "tarayici", "belge_ara", "belge_oku", "beceri_ac", "denetle"],
-    "medya": ["video_isle", "resim_uret", "cikti_oku", "resme_bak", "video_ozetle", "seslendir", "youtube_ozetle", "dosya_oku", "notlarda_ara", "beceri_ac", "denetle"],
+    "medya": ["sema_ciz", "studyo", "plan_yap", "tablo_hesapla", "video_isle", "resim_uret", "cikti_oku", "resme_bak", "video_ozetle", "seslendir", "youtube_ozetle", "dosya_oku", "notlarda_ara", "beceri_ac", "denetle"],
     "genis": list(ARACLAR),
 }
 ACIKLAMA_EK = {"dosya_oku": " OpenCode'un kendi okuma aracı PDF / Word / Excel / taranmış belgeyi açamaz; bunlar için bunu kullan."}
