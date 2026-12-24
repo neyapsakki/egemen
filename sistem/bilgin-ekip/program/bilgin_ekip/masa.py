@@ -421,7 +421,7 @@ def not_yaz(metin, sn=12):
                 u.SendMessageW(e, 0x000D, n + 1, ctypes.cast(b, ctypes.c_void_p))
                 if b.value.replace("\r", "") == metin.replace("\r", ""):
                     u.SetForegroundWindow(wintypes.HWND(h))
-                    return True, "Not Defteri açık, içinde «%s» yazıyor; kaydedilmedi" % (metin[:80] + ("…" if len(metin) > 80 else ""))
+                    return True, "Not Defteri açık, içinde «%s» yazıyor; kaydedilmedi" % (metin.replace("\r", "")[:80] + ("…" if len(metin) > 80 else ""))
     return False, "Not Defteri'ne yazılamadı"
 
 

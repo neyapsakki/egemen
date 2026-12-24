@@ -10,8 +10,8 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -q python-docx reportlab python-pptx pypdf pypdfium2 pillow openpyxl xlsxwriter opencv-python-headless playwright httpx lxml "zxing-cpp>=2.2,<4"
       - run: playwright install chromium
-      - run: python sistem/testler/yeni25/acikkalsin_windows.py
+      - run: python sistem/testler/yeni25/arama_canli.py
       - if: always()
-        run: python sistem/testler/yeni25/bulten_test.py
+        run: python sistem/testler/yeni25/arama_test.py
       - if: always()
         run: python sistem/testler/yeni25/yasak_test.py

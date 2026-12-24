@@ -424,7 +424,10 @@ TARAYICI_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHT
 
 
 def _getir(adres, veri=None, sure=25, en_cok=6_000_000):
-    r = urllib.request.Request(adres, data=veri, headers={"User-Agent": TARAYICI_UA, "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8"})
+    from . import arama
+    adres = arama.duz_adres(adres)
+    viki = re.search(r"(?i)^https?://[^/]*\b(wikipedia|wikimedia|wiktionary)\.org/", adres)      # Vikipedi, kimliğini söylemeyen programı geri çeviriyor
+    r = urllib.request.Request(adres, data=veri, headers={"User-Agent": arama.KIMLIK if viki else TARAYICI_UA, "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8"})
     with urllib.request.urlopen(r, timeout=sure) as c:
         ham = c.read(en_cok)
         tur = c.headers.get("Content-Type", "")
@@ -522,49 +525,14 @@ def web_oku(b, adres):
 
 
 def web_ara(b, sorgu, adet=8):
-    """Tek arama motoruna bağlı kalmadan: SearXNG (kuruluysa) + DuckDuckGo + Vikipedi."""
-    adet = max(1, min(20, int(adet or 8)))
-    sonuc, gorulen, hatalar = [], set(), []
-
-    def ekle(baslik, adres, ozet, kaynak):
-        if adres and adres not in gorulen:
-            gorulen.add(adres)
-            sonuc.append("%d. %s\n   %s\n   %s  [%s]" % (len(sonuc) + 1, baslik.strip()[:150], adres, re.sub(r"\s+", " ", ozet or "").strip()[:300], kaynak))
-    sx = (ayar.oku().get("arama") or {}).get("searxng")
-    if sx:
-        try:
-            ham, _, _, _ = _getir(sx.rstrip("/") + "/search?format=json&q=" + urllib.parse.quote(sorgu))
-            for r in json.loads(ham).get("results", [])[:adet]:
-                ekle(r.get("title", ""), r.get("url"), r.get("content", ""), "SearXNG/" + (r.get("engine") or ""))
-        except Exception as e:      # noqa: BLE001
-            hatalar.append("SearXNG: %s" % e)
-    if len(sonuc) < adet:
-        try:
-            ham, _, _, _ = _getir("https://html.duckduckgo.com/html/", urllib.parse.urlencode({"q": sorgu, "kl": "tr-tr"}).encode())
-            t = ham.decode("utf-8", "replace")
-            for m in re.finditer(r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>.*?(?:class="result__snippet"[^>]*>(.*?)</a>)?', t, re.S):
-                u = html.unescape(m.group(1))
-                q = urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("uddg")
-                u = q[0] if q else u
-                ekle(html.unescape(re.sub("<[^>]+>", "", m.group(2))), u, html.unescape(re.sub("<[^>]+>", "", m.group(3) or "")), "DuckDuckGo")
-                if len(sonuc) >= adet:
-                    break
-        except Exception as e:      # noqa: BLE001
-            hatalar.append("DuckDuckGo: %s" % e)
-    for dil in ("tr", "en"):
-        if len(sonuc) >= adet + 2:
-            break
-        try:
-            ham, _, _, _ = _getir("https://%s.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=3&srsearch=%s" % (dil, urllib.parse.quote(sorgu)))
-            for r in json.loads(ham).get("query", {}).get("search", []):
-                ekle(r["title"], "https://%s.wikipedia.org/wiki/%s" % (dil, urllib.parse.quote(r["title"].replace(" ", "_"))),
-                     html.unescape(re.sub("<[^>]+>", "", r.get("snippet", ""))), "Vikipedi " + dil)
-        except Exception as e:      # noqa: BLE001
-            hatalar.append("Vikipedi: %s" % e)
-    if not sonuc:
-        return "Sonuç bulunamadı. %s" % "; ".join(hatalar)
-    b.kanitlar.append({"arama": sorgu, "sonuc": len(sonuc)})
-    return "«%s» için sonuçlar (sayfayı okumak için web_oku):\n\n%s" % (sorgu, "\n".join(sonuc))
+    """Birkaç arama kaynağı sırayla denenir (arama.py)."""
+    from . import arama
+    l, hata = arama.ara(str(sorgu or "").strip(), max(1, min(20, int(adet or 8))))
+    if not l:
+        return ("Sonuç bulunamadı (%s). Aynı aramayı yineleme, arama sitelerini kendin açmaya çalışma. Konuyu bildiğin güvenilir bir sitenin sayfasını web_oku ile aç ya da "
+                "belge_ara ile bilgisayardaki Vikipedi'ye bak; olmuyorsa «şu an internette arayamıyorum» de, kaynak uydurma." % "; ".join(hata)[:400])
+    b.kanitlar.append({"arama": sorgu, "sonuc": len(l)})
+    return "«%s» için sonuçlar (sayfayı okumak için web_oku):\n\n%s" % (sorgu, "\n".join("%d. %s\n   %s\n   %s  [%s]" % (i, x[0], x[1], x[2], x[3]) for i, x in enumerate(l, 1)))
 
 
 # ------------------------------------------------------------------ Depo notları
