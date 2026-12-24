@@ -121,7 +121,7 @@ def site_ac(adresler, tarayici=None, sn=15):
     if not exe:
         return False, "%s bu bilgisayarda yok. Olanlar: %s" % (tarayici or "Tarayıcı", ", ".join(a for a in TARAYICI if _exe(a)) or "-")
     once = set(pencereler()[1])
-    subprocess.Popen([exe, "--new-window" if "firefox" not in exe else "-new-window"] + adresler)
+    subprocess.Popen([exe] + (["--no-first-run", "--no-default-browser-check", "--new-window"] if "firefox" not in exe else ["-new-window"]) + adresler)
     son = time.time() + sn
     yeni = []
     while time.time() < son:
@@ -129,7 +129,10 @@ def site_ac(adresler, tarayici=None, sn=15):
         yeni = [x for x in pencereler()[1] if x not in once and re.search(r"\S.* [-–—] .*(Chrome|Edge|Firefox)\W*$", x)]      # çeviri balonu gibi küçük pencereler sayılmaz
         if yeni and not any(re.search(r"(?i)yeni sekme|new tab|about:blank|^https?:|www\.", x) for x in yeni):
             break
-    return bool(yeni), yeni[0] if yeni else "pencere %d saniyede görünmedi" % sn
+    if yeni:
+        return True, yeni[0]
+    baska = [x for x in pencereler()[1] if x not in once]
+    return False, "pencerenin başlığı %d saniyede görünmedi%s" % (sn, "; yeni açılanlar: " + ", ".join(baska[:3]) if baska else "")
 
 
 def kapat(parca):

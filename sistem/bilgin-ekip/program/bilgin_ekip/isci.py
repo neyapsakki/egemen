@@ -150,7 +150,7 @@ def ingilizce_sizdi(cevap, soru):
     """2.5.6: Türkçe cevabın içine tek tük İngilizce söz karışıyor («size such bir bağlantı göndermez», «necessary olursa»). Döner: karışan sözler."""
     y = re.sub(r"```.*?```|https?://\S+|«[^»]*»|\"[^\"]*\"|“[^”]*”", " ", cevap or "", flags=re.S)
     l = sorted(set(_ING.findall(y)))      # yalnız küçük harfli yazılışlar: «The Economist» gibi adlar sayılmaz
-    if not l or len(re.findall(r"[çğıöşü]", y.lower())) < 3 or re.search(r"(?i)ingilizce|çevir|translate|english", soru or ""):
+    if not l or len(re.findall(r"[çğıöşü]", y.lower())) < 1 or re.search(r"(?i)ingilizce|çevir|translate|english", soru or ""):
         return []
     s = set(_ING.findall((soru or "").lower()))
     return [x for x in l if x not in s] if len(l) <= 6 else []      # baştan sona İngilizce metin istenmiş olabilir
