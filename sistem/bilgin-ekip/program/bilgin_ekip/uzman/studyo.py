@@ -538,10 +538,43 @@ def _geri(k, l):
     return "(Klasör adında Türkçe harf olduğundan sade adlı kopyada derlendi; sonuç «derlenen» klasöründe.)"
 
 
+KARTLAR = {"uno": ("atmelavr", "uno"), "nano": ("atmelavr", "nanoatmega328"), "mega": ("atmelavr", "megaatmega2560"), "leonardo": ("atmelavr", "leonardo"), "esp32": ("espressif32", "esp32dev"), "esp8266": ("espressif8266", "nodemcuv2")}
+
+
+def _ino(d):
+    """Arduino taslağı (.ino): kalıcı bir ara projede derlenir (çekirdek bir kez derlenir, sonrası birkaç saniye). Kart dosyanın başındaki «KART: uno» satırından; yoksa Uno."""
+    if not py("gomulu").is_file():
+        return None, "«gomulu» paketi kurulu değil"
+    y = d.read_text("utf-8", "replace")
+    m = re.search(r"(?im)^\W*kart\s*:\s*(?:arduino\s+)?(\w+)", y[:1500])
+    k = (m[1].lower() if m else "esp32" if re.search(r"#include\s*<(?:WiFi|esp_\w+)\.h>", y) else "uno")
+    if k not in KARTLAR:
+        return False, "✘ Kart anlaşılmadı: «%s». Dosyanın başına «// KART: uno» yazın (%s)." % (k, ", ".join(KARTLAR))
+    eksik = [f for f in ("setup", "loop") if not re.search(r"\bvoid\s+%s\s*\(" % f, y)]
+    if eksik:
+        return False, "✘ %s() yok." % "() ve ".join(eksik)
+    pr = klasor("gomulu") / "ino" / k
+    shutil.rmtree(pr / "src", ignore_errors=True)
+    (pr / "src").mkdir(parents=True, exist_ok=True)
+    kt = sorted(set(re.findall(r"(?im)^\W*kitaplık\s*:\s*(\S.*?)\s*$", y[:3000])))
+    (pr / "platformio.ini").write_text("[env:%s]\nplatform = %s\nboard = %s\nframework = arduino\n%s" % ((k,) + KARTLAR[k] + ("lib_deps =\n" + "".join("  %s\n" % x for x in kt) if kt else "",)), "utf-8")
+    for x in d.parent.iterdir():
+        if x == d or x.suffix.lower() in (".h", ".hpp") or x.suffix.lower() in (".cpp", ".c") and "setup(" not in x.read_text("utf-8", "replace"):
+            shutil.copy2(x, pr / "src" / (x.name if x != d else "taslak.ino"))
+    g, o = denetle(pr / "platformio.ini")
+    return g, o.replace(str(pr / "src"), "").replace("taslak.ino", d.name) + (" (kart: %s)" % k if g else "")
+
+
 def denetle(d):
     """(geçti | None denenemedi, yazı)"""
     d = Path(d)
     u, ad = d.suffix.lower(), d.name.lower()
+    if u in (".cpp", ".c", ".cc", ".h"):      # 2.5.10 (iş 122): PlatformIO projesindeki main.cpp düz g++ ile denenip «Arduino.h yok» deniyor, ajan 4,5 dakika bunun peşinden gidiyordu
+        pio = next((x / "platformio.ini" for x in list(d.parents)[:4] if (x / "platformio.ini").is_file()), None)
+        if pio:
+            return denetle(pio)
+    if u == ".ino":
+        return _ino(d)
     if u in (".cir", ".sp", ".spice"):
         if not ngspice():
             return None, "ngspice kurulu değil"
