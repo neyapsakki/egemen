@@ -55,10 +55,23 @@ class I:
     def _asil_is(s, is_, b):
         s.n += 1; s.is_ = is_; p = Path(b.calisma); p.mkdir(parents=True, exist_ok=True); s.yap(p)
         (p / "kayit.json").write_text(json.dumps({"kapi": {"gecti": True}, "sure_sn": 90}), "utf-8"); return {}
-i = I(Mo(YERC, KOD), lambda p: (p / "z.ino").write_text("x")); SOY = []
+i = I(Mo(YERC, KOD, "YOK\ntemiz"), lambda p: (p / "z.ino").write_text("x")); SOY = []
 ok, soz = G.duzelt(i, "152", "tek .ino istiyordum", soyle=SOY.append)
 d("düzeltir, yerine koyar, aynı işle kanıtlar", ok and i.n == 1 and i.is_["metin"] == MET and "Arduino Uno için tek .ino" in (Y.PROG / "uzman/studyo.py").read_text("utf-8") and "KANITLANDI" in Y.kl("gunluk.txt").read_text("utf-8"), soz)
 d("yeni kod hemen geçerli (yeniden açılmadan)", studyo.denetle(kl / "platformio.ini")[0] is False, studyo.denetle(kl / "platformio.ini")); print(soz); print(SOY)
+# hiç çağrılmayan işlev ekleyip kendi işlevini deneyen yama geçmez (iş 165)
+OLU = '=== BUL\ndef _ino(d):\n=== KOY\ndef _celiski(d):\n    return False\n\n\ndef _ino(d):\n=== DENEME\nfrom bilgin_ekip.uzman import studyo\nassert studyo._celiski("x") is False\n=== SON'
+v = O.uygula((Y.PROG / "uzman/studyo.py").read_text("utf-8"), O.parcala(OLU)[0])[0]; ol = Y.sinama("uzman/studyo.py", v.encode(), O.parcala(OLU)[1].encode(), kati=True)
+d("çağrılmayan işlev «düzeltme» sayılmaz", not ol[0] and "ZATEN VAR olan" in ol[1], ol)
+# dosya kuralı yazılamadıysa şikâyetin giderildiğine modele baktırılır
+BECL = '=== BUL\n# Gömülü yazılım (paket: gomulu)\n=== KOY\n# Gömülü yazılım (paket: gomulu)\n\nDüğme kuralı.\n=== SON'; YL = "NEDEN: yazmıyor\nDOSYA: yetenekler/gomulu-yazilim/SKILL.md\nDEĞİŞİKLİK: ekle\nKONTROL: YOK"
+kayit(154); SK = Y.PROG / "yetenekler/gomulu-yazilim/SKILL.md"; b0 = SK.read_bytes(); mo = Mo(YL, BECL, "VAR\ndüğme 5V", YL, BECL, "YOK\ndüğme GND"); i = I(mo, lambda p: (p / "z.ino").write_text("düğme 5V"))
+ok, soz = G.duzelt(i, "154", "düğme 5V'a bağlanmış"); d("aynı yanlış sürüyorsa geri alır, ikinci yol tutar", ok and i.n == 2 and "aynı yanlış yine var" in mo.g[3] and "Düğme kuralı" in SK.read_text("utf-8") and "düğme 5V" in mo.g[2], soz)
+class Yavas(I):
+    def _asil_is(s, is_, b): b.iptal = True; super()._asil_is(is_, b)
+SK.write_bytes(b0); Y._yaz(Y.kl("uygulanan.json"), {k: v for k, v in Y._json(Y.kl("uygulanan.json"), {}).items() if "SKILL" not in k}); kayit(155)
+ok, soz = G.duzelt(Yavas(Mo(YL, BECL), lambda p: None), "155", "düğme 5V'a bağlanmış"); d("süre yetmediyse düzeltme geri alınmaz", ok and "yarıda kaldı" in soz and "Düğme kuralı" in SK.read_text("utf-8"), soz)
+SK.write_bytes(b0); Y._yaz(Y.kl("uygulanan.json"), {k: v for k, v in Y._json(Y.kl("uygulanan.json"), {}).items() if "SKILL" not in k})
 # işe yaramayan düzeltme geri alınır, ikinci yol denenir, sonunda eski hâl
 G_ONCE = (Y.PROG / "uzman/studyo.py").read_bytes(); BEC = '=== BUL\n# Gömülü yazılım (paket: gomulu)\n=== KOY\n# Gömülü yazılım (paket: gomulu)\n\nDeneme kuralı.\n=== SON'
 YB = YERC.replace("uzman/studyo.py", "yetenekler/gomulu-yazilim/SKILL.md"); B_ONCE = (Y.PROG / "yetenekler/gomulu-yazilim/SKILL.md").read_bytes()

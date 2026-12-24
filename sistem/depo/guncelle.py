@@ -310,7 +310,7 @@ async def oto_dongu():
     while True:
         try:
             await asyncio.to_thread(_ekip_bildir)
-            if time.time() - son > 900:      # GitHub'a on beş dakikada bir sorulur
+            if time.time() - son > 300:      # 2.5.4: GitHub'a beş dakikada bir sorulur (önce on beşti; sınırı saatte 60 istek)
                 son = time.time()
                 await asyncio.to_thread(oto_tur)
         except Exception:      # noqa: BLE001 — internet yok, GitHub cevap vermiyor: bir sonraki turda

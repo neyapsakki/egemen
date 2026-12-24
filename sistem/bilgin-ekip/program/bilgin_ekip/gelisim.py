@@ -213,18 +213,22 @@ def duzelt(isci, no, sikayet="", b=None, soyle=lambda m: None):
         if not _tekrarlanir(k):
             iyilestir.gunluk("ONARILDI iş %s (%.0f sn), tekrarı yapılamaz tür: %s" % (no, kac, r["rel"]))
             return True, ne + " Bu işi kendi başıma yeniden yapamayacağım için yalnız küçük denemesiyle doğruladım."
-        y, yk, kesildi = _yeniden_yap(isci, no, k, b, max(180, min(TEKRAR_SN, eski_sn * 1.5 or TEKRAR_SN)))
+        y, yk, kesildi = _yeniden_yap(isci, no, k, b, min(TEKRAR_SN, max(600, eski_sn * 2)))
         kotu = onar.kontrol_et(r["kontrol"], yk)
+        if sikayet and not kotu and y and not kesildi:
+            tamam, yer = onar.giderildi_mi(isci.model, sikayet, yk, y.get("cevap"))
+            if tamam is False:
+                kotu.append("aynı yanlış yine var: %s" % yer)
         gecti, sn = (y.get("kapi") or {}).get("gecti") is not False and bool(y), float(y.get("sure_sn") or 0)
         iyi = gecti and not kotu and not kesildi and (bool(sikayet) or eski_gecti is False or sn < eski_sn * .8)
-        if birakildi():
+        if birakildi() or kesildi and not kotu:      # süre yetmediyse düzeltmenin suçu değil: geri alınmaz (iş 165'te doğru kural bu yüzden geri alınmıştı)
             iyilestir.gunluk("ONARILDI iş %s, tekrar denemesi yarıda kaldı: %s" % (no, r["rel"]))
             return True, ne + " Aynı işle deneme yarıda kaldı."
         if iyi:
             iyilestir.saglam()
             iyilestir.gunluk("KANITLANDI iş %s: %s · aynı iş %.0f → %.0f sn, kontrol %s · toplam %.0f sn" % (no, r["rel"], eski_sn, sn, r["kontrol"] or "-", time.time() - t0))
             return True, ne + " Aynı işi yeniden yaptım: bu kez doğru çıktı (%.1f dakika, önceki %.1f). Düzeltme %.0f saniye sürdü." % (sn / 60, eski_sn / 60, kac)
-        neden = "; ".join(kotu) or ("süre doldu" if kesildi else "yine kontrolden geçmedi" if not gecti else "hızlanmadı (%.0f → %.0f sn)" % (eski_sn, sn))
+        neden = "; ".join(kotu) or ("yine kontrolden geçmedi" if not gecti else "hızlanmadı (%.0f → %.0f sn)" % (eski_sn, sn))
         kn = [x for x in iyilestir._json(iyilestir.kl("konan.json"), []) if x.get("rel") == r["rel"]]
         if kn:
             iyilestir.geri_al(kn[-1], "aynı iş yeniden yapılınca işe yaramadı: " + neden)
