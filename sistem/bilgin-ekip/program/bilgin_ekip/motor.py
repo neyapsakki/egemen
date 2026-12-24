@@ -450,7 +450,7 @@ class Calisma:
         self.tikanma = []
         self.buyuk, self.buyuk_ad = {}, ""
         self.okunan = {}      # dosya → değişmeden okunan toplam harf
-        self.son_hatalar = []
+        self.son_hatalar, self.son_dusunce = [], ""
 
     def yazi(self):
         return yalin_yazi(self.metin, self.son_arac)
@@ -515,6 +515,7 @@ def opencode(b, mesaj, klasor, oturum=None, dusun=False, sure=900, sinav=False, 
     vekil = kodcu.Vekil(ayar.oku()["model"]["adres"], seviye=seviye, butce=butce, en_cok=en_cok, sure=min(FREN["cagri_sn"], max(60, int(sure))),
                         hedef_kilidi=kilit_blok, is_klasoru=kl, yedek_klasor=kilit / "yedek", cikti_klasor=cikti.klasor(b.calisma), kart=getattr(b, "kart", None),
                         tekrar_serbest=bool(TEKRAR_ISTENDI.search(mesaj[:12000])), sira=lambda: oncelik.yol_ver(b))
+    vekil.baglam = int(ayar.oku()["model"].get("baglam") or 65536)
     kisa = None      # 2.5: işe en uygun araçlar önde. 2.5.8: liste iş boyunca aynı kalır (düzeltmede 28 aracın hepsi yükleniyordu)
     if ayar.duzenek("arac_kisa") and profil != "hepsi" and not sinav:
         if b.__dict__.get("kisa_profil") != profil:
@@ -535,6 +536,7 @@ def opencode(b, mesaj, klasor, oturum=None, dusun=False, sure=900, sinav=False, 
         vekil.kapat()
     c.sure = time.time() - t0
     c.vekil = dict(vekil.ist)
+    c.son_dusunce = (sorted(list(vekil.dusunceler.values())[-4:], key=len) or [""])[-1]      # 2.9.7: devir notuna girer
     return c
 
 
@@ -1610,6 +1612,19 @@ class Motor:
             maddeler[:] = yeni
             b.olay("📝 Kabul listesi kullanıcı tarafından düzeltildi; denetim yeni listeyle yapılacak.")
 
+    @staticmethod
+    def _oturum_ozeti(c):
+        """2.9.7 (iş 207): yeni oturum neyin okunduğunu ve ne düşünüldüğünü bilmiyordu, her şeyi baştan okuyordu."""
+        ok = list(dict.fromkeys(x["hedef"] for x in c.araclar if x["arac"] in ("read", "bilgin_satir_oku") and x.get("hedef")))
+        yz = list(dict.fromkeys(x["hedef"] for x in c.araclar if x["arac"] in DUZENLEYEN and x.get("hedef")))
+        s = ""
+        if c.son_dusunce:
+            s += "\n\nÖNCEKİ OTURUMDA VARDIĞIN SONUÇ (kendi düşüncen; doğruysa uygula, baştan düşünme):\n" + c.son_dusunce[-3500:]
+        if ok:
+            s += "\n\nÖNCEKİ OTURUMDA OKUNANLAR: %s\n%sBunların HEPSİNİ yeniden okuma, yer yetmiyor. Bir dosyayı oku, hemen düzelt, sonra sıradakine geç." % (
+                ", ".join(ok[:25]), "" if yz else "Hepsini okuyup hiçbirini düzeltmeden yerin bitti. ")
+        return s
+
     def _devir_notu(self, is_, istek, maddeler, k_, kayit, once, bitis, ust):
         """Motorun yazdığı kısa, kesin devir notu (ham sohbet ve eski düşünceler YOK)."""
         degisen = [os.path.relpath(p, once["_kok"]) for p in self._degisenler(once)[:20]]
@@ -1737,7 +1752,7 @@ class Motor:
                 istek = dr.get("istek") or (is_["metin"] + (("\n\nKULLANICININ GETİRDİĞİ TALİMAT (buna uy):\n" + is_["talimat"]) if is_.get("talimat") else ""))
                 mesaj = "%s\n\n%s" % (dr.get("talimat") or TALIMAT, self._devir_notu(is_, istek, dr.get("maddeler") or [], k_gecici, kayit, once, bitis,
                                                                   "Bağlam doldu; işe YENİ oturumda kaldığın yerden devam et. Son yazdığın: %s" %
-                                                                  ("\n".join(c.metin))[-1500:]))
+                                                                  ("\n".join(c.metin))[-1500:]) + self._oturum_ozeti(c))
                 oturum = None
                 continue
             return c

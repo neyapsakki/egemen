@@ -107,7 +107,7 @@ def _mtpsiz(bay):
 GUVENLI_SURUM = "2.5.4"
 GUVENLI_ADAY = [(65536, 512), (65536, 256), (49152, 512), (49152, 256), (40960, 256), (32768, 256)]      # (okuma penceresi, bir seferde okunan)
 GUVENLI_BOS_MB = 600
-PENCERE_SURUM, PENCERE_ADAY = "2.9.6", [81920, 73728, 65536]
+PENCERE_SURUM, PENCERE_ADAY = "2.9.7", [(65536, True), (81920, False), (65536, False), (57344, True)]      # (pencere, hızlandırıcı MTP açık mı): MTP kendi belleğini de ister
 KATMAN_ADIM, KATMAN_EN_COK, KATMAN_MB = 3, 9, 400      # 2.5.6: kart dolunca kaç uzman katmanı işlemciye alınır; bir katman ~400 MB
 
 
@@ -432,9 +432,9 @@ class Sunucu:
         with self._kilit:
             denenen, bay = [], list(a.get("bayraklar") or [])
             eski = next((x for x in (ayar.oku().get("olcum") or {}).get("guvenli") or [] if x.get("uretim_tps")), {})
-            for c in PENCERE_ADAY:
-                b = _bayrak_yaz(bay, "-ctk", "q8_0")
-                x = {"baglam": c}
+            for c, mtp in PENCERE_ADAY:
+                b = _bayrak_yaz(bay if mtp else _mtpsiz(bay), "-ctk", "q8_0")
+                x = {"baglam": c, "mtp": mtp}
                 denenen.append(x)
                 bildir("geniş pencere deneniyor: %d" % c)
                 if not self.baslat("ana", bayraklar=b + ["-c", str(c)], bekle=240):

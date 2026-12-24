@@ -25,6 +25,16 @@ sor(M + A(1)); a = [x for x in GEL[1]["messages"] if x["role"] == "assistant"][0
 sor(M + A(1) + A(2)); d("bütün adımlarınki, aynı hâliyle", [x.get("reasoning_content") for x in GEL[2]["messages"] if x["role"] == "assistant"] == ["Önce Oturum'u düzelteceğim 1.", "Önce Oturum'u düzelteceğim 2."])
 sor(M + A(1) + [{"role": "user", "content": "yeni istek"}]); d("yeni istekten önceki düşünceler gönderilmez", not [x for x in GEL[3]["messages"] if "reasoning_content" in x])
 RED[0] = True; n = len(GEL); k, v = sor(M + A(1)); d("sunucu kabul etmezse düşüncesiz yeniden sorulur, istek düşmez", k == 200 and b"tool_calls" in v and len(GEL) == n + 2 and V.dusunce_kapali, (k, len(GEL) - n)); sor(M + A(1)); d("sonra hiç gönderilmez", "reasoning_content" not in json.dumps(GEL[-1]))
+# 2.9.7: yarısı doldu, hiçbir şey yazılmadı → «artık yaz»; hep aynı yerde kalır, yazınca bir daha çıkmaz
+RED[0] = False; V.baglam = 1000; V.ist["son_istem"] = 300; sor(M + A(1)); d("yer varken uyarı yok", "Yerinin" not in GEL[-1]["messages"][-1]["content"])
+V.ist["son_istem"] = 520; sor(M + A(1) + A(2)); g1 = GEL[-1]["messages"]; d("yarısı dolunca uyarı son sonucun altında", "Okumayı BIRAK" in g1[-1]["content"] and "Yerinin" not in g1[-3]["content"], g1)
+V.ist["son_istem"] = 560; sor(M + A(1) + A(2) + A(3)); g2 = GEL[-1]["messages"]; d("aynı yerde kalır, yinelenmez", g2[-3]["content"] == g1[-1]["content"] and "Yerinin" not in g2[-1]["content"], g2)
+V.ist["son_istem"] = 700; sor(M + A(1) + A(2) + A(3) + A(4)); d("üçte ikide ikinci uyarı", "MUTLAKA" in GEL[-1]["messages"][-1]["content"])
+V.basla_yeri.clear(); Y = [{"role": "assistant", "content": None, "tool_calls": [{"id": "y", "type": "function", "function": {"name": "edit", "arguments": "{}"}}]}, {"role": "tool", "tool_call_id": "y", "content": "tamam"}]
+sor(M + A(1) + Y + A(2)); d("bir şey yazıldıysa uyarı yok", not any("Yerinin" in str(x.get("content")) for x in GEL[-1]["messages"]))
+from bilgin_ekip import motor as MO
+class C: araclar = [{"arac": "read", "hedef": "a.kt"}, {"arac": "read", "hedef": "b.kt"}, {"arac": "read", "hedef": "a.kt"}]; son_dusunce = "Önce birlestir düzelecek."
+n_ = MO.Motor._oturum_ozeti(C); d("devir notu: okunanlar ve varılan sonuç", "a.kt, b.kt" in n_ and "birlestir düzelecek" in n_ and "hiçbirini düzeltmeden" in n_, n_)
 # resim için model inerken yarım kalan akış
 class S2(S):
     def do_POST(s):

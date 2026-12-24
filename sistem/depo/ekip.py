@@ -138,13 +138,25 @@ def _ip(ip):
         return None
 
 
+def _bilgi_yazi(b):
+    """2.5.9: 4.000 harfte ortadan kesilen yazı okunamaz olurdu (bilgisayar «boş» görünürdü); uzunsa parça parça küçülür, hep okunur kalır."""
+    b = dict(b or {})
+    for k in [None] + sorted(b, key=lambda k: -len(json.dumps(b[k]))):
+        if k is not None:
+            b.pop(k)
+        y = json.dumps(b)
+        if len(y) <= 16000:
+            return y
+    return "{}"
+
+
 @_ana
 def nabiz(isci, surum, bilgi, ip=None):
     """İşçi «buradayım» der; bekleyen iş sayısını ve (varsa) Depo'dan verilen komutu alır (komut bir kez verilir)."""
     anahtar = "ekip_komut_%d" % isci["id"]
     with vt.Islem() as c:
         c.execute("UPDATE ekip_isci SET son = ?, surum = ?, bilgi = ?, ip = COALESCE(?, ip) WHERE id = ?",
-                  (time.time(), str(surum or "")[:40], json.dumps(bilgi or {})[:4000], _ip(ip), isci["id"]))
+                  (time.time(), str(surum or "")[:40], _bilgi_yazi(bilgi), _ip(ip), isci["id"]))
         k = c.execute("SELECT deger FROM ayar WHERE anahtar = ?", (anahtar,)).fetchone()
         if k:
             c.execute("DELETE FROM ayar WHERE anahtar = ?", (anahtar,))
@@ -712,6 +724,21 @@ def _dk(t):
         return max(0, int((time.time() - time.mktime(time.strptime(str(t)[:19], "%Y-%m-%d %H:%M:%S"))) / 60))
     except ValueError:
         return 0
+
+
+@_ana
+def teftis():
+    """2.5.9: Egemen'in kendini denetleyen kısmı (Teftiş) açık mı? {"var", "acik", "yazi"}"""
+    i = (durum().get("isciler") or [None])[0]
+    t = ((i or {}).get("bilgi") or {}).get("teftis")
+    if not i or not isinstance(t, dict):
+        return {"var": False, "acik": False, "yazi": "Teftiş bilgisi gelmedi" + ("." if i else ": Asıl bilgisayar bağlı değil.")}
+    if not i["cevrimici"]:
+        return {"var": True, "acik": False, "yazi": "Bilgisayar kapalı ya da uykuda; açılınca Teftiş kendiliğinden açılır."}
+    if not t.get("acik"):
+        return {"var": True, "acik": False, "yazi": "Teftiş kapalı görünüyor; kendini yeniden açmayı deniyor."}
+    n = int(t.get("cozulen") or 0)
+    return {"var": True, "acik": True, "yazi": "Teftiş açık. Son bakış %s%s." % (str(t.get("zaman") or "")[:8], ", açıldığından beri %d takılmayı kendisi çözdü" % n if n else ", takılan bir şey yok")}
 
 
 @_ana

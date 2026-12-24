@@ -415,6 +415,8 @@ def niyet(metin, simdi=None):
         return {"tur": "telefon", "metin": ham, "degistirir": False}
     if _HSIL.search(t):
         return {"tur": "hatirlatma_sil", "degistirir": True}
+    if re.search(r"^(?:egemen,? )?(?:senin |su an )?teftis\w*\b.{0,30}$", duz(ham).strip()) and re.search(r"\b(?:acik|kapali|calisiyor|ne durumda|durumu?|nasil|var)\b", duz(ham)):      # 2.5.9
+        return {"tur": "teftis", "metin": ham, "degistirir": False}
     from . import farkinda
     f_ = farkinda.ne_soruyor(duz(ham))
     if f_:
@@ -1002,6 +1004,8 @@ def yap(n, oturum, kim, sesli=False):
         from . import farkinda
         c = farkinda.cevapla(n["ne"], n["metin"], kim, duz)
         return _cevap(oturum, c, "komut", sesli) if c else None
+    if t == "teftis":
+        return _cevap(oturum, EP.teftis()["yazi"], "komut", sesli)
     if t == "pc_durum":
         return _cevap(oturum, pc_ne_yapiyor(kim), "komut", sesli)
     if t == "pc_hizli":
