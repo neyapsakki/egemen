@@ -76,6 +76,57 @@ def _tamam(a):
     return p.is_file() and p.stat().st_size == _kunye(a)[2]
 
 
+# 2.9.8 (iş 203-208): resim motorunun Kasım sürümü hareketli videoda ekran kartını düşürüyordu («illegal memory access»). Video için motorun yeni, sabit sürümü AYRI klasörde durur; resim çizen eski motor değişmez.
+VIDEO_ETIKET = "master-1300-43c763e"
+
+
+def motor():
+    k = KLASOR / "motor" / VIDEO_ETIKET
+    if not os.environ.get("BILGIN_SD_CLI") and (k / "hazir.json").is_file():
+        m = next(iter(sorted(k.rglob("sd-cli.exe" if os.name == "nt" else "sd-cli"))), None)
+        if m:
+            return m
+    return resim.motor()
+
+
+def etiket():
+    m = motor()
+    return VIDEO_ETIKET if m and VIDEO_ETIKET in str(m) else resim.ETIKET
+
+
+def motor_kur(yaz=print):
+    """Video motorunun sabit sürümü (~0,9 GB). GitHub'ın yayımladığı SHA-256 özetiyle doğrulanır, açılıp denenir; olmazsa eski motor kullanılır."""
+    import zipfile
+    from .iso import indir_dogrula
+    if etiket() == VIDEO_ETIKET:
+        return True
+    h, g = KLASOR / "motor" / VIDEO_ETIKET, KLASOR / "motor" / "yeni"
+    shutil.rmtree(g, ignore_errors=True)
+    g.mkdir(parents=True, exist_ok=True)
+    for ad, u, oz in resim._surum(VIDEO_ETIKET):
+        z_ = KLASOR / "motor" / ad
+        indir_dogrula(u, oz, z_, yaz)
+        with zipfile.ZipFile(z_) as z:
+            if any(n.startswith(("/", "\\")) or ".." in Path(n).parts for n in z.namelist()):
+                raise Hata("arşiv güvenli değil")
+            z.extractall(g)
+    ic = next(iter(g.rglob("sd-cli.exe" if os.name == "nt" else "sd-cli")), None)
+    if not ic:
+        raise Hata("arşivde sd-cli yok")
+    for d in g.rglob("*.dll"):
+        if d.parent != ic.parent:
+            shutil.move(str(d), str(ic.parent / d.name))
+    c = subprocess.run([str(ic), "--version"], capture_output=True, timeout=90, creationflags=resim.PENCERESIZ, cwd=str(ic.parent))
+    if c.returncode not in (0, 1):
+        raise Hata("yeni video motoru bu bilgisayarda açılmadı (kod %s)" % c.returncode)
+    (g / "hazir.json").write_text(json.dumps({"motor": VIDEO_ETIKET, "tarih": time.strftime("%Y-%m-%d")}), encoding="utf-8")
+    shutil.rmtree(h, ignore_errors=True)
+    os.replace(g, h)
+    for z_ in (KLASOR / "motor").glob("*.zip"):
+        z_.unlink()
+    return True
+
+
 def karakter_hazir():
     return bool(resim.motor() and all(_tamam(a) for a in KARAKTER))
 
@@ -239,7 +290,8 @@ def hareket(p, kare_sn=4, en=240):
 
 # ------------------------------------------------------------------ motor ayarı: bu kartta gerçekten görüntü üreten bayraklar
 # 2.9.4 (iş 204): motor hata vermeden bembeyaz, sesi patlak video üretti (hesap taşması). Hangi ayarın çalıştığı küçük bir denemeyle bulunur ve saklanır.
-AYARLAR = [("yazı kodlayıcı ayrı", ["--mmap", "--flash-attn", "auto,te=off"]), ("özgün", ["--mmap", "--flash-attn", "auto"]), ("belleğe eşlemesiz", ["--flash-attn", "auto,te=off"]),
+AYARLAR = [("yazı kodlayıcı ayrı", ["--mmap", "--flash-attn", "auto,te=off"]), ("özgün", ["--mmap", "--flash-attn", "auto"]), ("ölçekli hesap", ["--mmap", "--flash-attn", "auto", "--linear-scale", "0.0078125", "--attn-scale", "0.0078125"]),
+           ("belleğe eşlemesiz", ["--flash-attn", "auto,te=off"]),
            ("yazı ve görüntü çözücü ayrı", ["--mmap", "--flash-attn", "auto,te=off,vae=off"]), ("yazı kodlayıcı işlemcide", ["--mmap", "--flash-attn", "auto,te=off", "--backend", "te=cpu"]),
            ("hızlı dikkat kapalı", ["--mmap", "--flash-attn", "off"]), ("eski", ["--mmap", "--flash-attn", "on"])]
 
@@ -251,7 +303,7 @@ def _ayar_dosya():
 def motor_ayari():
     try:
         d = json.loads(_ayar_dosya().read_text(encoding="utf-8"))
-        if d.get("motor") == resim.ETIKET and isinstance(d.get("ek"), list):
+        if d.get("motor") == etiket() and isinstance(d.get("ek"), list):
             return d["ek"]
     except (OSError, ValueError):
         pass
@@ -296,9 +348,9 @@ def ayar_bul(soyle=lambda m: None, iptal=lambda: False, denenen=None):
             not_.append("%s: %s (%s, %.0f sn)" % (ad, "boş" if b else "GÖRÜNTÜ VAR", o, time.time() - t0))
             soyle("🔧 Video motoru ayarı deneniyor — " + not_[-1])
             if not b:
-                _ayar_dosya().write_text(json.dumps({"motor": resim.ETIKET, "ad": ad, "ek": ek, "not": not_, "tarih": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False, indent=1), encoding="utf-8")
+                _ayar_dosya().write_text(json.dumps({"motor": etiket(), "ad": ad, "ek": ek, "not": not_, "tarih": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False, indent=1), encoding="utf-8")
                 return ad
-        (KLASOR / "motor-ayari-olmadi.json").write_text(json.dumps({"motor": resim.ETIKET, "not": not_, "tarih": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False, indent=1), encoding="utf-8")
+        (KLASOR / "motor-ayari-olmadi.json").write_text(json.dumps({"motor": etiket(), "not": not_, "tarih": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False, indent=1), encoding="utf-8")
         return None
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -308,7 +360,7 @@ def ayar_bul(soyle=lambda m: None, iptal=lambda: False, denenen=None):
 def komut(istem, cikti, boyut, sure, tohum, ilk=None, son=None, taslak=False, kucult=0, ek=None, olcu=None):
     n = max(25, min(241, round(sure * KARE_SN / 8) * 8 + 1))      # model 8n+1 kare ister; en çok 10 sn
     g, y = TABAN[boyut] if taslak else taban(boyut, n, kucult)
-    k = [str(resim.motor()), "-M", "vid_gen", "--diffusion-model", str(KLASOR / "ltx-2.3-22b-distilled-1.1-Q5_K_M.gguf"), "--vae", str(KLASOR / "ltx-2.3-22b-distilled_video_vae.safetensors"),
+    k = [str(motor()), "-M", "vid_gen", "--diffusion-model", str(KLASOR / "ltx-2.3-22b-distilled-1.1-Q5_K_M.gguf"), "--vae", str(KLASOR / "ltx-2.3-22b-distilled_video_vae.safetensors"),
          "--audio-vae", str(KLASOR / "ltx-2.3-22b-distilled_audio_vae.safetensors"), "--llm", str(KLASOR / "gemma-3-12b-it-qat-UD-Q4_K_XL.gguf"),
          "--embeddings-connectors", str(KLASOR / "ltx-2.3-22b-distilled_embeddings_connectors.safetensors"), "--cfg-scale", "1", "--steps", "8", "--sigmas", SIGMA, "--sampling-method", "euler",
          "-W", str(g), "-H", str(y), "--video-frames", str(n), "--fps", str(KARE_SN), "--offload-to-cpu", "--vae-tiling", "--temporal-tiling", "-s", str(tohum), "-p", istem] + list(motor_ayari() if ek is None else ek)
@@ -337,12 +389,12 @@ def duzenle(istem, refler, cikti, g, y, tohum, sure=900, iptal=lambda: False):
         raise Hata("Karakterli kare çizilemedi: %s" % (" / ".join(h[-2:])[:300] or "kod %s" % kod))
 
 
-def _kos(k, sure, iptal=lambda: False):
+def _kos(k, sure, iptal=lambda: False, env=None):
     """Motoru çalıştırır; çıktı günlüğe akar. Süre dolarsa ya da iş bırakılırsa motor kapatılır."""
     ayar.GUNLUK.mkdir(parents=True, exist_ok=True)
     g, t0 = ayar.GUNLUK / "canli.log", time.time()
     with open(g, "wb") as f:
-        su = surec.Surec(k, stdout=f, stderr=subprocess.STDOUT, creationflags=resim.PENCERESIZ, cwd=str(resim.motor().parent), stdin=subprocess.DEVNULL)
+        su = surec.Surec(k, stdout=f, stderr=subprocess.STDOUT, creationflags=resim.PENCERESIZ, cwd=str(Path(k[0]).parent), stdin=subprocess.DEVNULL, env=dict(os.environ, **(env or {})))
         p = su.p
         try:
             while p.poll() is None:
@@ -366,19 +418,24 @@ def kare_uydur(p, boyut, hedef):
     return hedef
 
 
-def basamak(yeni=None):
-    """Bu kartta en son çalışan büyütme basamağı (0 = en büyük boy … 3 = büyütmesiz); her sahnede baştan çökmesin."""
+_SADE = {"GGML_CUDA_DISABLE_FUSION": "1", "GGML_CUDA_DISABLE_CUTE_FATTN": "1", "GGML_CUDA_DISABLE_CUTLASS_FATTN": "1"}
+# Motor çökerse (bellek yetmezliği değil) aynı boyda sırayla daha korumalı çalıştırma: (ad, ek bayrak, ortam)
+KALKAN = [("", [], {}), ("sade çekirdekler", [], _SADE), ("sade çekirdekler, önden yükleme kapalı", ["--disable-prefetch"], _SADE), ("hızlı dikkat kapalı", ["--disable-prefetch", "--flash-attn", "off"], _SADE)]
+
+
+def basamak(yeni=None, alan="basamak", en_cok=3):
+    """Bu kartta en son çalışan büyütme basamağı (0 = en büyük boy … 3 = büyütmesiz); her sahnede baştan çökmesin. alan="kalkan": en son çalışan koruma."""
     try:
         d = json.loads(_ayar_dosya().read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        d = {"motor": resim.ETIKET, "ad": AYARLAR[0][0], "ek": AYARLAR[0][1]}
-    if d.get("motor") != resim.ETIKET:
-        d = {"motor": resim.ETIKET, "ad": AYARLAR[0][0], "ek": AYARLAR[0][1]}
-    if yeni is not None and d.get("basamak") != yeni:
-        d["basamak"] = yeni
+        d = {"motor": etiket(), "ad": AYARLAR[0][0], "ek": AYARLAR[0][1]}
+    if d.get("motor") != etiket():
+        d = {"motor": etiket(), "ad": AYARLAR[0][0], "ek": AYARLAR[0][1]}
+    if yeni is not None and d.get(alan) != yeni:
+        d[alan] = yeni
         KLASOR.mkdir(parents=True, exist_ok=True)
         _ayar_dosya().write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
-    return min(3, max(0, int(d.get("basamak") or 0)))
+    return min(en_cok, max(0, int(d.get(alan) or 0)))
 
 
 BELLEK = re.compile(r"(?i)out of memory|failed to allocate|alloc.*fail|cudaMalloc|cannot make enough memory|failed during weight preparation")
@@ -410,10 +467,10 @@ def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, tas
             ek = "" if n == 0 else " The scene is alive with clear, continuous, natural motion from the first frame to the last."
             # sırayla: seçilen boy → bir küçük → iki küçük → büyütmesiz. Bellek yetmezse, motor çökerse (2.9.5: büyütmede «illegal memory access») ya da görüntü boşsa sıradakine geçilir; çalışan basamak hatırlanır.
             BAS = [(False, 0), (False, 1), (False, 2), (True, 0)]
-            i_ = 3 if taslak else basamak()
+            i_, k_ = 3 if taslak else basamak(), basamak(alan="kalkan")
             while True:
                 ham.unlink(missing_ok=True)
-                kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, BAS[i_][0], BAS[i_][1]), sinir, iptal)
+                kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, BAS[i_][0], BAS[i_][1]) + KALKAN[k_][1], sinir, iptal, KALKAN[k_][2])
                 olmadi = bool(kod) or not ham.is_file() or ham.stat().st_size < 5000
                 bos = not olmadi and bos_mu(ham)
                 if not olmadi and not bos[0]:
@@ -428,6 +485,10 @@ def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, tas
                         raise Hata(sorun)
                     soyle("Video motoru «%s» ayarıyla çalışıyor; sahne yeniden üretiliyor." % ad)
                     continue
+                if olmadi and not BELLEK.search(e) and k_ + 1 < len(KALKAN) and not iptal():      # çöktü: önce aynı boy, daha korumalı
+                    k_ += 1
+                    soyle("Video motoru çöktü; aynı boy «%s» ile yeniden deneniyor." % KALKAN[k_][0])
+                    continue
                 if i_ == 3 or iptal():
                     break
                 i_ += 1
@@ -436,6 +497,7 @@ def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, tas
             if olmadi or bos[0]:
                 continue
             basamak(i_)
+            basamak(k_, "kalkan")
             g, y = SON[boyut]
             r = subprocess.run([medya.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(ham), "-vf", "scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,crop=%d:%d,format=yuv420p" % (g, y, g, y),
                                 "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-r", str(KARE_SN), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(ara / "son.mp4")],

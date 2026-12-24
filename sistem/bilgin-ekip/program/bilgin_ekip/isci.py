@@ -889,15 +889,19 @@ class Isci:
     def _canli_indir(self):
         """2.8: gerçek hareketli video modeli (28,5 GB) arkada, kendiliğinden iner; kesilirse kaldığı yerden sürer. Kimse bir yere basmaz."""
         from .uzman import canli, resim, sablon, studyo
-        son = [-1]
+        son, motor_oldu = [-1], [False]
 
         def yaz(m):
             y = canli.yuzde()
             if y >= son[0] + 5:
                 son[0] = y
                 log.info("hareketli video modeli iniyor: %%%d · %s", y, m)
-        while ayar.WINDOWS and not self._dur.wait(90):
+        while ayar.WINDOWS and not self._dur.wait(40):
             try:
+                if canli.kurulu() and canli.etiket() != canli.VIDEO_ETIKET and not motor_oldu[0]:      # 2.9.8: video motorunun çökmeyen sürümü (0,9 GB)
+                    motor_oldu[0] = True
+                    canli.motor_kur(lambda m: None)
+                    log.info("video motorunun yeni sürümü hazır: %s", canli.etiket())
                 oyun = bool(studyo.godot()) and not sablon.hazir()
                 if canli.kurulu() and canli.karakter_hazir() and not oyun:
                     return

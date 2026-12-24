@@ -41,7 +41,7 @@ d("başka video işinde bakılmaz", not any("Hareket" in x[0] for x in kontrol.h
 # sahte motorla uçtan uca
 SAY = {"kare": 0, "klip": [], "oom": True, "donuk": {2}}
 def sbir(istem, c, g, y, t, s): SAY["kare"] += 1; cv2.imwrite(str(c), cv2.resize(IM, (g, y)))
-def skos(k, sure, iptal=lambda: False):
+def skos(k, sure, iptal=lambda: False, env=None):
     if "--hires" in k and SAY["oom"]: SAY["oom"] = False; return 1, "ggml: failed to allocate CUDA0 buffer, out of memory"
     n, c = int(k[k.index("--video-frames") + 1]), k[k.index("-o") + 1]; SAY["klip"].append((n, "--hires" in k)); vid(Path(c), len(SAY["klip"]) not in SAY["donuk"], n); return 0, ""
 R._bir, C._kos, C.kurulu = sbir, skos, lambda: True; R.motor = lambda: Path("sd-cli")
@@ -74,7 +74,7 @@ d("karakter portresi + referanslı kare; olmazsa yazıdan; karaktersiz sahne yaz
 # 2.9.4: motor bembeyaz görüntü üretirse çalışan ayar bulunur, saklanır; bulunamazsa dürüstçe söylenir
 def beyaz(p, n=60): subprocess.run([medya.ffmpeg(), "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=white:s=256x448:r=24:d=%.2f" % (n / 24), "-f", "lavfi", "-i", "sine=300:r=48000", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-f", "mp4", str(p)], check=True)
 KM = []; IY = ["auto,te=off,vae=off"]
-def skos2(k, sure, iptal=lambda: False):
+def skos2(k, sure, iptal=lambda: False, env=None):
     fa = k[k.index("--flash-attn") + 1]; KM.append((fa, k[k.index("-W") + 1], "--hires" in k)); c = Path(k[k.index("-o") + 1]); n = int(k[k.index("--video-frames") + 1])
     vid(c, True, n) if fa in IY and not ("--hires" in k and BZ[0]) else beyaz(c, n); return 0, ""
 BZ = [False]; C._kos = skos2; C.KLASOR.mkdir(parents=True, exist_ok=True); SOY = []; v = C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, soyle=SOY.append)
@@ -83,6 +83,26 @@ BZ[0] = True; C._ayar_dosya().unlink(); v = C.yap("bread moves on the table with
 IY[0] = "yok"; C._ayar_dosya().unlink()
 try: C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("hiçbiri olmazsa söylenir", False)
 except R.Hata as h_: d("hiçbiri olmazsa söylenir", "boş görüntü" in str(h_) and (C.KLASOR / "motor-ayari-olmadi.json").is_file())
+# 2.9.8: motor çökerse aynı boyda daha korumalı çalıştırma; çalışan koruma hatırlanır; bellek yetmezse boy küçülür (koruma değişmez)
+CK = []; IST = [2]
+def skos3(k, sure, iptal=lambda: False, env=None):
+    CK.append((k[k.index("-W") + 1], "--hires" in k, (env or {}).get("GGML_CUDA_DISABLE_FUSION"), "--disable-prefetch" in k, k[k.index("--flash-attn") + 1]))
+    if len(CK) <= IST[0]: return 1, "[E] ggml: CUDA error: an illegal memory access was encountered"
+    vid(Path(k[k.index("-o") + 1]), True, int(k[k.index("--video-frames") + 1])); return 0, ""
+C._kos = skos3; C._ayar_dosya().unlink(missing_ok=True); SOY = []; v = C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, soyle=SOY.append)
+d("çökünce aynı boy, daha korumalı", not v["taslak"] and [x[0] for x in CK] == [CK[0][0]] * 3 and [x[2] for x in CK] == [None, "1", "1"] and [x[3] for x in CK] == [False, False, True] and C.basamak(alan="kalkan") == 2 and C.basamak() == 0, CK)
+CK.clear(); IST[0] = 0; C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5); d("sonraki sahne çalışan korumayla", len(CK) == 1 and CK[0][3])
+CK.clear(); IST[0] = 99; C._ayar_dosya().unlink()
+try: C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5, deneme=1); d("hep çökerse söylenir", False)
+except R.Hata as h_: d("hep çökerse söylenir, sonsuza kadar denenmez", "illegal memory" in str(h_) and len(CK) == 7, (len(CK), CK))
+# video motorunun ayrı sürümü: özetle doğrulanır, resim motoru değişmez
+import zipfile, hashlib as HL; from bilgin_ekip.uzman import iso as ISO
+ZP = K / "sd.zip"; EX = "sd-cli.exe" if os.name == "nt" else "sd-cli"
+with zipfile.ZipFile(ZP, "w") as z: z.writestr("build/bin/" + EX, "x"); z.writestr("cudart.dll", "y")
+ES = R._surum, ISO.indir_dogrula, C.subprocess.run; R._surum = lambda e=None: [("sd.zip", "u", "o")] if e == C.VIDEO_ETIKET else None; ISO.indir_dogrula = lambda u, o, h, yaz=None: __import__("shutil").copyfile(ZP, h)
+C.subprocess.run = lambda *a, **k: N(returncode=0, stdout=b"", stderr=b""); d("kurulmadan eski motor", C.etiket() == R.ETIKET and C.motor() == Path("sd-cli")); C.motor_kur(); C.subprocess.run = ES[2]
+d("yeni video motoru yerinde, resim motoru aynı", C.etiket() == C.VIDEO_ETIKET and C.VIDEO_ETIKET in str(C.motor()) and (C.motor().parent / "cudart.dll").is_file() and R.motor() == Path("sd-cli") and not list((C.KLASOR / "motor").glob("*.zip")) and C.komut("x", "o.webm", "dikey", 2, 1)[0] == str(C.motor()), C.motor())
+R._surum, ISO.indir_dogrula = ES[0], ES[1]; __import__("shutil").rmtree(C.KLASOR / "motor")
 C._kos = skos
 # 2.9.3: gören model kareye bakar; benzemeyen kare düzeltilmiş tarifle yeniden çizilir, üç kez olmazsa dürüstçe yazılır
 eg, medya.goz_var = medya.goz_var, lambda: True

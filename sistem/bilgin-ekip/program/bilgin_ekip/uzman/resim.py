@@ -54,9 +54,9 @@ def kurulu():
 
 
 # ------------------------------------------------------------------ kurulum
-def _surum():
+def _surum(etiket=None):
     """Sabit sürümün Windows + CUDA dosyaları ve GitHub'ın yayımladığı SHA-256 özetleri."""
-    with urllib.request.urlopen(urllib.request.Request("https://api.github.com/repos/%s/releases/tags/%s" % (DEPO, ETIKET), headers={"User-Agent": "BilginEkip/2.3"}), timeout=60) as r:
+    with urllib.request.urlopen(urllib.request.Request("https://api.github.com/repos/%s/releases/tags/%s" % (DEPO, etiket or ETIKET), headers={"User-Agent": "BilginEkip/2.3"}), timeout=60) as r:
         j = json.loads(r.read())
     l = []
     for rx in (r"^sd-.*-bin-win-cuda12-x64\.zip$", r"^cudart-sd-bin-win-cu12-x64\.zip$"):
