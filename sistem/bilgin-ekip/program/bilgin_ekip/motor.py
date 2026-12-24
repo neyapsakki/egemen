@@ -42,7 +42,7 @@ log = logging.getLogger("ekip.motor")
 
 FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 2400, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
         "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 3, "baglam_orani": 0.70, "komut_sn": 300,
-        "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5, "gorus_sn": 240, "kesim": 5}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
+        "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5, "gorus_sn": 240, "kesim": 5, "takilma_sn": 170}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
 TALIMAT = """Sen kullanıcının kişisel bilgisayarında çalışan yardımcısın. Her zaman Türkçe yaz. İşi gerçekten yap; soru sorma, onay bekleme.
 Kurallar:
@@ -75,6 +75,7 @@ TEST_ATLAT = re.compile(r"@pytest\.mark\.(skip|xfail)|pytest\.skip\(|unittest\.s
 URL_RX = re.compile(r"https?://[^\s)\]>\"'`]+")
 
 
+VERI_UZANTI = (".json", ".csv", ".db", ".sqlite", ".sqlite3", ".txt", ".log", ".dat")
 DUZENLEYEN = ("write", "edit", "patch", "multiedit", "bilgin_satir_duzenle")
 TEKRAR_ISTENDI = re.compile(r"(?i)\b\d+\s*(kez|kere|defa|kopya|satır|satir)\b.{0,40}\b(yaz|tekrar|doldur|üret)|tekrar tekrar yaz")      # kullanıcı tekrarı kendisi istedi
 
@@ -398,6 +399,10 @@ def _izle(b, p, c, sure, vekil=None):
         while p.poll() is None and not durdur["neden"]:
             if b.iptal:
                 kes("iptal")
+                return
+            if vekil is not None and vekil.acik == 0 and vekil.son_arac[0] in ("bash", "shell") and time.time() - vekil.son > max(FREN["takilma_sn"], vekil.son_arac[1] + 45):
+                b.olay("⛔ Son komut geri dönmedi (kapanmayan bir program başlatılmış olabilir); kesildi, başka yoldan sürdürülüyor.")
+                kes("komut_takildi")
                 return
             time.sleep(1)
     threading.Thread(target=bekci, daemon=True).start()
@@ -848,7 +853,13 @@ class Motor:
             return ""      # 2.5.7 (iş 58): Excel / Word dosyasını motor zaten açıp yeniden hesapladı; ajan kendi denetim betiğindeki yanlışla 2 dakika uğraşıyordu. Denetçi belgeyi görür.
         if profil == "medya" and any(re.search(r"(?:Ses|Video) «", str(x)) for x in k_.get("kanit") or []):
             return ""      # iş 75: sesi / videoyu motor baştan sona çözdü (süre, sessizlik, siyah kare); ajan aynı şeyi kendi betiğiyle 6,7 dakikada yapıyordu
+        if profil == "kod" and self._program_kosuldu(b):
+            return ""      # iş 85: program 24. saniyede hazırdı ve ajan onu gerçekten çalıştırmıştı; kanıt betiği yazmaya 210 saniye ve 107 adım daha gitti. O çıktıları denetçi artık doğrudan görür.
         bitis = min(bitis, time.time() + FREN["hedefli_sn"])
+        ilk_hal, veri = _anlik(b.calisma), {}
+        for p in ilk_hal:      # kanıt ararken bozulan kayıt dosyaları (stok.json…) sonra eski hâline döner
+            if Path(p).suffix.lower() in VERI_UZANTI and os.path.getsize(p) < 5_000_000:
+                veri[p] = Path(p).read_bytes()
         b.olay("🔎 Kanıtı bulunamayan %d madde için hedefli kontrol…" % len(kanitsiz))
         c = self._calistir_guvenli(b, HEDEFLI % "\n".join("%s. %s" % (x["no"], x["metin"]) for x in kanitsiz), oturum, "ajan", bitis, kayit,
                                    is_, profil, kilit_blok)
@@ -881,7 +892,35 @@ class Motor:
                                                                                                     ", «%s» var" % bek_metin[:40] if bek_metin else "")
             else:
                 x["kanit"] = "«%s» beklenen sonucu vermedi (çıkış %s)" % (kmt[:120], r[0])
+        self._kanit_artigi(b, ilk_hal, veri)
         return metin
+
+    def _program_kosuldu(self, b):
+        """Ajan yazdığı programı SON değişiklikten sonra gerçekten çalıştırdı mı (OpenCode kaydından; sözüne bakılmaz)?"""
+        l = getattr(self, "_adimlar", None) or []
+        ad = [p.name.lower() for p in Path(b.calisma).rglob("*") if p.is_file() and not _atla(p) and p.suffix.lower() in (".py", ".js", ".mjs", ".ps1", ".exe", ".jar", ".rb", ".sh")]
+        son = max((i for i, x in enumerate(l) if x.get("arac") in DUZENLEYEN and not x.get("hata") and Path(str(x.get("hedef") or "")).suffix.lower() not in VERI_UZANTI), default=-1)
+        k = [x for x in l[son + 1:] if x.get("arac") in ("bash", "shell") and not x.get("hata") and any(a in str(x.get("hedef") or "").lower() for a in ad)]
+        c = str(k[-1].get("cikti") or "") if k else ""
+        return bool(len(c.strip()) > 3 and "(no output)" not in c and not re.search(r"Traceback \(most recent|SyntaxError|is not recognized|CommandNotFound", c))
+
+    @staticmethod
+    def _kanit_artigi(b, ilk_hal, veri):
+        """Kanıt turunda doğan yardımcı betikler silinir, değişen kayıt dosyaları geri konur (program temiz teslim edilir)."""
+        simdi = _anlik(b.calisma)
+        for p in simdi:
+            if p not in ilk_hal and re.match(r"(?i)(?:kan[iı]t|do[gğ]rula|denetim|verify|check|proof|evidence|temp|tmp)", Path(p).name):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+        if all(simdi.get(p) == o for p, o in ilk_hal.items() if Path(p).suffix.lower() not in VERI_UZANTI):      # program değişmediyse
+            for p, v in veri.items():
+                if simdi.get(p) != ilk_hal.get(p):
+                    try:
+                        Path(p).write_bytes(v)
+                    except OSError:
+                        pass
 
     def denetle(self, is_, b, maddeler, once, son_cevap, k_):
         kanitsiz = [x for x in maddeler if x["durum"] == "kanitsiz"]
@@ -1385,6 +1424,12 @@ class Motor:
                 mesaj = ("Dakikalardır farklı hatalar alıyorsun; bu yol tutmuyor, onu bırak. Son hatalar: %s\nŞimdi önce iki cümleyle yaz: asıl istenen dosya / sonuç ne, onu en az parçayla veren EN BASİT yol hangisi? "
                          "Sana verilen beceride hazır bir çağrı varsa onu kullan; yeni paket kurma, dış kütüphane arama. Sonra yalnız o yolu uygula, bir kez dene ve bitir. Gerçekten yapılamıyorsa nedenini tek cümleyle söyle ve dur."
                          % " | ".join(c.son_hatalar))
+                oturum = c.oturum
+                continue
+            if c.durma == "komut_takildi" and c.oturum and tekrar_n < 2 and not self._sure_bitti(bitis):      # iş 86: 13 dakika boş beklemişti
+                tekrar_n += 1
+                mesaj = ("Son çalıştırdığın komut hiç geri dönmedi ve kesildi: kapanmayan bir program (sunucu, pencere, soru bekleyen komut) başlattın. Dosyaların yerinde duruyor. Aynı komutu yineleme. "
+                         "Sunucuyu şöyle dene: python -m bilgin_ekip.dene sunucu DOSYA.py \"GET /\" (kendisi açar, dener, kapatır). Soru soran programa cevabı baştan ver. Bir kez dene ve bitir.")
                 oturum = c.oturum
                 continue
             if c.durma in ("buyuk_yazim", "tekrar_okuma") and c.oturum and tekrar_n < 2 and not self._sure_bitti(bitis):
