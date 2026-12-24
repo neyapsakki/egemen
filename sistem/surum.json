@@ -1,14 +1,7 @@
 {
 "depo": "2.4.8",
 "ekip": "2.5.6",
-"yenilikler": [
-"Bilgisayar ne yapıyor deyince hemen söyler; süren iş, sıradakiler ve biten iş",
-"Bilgisayarın ekranının resmini panele ve sohbete getirir, sıraya girmez",
-"Bilgisayarın sesini, müziğini ve küçük programlarını sözle yönetir",
-"Sizin işiniz gece denemelerinin önüne geçer",
-"İş, sizin sözünüzle açılır; istemediğiniz ayrıntı eklenmez",
-"Yapmadığı işi yapmış gibi söylemez"
-],
+"yenilikler": [],
 "dosyalar": {
 "egemen-kur.ps1": "eb78cd5a431b8063c35ab44db96a4171c1afabf495cbbe9e6790a21532823809",
 "depo/__init__.py": "26ad72257b6ee9e234654412d6150c8e5f1705b09da327f6b403540db1a6cef2",
