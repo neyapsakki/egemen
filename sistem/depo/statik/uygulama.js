@@ -237,7 +237,7 @@
   function yonlendir() {
     SAYFA_NO++; menuKapat(); egKapat();
     var hs = decodeURIComponent(location.hash.slice(1) || 'notlar'), p = hs.split('/'), s = p[0];
-    var gezS = { not: 'notlar', yazi: 'blog', ara: 'notlar', hatirlatmalar: 'notlar', cikti: 'notlar', tanitim: 'ayarlar', takip: 'araclar', celiski: 'araclar', fisler: 'araclar', fis: 'araclar', uygulamalar: 'araclar', uygulama: 'araclar', sozler: 'araclar', telefon: 'araclar', olcer: 'araclar', ogren: 'araclar', asildisk: 'ayarlar' }[s] || s;
+    var gezS = { not: 'notlar', yazi: 'blog', ara: 'notlar', hatirlatmalar: 'notlar', cikti: 'notlar', tanitim: 'ayarlar', takip: 'araclar', celiski: 'araclar', kanun: 'araclar', fisler: 'araclar', fis: 'araclar', uygulamalar: 'araclar', uygulama: 'araclar', sozler: 'araclar', telefon: 'araclar', olcer: 'araclar', ogren: 'araclar', asildisk: 'ayarlar' }[s] || s;
     if (ROL === 'uye' && (gezS === 'blog' || gezS === 'yedek' || gezS === 'video' || gezS === 'ekip' || gezS === 'egemen')) { location.hash = '#notlar'; return; }
     gezCiz(gezS);
     yazmaKapat();
@@ -257,6 +257,7 @@
     if (s === 'araclar') return araclarCiz();
     if (s === 'takip') return takipCiz();
     if (s === 'celiski') return celiskiCiz();
+    if (s === 'kanun') return kanunCiz(p[1], p[2]);
     if (s === 'fisler') return fislerCiz(p.slice(1).join('/'));
     if (s === 'fis') return fisCiz(+p[1]);
     if (s === 'uygulamalar') return uygulamalarCiz();
@@ -357,8 +358,8 @@
     if (er) { metin = metin.replace(er[0], ''); setTimeout(function () { var g = new Image(); g.className = 'eg-ekran'; g.alt = 'Bilgisayarın ekranı'; g.onload = egAkisSon; g.onerror = function () { g.remove(); }; g.onclick = function () { window.open(g.src, '_blank', 'noopener'); }; g.src = '/api/ekip/is/' + er[1] + '/dosya/ekran.jpg'; e.appendChild(g); }, 0); }
     String(metin == null ? '' : metin).split(/(https?:\/\/[^\s<>"«»]+[^\s<>"«».,;:!?)\]])/).forEach(function (p, i) {
       if (!(i % 2)) return e.appendChild(document.createTextNode(p));
-      var a = document.createElement('a'), ek = /\/#(ekip(?:\/\d+)?)$/.exec(p); a.className = 'eg-bag';
-      if (ek) { a.href = '#' + ek[1]; a.textContent = ek[1] === 'ekip' ? '📂 Bütün işleri aç' : '📂 İşi ve dosyalarını aç'; e.appendChild(a); return; }      // 2.5.0: kendi işimiz yeni sekmede değil, burada açılır
+      var a = document.createElement('a'), ek = /\/#(ekip(?:\/\d+)?|kanun(?:\/[\w-]+){0,2})$/.exec(p); a.className = 'eg-bag';
+      if (ek) { a.href = '#' + ek[1]; a.textContent = ek[1].indexOf('kanun') === 0 ? (/\d$/.test(ek[1]) ? 'Maddeyi aç' : 'Aç') : ek[1] === 'ekip' ? '📂 Bütün işleri aç' : '📂 İşi ve dosyalarını aç'; e.appendChild(a); return; }      // 2.5.0: kendi işimiz yeni sekmede değil, burada açılır
       a.href = p; a.target = '_blank'; a.rel = 'noopener noreferrer';
       a.textContent = /youtube\.com/.test(p) ? "▶ YouTube'da aç" : /google\.com\/maps/.test(p) ? '📍 Haritada aç' : /google\.com\/search|google\.com\/$/.test(p) ? "🔎 Google'da aç" : p.length > 60 ? p.slice(0, 57) + '…' : p; e.appendChild(a);
     });
@@ -461,7 +462,7 @@
   /* yazı → ses (telefonun kendi Türkçe sesi); cümle cümle okunur */
   function egSus() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} EG.konusma = false; if (EG.durum === 'konusuyor') egDurumAyarla('hazir'); }
   function egKonus(metin) {
-    metin = String(metin || '').replace(/https?:\/\/\S+/g, '');
+    metin = String(metin || '').split('\n📖 Dayanak')[0].replace(/https?:\/\/\S+/g, '');
     if (!egSesAcik() || !window.speechSynthesis || !metin.trim() || EG.sayfa !== SAYFA_NO) return;
     try {
       speechSynthesis.cancel();
@@ -2972,6 +2973,7 @@
       satir('kopya', 'Uygulamalarım', 'Asistanın size yaptığı küçük programlar.', null, function () { location.hash = '#uygulamalar'; });
       if (L.hazir || yon) satir('linux', 'Linux', L.is.hata ? 'Kurulamadı: ' + L.is.hata : L.hazir ? 'Bu sayfanın içinde çalışan gerçek Linux. Bozulursa sıfırlanır, bilgisayara dokunmaz.' : 'Tarayıcıda gerçek Linux. Bir kez Sunucu\'ya indirilir.',
         L.hazir ? null : kurD('linux', L.is, 80), L.hazir ? function () { location.href = '/linux/linux.html'; } : null);
+      if (j.kanun) satir('not', 'Kanunlar ve haklarım', 'Anayasa ve günlük hayatta gereken kanunların resmî metni. Kira, iş, alışveriş, miras, trafik.', null, function () { location.hash = '#kanun'; });
       satir('etiket', 'Fiyat ve sayfa takibi', j.takip ? j.takip + ' sayfa takipte. Değişince telefona haber gelir.' : 'Bir ürünün fiyatı düşünce ya da sayfada beklediğiniz yazı çıkınca haber verir.', null, function () { location.hash = '#takip'; });
       satir('not', 'Çelişen notlar', j.celiski ? 'Notlarınız ' + j.celiski + ' yerde birbirini tutmuyor. Dokunup bakın.' : 'Bir notta 12, ötekinde 14 yazıyorsa haber verir. Şu an çelişki yok.', j.celiski ? el('<span class="rozet sari">' + j.celiski + '</span>') : null, function () { location.hash = '#celiski'; });
       if (yon || A.hazir) satir('ara', 'Anlamıyla arama', A.is.hata ? 'Kurulamadı: ' + A.is.hata : A.hazir ? 'Açık. Üstteki arama, kelimesi geçmese de anlamı yakın notları bulur.' : 'Notlarda kelimesi kelimesine geçmeyeni de bulur. Yazılarınız dışarı çıkmaz.', A.hazir ? el('<span class="rozet yesil">açık</span>') : kurD('anlam', A.is, 130));
@@ -3510,6 +3512,64 @@
     k.hidden = gizli('ayar-ozellik');
     return k;
   }
+  /* 2.5.0 Kanunlar: sık sorulanlar (kümeli), kanun listesi, madde. Metin resmî siteden gelir; burada değiştirilmez. */
+  function kanunCiz(a, b) {
+    var sn_ = SAYFA_NO, geri = function (y) { return function () { location.hash = y; }; };
+    clearTimeout(ARAC_Z);
+    function al(q, f) { icerik.innerHTML = '<p class="soluk">Açılıyor…</p>'; api('GET', '/api/kanun' + q).then(function (j) { if (sn_ === SAYFA_NO) { icerik.innerHTML = ''; f(j); } }).catch(function (e) { if (sn_ === SAYFA_NO) { icerik.innerHTML = '<div class="bos">' + ikon('not') + '<p>' + h(e.message || e) + '</p></div>'; } }); }
+    function gun(t) { var d = new Date(t * 1000); return t ? ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear() : ''; }
+    function yolu(k, no) { return '#kanun/' + k + '/' + no.replace(/ /g, '-').replace(/\//g, '_'); }
+    function sonBas(x) { return (x || '').split(' › ').pop(); }
+    function satir(ust, alt, f, sag) { var r = el('<div class="kn-sat tikla"><span class="ad"><b>' + h(ust) + '</b>' + (alt ? '<div class="soluk kucuk">' + h(alt) + '</div>' : '') + '</span>' + (sag ? '<span class="soluk kucuk kn-sag">' + h(sag) + '</span>' : '') + '</div>'); r.onclick = f; return r; }
+    function kutu(l) { var k = el('<div class="kart kn-kutu"></div>'); l.forEach(function (x) { k.appendChild(x); }); return k; }
+    function metin(x) { var k = el('<div class="kart kn-metin"><b class="kn-ad">' + h(x.kisa) + ', madde ' + h(x.no) + '</b></div>'); if (x.bolum) k.appendChild(el('<div class="soluk kucuk">' + h(x.bolum) + '</div>')); if (x.baslik) k.appendChild(el('<h3>' + h(x.baslik) + '</h3>')); x.metin.split('\n').forEach(function (p) { k.appendChild(el('<p>' + h(p) + '</p>')); }); if (x.dipnot) k.appendChild(el('<details><summary>Dipnot</summary><p class="soluk kucuk">' + h(x.dipnot) + '</p></details>')); return k; }
+    if (a === 'degisen') { ustBaslik('Değişen maddeler', geri('#kanun')); return al('?degisen=1', function (j) {
+      if (!j.liste.length) return icerik.appendChild(el('<div class="bos">' + ikon('not') + '<p>Arşiv kurulduğundan beri değişen madde yok. Değişince telefona haber gelir.</p></div>'));
+      j.liste.forEach(function (x) { var k = el('<div class="kart kn-metin"><h3>' + h(x.kisa) + ' m. ' + h(x.no) + '</h3><p class="soluk kucuk">' + h(x.tur) + ' · ' + gun(x.zaman) + '</p><details><summary>Eski ve yeni hâli</summary><p class="kucuk"><b>Eski:</b> ' + h(x.eski || 'Yoktu') + '</p><p class="kucuk"><b>Yeni:</b> ' + h(x.yeni || 'Kalktı') + '</p></details></div>'); icerik.appendChild(k); });
+    }); }
+    if (a === 'konu') { ustBaslik('Kanunlar', geri('#kanun')); return al('?konu=' + (+b || 0), function (j) {
+      ustBaslik(j.kume, geri('#kanun')); icerik.appendChild(el('<h3 class="kn-bas" style="margin-top:0">' + h(j.ad) + '</h3>'));
+      var s = el('<div class="dugmeler kn-ust"><button class="dugme ana-d">Bana sade anlat</button></div>'); s.firstChild.onclick = function () { kanunSor('Kanuna göre hakkım nedir, sade anlat: ' + j.ad); }; icerik.appendChild(s);
+      icerik.appendChild(kutu(j.maddeler.map(function (x) { return satir(x.kisa + ' m. ' + x.no, sonBas(x.baslik) || x.metin.slice(0, 90) + '…', geri(yolu(x.kanun, x.no))); })));
+    }); }
+    if (a && b) { ustBaslik('Madde ' + b.replace(/-/g, ' ').replace('_', '/'), geri('#kanun/' + a)); return al('?no=' + (+a) + '&madde=' + encodeURIComponent(b), function (j) {
+      var x = j.madde, u, alt; icerik.appendChild(metin(x));
+      u = el('<div class="dugmeler kn-alt"><button class="dugme">‹ Önceki</button><button class="dugme ana-d">Sade anlat</button><button class="dugme">Sonraki ›</button></div>').querySelectorAll('button'); u[0].disabled = !x.once; u[2].disabled = !x.sonra;
+      u[0].onclick = geri(yolu(x.kanun, x.once || '')); u[2].onclick = geri(yolu(x.kanun, x.sonra || '')); u[1].onclick = function () { kanunSor(x.kanun + ' sayılı kanunun ' + (/ /.test(x.no) ? x.no.split(' ')[0] + ' madde ' + x.no.split(' ')[1] : 'madde ' + x.no) + ' hükmünü sade anlat.'); }; icerik.appendChild(u[0].parentNode);
+      alt = el('<p class="soluk kucuk">Resmî metin, ' + gun(x.son_bakis) + ' tarihinde denetlendi. <a target="_blank" rel="noopener noreferrer">Resmî sitede aç</a></p>'); alt.querySelector('a').href = x.adres; icerik.appendChild(alt);
+    }); }
+    if (a) { ustBaslik('Kanun', geri('#kanun')); return al('?no=' + (+a), function (j) {
+      ustBaslik(j.kanun.kisa, geri('#kanun')); var g = el('<input class="girdi" type="search" placeholder="Bu kanunda madde no ya da başlık" autocomplete="off">'), l = el('<div></div>'); icerik.appendChild(g); icerik.appendChild(l); g.style.marginBottom = '12px';
+      function ciz() { var q = g.value.trim().toLocaleLowerCase('tr'), n = 0, m = j.maddeler.filter(function (x) { return !q || x.no.toLocaleLowerCase('tr') === q || !/^\d+$/.test(q) && (x.no + ' ' + x.baslik + ' ' + x.bolum + ' ' + x.bas).toLocaleLowerCase('tr').indexOf(q) >= 0; }); l.innerHTML = '';
+        if (!m.length) return l.appendChild(el('<p class="soluk">Bulunamadı. Metnin içinde aramak için Kanunlar sayfasındaki aramayı kullanın.</p>'));
+        l.appendChild(kutu(m.slice(0, 120).map(function (x) { return satir('Madde ' + x.no, sonBas(x.baslik) || x.bas + '…', geri(yolu(a, x.no))); }))); if (m.length > 120) { var d = el('<button class="dugme">Kalan ' + (m.length - 120) + ' maddeyi göster</button>'); d.onclick = function () { d.remove(); l.appendChild(kutu(m.slice(120).map(function (x) { return satir('Madde ' + x.no, sonBas(x.baslik) || x.bas + '…', geri(yolu(a, x.no))); }))); }; l.appendChild(d); } }
+      g.oninput = ciz; ciz();
+    }); }
+    ustBaslik('Kanunlar ve haklarım', geri('#araclar'));
+    al('', function (j) {
+      var ar = el('<div class="kn-ara"><input class="girdi" type="search" enterkeyhint="search" placeholder="Örnek: ev sahibi beni çıkarabilir mi" autocomplete="off"><button class="dugme ana-d">Ara</button></div>'), sn = el('<div></div>'), gi = ar.firstChild, var_ = j.liste.filter(function (x) { return x.sayi; }), eksik = j.liste.filter(function (x) { return !x.sayi; });
+      function ara() { var q = gi.value.trim(); if (!q) { sn.innerHTML = ''; return; } api('GET', '/api/kanun?ara=' + encodeURIComponent(q)).then(function (r) { if (sn_ !== SAYFA_NO) return; sn.innerHTML = ''; if (!r.sonuc.length) return sn.appendChild(el('<p class="soluk">Bulunamadı. Başka sözle deneyin.</p>'));
+        var s = el('<div class="dugmeler kn-ust"><button class="dugme ana-d">Bunu Egemen\'e sor</button></div>'); s.firstChild.onclick = function () { kanunSor((/kanun|yasa|hak/i.test(q) ? '' : 'Kanuna göre hakkım nedir: ') + q); }; sn.appendChild(s); sn.appendChild(kutu(r.sonuc.map(function (x) { return satir(x.kisa + ' m. ' + x.no, sonBas(x.baslik) || x.bas + '…', geri(yolu(x.kanun, x.no))); }))); }).catch(hataGoster); }
+      if (j.durum.suruyor) icerik.appendChild(el('<div class="kart ic"><span class="rozet mavi">İniyor</span> <span class="kucuk">' + h(j.durum.satir) + '</span><p class="soluk kucuk" style="margin:6px 0 0">Sayfadan çıkabilirsiniz, sürer.</p></div>'));
+      else if (!var_.length) icerik.appendChild(el('<div class="kart ic"><b>Kanunlar daha inmedi.</b><p class="soluk kucuk" style="margin:6px 0 0">' + h(j.durum.hata || 'Aşağıdaki «Şimdi güncelle» düğmesine basın; ilk indirme birkaç dakika sürer.') + '</p></div>'));
+      if (var_.length) { icerik.appendChild(ar); icerik.appendChild(sn); ar.lastChild.onclick = ara; gi.onkeydown = function (e) { if (e.key === 'Enter') ara(); }; gi.oninput = function () { if (!gi.value) sn.innerHTML = ''; }; }
+      if (j.konular.length) { icerik.appendChild(el('<h3 class="kn-bas">Sık sorulanlar</h3>')); var ku = {}; j.konular.forEach(function (x) { if (!ku[x.kume]) { ku[x.kume] = el('<details class="kart kn-kume"><summary>' + h(x.kume) + '</summary></details>'); icerik.appendChild(ku[x.kume]); } ku[x.kume].appendChild(satir(x.ad, '', geri('#kanun/konu/' + x.id))); }); }
+      if (var_.length) { icerik.appendChild(el('<h3 class="kn-bas">Kanunlar</h3>')); icerik.appendChild(kutu(var_.map(function (x) { return satir(x.kisa, x.hata ? 'Son bakışta: ' + x.hata : '', geri('#kanun/' + x.no), x.sayi + ' madde'); }))); }
+      if (eksik.length && !j.durum.suruyor && var_.length) { var ek = el('<details class="kart kn-kume"><summary>İnmeyen ' + eksik.length + ' kanun</summary></details>'); eksik.forEach(function (x) { var r = satir(x.kisa, x.hata || 'Sırada', function () { if (ROL !== 'uye') kanunPdf(x); }); ek.appendChild(r); }); icerik.appendChild(ek); }
+      var son = var_.reduce(function (m, x) { return Math.min(m, x.son_bakis); }, 9e12), d = el('<div class="dugmeler kn-ust"><button class="dugme">Değişen maddeler</button></div>'); d.firstChild.onclick = geri('#kanun/degisen');
+      if (ROL !== 'uye') { var g1 = el('<button class="dugme">Şimdi güncelle</button>'), g2 = el('<button class="dugme">Kanun ekle</button>'); g1.disabled = j.durum.suruyor; g1.onclick = function () { g1.disabled = true; api('POST', '/api/kanun', { islem: 'guncelle' }).then(function () { kanunCiz(); }).catch(hataGoster); }; g2.onclick = kanunEkle; d.insertBefore(g1, d.firstChild); d.appendChild(g2); }
+      icerik.appendChild(d);
+      icerik.appendChild(el('<p class="soluk kucuk">' + (var_.length ? 'Kaynak: mevzuat.gov.tr. Son denetim ' + gun(son) + '; üç günde bir yeniden bakılır. ' : '') + 'Bilgi içindir; önemli işlerde avukata danışın.</p>'));
+      if (j.durum.suruyor) ARAC_Z = setTimeout(function () { if (sn_ === SAYFA_NO && !gi.value) kanunCiz(); }, 4000);
+    });
+  }
+  function kanunSor(m) { location.hash = '#egemen'; setTimeout(function () { egGonder(m); }, 500); }
+  function kanunEkle() { pencere('<h3>Kanun ekle</h3><div class="alan"><label>Kanunun numarası</label><input class="girdi" id="knNo" inputmode="numeric" placeholder="Örnek: 5393" autocomplete="off"></div><p class="soluk kucuk">Resmî siteden iner; bir dakika sürebilir.</p><div class="dugmeler"><button class="dugme" data-v>Vazgeç</button><button class="dugme ana-d" data-t>Ekle</button></div>', function (p, kapat) {
+    p.querySelector('[data-v]').onclick = function () { kapat(null); };
+    p.querySelector('[data-t]').onclick = function () { var b = this; b.disabled = true; b.textContent = 'İniyor…'; api('POST', '/api/kanun', { islem: 'ekle', no: p.querySelector('#knNo').value }).then(function () { kapat(true); kanunCiz(); }).catch(function (e) { b.disabled = false; b.textContent = 'Ekle'; hataGoster(e); }); }; }); }
+  function kanunPdf(x) { pencere('<h3>' + h(x.kisa) + '</h3><p>' + h(x.hata || 'Daha inmedi; sırada.') + '</p><p class="soluk kucuk">Beklemek istemezseniz: resmî sitede açın, PDF\'i indirin, sonra buradan seçin.</p><div class="dugmeler"><a class="dugme" target="_blank" rel="noopener noreferrer">Resmî sitede aç</a><button class="dugme ana-d" data-t>PDF seç</button></div><input type="file" accept="application/pdf,.pdf" hidden>', function (p, kapat) {
+    var f = p.querySelector('input'); p.querySelector('a').href = x.adres; p.querySelector('[data-t]').onclick = function () { f.click(); };
+    f.onchange = function () { if (!f.files[0]) return; bildir('Okunuyor…'); fetch('/api/kanun?pdf=' + x.no, { method: 'POST', body: f.files[0], headers: { 'X-Depo': '1', 'Content-Type': 'application/pdf' }, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.hata); kapat(true); bildir('Eklendi.'); kanunCiz(); }).catch(hataGoster); }; }); }
   function takipCiz() {
     ustBaslik('Takip', function () { location.hash = '#araclar'; });
     var sn_ = SAYFA_NO;

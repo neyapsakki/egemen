@@ -91,6 +91,8 @@ def yap(ne, klasor):
         return "cevap", ("Bilgisayarın ekranı, saat %s. %s" % (time.strftime("%H:%M"), s)).strip(), p
     if ne == "saglik":
         return "cevap", saglik_sozu(saglik()), None
+    if ne.startswith("klasor:") and ne[7:] in KLASOR:
+        return "cevap", klasor_ozeti(ne[7:]), None
     if ne in TUS or ne == "masaustu":
         tus(ne)
         return "cevap", "Yapıldı.", None
@@ -218,6 +220,85 @@ def buyukler(kok, en_cok=10, sn=90):
     return [(a, t / 1024 ** 3, tam) for a, t, tam in sorted(r, key=lambda x: -x[1])[:en_cok]]
 
 
+KLASOR = {"indirilenler": ("{374DE290-123F-4565-9164-39C4925E467B}", "Downloads", "İndirilenler"), "masaüstü": ("Desktop", "Desktop", "Masaüstü"), "belgeler": ("Personal", "Documents", "Belgeler"),
+          "resimler": ("My Pictures", "Pictures", "Resimler"), "videolar": ("My Video", "Videos", "Videolar"), "müzik": ("My Music", "Music", "Müzik")}
+CINS = {"resim": "jpg jpeg png gif webp bmp heic svg", "video": "mp4 mkv mov avi webm m4v ts", "ses": "mp3 wav m4a ogg flac opus", "belge": "pdf doc docx odt txt rtf md", "tablo": "xls xlsx xlsm csv ods", "sunum": "ppt pptx",
+        "kurulum / program": "exe msi apk bat cmd msix appx", "sıkıştırılmış": "zip rar 7z tar gz iso xz", "yarım inmiş": "crdownload part tmp partial"}
+
+
+def klasor_yolu(ad):
+    """«indirilenler» → gerçek yeri (kullanıcı başka diske taşımış olabilir) ya da verilen yolun kendisi. Döner: (yol, görünen ad)."""
+    import os
+    from pathlib import Path
+    k = KLASOR.get(str(ad or "").strip().lower().replace("i̇", "i"))
+    if not k:
+        return Path(str(ad)), Path(str(ad)).name or str(ad)
+    if os.name == "nt":
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as a:
+                p = Path(os.path.expandvars(winreg.QueryValueEx(a, k[0])[0]))
+                if p.is_dir():
+                    return p, k[2]
+        except OSError:
+            pass
+    return Path.home() / k[1], k[2]
+
+
+def _boy(b):
+    for u, n in ((1024 ** 3, "GB"), (1024 ** 2, "MB"), (1024, "KB")):
+        if b >= u:
+            return ("%.1f" % (b / u)).replace(".", ",").replace(",0", "") + " " + n
+    return "%d bayt" % b
+
+
+def klasor_ozeti(ad, en_cok=3, simdi=None):
+    """«İndirilenler'de kaç dosya var, en büyükleri hangisi, ne işe yaramaz?» — yalnız bakar. 24.12.2026: aynı soru 4 dakika sürmüş, cevap da yazılamamıştı."""
+    import os
+    kok, gor = klasor_yolu(ad)
+    if not kok.is_dir():
+        return "«%s» klasörü bulunamadı." % gor
+    simdi, d, kl, okunamayan, son = simdi or time.time(), [], 0, 0, time.time() + 15
+    kuy, ilk = [str(kok)], True
+    ust = 0
+    while kuy and time.time() < son:
+        try:
+            with os.scandir(kuy.pop()) as it:
+                for x in it:
+                    try:
+                        s = x.stat(follow_symlinks=False)
+                        if x.is_symlink() or getattr(s, "st_file_attributes", 0) & 0x400 or x.name.lower() == "desktop.ini":
+                            continue
+                        if x.is_dir(follow_symlinks=False):
+                            kl += ilk
+                            kuy.append(x.path)
+                        else:
+                            ust += ilk
+                            d.append((s.st_size, x.name, s.st_mtime))
+                    except OSError:
+                        okunamayan += 1
+        except OSError:
+            okunamayan += 1
+        ilk = False
+    if not d:
+        return "%s boş%s." % (gor, ", yalnız %d boş klasör var" % kl if kl else "")
+    d.sort(reverse=True)
+    say = {}
+    for b, a, _t in d:
+        u = a.rsplit(".", 1)[-1].lower() if "." in a else ""
+        c = next((k for k, v in CINS.items() if u in v.split()), "başka")
+        say[c] = (say.get(c, (0, 0))[0] + 1, say.get(c, (0, 0))[1] + b)
+    eski = [x for x in d if simdi - x[2] > 180 * 86400]
+    l = ["%s: toplam %d dosya, %s%s." % (gor, len(d), _boy(sum(x[0] for x in d)), " (%d tanesi doğrudan içinde, kalanı %d klasörde)" % (ust, kl) if kl and ust != len(d) else ""),
+         "En büyük%s: %s." % (" %d" % min(en_cok, len(d)) if len(d) > 1 else "", "; ".join("%s (%s)" % (a, _boy(b)) for b, a, _t in d[:en_cok])),
+         "Türler: %s." % ", ".join("%d %s" % (n, k) for k, (n, _b) in sorted(say.items(), key=lambda x: -x[1][0])[:6])]
+    if eski:
+        l.append("Altı aydır dokunulmamış %d dosya %s tutuyor." % (len(eski), _boy(sum(x[0] for x in eski))))
+    if kuy or okunamayan:
+        l.append("Klasörün bir kısmına bakılamadı; sayılar en az bu kadar.")
+    return "\n".join(l) + "\nHiçbir dosyaya dokunmadım."
+
+
 # ------------------------------------------------------------------ ekip için komutlar (python -m bilgin_ekip.masa …): 24.12.2026'da üç site açmak 12 dakika sürmüştü
 TARAYICI = {"chrome": r"Google\Chrome\Application\chrome.exe", "edge": r"Microsoft\Edge\Application\msedge.exe", "firefox": r"Mozilla Firefox\firefox.exe"}
 
@@ -304,6 +385,9 @@ def main(a):
         for ad, gb, tam in buyukler(a[1]):
             print("%8.2f GB  %s%s" % (gb, ad, "" if tam else "  (bir kısmı okunamadı; en az bu kadar)"))
         return 0
+    if len(a) >= 2 and a[0] == "klasor":
+        print(klasor_ozeti(" ".join(a[1:])))
+        return 0
     if len(a) == 2 and a[0] == "ekran":
         print("✔ " + str(ekran_resmi(Path(a[1]).resolve())))
         return 0
@@ -314,7 +398,7 @@ def main(a):
         tus(a[1])
         print("✔")
         return 0
-    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · durum · buyuk KLASÖR · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
+    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · durum · klasor indirilenler|masaüstü|belgeler|YOL · buyuk KLASÖR · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
     return 2
 
 

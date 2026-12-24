@@ -703,3 +703,9 @@ body.v-acik .bildirim { z-index: 280; }
 .ogr-sec{display:block;width:100%;text-align:left;margin-top:8px;white-space:normal;height:auto;min-height:46px;padding:10px 14px;overflow-wrap:anywhere}
 .ogr-soz{margin:8px 0;padding:9px 12px;border-radius:12px;max-width:92%;overflow-wrap:anywhere;background:var(--yuzey2)}
 .ogr-soz.ogrenci{margin-left:auto;background:rgba(47,107,255,.12);white-space:pre-wrap}
+
+/* 2.5.0 Kanunlar */
+.kn-kutu, .kn-kume { padding: 0 16px; margin-bottom: 12px; } .kn-sat { display: flex; align-items: center; gap: 12px; padding: 12px 0; min-height: 48px; cursor: pointer; border-top: 1px solid var(--cizgi); } .kn-kutu .kn-sat:first-child { border-top: 0; }
+.kn-sat .ad { flex: 1; min-width: 0; overflow-wrap: anywhere; } .kn-sag { flex: none; } .kn-kume > summary { padding: 14px 0; font-weight: 600; cursor: pointer; min-height: 48px; } .kn-bas { margin: 18px 0 8px; }
+.kn-ara { display: flex; gap: 8px; margin-bottom: 12px; } .kn-ara .girdi { flex: 1; min-width: 0; } .kn-ust { justify-content: flex-start; flex-wrap: wrap; margin: 0 0 12px; } .kn-alt { justify-content: space-between; margin: 12px 0; }
+.kn-metin { padding: 14px 16px; margin-bottom: 12px; } .kn-metin h3 { margin: 4px 0 10px; } .kn-metin p { margin: 0 0 10px; line-height: 1.55; overflow-wrap: anywhere; } .kn-metin summary { cursor: pointer; padding: 6px 0; } .kn-ad { display: block; color: var(--vurgu); margin-bottom: 4px; }

@@ -8,6 +8,7 @@ LISTE = {
     "fis": ("Fiş hafızası", "Fiş fotoğrafını okur, «una bu ay ne verdim?» sorusunu cevaplar", "sunucu"),
     "soz": ("Söz takibi", "Notlarda ve toplantıda verilen sözleri bulur, «takip edeyim mi?» diye sorar", "sunucu"),
     "uygulama": ("Uygulamalarım", "Asistanın yaptığı küçük programlar telefonda açılır", "sunucu"),
+    "kanun": ("Kanun arşivi", "Anayasa ve günlük hayatta gereken kanunların resmî metni; hak sorularını maddeden cevaplar, üç günde bir tazelenir", "sunucu"),
     "ogren": ("Kişisel Üniversite", "İstediğiniz konuyu öğretir; cevabı kesin hesapla notlar, unutmadan tekrar ettirir", "sunucu"),
     "ekran": ("Telefon ekranını görme", "Seçtiğiniz yazı nota gider; hangi uygulamadaysanız ekrana bakıp cevap verir", "sunucu"),
     "konusma": ("Konuşmaları nota yaz", "Egemen'le konuştuklarınız «Egemen konuşmaları» notuna kendiliğinden eklenir", "sunucu"),

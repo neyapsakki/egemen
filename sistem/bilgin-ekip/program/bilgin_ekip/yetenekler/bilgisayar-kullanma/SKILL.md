@@ -23,6 +23,7 @@ oncelik: 60
 | Program aç | `Start-Process excel` · bulunamazsa Başlat menüsündeki kısayolu ara |
 | Yavaş mı, bellek, işlemci, ısı, disk, yönetici miyim | `python -m bilgin_ekip.masa durum` (hepsi tek seferde, 2 saniye) |
 | En çok yer kaplayanlar | `python -m bilgin_ekip.masa buyuk E:\` (ya da bir klasör) |
+| Klasörde ne var, kaç dosya, en büyükleri | `python -m bilgin_ekip.masa klasor indirilenler` (masaüstü, belgeler, resimler ya da bir yol) |
 | Başka bilgi (IP, sürüm, dosya sayısı) | tek PowerShell komutu |
 
 **Bilgi isteyen sorularda** cevap = komutun verdiği sayılar, düz ve kısa cümleyle: önce sorunun cevabı, sonra en çok üç ayrıntı. Aynı ölçümü ikinci kez alma, dosya yazma, tablo yapma. `llama-server`, `opencode`, `python -m bilgin_ekip` SENİN parçalarındır: «beynim 20 GB kullanıyor» diye söyle, yabancı program gibi anlatma.

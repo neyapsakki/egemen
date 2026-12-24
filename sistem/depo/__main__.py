@@ -212,6 +212,8 @@ async def calis():
     gorevler.append(asyncio.create_task(ekip.zamanlayici()))
     from . import ogren      # 2.3: günü gelen tekrarlar
     gorevler.append(asyncio.create_task(ogren.zamanlayici()))
+    from . import kanun
+    gorevler.append(asyncio.create_task(kanun.zamanlayici()))
     from . import olcer
     gorevler.append(asyncio.create_task(olcer.zamanlayici()))
     from . import asildisk      # 2.4.1: Asıl'ın bu diskteki alanı dolmaya yaklaşınca sorar

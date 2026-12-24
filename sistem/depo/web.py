@@ -19,7 +19,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, guncelle as GU, kesin as KE, ogren as OG, olcer as OL, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, kanun as KN, guncelle as GU, kesin as KE, ogren as OG, olcer as OL, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -808,7 +808,51 @@ async def api_arac(r):
         threading.Thread(target=f, daemon=True, name="arac-kur").start()
         await asyncio.sleep(0.2)
     return JSONResponse({"ok": True, "linux": await asyncio.to_thread(LX.durum), "anlam": {"hazir": AN.kurulu(), "is": dict(AN.KUR)},
-                         "takip": await asyncio.to_thread(lambda: len(TK.liste())), "celiski": await asyncio.to_thread(CL.say), "soz": await asyncio.to_thread(SZ.say), "olcer": await asyncio.to_thread(lambda: DG.acik("olcer") and not vt.uye())}, headers={"Cache-Control": "no-store"})
+                         "takip": await asyncio.to_thread(lambda: len(TK.liste())), "celiski": await asyncio.to_thread(CL.say), "soz": await asyncio.to_thread(SZ.say), "kanun": await asyncio.to_thread(lambda: DG.acik("kanun")), "olcer": await asyncio.to_thread(lambda: DG.acik("olcer") and not vt.uye())}, headers={"Cache-Control": "no-store"})
+
+
+@girisli
+async def api_kanun(r):
+    """2.5.0: kanun arşivi. GET: liste / kanun / madde / arama / konular / değişenler. POST: şimdi güncelle, kanun ekle, kanun çıkar, elle PDF (yönetici)."""
+    q, bas = r.query_params, {"Cache-Control": "no-store"}
+    if r.method == "POST":
+        if uye_mi(r):
+            return JSONResponse({"ok": False, "hata": "Bu bölüm yalnız yöneticiye açık."}, status_code=403)
+        if q.get("pdf"):
+            veri = await r.body()
+            if len(veri) > KN.EN_COK_BAYT:
+                raise ValueError("Dosya çok büyük (en çok 25 MB).")
+            await asyncio.to_thread(KN.pdf_ekle, int(q["pdf"]), veri)
+            return JSONResponse({"ok": True})
+        g = await govde(r)
+        i = g.get("islem")
+        if i == "guncelle":
+            if not KN.DURUM["suruyor"]:
+                threading.Thread(target=KN.guncelle, args=(True,), daemon=True, name="kanun").start()
+                await asyncio.sleep(0.3)
+        elif i == "ekle":
+            await asyncio.to_thread(KN.kanun_ekle, g.get("no"))
+        elif i == "cikar":
+            await asyncio.to_thread(KN.kanun_cikar, g.get("no"))
+        else:
+            raise ValueError("Bilinmeyen işlem.")
+        return JSONResponse({"ok": True})
+    if q.get("ara"):
+        l = await asyncio.to_thread(KN.ara, q["ara"][:300], 20)
+        return JSONResponse({"ok": True, "sonuc": [{"kanun": x["kanun"], "kisa": x["kisa"], "no": x["no"], "baslik": x["baslik"], "bas": x["metin"][:160], "konu": x["konu"]} for x in l]}, headers=bas)
+    if q.get("konu"):
+        return JSONResponse(dict(await asyncio.to_thread(KN.konu, int(q["konu"])), ok=True), headers=bas)
+    if q.get("degisen"):
+        return JSONResponse({"ok": True, "liste": await asyncio.to_thread(KN.degisenler)}, headers=bas)
+    if q.get("no") and q.get("madde"):
+        x = await asyncio.to_thread(KN.madde, int(q["no"]), q["madde"].replace("-", " ").replace("_", "/"))
+        if not x:
+            raise ValueError("Bu madde arşivde yok.")
+        return JSONResponse({"ok": True, "madde": x}, headers=bas)
+    if q.get("no"):
+        k, l = await asyncio.to_thread(KN.maddeler, int(q["no"]))
+        return JSONResponse({"ok": True, "kanun": k, "maddeler": l}, headers=bas)
+    return JSONResponse({"ok": True, "liste": await asyncio.to_thread(KN.liste), "konular": await asyncio.to_thread(KN.konu_listesi), "durum": dict(KN.DURUM), "denetim": await asyncio.to_thread(KN.konu_denetle)}, headers=bas)
 
 
 @girisli
@@ -2223,7 +2267,7 @@ def uygulama():
         Route("/api/video/coz", api_video_coz), Route("/api/video/bilgi", api_video_bilgi), Route("/api/video/kanal", api_video_kanal), Route("/video/akis", video_akis),
         WebSocketRoute("/ws/ses", ws_ses),
         Route("/linux", lambda r: RedirectResponse("/linux/linux.html", 303)), Route("/linux/{ad}", linux_dosya),
-        Route("/api/arac", api_arac, methods=["GET", "POST"]), Route("/api/celiski", api_celiski, methods=["GET", "POST"]), Route("/api/takip", api_takip, methods=["GET", "POST"]), Route("/api/takip/{tid:int}", api_takip_bir, methods=["GET", "POST"]),
+        Route("/api/arac", api_arac, methods=["GET", "POST"]), Route("/api/kanun", api_kanun, methods=["GET", "POST"]), Route("/api/celiski", api_celiski, methods=["GET", "POST"]), Route("/api/takip", api_takip, methods=["GET", "POST"]), Route("/api/takip/{tid:int}", api_takip_bir, methods=["GET", "POST"]),
         Route("/api/jarvis/durum", api_jarvis_durum), Route("/api/jarvis/sor", api_jarvis_sor, methods=["POST"]),
         Route("/api/jarvis/onay/{oid:int}", api_jarvis_onay, methods=["POST"]), Route("/api/jarvis/ayar", api_jarvis_ayar, methods=["GET", "POST"]),
         Route("/api/jarvis/defter", api_jarvis_defter), Route("/api/egemen/cihaz", api_egemen_cihaz, methods=["GET", "POST"]),
