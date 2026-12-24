@@ -172,8 +172,11 @@ def kodlama_duzelt(yollar):
 
 def duz_yazi(c):
     """2.5.7 (iş 70): «## Cevap / ### Hesap:» gibi başlık işaretleri telefonda sesli okunuyor ve çirkin duruyor. Yazıya dokunmaz, yalnız işareti atar; kod varsa hiç dokunmaz."""
-    if not c or "```" in c or not re.search(r"(?m)^#{1,6} ", c):
+    if not c or "```" in c:
         return c
+    c = re.sub(r"(?m)^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\n?", "", c)      # 2.7.5: «---» çizgisi telefonda anlamsız duruyor
+    if not re.search(r"(?m)^#{1,6} ", c):
+        return re.sub(r"\n{3,}", "\n\n", c)
     c = re.sub(r"(?im)^#{1,6} *\**(?:cevap|yanıt|sonuç|özet)\**:? *$\n*", "", c)
     c = re.sub(r"(?m)^#{1,6} +(.+?) *#* *$", lambda m: m.group(1) if m.group(1).endswith((":", ".", "?", "!")) else m.group(1) + ":", c)
     return re.sub(r"\n{3,}", "\n\n", c).strip()

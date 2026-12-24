@@ -15,6 +15,8 @@ for p, ad in ((k, "disli_kucuk"), (b, "disli_buyuk")):
     print(kontrol(p)); kaydet(p, ad); teknik_resim(p, ad + ".svg", "Dişli")                # .step .stl + ölçülü teknik resim
 print(disli_hesap(15, 45, 2, 10, devir=1500, kw=.75))
 ```
+**Mile takılan parçada mil deliğini unutma** (dişli, kasnak, kaplin): istekte yoksa makul çap koy (`delik=`), cevapta hangi çapı koyduğunu ve nasıl değişeceğini söyle.
+
 | İş | Çağrı |
 |---|---|
 | Dişli | `disli(z, m, kalin, delik, gobek=0, kama=0, bosalt=None)` · `disli_cifti(z1, z2, m, kalin, delik=(d1, d2))` · `disli_hesap(z1, z2, m, kalin, devir, kw)` |
