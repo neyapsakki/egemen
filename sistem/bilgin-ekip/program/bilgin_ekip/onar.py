@@ -102,6 +102,15 @@ def _dizin(once_gelen=()):
     return "\n".join(l)
 
 
+def _icerik(klasor):
+    """Yanlış teslim edilen kısa kaynak dosyaları: yama onların gerçek yazımını (ad verilmiş uçlar gibi) yakalasın."""
+    l = []
+    for p in sorted(Path(klasor).rglob("*")):
+        if p.is_file() and p.suffix.lower() in (".ino", ".cpp", ".ini", ".py", ".html", ".md") and ".pio" not in p.parts and p.stat().st_size < 12000 and len(l) < 2:
+            l.append("\n--- %s\n%s" % (p.name, p.read_text(encoding="utf-8", errors="replace")[:3500]))
+    return "\nYanlış teslimin içi:" + "".join(l) + "\n" if l else ""
+
+
 def _paketler():
     try:
         from .uzman import studyo
@@ -241,7 +250,7 @@ def onar(model, no, klasor, k, sikayet="", onceki="", iptal=lambda: False, soyle
     soyle("🛠 %s üzerinde düzeltmeyi yazıp kopyada deniyorum…" % r)
     msj = [{"role": "user", "content": YAMA.format(dosya=r, neden=neden, degisiklik=deg, kaynak=eski, deneme=DENEME.format(modul="bilgin_ekip.uzman" + (".kit" if "/kit/" in r else ""), ad=ad) if py else "")
             + "\n\nİŞ METNİ (denemede kullanabilirsin): %s\nİŞTE ORTAYA ÇIKAN DOSYALAR: %s" % (metin_al(k)[:600], ", ".join(dosyalar))}]
-    soz = ""
+    soz, uyarildi = "", False
     for tur in range(1, TUR + 1):
         if iptal():
             return son(False, "Yarıda bırakıldı.", rel=r, neden=neden)
@@ -258,13 +267,16 @@ def onar(model, no, klasor, k, sikayet="", onceki="", iptal=lambda: False, soyle
             ok = yeni is not None
             if ok:
                 ok, soz = iyilestir.sinama(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, kati=True)
-                if ok and r.startswith("uzman/") and kontrol_et(kural, klasor):      # yanlış teslim elimizde: yeni kod onu gerçekten geri çeviriyor mu?
+                kesin = bool(kontrol_et(kural, klasor))
+                if ok and r.startswith("uzman/") and (kesin or sikayet and not uyarildi):      # yanlış teslim elimizde: yeni kod onu gerçekten geri çeviriyor mu?
                     g = iyilestir.eski_teslim(r, yeni.encode("utf-8"), klasor)
                     if g:
-                        ok, soz = False, "Denemen geçti ama ASIL yanlış teslimin (dosyalar: %s) yeni kodunla da denetimden geçiyor: %s. Yani aynı yanlış yine teslim edilir. Teslimde bu dosyalar için çağrılan denetle işlevi bunu görüp (False, doğrusunu söyleyen yazı) döndürmeli; None döndürmek teslimi engellemez." % (", ".join(dosyalar), "; ".join(g)[:400])
+                        uyarildi = True
+                        ok, soz = False, "Denemen geçti ama ASIL yanlış teslimin (dosyalar: %s) yeni kodunla da denetimden geçiyor: %s. Yani aynı yanlış yine teslim edilir. Teslimde bu dosyalar için çağrılan denetle işlevi bunu görüp (False, doğrusunu söyleyen yazı) döndürmeli; None döndürmek teslimi engellemez.%s%s" % (
+                            ", ".join(dosyalar[:12]), "; ".join(g)[:300], _icerik(klasor), "" if kesin else " (Düzeltmen denetim değil de aracın ürettiği şeyi değiştiriyorsa aynı yamayı olduğu gibi yeniden ver.)")
         log.info("onarım %s, %d. tur (%.0f sn): %s %s", no, tur, time.time() - t0, "✔" if ok else "✘", soz[:120] + " … " + soz[-180:] if len(soz) > 300 else soz)
         if ok:
-            iyilestir.birak(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, neden, str(no))
+            iyilestir.birak(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, neden, str(no), kati=True)
             return son(True, soz, rel=r, neden=neden, kontrol=kural, degisiklik=deg)
         msj = msj[:1] + [{"role": "assistant", "content": c[:12000]}, {"role": "user", "content": "OLMADI: %s\nYalnız bunu düzelt ve bütün cevabı aynı biçimde baştan ver (BUL parçaları yine dosyanın ilk hâlinden)." % soz[:1500]}]
     iyilestir.oneri("iş %s · %s: %s Olması gereken: %s (kendim %d denemede oturtamadım: %s)" % (no, r, neden, deg, tur, soz[:200]))

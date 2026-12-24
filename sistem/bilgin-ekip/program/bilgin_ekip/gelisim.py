@@ -48,7 +48,7 @@ def birak(kesin=True):
 
 def _defter():
     d = iyilestir._json(iyilestir.kl("gelisim.json"), {})
-    return {"bakilan": list(d.get("bakilan") or [])[-300:], "gunler": dict(list((d.get("gunler") or {}).items())[-10:])}
+    return {"bakilan": list(d.get("bakilan") or [])[-300:], "gunler": dict(list((d.get("gunler") or {}).items())[-10:]), "kanit_bekleyen": list(d.get("kanit_bekleyen") or [])}
 
 
 def aday(simdi=None):
@@ -225,6 +225,9 @@ def duzelt(isci, no, sikayet="", b=None, soyle=lambda m: None):
         iyi = gecti and not kotu and not kesildi and (bool(sikayet) or eski_gecti is False or sn < eski_sn * .8)
         if birakildi() or kesildi and not kotu:      # süre yetmediyse düzeltmenin suçu değil: geri alınmaz (iş 165'te doğru kural bu yüzden geri alınmıştı)
             iyilestir.gunluk("ONARILDI iş %s, tekrar denemesi yarıda kaldı: %s" % (no, r["rel"]))
+            d = _defter()
+            d["kanit_bekleyen"] = [x for x in d["kanit_bekleyen"] if x["no"] != str(no)][-9:] + [{"no": str(no), "rel": r["rel"], "kontrol": r["kontrol"], "sikayet": sikayet[:1500]}]
+            iyilestir._yaz(iyilestir.kl("gelisim.json"), d)
             return True, ne + " Aynı işle deneme yarıda kaldı."
         if iyi:
             iyilestir.saglam()
@@ -240,6 +243,34 @@ def duzelt(isci, no, sikayet="", b=None, soyle=lambda m: None):
         soz = "İlk düzeltmem işe yaramadı (%s), geri aldım." % neden if tur == 1 else "İki ayrı düzeltme denedim, ikisi de işe yaramadı (%s); eski hâlime döndüm ve ne denediğimi yazdım." % neden
     iyilestir.oneri("iş %s kendim düzeltemedim. %s" % (no, onceki))
     return False, soz
+
+
+def kanitla(isci, b):
+    """Güncelleme ya da yeni iş yüzünden denemesi yarıda kalan düzeltme: aynı iş yeniden yapılır; yanlış sürüyorsa geri alınır. Döner: çalıştı mı."""
+    d = _defter()
+    if not d["kanit_bekleyen"]:
+        return False
+    x = d["kanit_bekleyen"].pop(0)
+    iyilestir._yaz(iyilestir.kl("gelisim.json"), d)
+    k = _kayit(x["no"])
+    if not k or x["rel"] not in iyilestir._json(iyilestir.kl("uygulanan.json"), {}) or not _tekrarlanir(k):
+        return False
+    y, yk, kesildi = _yeniden_yap(isci, x["no"], k, b, TEKRAR_SN)
+    if kesildi or not y:
+        return True      # yine yarıda kaldı: bir daha denenmez, düzeltme küçük denemesiyle kalır
+    kotu = onar.kontrol_et(x["kontrol"], yk)
+    if not kotu and x["sikayet"]:
+        tamam, yer = onar.giderildi_mi(isci.model, x["sikayet"], yk, y.get("cevap"))
+        kotu = ["aynı yanlış yine var: %s" % yer] if tamam is False else []
+    if kotu or (y.get("kapi") or {}).get("gecti") is False:
+        kn = [z for z in iyilestir._json(iyilestir.kl("konan.json"), []) if z.get("rel") == x["rel"]]
+        if kn:
+            iyilestir.geri_al(kn[-1], "sonradan denenince işe yaramadı: " + ("; ".join(kotu) or "iş kontrolden geçmedi"))
+            isci._program = iyilestir.anlik()
+            _tazele(x["rel"])
+    else:
+        iyilestir.gunluk("KANITLANDI (sonradan) iş %s: %s" % (x["no"], x["rel"]))
+    return True
 
 
 def istendi(isci, is_, b):
@@ -258,7 +289,7 @@ def istendi(isci, is_, b):
 def hemen(isci):
     """İş döngüsünde, bir sonraki iş alınmadan: sırada yanlış varsa düzeltir. Döner: çalıştı mı."""
     s, _D["sira"] = _D["sira"], None
-    if not s:
+    if not s and not _defter()["kanit_bekleyen"]:
         return False
     d, g = _defter(), time.strftime("%Y-%m-%d") + " hemen"
     from . import uyku
@@ -274,6 +305,8 @@ def hemen(isci):
     try:
         if not isci.model_ac():
             return False
+        if not s:
+            return kanitla(isci, b)
         log.info("yanlışımı düzeltiyorum: iş %s", s[0])
         ok, soz = duzelt(isci, *s, b=b)
         log.info("iş %s: %s %s", s[0], "düzeltildi ·" if ok else "düzeltilemedi ·", soz[:400])
