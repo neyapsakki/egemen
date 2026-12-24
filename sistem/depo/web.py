@@ -19,7 +19,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, kanun as KN, guncelle as GU, kesin as KE, ogren as OG, olcer as OL, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, kanun as KN, guncelle as GU, kesin as KE, ogren as OG, olcer as OL, telefon as TE, telefon_yap as TY, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -1044,6 +1044,9 @@ async def ws_ses(ws: WebSocket):
     kaynak = ws.headers.get("origin", "")
     izinli = {"https://" + ayar.TUNEL_AD, ayar.TUNEL_KOKEN, "https://" + ayar.YEREL_AD + (":%d" % ayar.PORT_YEREL), "https://" + ayar.YEREL_AD,
               "http://127.0.0.1:%d" % ayar.PORT_TUNEL, "http://localhost:%d" % ayar.PORT_TUNEL}
+    if not k and not kaynak:      # 2.5.5: «Egemen Yaz» (konuşarak yazma uygulaması) çerezle değil cihaz anahtarıyla gelir; tarayıcı bu başlığı koyamaz
+        c_ = await asyncio.to_thread(J.cihaz_bul, ws.headers.get("authorization"))
+        k = {"rol": "yonetici", "ad": c_["ad"]} if c_ else None
     if not k or (kaynak and kaynak not in izinli and not os.environ.get("DEPO_DENEME")):
         await ws.close(code=4401)
         return
@@ -1840,8 +1843,16 @@ async def api_isci_dosya(r):
 
 @girisli
 @yonetici
+async def api_yapilanlar(r):
+    return JSONResponse({"ok": True, "liste": await asyncio.to_thread(EP.yapilanlar)}, headers=_J0)
+
+
+@girisli
+@yonetici
 async def api_ekip_dosya(r):
     yol_ = await asyncio.to_thread(EP.dosya_yolu, int(r.path_params["iid"]), r.path_params["ad"])
+    if r.query_params.get("ac") and os.path.splitext(yol_)[1].lower() in (".mp4", ".webm", ".mp3", ".wav", ".pdf", ".png", ".jpg", ".jpeg", ".webp"):      # 2.5.5: Yapılanlar sayfasında yerinde açılır
+        return FileResponse(yol_, media_type=D.mime(yol_), content_disposition_type="inline", filename=os.path.basename(yol_), headers={"Cache-Control": "private, max-age=600"})
     return FileResponse(yol_, filename=os.path.basename(yol_), media_type=D.mime(yol_), headers={"Cache-Control": "no-store"})
 
 
@@ -2235,7 +2246,7 @@ def uygulama():
         Route("/api/ekip/isci/eslestir", api_isci_eslestir, methods=["POST"]), Route("/api/ekip/isci/nabiz", api_isci_nabiz, methods=["POST"]),
         Route("/api/ekip/isci/al", api_isci_al, methods=["POST"]), Route("/api/ekip/isci/is/{iid:int}", api_isci_is, methods=["GET", "POST"]),
         Route("/api/ekip/isci/onay/{oid:int}", api_isci_onay), Route("/api/ekip/isci/is/{iid:int}/dosya", api_isci_dosya, methods=["POST"]),
-        Route("/api/ekip/is/{iid:int}/dosya/{ad}", api_ekip_dosya),
+        Route("/api/ekip/yapilanlar", api_yapilanlar), Route("/api/ekip/is/{iid:int}/dosya/{ad}", api_ekip_dosya),
         Route("/api/ekip/is/{iid:int}/ek", api_ekip_ek_yukle, methods=["POST"]), Route("/api/ekip/is/{iid:int}/ek/{ad}", api_ekip_ek_al),
         Route("/api/ekip/isci/is/{iid:int}/ek/{ad}", api_isci_ek), Route("/api/ekip/isci/notlar", api_isci_notlar), Route("/api/ekip/isci/celiski", api_isci_celiski),
         Route("/api/ekip/isci/soz", api_isci_soz, methods=["POST"]),
@@ -2280,6 +2291,7 @@ def uygulama():
         Route("/api/jarvis/durum", api_jarvis_durum), Route("/api/jarvis/sor", api_jarvis_sor, methods=["POST"]),
         Route("/api/jarvis/onay/{oid:int}", api_jarvis_onay, methods=["POST"]), Route("/api/jarvis/ayar", api_jarvis_ayar, methods=["GET", "POST"]),
         Route("/api/jarvis/defter", api_jarvis_defter), Route("/api/egemen/cihaz", api_egemen_cihaz, methods=["GET", "POST"]),
+        *TY.YOLLAR,
         Route("/v1/models", v1_models), Route("/v1/egemen/{ne}", v1_egemen, methods=["GET", "POST"]), Route("/v1/chat/completions", v1_sohbet, methods=["POST"]),
         Mount("/statik", StaticFiles(directory=STATIK), name="statik"),
     ]

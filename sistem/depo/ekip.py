@@ -487,6 +487,32 @@ def dosyalar(iid):
         return []
 
 
+YAPILAN = (("video", (".mp4", ".webm")), ("uygulama", (".apk",)), ("sayfa", (".html", ".htm")), ("uc", (".glb", ".stl")), ("belge", (".pdf", ".xlsx", ".docx", ".pptx")), ("resim", (".png", ".jpg", ".jpeg", ".webp", ".svg")), ("ses", (".mp3", ".wav")))
+_ARA_URUN = re.compile(r"(?i)-kareler\.|gorunum|ekran-|deneme|kanit|^slide-|-png\.")
+
+
+@_ana
+def yapilanlar(sinir=120):
+    """2.5.5 (işletme sahibi 24.12: «Egemen'in yaptıklarını telefondan göreyim, çalıştırayım»): biten işlerin açılabilen dosyaları, yeniden eskiye. Aynı isteğin yalnız sonuncusu; ara ürünler atlanır."""
+    l, var = [], set()
+    for x in vt.oku("SELECT id, metin, guncelleme, durum FROM ekip_is WHERE durum IN ('dogrulandi','teslim','dogrulanamadi','kabul','danisma') AND tur <> 'sohbet' ORDER BY id DESC LIMIT 1500"):
+        d = dosyalar(x["id"])
+        if not d:
+            continue
+        a = " ".join(str(x["metin"]).lower().split())[:160]
+        if a in var:
+            continue
+        s = []
+        for tur, uz in YAPILAN:
+            s += [dict(f, tur=tur) for f in d if f["ad"].lower().endswith(uz) and (tur in ("video", "uygulama") or not _ARA_URUN.search(f["ad"]))]
+        if s:
+            var.add(a)
+            l.append({"id": x["id"], "metin": " ".join(str(x["metin"]).split())[:160], "zaman": x["guncelleme"], "tur": s[0]["tur"], "tam": x["durum"] != "danisma", "dosyalar": s[:8]})
+        if len(l) >= sinir:
+            break
+    return l
+
+
 @_ana
 def dosya_kaydet(isci, iid, ad, veri):
     with vt.Islem() as c:

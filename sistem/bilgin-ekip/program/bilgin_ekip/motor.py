@@ -248,7 +248,12 @@ def _ozet(x):
     return hashlib.sha1(json.dumps(x, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()[:16]
 
 
+DERLEME_ARTIGI = re.compile(r"[\\/](\.gradle|\.kotlin)[\\/]|[\\/]build[\\/](reports|intermediates|tmp|kotlin|generated|test-results|outputs[\\/]logs)[\\/]")
+
+
 def _atla(p):
+    if DERLEME_ARTIGI.search(str(p)):      # 2.9.2 (iş 199): Gradle'ın kendi raporu «yarım bırakılmış iş, açılmamış bağlantı» sayıldı, çalışan uygulama kontrolden döndü
+        return True
     return ".git" in p.parts or "node_modules" in p.parts or "__pycache__" in p.parts or ".pytest_cache" in p.parts
 
 
@@ -566,6 +571,8 @@ def _izle(b, p, c, sure, vekil=None):
                 return
             time.sleep(1)
     threading.Thread(target=bekci, daemon=True).start()
+    from . import nobet
+    threading.Thread(target=nobet.boru_bekcisi, args=(b, p, vekil, lambda: bool(durdur["neden"])), daemon=True).start()      # 2.9.2: biten komutun arkada kalanı işi bekletmesin
     sayac, hata_sayac, gorulen, son_bildirim, zor, bas_t = {}, {}, set(), 0.0, [], time.time()
     try:
         for satir in p.stdout:

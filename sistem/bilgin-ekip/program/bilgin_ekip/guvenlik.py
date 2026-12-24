@@ -237,8 +237,18 @@ def asla_mi(yol):
 
 
 # ------------------------------------------------------------------ gizli bilgi temizliği (danışma dosyası dışarıya gider)
+def _ort(m):
+    """2.9.2 (iş 199): «Authorization: Bearer <anahtar>» tarifi ve «şifre alanlarında çıkmasın» gibi düz sözler de örtülüyordu; ajan kodun içine «gizlendi» yazdı. Örnek yer tutucu, kod ve düz söz gizli bilgi değildir."""
+    ayrac, d = m[3], m[4].strip("\"'")
+    if re.match(r"(?i)(?:[<{$%«\[(…*•]|\.\.\.|\\|(?:bearer|basic|none|null|true|false)\b)", d) or re.fullmatch(r"[^\W\d]\w*(?:(?:\?|!!)?\.\w+|\([^()]*\)|\[[^\]]*\])+[)\]}]*", d):
+        return m[0]
+    if not re.search(r"[:=]", ayrac) and not re.search(r"\d", d) and not re.search(r"[a-z][A-Z]|[A-Z]{2}[a-z]|[_!@#$%&?+]\w", d):
+        return m[0]
+    return m[1] + ayrac + "«gizlendi»"
+
+
 _GIZLI = [
-    (re.compile(r"(?i)\b(pass(word)?|parola|şifre|sifre|token|secret|api[_-]?key|anahtar|authorization|bearer|cookie|x-ekip-anahtar|x-depo-anahtar)\b(\s*[:=]\s*|\s+)(\"[^\"]{4,}\"|'[^']{4,}'|[^\s,;]{6,})"), r"\1\3«gizlendi»"),
+    (re.compile(r"(?i)\b(pass(word)?|parola|şifre|sifre|token|secret|api[_-]?key|anahtar|authorization|bearer|cookie|x-ekip-anahtar|x-depo-anahtar)\b(\s*[:=]\s*|\s+)(?!(?:bearer|basic)\b)(\"[^\"]{4,}\"|'[^']{4,}'|[^\s,;]{6,})"), lambda m: _ort(m)),
     (re.compile(r"\b(sk|pk|rk|ghp|gho|github_pat|xox[abp]|AKIA|AIza)[-_A-Za-z0-9]{16,}\b"), "«anahtar gizlendi»"),
     (re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"), "«jeton gizlendi»"),
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S), "«özel anahtar gizlendi»"),

@@ -184,7 +184,7 @@
   // ------------------------------------------------------------ görünüm (gizle / göster) ve tema
   var GORUNUM = { gizli: [] };
   var GIZLENEBILIR = [
-    ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['ayar-ozellik', 'Ayarlar: Egemen özellikleri kartı'], ['dosya-telefon', 'Dosyalar: Telefonu yedekle düğmesi'], ['ayar-telefon', 'Ayarlar: Telefonu yedekle kartı'], ['ayar-kim', 'Ayarlar: Kimin sesi kartı'], ['ekip-karsi', 'Asistan: Karşı görüş düğmesi'], ['ekip-gece', 'Asistan: Geceye bırak düğmesi'], ['ekip-dinle', 'Asistan: Dinle düğmesi'], ['ekip-uygulama', 'Asistan: Uygulama olarak ekle düğmesi'], ['gez-egemen', 'Menü: Egemen'], ['egemen-durum', 'Egemen: üstteki durum şeridi'], ['egemen-hizli', 'Egemen: hızlı düğmeler'], ['egemen-mik', 'Egemen: mikrofon düğmesi'], ['ayar-tanitim', 'Ayarlar: Asistan tanıtımı kartı'], ['ekip-tanitim', 'Asistan: «Neler yapabilir?» bağlantısı'], ['ekip-komut', 'Asistan menüsü: uyut / ekran kartını boşalt'], ['ekip-mikrofon', 'Asistan: mikrofon düğmesi'], ['ekip-ek', 'Asistan: dosya / fotoğraf ekleme düğmesi'], ['ekip-kritik', 'Asistan: «Kritik» düğmesi'], ['ekip-kabul', 'Asistan işi: kabul listesi kartı'], ['ekip-kabul-duzelt', 'Asistan işi: kabul listesini düzelt düğmesi'], ['ekip-sonuc-kabul', 'Asistan işi: «Kabul ediyorum» düğmesi'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-ekip', 'Menü: Asistan (yapay zekâ)'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
+    ['ekip-yapilanlar', 'Asistan: Yapılanlar satırı'], ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['ayar-ozellik', 'Ayarlar: Egemen özellikleri kartı'], ['dosya-telefon', 'Dosyalar: Telefonu yedekle düğmesi'], ['ayar-telefon', 'Ayarlar: Telefonu yedekle kartı'], ['ayar-kim', 'Ayarlar: Kimin sesi kartı'], ['ekip-karsi', 'Asistan: Karşı görüş düğmesi'], ['ekip-gece', 'Asistan: Geceye bırak düğmesi'], ['ekip-dinle', 'Asistan: Dinle düğmesi'], ['ekip-uygulama', 'Asistan: Uygulama olarak ekle düğmesi'], ['gez-egemen', 'Menü: Egemen'], ['egemen-durum', 'Egemen: üstteki durum şeridi'], ['egemen-hizli', 'Egemen: hızlı düğmeler'], ['egemen-mik', 'Egemen: mikrofon düğmesi'], ['ayar-tanitim', 'Ayarlar: Asistan tanıtımı kartı'], ['ekip-tanitim', 'Asistan: «Neler yapabilir?» bağlantısı'], ['ekip-komut', 'Asistan menüsü: uyut / ekran kartını boşalt'], ['ekip-mikrofon', 'Asistan: mikrofon düğmesi'], ['ekip-ek', 'Asistan: dosya / fotoğraf ekleme düğmesi'], ['ekip-kritik', 'Asistan: «Kritik» düğmesi'], ['ekip-kabul', 'Asistan işi: kabul listesi kartı'], ['ekip-kabul-duzelt', 'Asistan işi: kabul listesini düzelt düğmesi'], ['ekip-sonuc-kabul', 'Asistan işi: «Kabul ediyorum» düğmesi'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-ekip', 'Menü: Asistan (yapay zekâ)'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
     ['gez-araclar', 'Menü: Araçlar'], ['ara', 'Üstteki arama kutusu'], ['tema', 'Tema düğmesi'], ['yolrozet', 'Bağlantı yolu işareti (Ev ağı / İnternet)'],
     ['yazma-mikrofon', 'Yazma kutusu: mikrofon'], ['yazma-ek', 'Yazma kutusu: dosya ekle'], ['yazma-bicim', 'Yazma kutusu: «Aa» yazı biçimi'],
     ['satir-tasi', 'Satır menüsü: başka nota taşı'], ['satir-kopyala', 'Satır menüsü: kopyala'], ['satir-blog', 'Satır menüsü: blogda yayımla'],
@@ -261,6 +261,7 @@
     if (s === 'fisler') return fislerCiz(p.slice(1).join('/'));
     if (s === 'fis') return fisCiz(+p[1]);
     if (s === 'uygulamalar') return uygulamalarCiz();
+    if (s === 'yapilanlar') return yapilanlarCiz();
     if (s === 'uygulama') return uygulamaCiz(+p[1]);
     if (s === 'sozler') return sozlerCiz();
     if (s === 'telefon') return telefonCiz();
@@ -552,13 +553,14 @@
         return Promise.all([api('POST', '/api/egemen/cihaz', { ad: ad }), qrYukle()]).then(function (r) {
           var j = r[0]; cihazYaz(j.cihazlar);
           pencere('<h3>Telefonu bağla</h3><p class="kucuk">Bu sayfa bağlayacağınız telefondaysa aşağıdaki düğmeye basın. Başka telefonsa Egemen uygulamasında <b>Modeller → + → Uzak sunucu</b> → QR simgesiyle bu kodu okutun.</p>' +
-            (/Android/i.test(navigator.userAgent) ? '<div class="dugmeler"><a class="dugme ana-d" data-bu>Bu telefonu bağla</a></div>' : '') +
+            (/Android/i.test(navigator.userAgent) ? '<div class="dugmeler"><a class="dugme ana-d" data-bu>Bu telefonu bağla</a><a class="dugme" data-yaz>Egemen Yaz\'ı bağla</a></div>' : '') +
             '<div class="eg-qr"></div><p class="soluk kucuk">Bu kod yalnız şimdi görünür. Telefon kaybolursa Ayarlar → Egemen\'den «Kaldır».</p>' +
             '<div class="dugmeler"><button class="dugme" data-k>Adresi kopyala</button><button class="dugme ana-d" data-t>Tamam</button></div>', function (p, kapat) {
             var q = qrcode(0, 'M'); q.addData(j.qr); q.make();
             p.querySelector('.eg-qr').innerHTML = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true });
             p.querySelector('[data-k]').onclick = function () { panoya(j.qr); };
             var bu_ = p.querySelector('[data-bu]'); if (bu_) bu_.href = 'intent://bagla?q=' + encodeURIComponent(j.qr) + '#Intent;scheme=egemen;package=com.bilgin.egemen;end';
+            var yz_ = p.querySelector('[data-yaz]'); if (yz_) yz_.href = 'intent://bagla?q=' + encodeURIComponent(j.qr) + '#Intent;scheme=egemenyaz;package=com.bilgin.yaz;end';
             p.querySelector('[data-t]').onclick = function () { kapat(null); };
           });
         });
@@ -605,6 +607,7 @@
       '<div id="ekEkler" class="ekip-ekler"></div><div id="ekYuk" class="soluk kucuk" hidden></div>' +
       '<a class="kucuk" href="#tanitim" data-g="ekip-tanitim">Neler yapabilir? (örnekler ve videolar)</a></div>');
     icerik.appendChild(yk);
+    if (!gizli('ekip-yapilanlar')) { var ypD = el('<div class="kart arac-sat tikla"><span class="k-ikon">' + ikon('resim', ' width="24" height="24"') + '</span><span class="ad"><b>Yapılanlar</b><div class="soluk kucuk">Egemen\'in yaptığı video, oyun, uygulama ve tasarımlar. Dokunup deneyin.</div></span></div>'); ypD.onclick = function () { location.hash = '#yapilanlar'; }; icerik.appendChild(ypD); }
     try { var tsl = sessionStorage.getItem('ekip_taslak'); if (tsl) { $('#ekMetin').value = tsl; sessionStorage.removeItem('ekip_taslak'); setTimeout(function () { $('#ekMetin').focus(); }, 50); } } catch (e) {}
     var tLink = yk.querySelector('[data-g="ekip-tanitim"]'); if (tLink) tLink.hidden = gizli('ekip-tanitim');
     var tur = 'otomatik', sec = { kritik: false, karsi: false, gece: false };
@@ -2970,6 +2973,7 @@
       if (j.olcer) satir('zil', 'Sıcaklık kaydı', 'Soğuk oda, mayalama dolabı, fırın: kaydeder, sınır aşılınca haber verir.', null, function () { location.hash = '#olcer'; });
       satir('resim', 'Fişler', 'Fişi çekin, tutarını okuyup saklasın. Sonra sorun: «una bu ay ne verdim?»', null, function () { location.hash = '#fisler'; });
       satir('zil', 'Sözler', j.soz ? j.soz + ' söz bulundu. Takip edeyim mi?' : 'Notlarda verilen sözleri bulur, günü gelince hatırlatır.', j.soz ? el('<span class="rozet sari">' + j.soz + '</span>') : null, function () { location.hash = '#sozler'; });
+      if (yon) satir('resim', 'Yapılanlar', 'Egemen\'in yaptığı video, oyun, uygulama ve tasarımlar.', null, function () { location.hash = '#yapilanlar'; });
       satir('kopya', 'Uygulamalarım', 'Asistanın size yaptığı küçük programlar.', null, function () { location.hash = '#uygulamalar'; });
       if (L.hazir || yon) satir('linux', 'Linux', L.is.hata ? 'Kurulamadı: ' + L.is.hata : L.hazir ? 'Bu sayfanın içinde çalışan gerçek Linux. Bozulursa sıfırlanır, bilgisayara dokunmaz.' : 'Tarayıcıda gerçek Linux. Bir kez Sunucu\'ya indirilir.',
         L.hazir ? null : kurD('linux', L.is, 80), L.hazir ? function () { location.href = '/linux/linux.html'; } : null);
@@ -3121,6 +3125,51 @@
     window.addEventListener('pagehide', function () { if (z) { clearTimeout(z); bosalt(); } }, { once: true });
     window.addEventListener('hashchange', function () { if (z) { clearTimeout(z); bosalt(); } }, { once: true });
     api('GET', '/api/uygulama').then(function (j) { var x = j.uygulamalar.filter(function (y) { return y.id === +uid; })[0]; if (x && sn_ === SAYFA_NO) ustBaslik(x.ad, function () { location.hash = '#uygulamalar'; }); }).catch(function () {});
+  }
+  /* 2.5.5 Yapılanlar: Egemen'in yaptığı her şey; dokununca video oynar, sayfa / oyun çalışır, 3 boyutlu parça döner, APK iner. */
+  var YAP_TUR = { hepsi: 'Hepsi', video: 'Video', sayfa: 'Oyun ve sayfa', uygulama: 'Uygulama', uc: '3 boyutlu', resim: 'Resim', belge: 'Belge', ses: 'Ses' }, YAP_S = 'hepsi';
+  function yapAc(x, d) {
+    var u = '/api/ekip/is/' + x.id + '/dosya/' + encodeURIComponent(d.ad);
+    if (d.tur === 'uc') return izle3({ ad: d.ad, yol: d.ad }, u + '?a=1');
+    if (d.tur === 'sayfa') return api('POST', '/api/uygulama', { is_id: x.id, dosya: d.ad }).then(function (j) { location.hash = '#uygulama/' + j.id; }).catch(hataGoster);
+    if (d.tur === 'uygulama' || (d.tur === 'belge' && !/\.pdf$/i.test(d.ad)) || /\.svg$/i.test(d.ad)) { location.href = u; return; }
+    if (d.tur === 'belge') { window.open(u + '?ac=1', '_blank'); return; }
+    var z = el('<div class="izleyici"><div class="ust-c"><b></b><a class="ikon-d" title="İndir">' + ikon('indir') + '</a><button class="ikon-d" title="Kapat">' + ikon('kapat') + '</button></div><div class="orta yap-orta"></div></div>');
+    z.querySelector('b').textContent = d.ad; z.querySelector('a').href = u;
+    var o = document.createElement(d.tur === 'video' ? 'video' : d.tur === 'ses' ? 'audio' : 'img'); o.src = u + '?ac=1';
+    if (d.tur !== 'resim') { o.controls = true; o.playsInline = true; o.autoplay = true; }
+    function kapat() { if (o.pause) o.pause(); z.remove(); window.removeEventListener('hashchange', kapat); }
+    z.querySelector('.orta').appendChild(o); z.querySelector('button').onclick = kapat; window.addEventListener('hashchange', kapat); document.body.appendChild(z);
+  }
+  function yapilanlarCiz() {
+    ustBaslik('Yapılanlar', function () { location.hash = '#ekip'; });
+    var sn_ = SAYFA_NO;
+    api('GET', '/api/ekip/yapilanlar').then(function (j) {
+      if (sn_ !== SAYFA_NO) return;
+      icerik.innerHTML = '';
+      if (!j.liste.length) { icerik.appendChild(el('<div class="bos">' + ikon('kopya') + '<p>Henüz açılacak bir şey yok. Asistan\'a bir iş verin; bitince burada görünür.</p></div>')); return; }
+      var var_ = {}; j.liste.forEach(function (x) { var_[x.tur] = 1; }); if (!var_[YAP_S]) YAP_S = 'hepsi';
+      var c = el('<div class="cips yap-cips"></div>'), l = el('<div></div>'); icerik.appendChild(c); icerik.appendChild(l);
+      function ciz() {
+        c.innerHTML = ''; l.innerHTML = '';
+        Object.keys(YAP_TUR).forEach(function (t) { if (t !== 'hepsi' && !var_[t]) return; var b = el('<button class="cip' + (t === YAP_S ? ' secili' : '') + '">' + YAP_TUR[t] + '</button>'); b.onclick = function () { YAP_S = t; ciz(); }; c.appendChild(b); });
+        j.liste.forEach(function (x) {
+          if (YAP_S !== 'hepsi' && x.tur !== YAP_S) return;
+          var d = x.dosyalar[0], u = '/api/ekip/is/' + x.id + '/dosya/', r = el('<div class="kart yap-sat"><button class="yap-res"></button><div class="ad"><b></b><div class="soluk kucuk"></div><div class="yap-dug"></div></div></div>');
+          var on = x.dosyalar.filter(function (y) { return y.tur === 'resim' && !/\.svg$/i.test(y.ad); })[0], k = r.querySelector('.yap-res');
+          if (d.tur === 'video') { var v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.playsInline = true; v.src = u + encodeURIComponent(d.ad) + '?ac=1#t=2'; k.appendChild(v); }
+          else if (on) { var g = new Image(); g.loading = 'lazy'; g.alt = ''; g.src = u + encodeURIComponent(on.ad) + '?ac=1'; k.appendChild(g); }
+          else k.innerHTML = ikon({ sayfa: 'kopya', uygulama: 'telefon', uc: 'kopya', belge: 'not', ses: 'mikrofon' }[d.tur] || 'kopya', ' width="34" height="34"');
+          k.title = 'Aç'; k.onclick = function () { yapAc(x, d); };
+          r.querySelector('b').textContent = x.metin.length > 95 ? x.metin.slice(0, 95) + '…' : x.metin;
+          r.querySelector('.soluk').textContent = zamanYaz(x.zaman) + (x.tam ? '' : ' · eksiği var');
+          var gor = {}; x.dosyalar.forEach(function (y) { if (gor[y.tur]) return; gor[y.tur] = 1; var b = el('<button class="dugme kucuk' + (y === d ? ' ana-d' : '') + '">' + ({ video: 'İzle', sayfa: 'Çalıştır', uygulama: 'Yükle', uc: 'Döndür', resim: 'Resim', belge: 'Belge', ses: 'Dinle' })[y.tur] + '</button>'); b.onclick = function () { yapAc(x, y); }; r.querySelector('.yap-dug').appendChild(b); });
+          var is = el('<button class="dugme kucuk">İşi gör</button>'); is.onclick = function () { location.hash = '#ekip/' + x.id; }; r.querySelector('.yap-dug').appendChild(is);
+          l.appendChild(r);
+        });
+      }
+      ciz();
+    }).catch(hataGoster);
   }
   function uygulamalarCiz() {
     ustBaslik('Uygulamalarım', function () { location.hash = '#araclar'; });

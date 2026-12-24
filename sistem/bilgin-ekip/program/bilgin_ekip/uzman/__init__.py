@@ -60,7 +60,7 @@ def kontroller(dosyalar, en_cok=12):
         m = _modul(p)
         if not m or not Path(p).is_file() or (m in BAYRAK and not ayar.duzenek(BAYRAK[m])):
             continue
-        if re.search(r"[\\/](node_modules|\.git|\.venv|venv|__pycache__|dist-packages|site-packages|coverage|htmlcov)[\\/]", str(p)):
+        if re.search(r"[\\/](node_modules|\.git|\.venv|venv|__pycache__|dist-packages|site-packages|coverage|htmlcov|\.gradle|\.kotlin)[\\/]|[\\/]build[\\/](reports|intermediates|tmp|kotlin|generated|test-results|outputs[\\/]logs)[\\/]", str(p)):
             continue
         if m == "pdfd":
             continue      # kontrol.py aynı denetimi yapıyor
