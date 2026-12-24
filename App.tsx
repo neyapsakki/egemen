@@ -57,6 +57,7 @@ import {
   SettingsScreen,
   BenchmarkScreen,
   AboutScreen,
+  YapilanlarScreen,
 
   // Dev tools screen. Only available in debug mode.
   DevToolsScreen,
@@ -178,6 +179,14 @@ const App = observer(() => {
                             component={gestureHandlerRootHOC(ChatScreen)}
                             options={{
                               headerShown: false,
+                            }}
+                          />
+                          <Drawer.Screen
+                            name={ROUTES.YAPILANLAR}
+                            component={gestureHandlerRootHOC(YapilanlarScreen)}
+                            options={{
+                              headerStyle: styles.headerWithoutDivider,
+                              title: 'Yapılanlar',
                             }}
                           />
                           <Drawer.Screen

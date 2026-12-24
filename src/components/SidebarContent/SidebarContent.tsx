@@ -15,6 +15,7 @@ import {
   BenchmarkIcon,
   ChatIcon,
   EditIcon,
+  GridIcon,
   ModelIcon,
   PalIcon,
   SettingsIcon,
@@ -554,6 +555,13 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
               onPress={() => navigateTo(ROUTES.CHAT)}
               style={styles.menuDrawerItem}
               testID="drawer-item-chat"
+            />
+            <Drawer.Item
+              label="Yapılanlar"
+              icon={() => <GridIcon stroke={theme.colors.primary} />}
+              onPress={() => navigateTo(ROUTES.YAPILANLAR)}
+              style={styles.menuDrawerItem}
+              testID="drawer-item-yapilanlar"
             />
             <Drawer.Item
               label={l10n.components.sidebarContent.menuItems.pals}
