@@ -1,5 +1,7 @@
 """2.3 — Anayasal kabiliyet 8: video ve ses kesme / düzenleme (ffmpeg). Her sonuç kaydedildikten sonra YENİDEN okunup doğrulanır.
 
+  python -m bilgin_ekip.uzman.video say v.mp4 --deger say.py --sayim 30   (sayma işi: video geri okunur, program gerçekten çalıştırılır)
+
   python -m bilgin_ekip.uzman.video bilgi v.mp4
   python -m bilgin_ekip.uzman.video kes v.mp4 --bas 1:20 --son 2:05 [--cikti kisa.mp4]
 İşlemler: bilgi · kes (bas, son) · parcalar (birden çok aralığı sırayla birleştir) · sil (aralıkları çıkar) · birlestir (dosyalar) · sessiz_at
@@ -135,13 +137,17 @@ def _filtre_yolu(p):
     return str(p).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
 
-def isle(islem, yol="", cikti="", bas=None, son=None, araliklar=None, dosyalar=None, deger=None, hedef_kl=None):
-    """Döner: (çıktı yolu ya da None, yazı). Doğrulama geçmezse çıktı silinir ve Hata."""
+def isle(islem, yol="", cikti="", bas=None, son=None, araliklar=None, dosyalar=None, deger=None, hedef_kl=None, sayim=None):
+    """Döner: (çıktı yolu ya da None, yazı). Doğrulama geçmezse çıktı silinir ve Hata.
+    «say» işleminde yol=<üretilen video>, deger=<say.py>, sayim=bilinen nesne sayısı (ground truth):
+    video geri okunup kare farkı ölçülür, say.py gerçekten çalıştırılır; çıktı eşleşmezse Hata."""
     islem = str(islem or "bilgi").lower().translate(str.maketrans("ışğüöç", "isguoc")).strip()
     esk = {"kirp": "kes", "birlestirme": "birlestir", "sessizlik": "sessiz_at", "sessizligi_at": "sessiz_at", "cikar": "sil", "dondur": "dikey", "ses": "ses_cikar", "sikistir": "kucult", "hizlandir": "hiz", "resim": "kare"}
     islem = esk.get(islem, islem)
     p = Path(yol) if yol else (Path((dosyalar or [""])[0]))
     kl = Path(hedef_kl or p.parent)
+    if islem == "say":
+        return sayma_dogrula(p, deger, sayim, kl)
     d = bilgi(p)
     if islem == "bilgi":
         return None, bilgi_yazi(p, d)
@@ -297,7 +303,7 @@ def isle(islem, yol="", cikti="", bas=None, son=None, araliklar=None, dosyalar=N
                 raise Hata("O an videonun sonundan sonra (video %s)." % yaz_sn(d["sure"]))
             k = ["-ss", "%.3f" % a, "-i", p, "-frames:v", "1", c]
         else:
-            raise Hata("Bilinmeyen işlem «%s». Olanlar: bilgi, kes, parcalar, sil, birlestir, sessiz_at, ses_cikar, sustur, ses_duzelt, dikey, boyut, kucult, hiz, altyazi, kare" % islem)
+            raise Hata("Bilinmeyen işlem «%s». Olanlar: bilgi, kes, parcalar, sil, birlestir, sessiz_at, ses_cikar, sustur, ses_duzelt, dikey, boyut, kucult, hiz, altyazi, kare, say" % islem)
         r, e = _kos(k)
         if r or not c.is_file() or c.stat().st_size < 100:
             c.unlink(missing_ok=True)
@@ -310,6 +316,83 @@ def isle(islem, yol="", cikti="", bas=None, son=None, araliklar=None, dosyalar=N
     if islem == "kucult" and bilgi(c)["mb"] > float(str(deger or 15).replace(",", ".")) * 1.02:
         ek += " · hedefi biraz aştı"
     return c, "Hazır: %s%s\nÖnceki: %s\nDoğrulama: %s" % (bilgi_yazi(c), ek, bilgi_yazi(p, d), s)
+
+
+def _kare_farki_hareket(c, fps=8):
+    """Üretilen videoyu geri okur; sabit piksel yerine kareler arası farkla hareket anlarını sayar."""
+    from PIL import Image, ImageChops
+    with tempfile.TemporaryDirectory(prefix="bilgin-kare-") as g:
+        r, e = _kos(["-i", c, "-vf", "scale=160:-2,fps=%d" % fps, str(Path(g) / "k%04d.png")], 900)
+        k = sorted(Path(g).glob("k*.png"))
+        if r or not k:
+            raise Hata("Video geri okunamadı: %s" % e[-200:])
+        im = [Image.open(x).convert("L") for x in k]
+        n = im[0].size[0] * im[0].size[1]
+        fark = [sum(ImageChops.difference(a, z).getdata()) / n for a, z in zip(im, im[1:])]
+        for x in im:
+            x.close()
+        acik, sure, an = False, 0, 0
+        for f in fark:
+            if f > 3.0:
+                acik = True
+                sure += 1
+            else:
+                if acik and sure >= 2:
+                    an += 1
+                acik, sure = False, 0
+        if acik and sure >= 2:
+            an += 1
+        return an, (max(fark) if fark else 0.0)
+
+
+def _say_bul(yazi):
+    """Sayma programının çıktısından ground truth adayı sayısı çekilir."""
+    sat = [s for s in re.split(r"[\r\n]+", yazi) if re.search(r"(?i)ekmek|adet|nesne|obje|say[ıi]|count|total|toplam", s)]
+    for s in sat[::-1]:
+        m = re.findall(r"(?<![\w.])(\d+)(?![\w.])", s)
+        if m:
+            return int(m[-1])
+    m = re.findall(r"(?<![\w.])(\d+)(?![\w.])", yazi)
+    return int(m[-1]) if m else None
+
+
+def sayma_dogrula(p, deger=None, sayim=None, kl=None):
+    """Sayma işi: üretilen videoyu geri okuyup kare farkını ölçer, sayma programını GERÇEKTEN
+    çalıştırır; çıktısı bilinen sayıyla (ground truth) eşleşmezse Hata verir, geçmez."""
+    p = Path(p)
+    if not p.is_file():
+        raise Hata("Sayma işinin ürettiği video yok: %s" % p)
+    try:
+        b = int(re.search(r"\d+", str(sayim)).group(0) if isinstance(sayim, str) else sayim)
+    except (ValueError, TypeError, AttributeError):
+        raise Hata("Bilinen nesne sayısı verilmeli: sayim=<sayı>.")
+    if b < 1:
+        raise Hata("Bilinen sayı 1'den küçük olamaz.")
+    d = bilgi(p)
+    if not d["video"]:
+        raise Hata("%s dosyasında görüntü yok; kare farkıyla sayılamaz." % p.name)
+    t, fark = _kare_farki_hareket(p)
+    if not t or fark < 2.0:
+        raise Hata("%s geri okundu ama kare farkı yok (en yüksek %s); videoda sayılacak nesne ya da geçiş görünmüyor." % (p.name, round(fark, 2)))
+    if not deger:
+        raise Hata("Sayma programı verilmeli: deger=<say.py>.")
+    sk = Path(str(deger))
+    sk = sk if sk.is_absolute() else Path(kl or p.parent) / sk
+    if not sk.is_file():
+        raise Hata("Sayma programı yok: %s" % sk)
+    try:
+        r = subprocess.run([sys.executable, str(sk), str(p)], capture_output=True, timeout=900, cwd=str(sk.parent), creationflags=BAYRAK)
+    except subprocess.TimeoutExpired:
+        raise Hata("Sayma programı 15 dakikada bitmedi: %s" % sk.name)
+    y = (r.stdout or b"").decode("utf-8", "replace") + (r.stderr or b"").decode("utf-8", "replace")
+    if r.returncode:
+        raise Hata("Sayma programı hata verdi (çıkış %d): %s" % (r.returncode, y.strip()[-300:]))
+    f = _say_bul(y)
+    if f is None:
+        raise Hata("Sayma programının çıktısında sayı yok; ground truth ile eşleştiği doğrulanamadı.")
+    if f != b:
+        raise Hata("Doğrulama geçmedi: sayma programı %d buldu, bilinen sayı %d (kare farkıyla %d hareket anı). Çıktı: %s" % (f, b, t, y.strip()[-200:]))
+    return p, "Sayma doğrulandı: program %d buldu, bilinen sayı %d; video geri okundu, %d kare-farkı hareket anı ölçüldü." % (f, b, t)
 
 
 def dogrula(c, bek, tol, gvar, svar):
@@ -329,7 +412,7 @@ def dogrula(c, bek, tol, gvar, svar):
     return "süre tuttu (%s), baştan sona sorunsuz çözüldü" % yaz_sn(d["sure"])
 
 
-def arac(b, yol="", islem="bilgi", cikti="", bas=None, son=None, araliklar=None, dosyalar=None, deger=None):
+def arac(b, yol="", islem="bilgi", cikti="", bas=None, son=None, araliklar=None, dosyalar=None, deger=None, sayim=None):
     from ..araclar import _yol
     if isinstance(araliklar, str):
         try:
@@ -340,12 +423,12 @@ def arac(b, yol="", islem="bilgi", cikti="", bas=None, son=None, araliklar=None,
     if c:
         b.yaz_izni(c, "Video kaydedilecek")
     try:
-        c, s = isle(islem, str(_yol(b, yol)) if yol else "", c, bas, son, araliklar, [str(_yol(b, x)) for x in dosyalar or []], deger, b.calisma)
+        c, s = isle(islem, str(_yol(b, yol)) if yol else "", c, bas, son, araliklar, [str(_yol(b, x)) for x in dosyalar or []], deger, b.calisma, sayim)
     except Hata as e:
         return "YAPILMADI: %s" % e
     if c:
         b.degisiklik.append("yazıldı: %s" % c)
-        b.kanitlar.append({"komut": "video %s" % islem, "kod": 0, "cikti": s[:1000]})
+        b.kanitlar.append({"komut": "video %s%s" % (islem, " sayim=%s" % sayim if sayim is not None else ""), "kod": 0, "cikti": s[:1000]})
     return s
 
 
@@ -357,8 +440,9 @@ if __name__ == "__main__":
     for x in ("--cikti", "--bas", "--son", "--deger"):
         a.add_argument(x)
     a.add_argument("--aralik", action="append", help="0:10-0:25 (birden çok kez)")
+    a.add_argument("--sayim", help="say işlemi: bilinen nesne sayısı (ground truth)")
     g = a.parse_args()
     try:
-        print(isle(g.islem, g.dosyalar[0], g.cikti or "", g.bas, g.son, g.aralik, g.dosyalar if len(g.dosyalar) > 1 else None, g.deger)[1])
+        print(isle(g.islem, g.dosyalar[0], g.cikti or "", g.bas, g.son, g.aralik, g.dosyalar if len(g.dosyalar) > 1 else None, g.deger, sayim=g.sayim)[1])
     except Hata as e:
         sys.exit("YAPILMADI: %s" % e)

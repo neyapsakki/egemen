@@ -117,6 +117,11 @@ def durgun(p):
         sorun.append("uzantı .xlsx ama içinde makro var; .xlsm olmalı")
     wb, fl = _formuller(p)
     bilgi.update(formul=len(fl), sayfa=[w.title for w in wb.worksheets], makro=makrolu)
+    _enb = max((x.max_row for x in wb.worksheets), default=0)
+    bilgi.update(enb_buyuk_satir=_enb)
+    if len(fl) > 100000 or _enb > 50000:      # 1 milyon satırlık ham veri + satır başına formül: dosya şişer, hesap motoru dakikalarca hesaplar
+        sorun.append("kitap şişkin: %d formül, en büyük sayfa %d satır (sınır 100000 formül / 50000 satır). "
+                     "Ham veri Excel'e yazılmaz; gruplama DuckDB'de (bilgin_tablo_hesapla) yapılır, kitabı yalnız özet sürer" % (len(fl), _enb))
     for w in wb.worksheets:
         if len(w.title) > 31 or set(w.title) & SAYFA_YASAK:
             sorun.append("sayfa adı geçersiz: %s" % w.title)

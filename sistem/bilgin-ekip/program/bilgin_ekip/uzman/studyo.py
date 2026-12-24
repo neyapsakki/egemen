@@ -158,6 +158,76 @@ def _zip(z, k):
         f.extractall(k)
 
 
+def _godot_ev():
+    return (Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") if WIN else Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"))
+
+
+def godot_serab(yaz=print):
+    """Godot'un .exe üretebilmesi için dışa aktarma şablonu GEREKİR. Yoksa yerel klasöre kurulur (büyük dosya: indir_buyuk kaldığı yerden sürer) ve kalıcıdır; Godot onu kullanıcı klasöründen okur."""
+    h = _godot_ev() / "export_templates" / GODOT
+    if list(h.glob("*")):
+        return h
+    g = klasor("oyun") / "godot"
+    g.mkdir(parents=True, exist_ok=True)
+    y = g / ("serab-%s.tpz" % GODOT)
+    if not y.is_file():
+        yaz("• Godot dışa aktarma şablonu indiriliyor (bir kez, büyük)…")
+        indir_buyuk("https://github.com/godotengine/godot/releases/download/%s/Godot_v%s_export_templates.tpz" % (GODOT, GODOT), y, yaz)
+    t = g / ("serab-%s-ac" % GODOT)
+    shutil.rmtree(t, ignore_errors=True)
+    t.mkdir(parents=True, exist_ok=True)
+    _zip(y, t)
+    s = next((x for x in t.rglob("templates") if x.is_dir()), t)
+    h.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(s, h, dirs_exist_ok=True)
+    shutil.rmtree(t, ignore_errors=True)
+    y.unlink(missing_ok=True)
+    yaz("• Godot dışa aktarma şablonu kuruldu: %s" % h)
+    return h
+
+
+GODOT_ONAY = "Windows Desktop"
+
+
+def godot_preset(k, ad):
+    """Projede dışa aktarma ayarı yoksa Windows preset'i yazılır; exe isteniyen oyun için tek adım."""
+    p = k / "export_presets.cfg"
+    if p.is_file() and GODOT_ONAY in p.read_text("utf-8", "replace"):
+        return p
+    p.write_text('[preset.0]\n\nname="%s"\nplatform="Windows Desktop"\nrunnable=true\ndedicated_server=false\ncustom_features=""\nexport_filter="all_resources"\ninclude_filter=""\nexclude_filter=""\nexport_path="cikti/%s.exe"\nencryption_include_filters=""\nencryption_exclude_filters=""\nencrypt_pck=false\nencrypt_directory=false\n\n[preset.0.options]\n\ncustom_template/debug=""\ncustom_template/release=""\ndebug/export_console_wrapper=1\nbinary_format/embed_pck=true\ntexture_format/s3tc_bptc=true\ntexture_format/etc2_astc=false\nbinary_format/architecture="x86_64"\napplication/icon=""\napplication/bundle_identifier="%s"\napplication/company_name="BilginEkip"\napplication/product_name="%s"\napplication/file_version="1.0"\napplication/product_version="1.0"\napplication/file_description="%s"\napplication/copyright=""\napplication/trademarks=""\n' % (GODOT_ONAY, ad, "com.bilgin." + re.sub(r"[^a-z0-9]", "", ad.lower()), ad, ad), "utf-8")
+    return p
+
+
+def _kayit_iste(k):
+    """İş metni .exe istiyor mu? (iş klasöründeki veya üstündeki ilk kayit.json)"""
+    for p in [k, *list(k.parents)[:3]]:
+        r = p / "kayit.json"
+        if r.is_file():
+            return bool(re.search(r"(?i)\.exe\b|\bexe\b", r.read_text("utf-8", "replace")))
+    return False
+
+
+def _godot_exe(d, cikti=None, yaz=print):
+    """Oyunun kendi .exe'sini üretir (çift tıklayınca açılır). Şablon yoksa kurulur; exe çıkmazsa artıklar silinir ve tam komut False ile döner."""
+    k = d.parent
+    if not godot():
+        return None, "Godot kurulu değil"
+    ser = _godot_ev() / "export_templates" / GODOT if os.environ.get("BILGIN_DISSIZ") == "1" else godot_serab(yaz)
+    godot_preset(k, k.name)
+    c = Path(cikti) if cikti else k / "cikti" / (k.name + ".exe")
+    c.parent.mkdir(parents=True, exist_ok=True)
+    a = [str(x) for x in (godot(), "--headless", "--path", str(k), "--export-release", GODOT_ONAY, str(c))]
+    kd, o = kos([Path(x) if i == 0 else x for i, x in enumerate(a)], cwd=k, sure=1800)
+    if c.is_file() and c.stat().st_size > 100000:
+        return True, "✔ Oyun .exe olarak üretildi: %s (%.1f MB, Godot %s, şablon %s)%s" % (c, c.stat().st_size / 1e6, GODOT, ser, " " + _geri(k, [c]) if not str(c.resolve()).isascii() else "")
+    for x in c.parent.glob("*"):
+        if x.is_file() and x != c:
+            x.unlink(missing_ok=True)
+    c.unlink(missing_ok=True)
+    shutil.rmtree(c.parent, ignore_errors=True)
+    return False, "✘ .exe üretilemedi (çıkış %d). Tam komut: %s — %s" % (kd, " ".join('"%s"' % x if " " in x else x for x in a), "\n".join(re.findall(r"(?m)^.*(?:ERROR|error|Failed|Cannot).*$", o)[:10]) or o[-500:])
+
+
 # ------------------------------------------------------------------ araç yerleri
 def godot():
     k = klasor("oyun") / "godot"
@@ -615,11 +685,41 @@ def _geri(k, l):
 KARTLAR = {"uno": ("atmelavr", "uno"), "nano": ("atmelavr", "nanoatmega328"), "mega": ("atmelavr", "megaatmega2560"), "leonardo": ("atmelavr", "leonardo"), "esp32": ("espressif32", "esp32dev"), "esp8266": ("espressif8266", "nodemcuv2")}
 
 
+def _ino_baglanti(y):
+    """Yorumlardaki bağlantı yazısı ile pinMode modu karşılaştırılır: INPUT_PULLUP ucu GND'ye bağlanır, 5V'a değil (derleyici yalnız derler, bağlantı yazısını denetleyemez)."""
+    def k(x):      # «D2» ile «2» aynı uçtur
+        m = re.fullmatch(r"([DdAa])?(\d{1,2})", x)
+        return ("A" if m[1] and m[1].upper() == "A" else "") + m[2]
+    bag = {}
+    for c in re.findall(r"(?s)//[^\n]*|/\*.*?\*/", y):
+        p = tuple(dict.fromkeys(k(x) for x in re.findall(r"(?<![A-Za-z0-9])([DdAa]?\d{1,2})(?![A-Za-z0-9])", c)))
+        if not p:
+            continue
+        if re.search(r"(?i)(?:\b5\s*v\b|\bvcc\b|\+5\b)", c):
+            bag.setdefault(p, set()).add("5V")
+        if re.search(r"(?i)\b(?:gnd|toprak|eksi)\b", c):
+            bag.setdefault(p, set()).add("GND")
+    h = []
+    for m in re.finditer(r"pinMode\s*\(\s*([DdAa]?\d{1,2})\s*,\s*(\w+)\s*\)", y):
+        p, mod = k(m[1]), m[2].upper()
+        b = bag.get((p,))
+        if not b or mod != "INPUT_PULLUP":
+            continue
+        if "5V" in b:
+            h.append("✘ %s ucu yorumda 5V'a bağlanıyor ama kod pinMode(%s, INPUT_PULLUP) diyor; iç çekim direnç açıkken uç GND'ye basınca LOW olur. Doğru bağlama: %s — GND (düğmenin diğer ayağı da GND), 5V'a değil." % (p, p, p))
+        elif "GND" not in b:
+            h.append("✘ %s ucu INPUT_PULLUP: düğme GND'ye bağlanır ama yorumda bağlantı söylenmemiş; yorumu «%s — GND» diye yazın." % (p, p))
+    return h
+
+
 def _ino(d):
     """Arduino taslağı (.ino): kalıcı bir ara projede derlenir (çekirdek bir kez derlenir, sonrası birkaç saniye). Kart dosyanın başındaki «KART: uno» satırından; yoksa Uno."""
+    y = d.read_text("utf-8", "replace")
+    b = _ino_baglanti(y)
+    if b:
+        return False, "✘ Bağlantı yazısı koda uymuyor:\n" + "\n".join(dict.fromkeys(b))
     if not py("gomulu").is_file():
         return None, "«gomulu» paketi kurulu değil"
-    y = d.read_text("utf-8", "replace")
     m = re.search(r"(?im)^\W*kart\s*:\s*(?:arduino\s+)?(\w+)", y[:1500])
     k = (m[1].lower() if m else "esp32" if re.search(r"#include\s*<(?:WiFi|esp_\w+)\.h>", y) else "uno")
     if k not in KARTLAR:
@@ -637,6 +737,15 @@ def _ino(d):
             shutil.copy2(x, pr / "src" / (x.name if x != d else "taslak.ino"))
     g, o = denetle(pr / "platformio.ini")
     return g, o.replace(str(pr / "src"), "").replace("taslak.ino", d.name) + (" (kart: %s)" % k if g else "")
+
+
+def _platformio_istendi(d):
+    """İş metni PlatformIO / geçirgen proje istiyor mu? (iş klasöründeki veya üstündeki ilk kayit.json)"""
+    for p in [d, *list(d.parents)[:3]]:
+        r = p / "kayit.json"
+        if r.is_file():
+            return bool(re.search(r"(?i)\bplatformio\b|\bplatform\s+io\b|geçirgen", r.read_text("utf-8", "replace")))
+    return False
 
 
 def denetle(d):
@@ -684,7 +793,11 @@ def denetle(d):
         k = re.findall(r"(?m)^.*(?:SCRIPT ERROR|Parse Error|Failed to load|Cannot open|ERROR: .*(?:script|scene|resource)).*$", o + "\n" + o2)
         if not kd2 and not k:
             ok, tn = _oyun_testleri(d.parent)
-            return (True, "✔ Oyun açıldı, 180 kare hatasız çalıştı (Godot %s)%s" % (GODOT, tn)) if ok else (False, "✘ Oyun açılıyor ama testleri kaldı:\n" + tn)
+            if not ok:
+                return False, "✘ Oyun açılıyor ama testleri kaldı:\n" + tn
+            if _kayit_iste(d.parent):
+                return _godot_exe(d)
+            return True, "✔ Oyun açıldı, 180 kare hatasız çalıştı (Godot %s)%s" % (GODOT, tn)
         return (False, "✘ Oyun hatalı:\n" + "\n".join(dict.fromkeys(k[:12])) + ("" if k else (o2 or o)[-400:]))
     if u in (".csproj", ".sln", ".slnx"):
         if not dotnet():
@@ -702,12 +815,35 @@ def denetle(d):
     if ad == "platformio.ini":
         if not py("gomulu").is_file():
             return None, "«gomulu» paketi kurulu değil"
+        p_ini = d.read_text("utf-8", "replace")      # Uno/Nano/Mega tesliminde kod TEK .ino olmalı; src/main.cpp derlenir ama kurala uymaz
+        if _platformio_istendi(d.parent):      # iş PlatformIO projesi istedi: .ino zorunluluğu yok, proje biçimi denetlenir
+            if not re.search(r"(?mi)^\s*framework\s*=\s*arduino\s*$", p_ini):
+                return False, "✘ PlatformIO projesi için [env] bölümünde «framework = arduino» yazmalı."
+            if not (d.parent / "src" / "main.cpp").is_file():
+                return False, "✘ PlatformIO projesi eksik: src/main.cpp yok."
+            if re.search(r"(?mi)^\s*board\s*=\s*(?:[\w-]+:)?(?:uno|nano|mega)\b", p_ini) and not re.search(r"(?mi)^\s*platform\s*=\s*atmelavr\s*$", p_ini):
+                return False, "✘ Uno/Nano/Mega için [env] bölümünde «platform = atmelavr» yazmalı."
+        elif re.search(r"(?mi)^\s*platform\s*=\s*atmelavr\s*$", p_ini) and re.search(r"(?mi)^\s*board\s*=\s*(?:[\w-]+:)?(?:uno|nano|mega)\b", p_ini) and not list(d.parent.rglob("*.ino")):
+            return False, "✘ Arduino kartı için tek .ino ver; platformio.ini ve src/main.cpp yazma"
         y = _sade(d.parent, "gomulu", ".pio")
         kd, o = kos([py("gomulu"), "-m", "platformio", "run", "-d", y], sure=400 if "atmelavr" in d.read_text("utf-8", "replace") else 2400, env={"PLATFORMIO_CORE_DIR": str(klasor("gomulu") / "pio"), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
         m = re.findall(r"(?m)^(?:RAM|Flash):.*$", o)
         if kd == 0 and y != d.parent:
             m.append(_geri(d.parent, [x for x in y.glob(".pio/build/*/firmware.*") if x.suffix in (".bin", ".hex", ".elf")]))
         return (True, "✔ Derlendi. " + " ".join(re.sub(r"\s+", " ", x) for x in m)) if kd == 0 else (False, "✘ Derlenmedi:\n" + "\n".join(re.findall(r"(?mi)^.*(?:error|undefined reference|cannot (?:open|find)|no such file).*$", o)[:12] or [o[-500:]]))
+    if u == ".py" and re.search(r"(?:^test_.+|.+_test)\.py$", ad):      # 2.9: teste verilmiş dosyada hiç «test_» işlevi yoksa denetim boş geçiyordu — pytest'le yalnız topla, toplanan sıfırsa «hiç test koşmadı»
+        kd, o = kos([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", str(d)], cwd=d.parent, sure=180)
+        if "dış program çalıştırılmadı" in o or re.search(r"No module named pytest", o):      # pytest yok ya da dış program koşmuyor: toplayan yoksa AST sayar
+            import ast
+            try:
+                n_ = sum(1 for x in ast.walk(ast.parse(d.read_text("utf-8", "replace"))) if isinstance(x, (ast.FunctionDef, ast.AsyncFunctionDef)) and x.name.startswith("test"))
+            except SyntaxError as s_:
+                return False, "✘ Hiç test koşmadı: %s sözdizimi hatası (%d. satır), pytest hiçbir şey toplayamaz." % (d.name, s_.lineno)
+            return (True, "✔ %d test toplandı (%s; pytest saymadı, dosyadan sayıldı)" % (n_, d.name)) if n_ else (False, "✘ Hiç test koşmadı: %s içinde «test_» ile başlayan işlev yok; pytest 0 test topladı, denetim boş geçti. Testi yaz (adları test_… olsun), yoksa bu dosyayı teste verme." % d.name)
+        n_ = len(re.findall(r"(?m)^\S+::\S+$", o))      # toplanan testlerin listesi: dosya.py::test_ad
+        if kd not in (0, 5) or not n_:      # 4 = toplama hatası (import), 5 = hiç test toplanmadı
+            return False, "✘ Hiç test koşmadı: pytest %d test topladı (%s); %s\n%s" % (n_, kd, d.name, "\n".join(re.findall(r"(?mi)^.*(?:error|ERROR|No tests ran|not found).*$", o)[:8]) or o[-300:])
+        return True, "✔ %d test toplandı (%s)" % (n_, d.name)
     if ad in ("settings.gradle", "settings.gradle.kts"):
         if not gradle():
             return None, "«android» paketi kurulu değil"

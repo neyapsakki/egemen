@@ -10,6 +10,7 @@ import fnmatch
 import json
 import logging
 import re
+import shutil
 import time
 from pathlib import Path
 
@@ -206,6 +207,49 @@ def giderildi_mi(model, sikayet, klasor, cevap):
     return (None if not m else m[1] == "YOK"), " ".join(c.splitlines()[1:])[:200].strip()
 
 
+TUR_DOSYA = ("settings.gradle", "platformio.ini", "*.ino", "*.csproj", "*.kicad_sch", "project.godot", "*.step", "*.xlsx", "*.html", "*.mp4", "*.pdf")
+
+
+def iyi_teslimler(klasor, en_cok=2, eskiler=True):
+    """2.9.8 (iş 207): Egemen kendi denetimine «iş metnindeki her «tırnaklı» söz denemelerde geçmeli» diye bir kural ekledi; bütün doğru Android işlerini geri çevirecekti.
+    Aynı türden, daha önce KABUL edilmiş işlerin klasörleri: yeni kural bunları geçirmeye devam etmeli. Android'de hiç yoksa boş iskelet kullanılır. eskiler=False: kullanıcı şikâyet ettiyse eski teslimler de aynı yanlışı taşıyor olabilir, onlara bakılmaz. Döner: [(ad, klasör, geçici mi)]"""
+    klasor = Path(klasor)
+    tur = [t for t in TUR_DOSYA if next(iter(klasor.rglob(t)), None)] if klasor.is_dir() else []
+    l = []
+    for p in sorted((x for x in klasor.parent.iterdir() if x.is_dir() and x.name.isdigit() and x != klasor), key=lambda x: -int(x.name))[:60] if tur and eskiler else ():
+        if len(l) >= en_cok:
+            break
+        try:
+            k = json.loads((p / "kayit.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if k.get("durum") in ("teslim", "dogrulandi", "kabul") and (k.get("kapi") or {}).get("gecti") and any(next(iter(p.rglob(t)), None) for t in tur):
+            l.append(("iş %s" % p.name, p, False))
+    if not l and "settings.gradle" in tur:
+        import tempfile
+        from .uzman import studyo
+        t = Path(tempfile.mkdtemp(prefix="iyi_"))
+        studyo.android_iskelet(t / "uygulama", "Ekmek Sayacı", "com.bilgin.ekmek")
+        (t / "kayit.json").write_text(json.dumps({"metin": "Telefonuma «Ekmek Sayacı» adlı bir Android uygulaması yap: MainActivity'de toplam görünsün, «Ekle» düğmesi olsun."}, ensure_ascii=False), encoding="utf-8")
+        l.append(("örnek Android uygulaması", t, True))
+    return l
+
+
+def bozulan_teslim(r, yeni, klasor, eskiler=True, sure=420):
+    """Yeni kod, eskiden geçen doğru işleri geri çeviriyor mu? Döner: söz ya da ''."""
+    t0, soz = time.time(), ""
+    for ad, p, gecici in iyi_teslimler(klasor, eskiler=eskiler):
+        if not soz and time.time() - t0 < sure:
+            eski = iyilestir.teslim_dene(None, None, p)
+            if eski and all(x[1] for x in eski):
+                kal = [x for x in iyilestir.teslim_dene(r, yeni, p) or [] if not x[1]]
+                if kal:
+                    soz = "%s (doğru teslim) yeni kuralınla geri çevriliyor: %s" % (ad, "; ".join("%s: %s" % (x[0], x[2][:200]) for x in kal[:2]))
+        if gecici:
+            shutil.rmtree(p, ignore_errors=True)
+    return soz
+
+
 def _sor(model, mesajlar, butce, en_cok=6000, sure=150):
     c = model.sohbet(mesajlar, dusunme="low", butce=butce, en_cok=en_cok, sure=sure, dil_denetimi=False)
     return re.sub(r"(?s)<think>.*?</think>", "", c.icerik or "").strip()
@@ -289,6 +333,10 @@ def onar(model, no, klasor, k, sikayet="", onceki="", iptal=lambda: False, soyle
             kal = [x for x in iyilestir.teslim_dene(r, yeni.encode("utf-8"), klasor) or [] if not x[1]]
             if kal:
                 ok, soz = False, "Denemen geçti ama eldeki DOĞRU teslim (dosyalar: %s) yeni kodunla da geri çevriliyor: %s. İş metni kayit.json içindeki «metin» (ya da «is»→«metin») alanında; bu kayıt klasörde. Kuralı ona göre daralt." % (", ".join(dosyalar[:12]), "; ".join("%s: %s" % (x[0], x[2][:200]) for x in kal[:3]))
+        if ok and r.startswith("uzman/"):
+            bz = bozulan_teslim(r, yeni.encode("utf-8"), klasor, not sikayet)
+            if bz:
+                ok, soz = False, "Kuralın çok geniş: %s. Yalnız bu işteki yanlışa bak; iş metnindeki sözcükleri aramak gibi genel bir kural koyma. Yanlış yalnız bu müşterinin isteğine özgüyse denetime değil beceriye bir satır yaz." % bz
         log.info("onarım %s, %d. tur (%.0f sn): %s %s", no, tur, time.time() - t0, "✔" if ok else "✘", soz[:120] + " … " + soz[-180:] if len(soz) > 300 else soz)
         if ok:
             iyilestir.birak(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, neden, str(no), kati=True)
