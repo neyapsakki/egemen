@@ -64,8 +64,8 @@ def py(p):
 
 def ortam_onar():
     """Bozulmuş (ezilmiş / silinmiş) paket python'u asıl ortamınkiyle yenilenir; hepsi aynı küçük başlatıcıdır. Döner: onarılan paketler."""
-    l, asil = [], Path(sys.prefix) / "Scripts/python.exe"
-    if not WIN or not asil.is_file() or asil.stat().st_size < 50000:
+    l, asil = [], next((x for x in [Path(sys.prefix) / "Scripts/python.exe"] + [py(p) for p in PAKET] if x.is_file() and x.stat().st_size > 50000), None)
+    if not WIN or not asil:
         return l
     for p in PAKET:
         h = py(p)

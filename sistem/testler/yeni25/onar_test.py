@@ -125,7 +125,7 @@ EZ = b"from bilgin_ekip.uzman import studyo\np = studyo.py('gomulu')\nassert p.i
 ys9 = (Y.PROG / "uzman/studyo.py").read_text("utf-8").replace('PAKET = {', 'PAKET = {"yeni": {"ad": "y", "ne": "y", "gb": 0, "pip": []},', 1); z = Y.sinama("uzman/studyo.py", ys9.encode(), EZ, kati=True)
 d("deneme taklit stüdyoda koşar, gerçeği bozulmaz", z[0] and gx.stat().st_size == 80000, (z, gx.stat().st_size)); z = Y.sinama("uzman/studyo.py", ys9.encode(), EZ); d("ajan denemesi gerçek stüdyoya yazamaz", not z[0] and "gerçek stüdyo" in z[1] and gx.stat().st_size == 80000, z)
 if os.name == "nt":
-    (gp.parent / "pyvenv.cfg").write_text("home = x"); gx.write_text("x"); d("ezilmiş python onarılır", studyo.ortam_onar() == ["gomulu"] and gx.stat().st_size > 50000 and studyo.ortam_onar() == [], gx.stat().st_size)
+    sg = studyo.py("bilim"); sg.parent.mkdir(parents=True); sg.write_bytes(b"ASIL" * 20000); (gp.parent / "pyvenv.cfg").write_text("home = x"); gx.write_text("x"); d("ezilmiş python onarılır", studyo.ortam_onar() == ["gomulu"] and gx.stat().st_size > 50000 and studyo.ortam_onar() == [], gx.stat().st_size)
 d("bilgisayar aksaklığı düzeltmenin suçu değil", G._ortam_sorunu({"kapi": {"eksikler": ["Stüdyo denetimi: [WinError 216] uyumlu değil"]}}) and not G._ortam_sorunu({"kapi": {"eksikler": ["[WinError 216]", "*.ino yok"]}}) and not G._ortam_sorunu({"kapi": {"gecti": True}}))
 
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))
