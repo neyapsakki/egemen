@@ -17,6 +17,8 @@ KIMLIK = "BilginEkip/%s (https://blog.bilgin.biz.tr; kisisel asistan) Python-url
 ANAHTAR = "tavily.anahtar"
 SINAMA = re.compile(r"bots use DuckDuckGo too|anomaly-modal|Select all squares|unusual traffic", re.I)
 
+BOS_SOZ = set("için nasıl neler nedir hangi olan ilgili yapılabilir hakkında örnekleri yöntemleri with from that what".split())
+
 
 class Dinlen(Exception):
     """Motor «yavaşla» dedi ya da insan sınaması istedi: sn saniye sorulmaz."""
@@ -111,12 +113,18 @@ def duckduckgo(q, n):
     return l[:n]
 
 
+def _viki_sor(dil, q, n):
+    j = json.loads(getir("https://%s.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=%d&srsearch=%s" % (dil, min(n, 4), urllib.parse.quote(q))))
+    return [(r["title"], "https://%s.wikipedia.org/wiki/%s" % (dil, urllib.parse.quote(r["title"].replace(" ", "_"))), _temiz(r.get("snippet"))) for r in j.get("query", {}).get("search", [])]
+
+
 def vikipedi(q, n):
-    l = []
-    for dil in ("tr", "en"):
-        j = json.loads(getir("https://%s.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=%d&srsearch=%s" % (dil, min(n, 4), urllib.parse.quote(q))))
-        l += [(r["title"], "https://%s.wikipedia.org/wiki/%s" % (dil, urllib.parse.quote(r["title"].replace(" ", "_"))), _temiz(r.get("snippet"))) for r in j.get("query", {}).get("search", [])]
-    return l
+    """Vikipedi bütün kelimeleri birden arar; uzun soruda hiçbir şey bulmaz. Boşsa kelimelerden herhangi biri yeter."""
+    l = _viki_sor("tr", q, n)
+    k = [x for x in dict.fromkeys(re.findall(r"\w{4,}", q)) if x.lower() not in BOS_SOZ][:8]
+    if not l and len(k) > 1:
+        l = _viki_sor("tr", " OR ".join(k), n)
+    return l + _viki_sor("en", q, n)
 
 
 def yerel_vikipedi(q, n):
