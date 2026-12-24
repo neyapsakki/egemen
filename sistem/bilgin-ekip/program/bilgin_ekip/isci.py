@@ -520,6 +520,7 @@ class Isci:
                 b.gece_denemesi = str(is_.get("kim") or "").startswith("Gece denemesi")
                 os.environ["BILGIN_GECE"] = "1" if b.gece_denemesi else "0"
                 threading.Thread(target=self._iptal_izle, args=(iid, b, bitti), daemon=True).start()
+                threading.Thread(target=self._ekrani_izle, args=(is_, b, bitti), daemon=True).start()
                 yollar = []
                 for e in is_.get("ekler") or []:      # kullanıcının telefondan eklediği dosyalar → işin «ekler» klasörü
                     hedef = os.path.join(str(b.calisma), "ekler", e["ad"])
@@ -666,6 +667,36 @@ class Isci:
                 bekle = 15
             self._dur.wait(bekle)
         return 0
+
+    @staticmethod
+    def _ekrani_izle(is_, b, bitti):
+        """2.6.0 (işletme sahibi 24.12 11.22: «5 saniyede bir ekran resmi al»): masaüstünde yapılan işte ekran 5 saniyede bir, işin «.kilit» klasörüne kaydedilir (dışarı gitmez).
+        Değişmeyen ekran yazılmaz; iş başına en çok 150 resim, üç günden eskiler silinir."""
+        from . import kabul, masa
+        from .motor import HAZIR_GEREK
+        try:
+            if not ayar.WINDOWS or not oturumda_mi() or not (is_.get("tur") == "bilgisayar" or re.search(HAZIR_GEREK["masaustu"], is_["metin"].lower())):
+                return
+            k = kabul.kilit_klasoru(b) / "ekran"
+            k.mkdir(parents=True, exist_ok=True)
+            for eski in ayar.ISLER.glob("*.kilit/ekran/*.jpg"):
+                if time.time() - eski.stat().st_mtime > 3 * 86400:
+                    eski.unlink()
+            son = None
+            while True:
+                p = masa.ekran_resmi(k / (time.strftime("%H%M%S") + ".jpg"), en=1100)
+                boy = os.path.getsize(p)
+                if son and abs(boy - son) < 40:
+                    os.remove(p)
+                else:
+                    son = boy
+                l = sorted(k.glob("*.jpg"), key=lambda x: x.stat().st_mtime)
+                for x in l[:-150]:
+                    x.unlink()
+                if bitti.wait(5):
+                    return
+        except Exception:      # noqa: BLE001 — kilitli ekran vb.: iş etkilenmez
+            return
 
     def _iyilestirmeler(self):
         """2.6.0: iş aralarında, ajanın atölyede hazırladığı iyileştirmeleri dener ve yerine koyar (iyilestir.py). Döner: yeniden açılmalı mı."""

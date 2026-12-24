@@ -51,7 +51,7 @@ def _yaz(p, v):
 
 def oz(p):
     try:
-        return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+        return hashlib.sha256(Path(p).read_bytes().replace(b"\r\n", b"\n")).hexdigest()      # Windows satır sonu farkı «değişti» sayılmaz
     except OSError:
         return None
 
@@ -230,7 +230,7 @@ def dene(ad, *kalan, klasor="."):
         return False, "Önce kopyasını al: python -m bilgin_ekip.iyilestir al %s" % r
     if len(neden) < 10:
         return False, "Neyin neden düzeldiğini bir cümleyle yaz (komutun sonuna, tırnak içinde)."
-    yeni, deneme = p.read_bytes(), Path(klasor, d).read_bytes() if d else None
+    yeni, deneme = p.read_bytes().replace(b"\r\n", b"\n"), Path(klasor, d).read_bytes() if d else None
     ok, soz = sinama(r, yeni, deneme)
     if not ok:
         return False, soz

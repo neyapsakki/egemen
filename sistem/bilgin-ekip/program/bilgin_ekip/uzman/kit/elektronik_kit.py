@@ -10,6 +10,8 @@ def benzet(devre, sure=120):
     e = os.environ.get("NGSPICE") or "ngspice"
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         p = os.path.join(t, "d.cir")
+        if not re.search(r"(?im)^\s*\.?save\b", devre):      # yeni ngspice .meas'in istediğini kendiliğinden saklamıyor: «no data saved»
+            devre = re.sub(r"(?im)^\s*\.end\s*$", ".save all\n.end", devre.rstrip() + "\n", count=1)
         open(p, "w", encoding="utf-8").write(devre)
         r = subprocess.run([e, "-b", p], capture_output=True, timeout=sure, stdin=subprocess.DEVNULL, creationflags=0x08000000 if os.name == "nt" else 0)
     o = (r.stdout + b"\n" + r.stderr).decode("utf-8", "replace")

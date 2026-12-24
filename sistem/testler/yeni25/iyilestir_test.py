@@ -10,7 +10,7 @@ from bilgin_ekip import iyilestir as Y, guvenlik as G, ayar
 hata = 0
 def d(ad, k, e=""):
     global hata; hata += not k; print("SNC", "✔" if k else "✘", ad, "" if k else str(e)[:900], flush=True)
-d("program geçici kopyada", str(Y.PROG).startswith(str(K)), Y.PROG)
+d("program geçici kopyada", str(Y.PROG).startswith(str(K.resolve())), Y.PROG)
 # --- al / dene
 ok, s = Y.al("E:\\BilginEkip\\program\\bilgin_ekip\\uzman\\betik.py"); h = I / "iyilestirme/uzman/betik.py"; d("kopya alınır", ok and h.is_file(), s)
 for c in ("guvenlik.py", "denetci.py", "motor.py", "kontrol.py", "uzman/__init__.py", "../x.py", "iyilestir.py", "yetenekler/a/../../motor.py"): ok, s = Y.al(c); d("çekirdek değişmez: " + c, not ok, s)
