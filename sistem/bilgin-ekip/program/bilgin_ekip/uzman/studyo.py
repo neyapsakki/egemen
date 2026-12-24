@@ -631,7 +631,7 @@ def denetle(d):
         if not py("gomulu").is_file():
             return None, "«gomulu» paketi kurulu değil"
         y = _sade(d.parent, "gomulu", ".pio")
-        kd, o = kos([py("gomulu"), "-m", "platformio", "run", "-d", y], sure=2400, env={"PLATFORMIO_CORE_DIR": str(klasor("gomulu") / "pio"), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
+        kd, o = kos([py("gomulu"), "-m", "platformio", "run", "-d", y], sure=400 if "atmelavr" in d.read_text("utf-8", "replace") else 2400, env={"PLATFORMIO_CORE_DIR": str(klasor("gomulu") / "pio"), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
         m = re.findall(r"(?m)^(?:RAM|Flash):.*$", o)
         if kd == 0 and y != d.parent:
             m.append(_geri(d.parent, [x for x in y.glob(".pio/build/*/firmware.*") if x.suffix in (".bin", ".hex", ".elf")]))

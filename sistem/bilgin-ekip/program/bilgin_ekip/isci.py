@@ -17,6 +17,7 @@ import threading
 import time
 import uuid
 
+from . import surec
 from . import SURUM, ayar, model as M, uyku
 from .ajan import Ekip
 from .araclar import Baglam
@@ -529,6 +530,7 @@ class Isci:
                 b = Baglam(iid, ayar.ISLER / str(iid), olay=lambda m, t="adim": self.depo.olay(iid, m, t), depo=self.depo)
                 b.gece_denemesi = str(is_.get("kim") or "").startswith("Gece denemesi")
                 self._deneme = b if b.gece_denemesi else None
+                surec.ISLER[:] = [b]
                 os.environ["BILGIN_GECE"] = "1" if b.gece_denemesi else "0"
                 threading.Thread(target=self._iptal_izle, args=(iid, b, bitti), daemon=True).start()
                 threading.Thread(target=self._ekrani_izle, args=(is_, b, bitti), daemon=True).start()
@@ -611,6 +613,7 @@ class Isci:
         finally:
             bitti.set()
             self.calisan = self.calisan_tur = self._deneme = None
+            surec.ISLER.clear()
             uyku_engelle(False)
 
     @staticmethod
@@ -629,7 +632,6 @@ class Isci:
             log.error("Başka bir Bilgin Ekip zaten çalışıyor; bu kopya kapanıyor.")
             return 2
         log.info("Bilgin Ekip %s başladı (%s). Kök: %s", SURUM, ayar.windows_surum(), ayar.KOK)
-        from . import surec
         art = surec.artik_temizle(ayar.KOK)
         if art:
             log.info("önceki işten kalan süreçler kapatıldı: %s", ", ".join(art[:10]))
