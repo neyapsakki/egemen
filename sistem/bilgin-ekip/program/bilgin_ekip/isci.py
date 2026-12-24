@@ -520,6 +520,7 @@ class Isci:
                 b.gece_denemesi = str(is_.get("kim") or "").startswith("Gece denemesi")
                 os.environ["BILGIN_GECE"] = "1" if b.gece_denemesi else "0"
                 threading.Thread(target=self._iptal_izle, args=(iid, b, bitti), daemon=True).start()
+                threading.Thread(target=self._ekrani_izle, args=(is_, b, bitti), daemon=True).start()
                 yollar = []
                 for e in is_.get("ekler") or []:      # kullanıcının telefondan eklediği dosyalar → işin «ekler» klasörü
                     hedef = os.path.join(str(b.calisma), "ekler", e["ad"])
@@ -623,6 +624,7 @@ class Isci:
         threading.Thread(target=self.sohbet_dongusu, daemon=True).start()
         threading.Thread(target=self._nabiz_dongusu, daemon=True).start()
         threading.Thread(target=self._anayasa, daemon=True).start()
+        threading.Thread(target=self._saglam, daemon=True).start()
         from . import telegram, zamanli
         kanal = telegram.Kanal(self.depo, lambda: "Asıl bilgisayar çalışıyor. Model: %s. Çalışan iş: %s" % (self.model_durum, self.calisan or "yok"))
         kanal_acik = False
@@ -644,9 +646,12 @@ class Isci:
                 if guncelle.suruyor():      # güncelleme isteniyor: yeni iş alınmaz, süren iş biter
                     self._dur.wait(3)
                     continue
+                if self._iyilestirmeler():      # kendi iyileştirmesi yerine kondu: program kendini yeniden açar (calis.cmd)
+                    return 0
                 is_ = self.depo.al("is" if self.sohbet_ayri else None)
                 if is_:
                     self.is_yap(is_)
+                    self._programi_koru()
                     bekle = 1.0
                     continue
                 bekle = min(3.0, bekle + 0.5)      # 2.0: JARVIS soruları en geç ~3 sn'de alınır
@@ -662,6 +667,78 @@ class Isci:
                 bekle = 15
             self._dur.wait(bekle)
         return 0
+
+    @staticmethod
+    def _ekrani_izle(is_, b, bitti):
+        """2.6.0 (işletme sahibi 24.12 11.22: «5 saniyede bir ekran resmi al»): masaüstünde yapılan işte ekran 5 saniyede bir, işin «.kilit» klasörüne kaydedilir (dışarı gitmez).
+        Değişmeyen ekran yazılmaz; iş başına en çok 150 resim, üç günden eskiler silinir."""
+        from . import kabul, masa
+        from .motor import HAZIR_GEREK
+        try:
+            if not ayar.WINDOWS or not oturumda_mi() or not (is_.get("tur") == "bilgisayar" or re.search(HAZIR_GEREK["masaustu"], is_["metin"].lower())):
+                return
+            k = kabul.kilit_klasoru(b) / "ekran"
+            k.mkdir(parents=True, exist_ok=True)
+            for eski in ayar.ISLER.glob("*.kilit/ekran/*.jpg"):
+                if time.time() - eski.stat().st_mtime > 3 * 86400:
+                    eski.unlink()
+            son = None
+            while True:
+                p = masa.ekran_resmi(k / (time.strftime("%H%M%S") + ".jpg"), en=1100)
+                boy = os.path.getsize(p)
+                if son and abs(boy - son) < 40:
+                    os.remove(p)
+                else:
+                    son = boy
+                l = sorted(k.glob("*.jpg"), key=lambda x: x.stat().st_mtime)
+                for x in l[:-150]:
+                    x.unlink()
+                if bitti.wait(5):
+                    return
+        except Exception:      # noqa: BLE001 — kilitli ekran vb.: iş etkilenmez
+            return
+
+    def _iyilestirmeler(self):
+        """2.6.0: iş aralarında, ajanın atölyede hazırladığı iyileştirmeleri dener ve yerine koyar (iyilestir.py). Döner: yeniden açılmalı mı."""
+        from . import iyilestir
+        try:
+            if self.sohbette or not iyilestir.bekleyen_var():
+                return False
+            l, yeniden = iyilestir.uygula()
+            for r, n in l:
+                log.info("kendimi iyileştirdim: %s — %s", r, n)
+            if l:
+                self._program = iyilestir.anlik()
+            if yeniden:
+                log.info("iyileştirme için yeniden açılıyor")
+                self.dur()
+            return yeniden
+        except Exception:      # noqa: BLE001
+            log.warning("iyileştirme", exc_info=True)
+            return False
+
+    def _programi_koru(self):
+        """Atölyeden geçmeden değişen program dosyası öneriye konur, dosya eski hâline döner."""
+        from . import iyilestir
+        try:
+            l = iyilestir.topla(self._program) if getattr(self, "_program", None) else []
+            if l:
+                log.warning("iş sırasında değişen program dosyaları eski hâline döndü: %s", ", ".join(l))
+        except Exception:      # noqa: BLE001
+            log.warning("program koruması", exc_info=True)
+
+    def _saglam(self):
+        """İki dakika sorunsuz çalıştıysa ve dokuz kabiliyet yerindeyse son iyileştirme «sağlam» sayılır; değilse bekçi geri alır."""
+        from . import iyilestir
+        self._program = iyilestir.anlik()
+        if self._dur.wait(120) or _OZ.get("anayasa"):
+            return
+        try:
+            d = iyilestir.saglam()
+            if d:
+                log.info("iyileştirme sağlam: %s", d["rel"])
+        except Exception:      # noqa: BLE001
+            log.warning("iyileştirme", exc_info=True)
 
     def _anayasa(self):
         """2.3: açılışta dokuz temel kabiliyet denenir; eksik varsa günlüğe ve telefondaki bilgisayar durumuna yazılır. Eski çıktı kayıtları temizlenir."""

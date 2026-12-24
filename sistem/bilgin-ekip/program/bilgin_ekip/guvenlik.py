@@ -113,6 +113,43 @@ def _calistirilan(y, kok, klasor=None):
     return l
 
 
+# 2.6.0 (iş 122): ajan takılınca iş ortasında kendi programını düzeltmeye girişti (4,5 dakika, denemesiz). İyileştirmek serbest, yolu atölye (iyilestir.py).
+_YAZAN = re.compile(r"(?i)\b(?:set-content|add-content|out-file|clear-content|remove-item|del|erase|rm|rmdir|rename-item|ren|sed\s+-i|new-item|tee-object|truncate)\b|\.(?:write_text|write_bytes|unlink|rename|replace)\s*\(|open\s*\([^)]*,\s*[rbf]*[\"'][rbt]*[wax+]|\[(?:system\.)?io\.file\]::(?:write|append|delete|move|copy|replace)|\bgit\s+(?:apply|checkout|restore)\b")
+_HEDEFLI = re.compile(r"(?i)\b(?:copy-item|cp|copy|move-item|mv|move|robocopy|xcopy)\b")
+
+
+def _kendi_programim():
+    return str(Path(str(ayar.KOK)) / "program").lower().replace("/", "\\")
+
+
+def kendini_degistirme(ad, arg):
+    """Araç çağrısı Ekip'in kendi programını (ya da iyileştirme kayıtlarını) doğrudan mı değiştiriyor? Okumak, oradan kopya almak serbest."""
+    k = _kendi_programim()
+    yerler = (k + "\\", k + '"', k + "'", str(Path(str(ayar.KOK)) / "iyilestirme").lower().replace("/", "\\") + "\\")
+    f = lambda x: any(y in str(x).lower().replace("/", "\\").replace("\\\\", "\\") + '"' for y in yerler)      # noqa: E731
+    if ad in ("write", "edit", "patch", "multiedit", "bilgin_satir_duzenle"):
+        return f(arg.get("filePath") or arg.get("path") or arg.get("yol") or "")
+    if ad not in ("bash", "shell"):
+        return False
+    y = str(arg.get("command") or "")
+    if not f(y) or re.search(r"bilgin_ekip\.iyilestir\b", y):
+        return False
+    if re.search(r">>?\s*[\"']?" + re.escape(k), y.lower().replace("/", "\\")):
+        return True
+    for p in re.split(r"(?<!\|)\|(?!\|)|;|&&|\n", y):
+        if f(p) and _YAZAN.search(p):
+            return True
+        m = _HEDEFLI.search(p)
+        if m and (re.search(r"(?i)-destination\s+[\"']?" + re.escape(k), p.lower().replace("/", "\\")) or f(re.findall(r"\"[^\"]+\"|'[^']+'|\S+", p.strip())[-1]) and "-destination" not in p.lower()):
+            return True
+    return False
+
+
+KENDIM_NEDEN = ("Çalışan programın kendisi iş ortasında değiştirilmez. ÖNCE elindeki işi başka yoldan bitir. Kendi aracını / becerini iyileştirmen SERBEST ve isteniyor, yolu şu: "
+                "python -m bilgin_ekip.iyilestir al uzman/DOSYA.py → verdiği KOPYAYI düzelt → sorunu gösteren küçük deneme.py yaz → python -m bilgin_ekip.iyilestir dene uzman/DOSYA.py deneme.py \"ne düzeldi\". "
+                "Geçerse kendiliğinden kurulur. Çekirdek dosyalar için yalnız fikir: python -m bilgin_ekip.iyilestir oneri \"nerede, ne ters, nasıl düzelir\".")
+
+
 def _tek_calistir(y, kok, klasor=None):
     k = str(kok or "")
     if not k or k in TEKRAR_SERBEST:
@@ -148,6 +185,8 @@ def arac_yasagi(ad, arg, kok=None):
         return "Böyle açılan pencere iş bitince kapanır. Site için: python -m bilgin_ekip.masa ac ADRES · program için: python -m bilgin_ekip.masa baslat PROGRAM [dosya]."
     kom = ad in ("bash", "shell")
     y = str(arg.get("command") or "") if kom else " ".join(str(v) for k, v in arg.items() if isinstance(v, str) and k.lower() in ("filepath", "path", "yol", "pattern", "url", "adres")) if ad in ("read", "edit", "grep", "glob", "list") or ad.startswith("bilgin_") else ""
+    if kendini_degistirme(ad, arg):
+        return KENDIM_NEDEN
     if _KILIT.search(y if kom else str(arg.get("content") or arg.get("newString") or "") if ad in ("write", "edit") and re.search(r"(?i)\.(py|ps1|cs|cmd|bat|vbs|cpp|c|js)$", str(arg.get("filePath") or "")) else ""):
         return KILIT_NEDEN
     if _OZEL_KAYIT.search(y) and "--user-data-dir" not in y:

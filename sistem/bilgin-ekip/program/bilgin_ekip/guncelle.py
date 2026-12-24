@@ -153,7 +153,10 @@ def _gorev_betigi(pk):
     return ("$ErrorActionPreference='Stop';$g=Get-ScheduledTask -TaskName 'BilginEkip' -TaskPath '\\Bilgin\\';"
             "$a=New-ScheduledTaskAction -Execute 'powershell.exe' -Argument %s;"
             "$s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 3);"
-            "Register-ScheduledTask -TaskName '%s' -TaskPath '\\Bilgin\\' -Action $a -Principal $g.Principal -Settings $s -Force|Out-Null;"
+            # 24.12 (gerçek bilgisayar): kullanıcı adı bilgisayar adıyla aynıysa geri okunan kısa ad («frknb») bilgisayarın kendisini gösterir → «UserId: Parametre hatalı». Tam ad (BİLGİSAYAR\\kullanıcı) gerekir.
+            "$n=[Security.Principal.WindowsIdentity]::GetCurrent().Name;$k=$g.Principal;"
+            "if($n.Split('\\')[-1] -eq \"$($k.UserId)\".Split('\\')[-1]){$k=New-ScheduledTaskPrincipal -UserId $n -LogonType $g.Principal.LogonType -RunLevel $g.Principal.RunLevel};"
+            "Register-ScheduledTask -TaskName '%s' -TaskPath '\\Bilgin\\' -Action $a -Principal $k -Settings $s -Force|Out-Null;"
             "Start-ScheduledTask -TaskName '%s' -TaskPath '\\Bilgin\\';'basladi'" % (q(arg), GOREV, GOREV))
 
 

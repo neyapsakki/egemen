@@ -22,3 +22,5 @@ lib_deps =                  ; yalnız gerekiyorsa, sürümüyle
 - Bağlantı çizelgesi yaz: hangi pin nereye, hangi gerilim (3,3 V kartlara 5 V verme uyarısı).
 - Sıcaklık / nem ölçeri istenirse: Depo → Ayarlar → Egemen özellikleri → «Sıcaklık kaydı» açılır, Araçlar → Sıcaklık kaydı → Yeni ölçer hazır ESP32 + DS18B20 programını verir (`POST /v1/olcum`, `Authorization: Bearer olc_…`, gövde `{"deger": 4.2}`; dakikada bir). Başka ölçü için (nem, kapı, ağırlık) aynı adrese aynı biçimde yolla.
 - Karta yükleme: kart bilgisayara takılıyken `python -m platformio run -t upload`. Gerçek kartta denenmediğini açıkça yaz.
+- Motor, röle, zil gibi yükler Arduino ucuna DOĞRUDAN bağlanmaz: transistör (IRLZ44N ya da BC547) + ters paralel diyot + ortak eksi. Şemasını `elektronik-devre` becerisindeki `sema` ile tek çağrıda çizebilirsin.
+- **Ustaya anlatır gibi bitir** (3-6 sade cümle): program ne yapıyor, hangi uç nereye, neden böyle (ör. «delay kullanmadım, yoksa beklerken düğmeyi kaçırırdı»), ilk denemede neye bakılacak.
