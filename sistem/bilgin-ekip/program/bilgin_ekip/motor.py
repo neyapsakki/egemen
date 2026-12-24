@@ -168,6 +168,10 @@ def teslimlik(yollar, istek=""):
     return kalan or list(yollar)
 
 
+def _metin_oku_(p):
+    return Path(p).read_text(encoding="utf-8-sig", errors="replace")
+
+
 def _tam_cikti(s):
     try:
         return cikti.tamami(s) or s
@@ -1218,6 +1222,13 @@ class Motor:
     def _sade_cevap(self, is_, b, kayit, k_, son_cevap, once):
         """2.5.5: düzeltme turlarından sonra son yazı işin sahibine değil denetçiye yazılmış oluyor («M4 üç kez reddedildi, dogrula.py…»).
         Dosya / masaüstü işlerinde kullanıcıya kısa, sade bir söz yazılır; asıl yazı kayıtta kalır. Olmazsa eskisi gösterilir."""
+        if kayit.get("profil") == "arastirma" and k_["gecti"]:      # 2.5.8 (iş 94): özet dosyaya yazılmış, sohbete yalnız «6 bağlantıyı doğruladım» gelmişti; istenen özetin kendisidir
+            d = [p for p in self._uretilenler(b, once) if str(p).lower().endswith((".md", ".txt")) and os.path.isfile(p)]
+            if len(d) == 1 and 300 <= os.path.getsize(d[0]) <= 12000:
+                y = _metin_oku_(d[0]).strip()
+                if len(URL_RX.findall(y)) > len(URL_RX.findall(son_cevap or "")) or _DENETCIYE.search(son_cevap or ""):
+                    kayit["son_ham"] = (son_cevap or "")[:6000]
+                    return y + "\n\n(Dosyası da hazır: %s)" % os.path.basename(d[0])
         ic = bool(_DENETCIYE.search(son_cevap or ""))      # 2.5.7: «M2: … Kanıt: python cuma.py …» gibi rapor, tek dosyalık programda da kullanıcıya gitmez
         if (k_["gecti"] and len(kayit.get("denemeler") or []) < 2 and not ic) or kayit.get("profil") == "arastirma" or is_.get("_sinav") or callable(is_.get("_gizli_test")):
             return son_cevap
