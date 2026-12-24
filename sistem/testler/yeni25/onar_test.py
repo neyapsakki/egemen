@@ -119,4 +119,13 @@ d("iş metni baştan klasörde", j9["metin"] == j9["is"]["metin"] == "PlatformIO
 z = Y.sinama("uzman/studyo.py", (Y.PROG / "uzman/studyo.py").read_bytes() + b"\n# x\n", b"from pathlib import Path\nimport tempfile\nk = Path(tempfile.mkdtemp())\n(k / 'src/main.cpp').write_text('a', 'utf-8')\nassert 0\n", kati=True)
 d("hata dökümü anlaşılır", not z[0] and "FileNotFoundError" in z[1] and "4. satırı" in z[1] and "mkdir" in z[1], z)
 
+# 2.8.9: deneme gerçek stüdyoya yazamaz; ezilmiş python onarılır; bilgisayar aksaklığı düzeltmeye yazılmaz
+gp = studyo.klasor("gomulu") / "ortam" / ("Scripts" if os.name == "nt" else "bin"); gp.mkdir(parents=True, exist_ok=True); gx = gp / ("python.exe" if os.name == "nt" else "python"); gx.write_bytes(b"ASIL" * 20000)
+EZ = b"from bilgin_ekip.uzman import studyo\np = studyo.py('gomulu')\nassert p.is_file() and p.read_bytes() == b'x', 'taklit degil'\np.write_text('x', 'utf-8')\nassert studyo.PAKET.get('yeni')\n"
+ys9 = (Y.PROG / "uzman/studyo.py").read_text("utf-8").replace('PAKET = {', 'PAKET = {"yeni": {"ad": "y", "ne": "y", "gb": 0, "pip": []},', 1); z = Y.sinama("uzman/studyo.py", ys9.encode(), EZ, kati=True)
+d("deneme taklit stüdyoda koşar, gerçeği bozulmaz", z[0] and gx.stat().st_size == 80000, (z, gx.stat().st_size)); z = Y.sinama("uzman/studyo.py", ys9.encode(), EZ); d("ajan denemesi gerçek stüdyoya yazamaz", not z[0] and "gerçek stüdyo" in z[1] and gx.stat().st_size == 80000, z)
+if os.name == "nt":
+    sg = studyo.py("bilim"); sg.parent.mkdir(parents=True); sg.write_bytes(b"ASIL" * 20000); (gp.parent / "pyvenv.cfg").write_text("home = x"); gx.write_text("x"); d("ezilmiş python onarılır", studyo.ortam_onar() == ["gomulu"] and gx.stat().st_size > 50000 and studyo.ortam_onar() == [], gx.stat().st_size)
+d("bilgisayar aksaklığı düzeltmenin suçu değil", G._ortam_sorunu({"kapi": {"eksikler": ["Stüdyo denetimi: [WinError 216] uyumlu değil"]}}) and not G._ortam_sorunu({"kapi": {"eksikler": ["[WinError 216]", "*.ino yok"]}}) and not G._ortam_sorunu({"kapi": {"gecti": True}}))
+
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))

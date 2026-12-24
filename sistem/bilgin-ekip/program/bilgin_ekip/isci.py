@@ -637,6 +637,13 @@ class Isci:
         art = surec.artik_temizle(ayar.KOK)
         if art:
             log.info("önceki işten kalan süreçler kapatıldı: %s", ", ".join(art[:10]))
+        try:
+            from .uzman import studyo
+            bz = studyo.ortam_onar()
+            if bz:
+                log.info("bozuk stüdyo parçası onarıldı: %s", ", ".join(bz))
+        except OSError:
+            log.warning("stüdyo onarımı", exc_info=True)
         for n in ayar.goc():      # 2.1: kurulumun eski sürümde yazdığı model bayrakları yenilenir (gunluk/goc-2.1.txt)
             log.info("2.1 geçişi: %s", n)
         if not ayar.gizli_oku("isci.anahtar"):

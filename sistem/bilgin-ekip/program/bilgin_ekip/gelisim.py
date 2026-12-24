@@ -227,7 +227,7 @@ def duzelt(isci, no, sikayet="", b=None, soyle=lambda m: None):
                 kotu.append("aynı yanlış yine var: %s" % yer)
         gecti, sn = (y.get("kapi") or {}).get("gecti") is not False and bool(y), float(y.get("sure_sn") or 0)
         iyi = gecti and not kotu and not kesildi and (bool(sikayet) or eski_gecti is False or sn < eski_sn * .8)
-        if birakildi() or kesildi:      # süre yetmediyse düzeltmenin suçu değil: geri alınmaz (iş 165'te doğru kural bu yüzden geri alınmıştı)
+        if birakildi() or kesildi or _ortam_sorunu(y):      # süre yetmediyse düzeltmenin suçu değil: geri alınmaz (iş 165'te doğru kural bu yüzden geri alınmıştı)
             iyilestir.gunluk("ONARILDI iş %s, tekrar denemesi yarıda kaldı: %s" % (no, r["rel"]))
             d = _defter()
             d["kanit_bekleyen"] = [x for x in d["kanit_bekleyen"] if x["no"] != str(no)][-9:] + [{"no": str(no), "rel": r["rel"], "kontrol": r["kontrol"], "sikayet": sikayet[:1500]}]
@@ -247,6 +247,12 @@ def duzelt(isci, no, sikayet="", b=None, soyle=lambda m: None):
         soz = "İlk düzeltmem işe yaramadı (%s), geri aldım." % neden if tur == 1 else "İki ayrı düzeltme denedim, ikisi de işe yaramadı (%s); eski hâlime döndüm ve ne denediğimi yazdım." % neden
     iyilestir.oneri("iş %s kendim düzeltemedim. %s" % (no, onceki))
     return False, soz
+
+
+def _ortam_sorunu(y):
+    """Kontrol yalnız bilgisayardaki bir aksaklık yüzünden mi kaldı? (bozuk .exe, kurulu olmayan paket, dolu disk). Düzeltmenin suçu değildir; geri alınmaz."""
+    l = [str(x) for x in (y.get("kapi") or {}).get("eksikler") or []]
+    return "; ".join(l)[:200] if l and all(re.search(r"(?i)WinError|kurulu değil|No space left|Errno 28|MemoryError", x) for x in l) else ""
 
 
 def kanitla(isci, b):
@@ -269,6 +275,9 @@ def kanitla(isci, b):
         bitti()
         return False
     y, yk, kesildi = _yeniden_yap(isci, x["no"], k, b, 2 * TEKRAR_SN)
+    if y and not kesildi and _ortam_sorunu(y):
+        iyilestir.gunluk("BEKLİYOR iş %s: bilgisayarda bir parça bozuk, düzeltme sayılmadı: %s" % (x["no"], _ortam_sorunu(y)))
+        return True
     if kesildi or not y:
         return True      # yine yarıda kaldı: en çok üç kez denenir, sonra düzeltme küçük denemesiyle kalır
     bitti()
