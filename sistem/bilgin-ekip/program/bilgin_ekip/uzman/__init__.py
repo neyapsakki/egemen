@@ -13,7 +13,7 @@ from .. import ayar
 MODUL = {**{u: "excel" for u in (".xlsx", ".xlsm")}, **{u: "html" for u in (".html", ".htm")},
          **{u: "ucboyut" for u in (".stl", ".3mf", ".glb", ".gltf", ".obj", ".ply", ".off")},
          **{u: "betik" for u in (".sh", ".bash", ".ps1", ".cmd", ".bat", ".service", ".timer", ".json")}}
-MODUL.update({u: "studyo" for u in (".cir", ".sp", ".kicad_sch", ".kicad_pcb", ".step", ".stp", ".c", ".cpp", ".cc", ".sln", ".slnx")})      # 2.4: üretim stüdyosu kapıları
+MODUL.update({u: "studyo" for u in (".ino", ".cir", ".sp", ".kicad_sch", ".kicad_pcb", ".step", ".stp", ".c", ".cpp", ".cc", ".sln", ".slnx")})      # 2.4: üretim stüdyosu kapıları
 OZEL_AD = {"kanit.json": "alinti", "project.godot": "studyo", "platformio.ini": "studyo", "settings.gradle": "studyo", "settings.gradle.kts": "studyo"}
 AD = {"studyo": "Stüdyo denetimi", "excel": "Excel derin denetim", "html": "Tarayıcıda deneme", "ucboyut": "3 boyut denetimi", "betik": "Betik denetimi", "alinti": "Kaynak alıntısı denetimi"}
 BAYRAK = {"excel": "derin_excel", "html": "html_denemesi"}

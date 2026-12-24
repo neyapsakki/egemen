@@ -57,7 +57,8 @@ Kurallar:
 - İnternetten bilgi gerekiyorsa bilgin_web_ara ve bilgin_web_oku kullan; yalnız gerçekten açtığın kaynağın adresini yaz.
 - Kullanıcının notları için bilgin_notlarda_ara / bilgin_not_oku / bilgin_nota_ekle.
 - Yapamadığın bir şey varsa açıkça söyle; uydurma.
-Son mesajında kısaca: ne yaptın, hangi dosyalar, nasıl doğruladın."""
+- Kendi aracın (bilgin_ekip) hata verirse iş ortasında onu onarmaya kalkma: işi başka yoldan bitir, hatayı `python -m bilgin_ekip.iyilestir oneri "…"` ile bırak.
+Son mesajında kısaca: ne yaptın, hangi dosyalar, nasıl doğruladın; tasarım işinde ayrıca ne işe yaradığını ve seçimlerinin nedenini bir iki sade cümleyle."""
 
 HEDEFLI = """Kontrol programı şu maddeler için KANIT bulamadı:
 %s
@@ -966,6 +967,8 @@ class Motor:
             return ""      # 2.5.7 (iş 58): Excel / Word dosyasını motor zaten açıp yeniden hesapladı; ajan kendi denetim betiğindeki yanlışla 2 dakika uğraşıyordu. Denetçi belgeyi görür.
         if profil == "medya" and any(re.search(r"(?:Ses|Video) «", str(x)) for x in k_.get("kanit") or []):
             return ""      # iş 75: sesi / videoyu motor baştan sona çözdü (süre, sessizlik, siyah kare); ajan aynı şeyi kendi betiğiyle 6,7 dakikada yapıyordu
+        if any(re.search(r"^\W*(?:Stüdyo denetimi|Excel derin denetim|3 boyut denetimi|Tarayıcıda deneme|PDF|Word belgesi|Belge denetimi)\b.{0,3}«", str(x)) and "denenemedi" not in str(x) for x in k_.get("kanit") or []):
+            return ""      # 2.6.0 (iş 113, 135): dosyayı program kendi denetçisiyle zaten açıp denedi; ajan aynı şeyi kendi betiğiyle 35-150 saniyede yineliyordu. Anlamı denetçi değerlendirir.
         if profil == "kod" and self._program_kosuldu(b):
             return ""      # iş 85: program 24. saniyede hazırdı ve ajan onu gerçekten çalıştırmıştı; kanıt betiği yazmaya 210 saniye ve 107 adım daha gitti. O çıktıları denetçi artık doğrudan görür.
         bitis = min(bitis, time.time() + FREN["hedefli_sn"])
