@@ -1064,7 +1064,7 @@ class Motor:
             ad_ = {"ana_1": "ana model 1", "ana_2": "ana model 2", "ek_denetci": "ek denetçi"}
             oy = ", ".join("%s: %s" % (ad_.get(o["oy"], o["oy"]), "evet" if o["karsilandi"] else "evet, alıntısı bulunamadı" if o.get("evet") else "hayır") for o in s.get("oylar") or [])
             x["kanit"] = ("alıntı: «%s» (%s)" % (s.get("alinti", "")[:120], oy)) if x["durum"] == "denetci_gecti" else \
-                ("%s (%s)%s" % ("denetçiler anlaşamadı" if x["durum"] == "belirsiz" else "denetçiler karşılanmadı dedi", oy,
+                ("%s (%s)%s" % ("denetçiler uygun buldu ama gösterdikleri yer bulunamadı" if x["durum"] == "belirsiz" and all(o.get("evet") for o in s.get("oylar") or [{}]) else "denetçiler anlaşamadı" if x["durum"] == "belirsiz" else "denetçiler karşılanmadı dedi", oy,
                                 next((" — neden: " + re.sub(r"\s+", " ", o["neden"])[:220] for o in s.get("oylar") or [] if not o["karsilandi"] and o.get("neden")), "")))
         b.olay("⚖ Denetçi: %d uygun, %d eksik, %d belirsiz%s." % (
             sum(1 for x in kanitsiz if x["durum"] == "denetci_gecti"), sum(1 for x in kanitsiz if x["durum"] == "denetci_kaldi"),

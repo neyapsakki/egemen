@@ -172,7 +172,7 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=Fal
             if ad == "ek_denetci" and not tam and x["no"] not in hakem:
                 continue
             m = next((y for y in (j.get("maddeler") or []) if isinstance(y, dict) and str(y.get("no", "")).upper() == x["no"]), None)
-            evet = bool(m and m.get("karsilandi"))
+            evet = bool(m and m.get("karsilandi")) and (len(_normal(m.get("alinti"))) >= 8 or bool(_YOKLUK.search(x["metin"])))      # hiç yer göstermeyen «evet» yine «hayır»dır
             ok = evet and (alinti_var_mi(m.get("alinti"), derlem_n) or bool(_YOKLUK.search(x["metin"])))
             if ok and not alinti:
                 alinti = str(m.get("alinti"))[:200]

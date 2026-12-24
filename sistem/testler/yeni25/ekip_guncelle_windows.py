@@ -17,6 +17,8 @@ def surum(v):
     p = G / "bilgin-ekip/program/bilgin_ekip/__init__.py"; p.write_text(re.sub(r'(?m)^SURUM = ".+"', 'SURUM = "%s"' % v, p.read_text("utf-8")), "utf-8", newline="\n")
 if not ANAYASA_VAR:      # bu makinede OpenCode, model vb. yok: denetimin kendisi değil, güncelleme yolu sınanıyor
     p = G / "bilgin-ekip/program/bilgin_ekip/__main__.py"; p.write_text("import sys\nif sys.argv[1:2] == ['anayasa']: print('ANAYASA 9/9'); sys.exit(0)\n" + p.read_text("utf-8").replace("from __future__", "# from __future__"), "utf-8", newline="\n")
+p = G / "kurulum/egemen-kur.ps1"; b = p.read_bytes(); assert b.count(b"\r\n$hata = $false\r\n") == 1      # büyük indirmeler (resim, stüdyo, model) bu denemenin konusu değil
+p.write_bytes(b.replace(b"\r\n$hata = $false\r\n", b"\r\nfunction EkipEksikler {}\r\nfunction EkipYardimcilar {}\r\nfunction ResimKur {}\r\nfunction StudyoKur {}\r\n$hata = $false\r\n"))
 yay = lambda: subprocess.run([sys.executable, str(G / "kurulum/surum_yap.py"), "x"], check=True, capture_output=True)
 SHA, IST = ["a" * 40], []
 class B(http.server.BaseHTTPRequestHandler):
