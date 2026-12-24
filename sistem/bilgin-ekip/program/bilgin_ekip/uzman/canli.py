@@ -42,6 +42,22 @@ KARAKTER = {
     "karakter/duzenle.gguf": ("https://huggingface.co/unsloth/Qwen-Image-Edit-2511-GGUF/resolve/main/qwen-image-edit-2511-Q4_K_M.gguf", "07951f61941a81e236cbd4a9b6f250d49626b3ba518f260135bf2e01a87cf1c8", 12842830432),
 }
 TABAN = {"dikey": (544, 960), "yatay": (960, 544), "kare": (736, 736)}      # ×2 büyütülür: 1088×1920 → 1080×1920
+# 2.9.3 (iş 203): 5 saniyelik sahnede 1088×1920 büyütme adımı 23.523 MB istedi, kartta 18.986 MB kalmıştı → sahne hiç çıkmadı. Boy, sahnenin süresine göre belleğe sığan en büyüğü seçilir; sonra 1080×1920'ye tamamlanır.
+KADEME = {"dikey": [(544, 960), (512, 896), (480, 864), (448, 800), (416, 736), (384, 672), (352, 640)], "yatay": [(960, 544), (896, 512), (864, 480), (800, 448), (736, 416), (672, 384), (640, 352)], "kare": [(736, 736), (672, 672), (608, 608), (544, 544), (480, 480)]}
+BUTCE_MB = 17000
+
+
+def bellek_mb(g, y, n):
+    """Büyütme adımının istediği bellek (ölçüm: 544×960 taban, 121 kare → 23.523 MB; gizil hücre sayısıyla doğru orantılı)."""
+    return 23523 * (g // 16) * (y // 16) * ((n - 1) // 8 + 1) / (34 * 60 * 16)
+
+
+def taban(boyut, n, kucult=0):
+    l = KADEME[boyut]
+    i = next((i for i, (g, y) in enumerate(l) if bellek_mb(g, y, n) <= BUTCE_MB), len(l) - 1)
+    return l[min(len(l) - 1, i + kucult)]
+
+
 SON = {"dikey": (1080, 1920), "yatay": (1920, 1080), "kare": (1080, 1080)}
 SIGMA, SIGMA2, KARE_SN = "1.0,0.99375,0.9875,0.98125,0.975,0.909375,0.725,0.421875,0.0", "0.85,0.725,0.421875,0.0", 24
 DURGUN = 0.8      # kamera hareketi çıkarılınca karelerin ortalama % kaçı değişiyor (ortanca). Ölçüm 24.12: donuk reklam 0,2 · gerçek kısa filmler 7 ve 20
@@ -222,9 +238,9 @@ def hareket(p, kare_sn=4, en=240):
 
 
 # ------------------------------------------------------------------ üretim
-def komut(istem, cikti, boyut, sure, tohum, ilk=None, son=None, taslak=False):
-    g, y = TABAN[boyut]
+def komut(istem, cikti, boyut, sure, tohum, ilk=None, son=None, taslak=False, kucult=0):
     n = max(25, min(241, round(sure * KARE_SN / 8) * 8 + 1))      # model 8n+1 kare ister; en çok 10 sn
+    g, y = TABAN[boyut] if taslak else taban(boyut, n, kucult)
     k = [str(resim.motor()), "-M", "vid_gen", "--diffusion-model", str(KLASOR / "ltx-2.3-22b-distilled-1.1-Q5_K_M.gguf"), "--vae", str(KLASOR / "ltx-2.3-22b-distilled_video_vae.safetensors"),
          "--audio-vae", str(KLASOR / "ltx-2.3-22b-distilled_audio_vae.safetensors"), "--llm", str(KLASOR / "gemma-3-12b-it-qat-UD-Q4_K_XL.gguf"),
          "--embeddings-connectors", str(KLASOR / "ltx-2.3-22b-distilled_embeddings_connectors.safetensors"), "--cfg-scale", "1", "--steps", "8", "--sigmas", SIGMA, "--sampling-method", "euler",
@@ -281,6 +297,9 @@ def kare_uydur(p, boyut, hedef):
     return hedef
 
 
+BELLEK = re.compile(r"(?i)out of memory|failed to allocate|alloc.*fail|cudaMalloc|cannot make enough memory|failed during weight preparation")
+
+
 def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, taslak=False, deneme=2, soyle=lambda m: None, sinir=2400, iptal=lambda: False):
     """Bir sahne üretir. Ekran kartı ÖNCEDEN boşaltılmış olmalı (film.py / arac yapar). Döner: {"yol", "sure", "tohum", "hareket", "taslak", "uretim_sn"}"""
     from .. import medya
@@ -306,7 +325,11 @@ def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, tas
             ham = ara / ("ham%d.webm" % n)
             ek = "" if n == 0 else " The scene is alive with clear, continuous, natural motion from the first frame to the last."
             kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, taslak), sinir, iptal)
-            if (kod or not ham.is_file()) and not taslak and re.search(r"(?i)out of memory|failed to allocate|alloc.*fail|cudaMalloc", e):
+            for kuc in (1, 2):      # tahmin tutmadıysa bir küçük boy; son çare büyütmesiz
+                if (kod or not ham.is_file()) and not taslak and BELLEK.search(e) and not iptal():
+                    soyle("Ekran kartının belleği bu boya yetmedi; bir küçük boyda üretiliyor.")
+                    kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, False, kuc), sinir, iptal)
+            if (kod or not ham.is_file()) and not taslak and BELLEK.search(e):
                 soyle("Ekran kartının belleği büyük boya yetmedi; aynı sahne küçük boyda üretilip büyütülüyor.")
                 taslak = True
                 kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, True), sinir, iptal)

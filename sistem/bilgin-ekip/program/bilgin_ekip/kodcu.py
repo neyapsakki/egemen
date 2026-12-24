@@ -8,6 +8,7 @@ Güvenlik:
 * Yalnız işin klasöründe çalışır (external_directory: deny). Tehlikeli komutlar (biçimlendirme, kayıt defteri, toplu silme,
   kapatma…) kesin yasak; geri kalanı kendiliğinden onaylanır (--auto yalnız «yasaklanmamış» olanları onaylar).
 * Kendiliğinden güncelleme ve model listesi indirme kapalı (ömürlük, sabit sürüm)."""
+import http.client
 import json
 import os
 import re
@@ -242,6 +243,7 @@ class Vekil:
                 self.send_header("Cache-Control", "no-cache")
                 self.end_headers()
                 izle = _AkisIzleyici(vekil, kok, yedek_klasor, tahmin, tekrar_serbest)
+                koptu = False
                 try:
                     kalan = b""
                     while True:
@@ -249,7 +251,10 @@ class Vekil:
                             with vekil._kilit:
                                 vekil.ist["kesik"] += 1
                             break
-                        parca = c.read1(65536) if hasattr(c, "read1") else c.read(65536)
+                        try:
+                            parca = c.read1(65536) if hasattr(c, "read1") else c.read(65536)
+                        except (OSError, http.client.HTTPException):
+                            parca, koptu = b"", True
                         if not parca:
                             break
                         # satır satır: araç çağrısının son satırı OpenCode'a gitmeden ÖNCE bakılır (OpenCode çağrı tamamlanır tamamlanmaz çalıştırır)
@@ -277,6 +282,10 @@ class Vekil:
                     if kalan:      # satır sonu olmadan biten (akışsız) cevap
                         izle.besle(kalan)
                         self.wfile.write(b"%x\r\n%s\r\n" % (len(kalan), kalan))
+                    if koptu and "event-stream" in (c.headers.get("Content-Type") or ""):      # 2.9.4 (iş 203): resim için model karttan inince yarım kalan akış kapatılmıyordu; OpenCode her resimden sonra 5 dakika boş bekledi
+                        p_ = b'\n\ndata: {"id":"bilgin-kes","object":"chat.completion.chunk","created":0,"model":"yerel","choices":[{"index":0,"delta":{},"finish_reason":"%s"}]}\n\ndata: [DONE]\n\n' % (b"tool_calls" if izle.araclar else b"stop")
+                        self.wfile.write(b"%x\r\n%s\r\n" % (len(p_), p_))
+                        self.close_connection = True
                     izle.bitir()
                     self.wfile.write(b"0\r\n\r\n")
                 except (BrokenPipeError, ConnectionResetError, TimeoutError, OSError):
@@ -333,6 +342,9 @@ class Vekil:
             return True, "bu çalışmada model yönetilmiyor"
         if islem == "birak":
             self._kart_bos.clear()
+            t0 = time.time()
+            while self.acik and time.time() - t0 < 12:      # süren akış bitsin (araç, model cevabını bitirmeden çalıştırılıyor); yarım kalan akış ajanı 5 dakika bekletiyordu
+                time.sleep(.1)
             self._kart("birak")
             self._kart_zaman = threading.Timer(600, lambda: self.kart_islemi("al"))
             self._kart_zaman.daemon = True

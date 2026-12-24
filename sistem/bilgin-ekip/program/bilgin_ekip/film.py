@@ -37,7 +37,7 @@ SAHNE = """Filmin planı: {plan}
 Şimdi yalnız {a}–{b}. sahnelerin çekim ayrıntısını yaz. Yalnız JSON: {{"sahneler":[{{"no":{a},"kare":"...","hareket":"...","sure":5,"anlatici":"","konusan":"","konusma":"","yazi":""}}]}}
 - kare: ENGLISH, 30-60 words. The first frame as a still photo: who (karakteri yalnız ADIYLA yaz, tarifini program ekler), pose, framing (close-up / medium / wide), foreground, background. No text in the image.
 - hareket: ENGLISH, 30-70 words, present tense, only what CHANGES: the main action step by step, then secondary motion (steam rises, hair moves, dust, light), then ONE camera move and where it ends, then the sounds heard. Never repeat what is already visible. Never write "static".
-- sure: 4 ile 8 arası saniye.
+- sure: 3 ile 6 arası saniye (kısa sahne daha net çıkar).
 - anlatici: Türkçe dış ses cümlesi; sahnede O ANDA görüneni ya da duygusunu söyler, saniyede en çok 2 sözcük, doğal ve düzgün Türkçe. Filmin çoğu sahnesinde bulunur; arka arkaya okununca tek bir anlatı olur. Sessiz istenmişse boş. konusan + konusma: sahnedeki karakter konuşuyorsa adı ve Türkçe sözü (en çok 10 sözcük). İkisi aynı sahnede olmaz.
 - yazi: ekranda büyük görünecek kısa Türkçe söz (en çok 5 sözcük; marka, slogan); gerekmiyorsa boş."""
 
@@ -111,7 +111,7 @@ def senaryo(model, istek, sn):
             s = float(y.get("sure") or 5)
         except (TypeError, ValueError):
             s = 5
-        y["sure"] = round(max(3, min(10, max(s, len(soz.split()) / 2.1 + .6))), 1)
+        y["sure"] = round(max(3, min(7 if len(soz.split()) < 13 else 10, max(s, len(soz.split()) / 2.1 + .6))), 1)
     # toplam süre istenene yaklaşsın (konuşması olan sahne kısalmaz)
     top = sum(y["sure"] for y in l)
     if top > sn * 1.1:
