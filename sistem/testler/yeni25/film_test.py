@@ -62,6 +62,14 @@ a = (ayar.ISLER / "5/film/alt.ass").read_text("utf-8-sig"); d("altyazı ve ekran
 kare = K / "k.png"; subprocess.run([medya.ffmpeg(), "-loglevel", "error", "-y", "-ss", "7", "-i", str(f), "-frames:v", "1", str(kare)], check=True); kk = cv2.imread(str(kare)); d("yazı görüntüye gömülü, 1080×1920", kk.shape == (1920, 1080, 3) and ((abs(kk[250:460].astype(int) - (72, 200, 255)).max(axis=2) < 25).sum() > 800), kk.shape)
 n = len(SAY["klip"]); os.remove(ayar.ISLER / "5/film/sahne-02.mp4"); i.model = M(); r = F.calistir(i, {"id": 5, "metin": "10 saniyelik reklam videosu yap"}, b); d("yarıda kalırsa yalnız eksik sahne üretilir", len(SAY["klip"]) == n + 1 and SAY["kare"] == 2 and r["durum"] == "teslim", SAY)
 b2 = Baglam(6, ayar.ISLER / "6", olay=lambda m, t="adim": "sahne hazır" in m or "/ 2" in m); i.model = M(PLAN, {"sahneler": [SAH(1), SAH(2)]}); r = F.calistir(i, {"id": 6, "metin": "10 saniyelik reklam videosu yap"}, b2); d("bırakılınca durur, model geri gelir", r["durum"] == "iptal" and "1 sahne hazır" in r["sonuc"] and SV.l[-1] == "ana", r)
+# karakter tutarlılığı: portre bir kez, sahne ona bakılarak
+C.karakter_hazir = lambda: True; ED = []
+def sduz(istem, refler, c, g, y, t, sure=900, iptal=None):
+    ED.append((istem, [Path(r).name for r in refler]))
+    if len(ED) == 1: raise R.Hata("bellek")
+    sbir("", c, g, y, t, 1)
+C.duzenle = sduz; SAY["kare"] = 0; SAY["donuk"] = set(); b3 = Baglam(7, ayar.ISLER / "7"); i.model = M(PLAN, {"sahneler": [SAH(1), dict(SAH(2), kare="Close-up of a fresh loaf of bread on a wooden table, steam rising, warm light from window")]}); r = F.calistir(i, {"id": 7, "metin": "10 saniyelik reklam videosu yap"}, b3)
+d("karakter portresi + referanslı kare; olmazsa yazıdan; karaktersiz sahne yazıdan", r["durum"] == "teslim" and (ayar.ISLER / "7/film/karakter-1.png").is_file() and len(ED) == 2 and ED[0][1] == ["karakter-1.png"] and "the person from image 1" in ED[0][0] and SAY["kare"] == 3, (ED, SAY)); C.karakter_hazir = lambda: False
 # gerçek _kos: süre ve bırakma
 import importlib; importlib.reload(C); R.motor = lambda: Path(sys.executable)
 t = time.time()
@@ -84,6 +92,7 @@ def yz(m): DUR[0] = "%3" in m or "%5" in m
 try: C.indir("alt/m.bin", yz, kol=1, dur=lambda: DUR[0]); d("yarıda durur", False)
 except R.Hata as e: d("yarıda durunca biten parçalar kalır", 0 < C.yuzde() < 100, (C.yuzde(), e))
 SY["n"] = 0; C.kur(lambda m: None); d("kaldığı yerden sürer, özet tutar", C.kurulu() and (C.KLASOR / "alt/m.bin").read_bytes() == VER and SY["n"] <= 5 and not (C.KLASOR / "alt/m.bin.parcalar").exists(), SY)
+os.remove(C.KLASOR / "alt/m.bin"); (C.KLASOR / "alt/m.bin.yarim").write_bytes(VER[:3_500_000]); SY["n"] = 0; C.kur(lambda m: None); d("eski tek kollu yarım indirme boşa gitmez", (C.KLASOR / "alt/m.bin").read_bytes() == VER and SY["n"] == 3 and not (C.KLASOR / "alt/m.bin.yarim").exists(), SY)
 C.MODEL = {"alt/b.bin": (u, "0" * 64, len(VER))}
 try: C.kur(lambda m: None); d("bozuk dosya", False)
 except R.Hata as e: d("bozuk dosya kabul edilmez", "bozuk" in str(e) and not (C.KLASOR / "alt/b.bin").exists())

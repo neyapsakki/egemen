@@ -16,7 +16,7 @@ from pathlib import Path
 from . import iyilestir
 
 log = logging.getLogger("ekip.onar")
-TUR, SURE_SN = 6, 300
+TUR, SURE_SN = 8, 300
 PROG = iyilestir.PROG
 
 YER = """Sen Bilgin Ekip adlı programsın; kendi kaynak kodunu onaracaksın. Aşağıda yanlış ya da çok yavaş yaptığın bir iş var. İşi yeniden yapma. Yalnız şunu bul: aynı yanlış bir daha OLAMASIN diye hangi TEK dosyada ne değişmeli?
@@ -42,6 +42,7 @@ DEĞİŞTİREBİLECEĞİN ARAÇLAR (dosya: işlevleri). Beceri yazıları: yeten
 {once}
 Kurallar:
 - Bilgi beceri yazısında ZATEN VARDIYSA ve uyulmadıysa, yazıyı değiştirmek işe yaramaz: aracın kendisi yanlış sonucu geri çevirmeli ve doğrusunu söylemeli (çoğunlukla «denetle» işlevi; teslim ettiğin her dosya ondan geçer).
+- «denetle» işlevlerinin cevabı: (True, yazı) geçti · (False, yazı) teslim geri çevrilir ve yazı ajana gösterilir · (None, yazı) «denenemedi»: teslimi ENGELLEMEZ. Yanlış teslimi durdurmak için False gerekir.
 - Bilgi hiç yoksa beceri yazısına kısa ve kesin bir kural ekle.
 - Yanlış, listede olmayan bir dosyadaysa (motor.py, kabul.py gibi) o dosyanın adını yaz; o zaman öneri olarak iletilir.
 - Yanlış senin kodundan değilse (eksik bilgi, imkânsız istek) DOSYA satırına YOK yaz.
@@ -68,7 +69,7 @@ Biçim (aynen; açıklama, ``` yok). Birden çok yer değişecekse BUL/KOY çift
 <onun yerine gelecek satırlar; eklemede eski satırları da yaz>
 {deneme}=== SON
 
-Kurallar: en küçük değişiklik; yeni işlev yazarsan işte kullanılan işlevden GERÇEKTEN çağrılsın; işlev adlarını ve değişkenlerini koru; yalnız standart kitaplık ve dosyada zaten içe alınanlar; mevcut doğru kullanımı bozma (hangi durumda uygulanacağını dar tut)."""
+Kurallar: denetle işlevlerinde False = geri çevir, None = denenemedi (engellemez). En küçük değişiklik; yeni işlev yazarsan işte kullanılan işlevden GERÇEKTEN çağrılsın; işlev adlarını ve değişkenlerini koru; yalnız standart kitaplık ve dosyada zaten içe alınanlar; mevcut doğru kullanımı bozma (hangi durumda uygulanacağını dar tut)."""
 
 DENEME = """=== DENEME
 <5-25 satırlık Python. Kendi başına çalışır, ESKİ kodda assert ile KALIR, yenisinde GEÇER. Örnek başlangıç:
@@ -76,7 +77,7 @@ import json, tempfile
 from pathlib import Path
 from {modul} import {ad}
 k = Path(tempfile.mkdtemp())
-Dosyaları k içinde kendin kur (iş klasöründe her zaman kayit.json bulunur: {{"metin": "<iş metni>"}}). İnternete çıkma. Bu denemede stüdyonun dış programları (derleyici, benzetim) çalıştırılmaz, «sorunsuz bitti» sayılır; denemen onların çıktısına dayanmasın. Yalnız dosyada ZATEN VAR olan işlevi (işte kullanılanı, ör. studyo.denetle) çağır; yeni eklediğin işlevi doğrudan çağırma. Bozulmaması gereken bir durumu da bir assert ile dene.>
+Dosyaları k içinde kendin kur (iş klasöründe her zaman kayit.json bulunur: {{"metin": "<iş metni>"}}). İnternete çıkma. Bu denemede stüdyonun dış programları (derleyici, benzetim) çalıştırılmaz, «sorunsuz bitti» sayılır; denemen onların çıktısına dayanmasın. Yazının tamı tamına aynı olduğunu değil, içinde geçmesi gereken bir iki sözü ara. Yalnız dosyada ZATEN VAR olan işlevi (işte kullanılanı, ör. studyo.denetle) çağır; yeni eklediğin işlevi doğrudan çağırma. Bozulmaması gereken bir durumu da bir assert ile dene.>
 """
 
 
@@ -260,7 +261,7 @@ def onar(model, no, klasor, k, sikayet="", onceki="", iptal=lambda: False, soyle
                 if ok and r.startswith("uzman/") and kontrol_et(kural, klasor):      # yanlış teslim elimizde: yeni kod onu gerçekten geri çeviriyor mu?
                     g = iyilestir.eski_teslim(r, yeni.encode("utf-8"), klasor)
                     if g:
-                        ok, soz = False, "Denemen geçti ama ASIL yanlış teslimin (dosyalar: %s) yeni kodunla da denetimden geçiyor: %s. Yani aynı yanlış yine teslim edilir. Teslimde bu dosyalar için çağrılan denetle işlevi bunu görüp False ve doğrusunu söyleyen bir yazı döndürmeli." % (", ".join(dosyalar), "; ".join(g)[:400])
+                        ok, soz = False, "Denemen geçti ama ASIL yanlış teslimin (dosyalar: %s) yeni kodunla da denetimden geçiyor: %s. Yani aynı yanlış yine teslim edilir. Teslimde bu dosyalar için çağrılan denetle işlevi bunu görüp (False, doğrusunu söyleyen yazı) döndürmeli; None döndürmek teslimi engellemez." % (", ".join(dosyalar), "; ".join(g)[:400])
         log.info("onarım %s, %d. tur (%.0f sn): %s %s", no, tur, time.time() - t0, "✔" if ok else "✘", soz[:120] + " … " + soz[-180:] if len(soz) > 300 else soz)
         if ok:
             iyilestir.birak(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, neden, str(no))

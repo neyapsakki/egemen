@@ -32,6 +32,14 @@ MODEL = {
     "ltx-2.3-22b-distilled_audio_vae.safetensors": (_U + "vae/ltx-2.3-22b-distilled_audio_vae.safetensors", "3cd6a6eb8cb28f5ecc12f1f3126952b2a3d2b0b42ad3270e63cefafafe0d9b57", 364853140),
     "buyutucu/ltx-2.3-spatial-upscaler-x2-1.1.safetensors": ("https://huggingface.co/Lightricks/LTX-2.3/resolve/main/ltx-2.3-spatial-upscaler-x2-1.1.safetensors", "5f416311fa8172b65af67530758964708d29a317b830d689a51143b7f91913ed", 995743560),
 }
+# Karakter tutarlılığı: referans resimden aynı kişiyi başka sahnede çizer (Qwen-Image-Edit-2511, Apache-2.0). Hareketli video indikten sonra arkadan iner (~20 GB); yoksa film yine olur.
+KARAKTER = {
+    "karakter/qwen_image_vae.safetensors": ("https://huggingface.co/Comfy-Org/Qwen-Image/resolve/main/split_files/vae/qwen_image_vae.safetensors", "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f", 253806246),
+    "karakter/hizli.safetensors": ("https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning/resolve/main/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors", "22226e8d05d354bb356627d428809f5afd7819399b077238a2b70a82883a904f", 849608296),
+    "karakter/goz.gguf": ("https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/mmproj-F16.gguf", "987dd0733033fb5dd9b124d1ca926ae865572e432384eee7618b2eec3e735e17", 1354163040),
+    "karakter/yazi.gguf": ("https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf", "d16776dcd9a28d42758c2958ed3a752aabf20a305252cd64ff2be72b4a78c503", 4683072384),
+    "karakter/duzenle.gguf": ("https://huggingface.co/unsloth/Qwen-Image-Edit-2511-GGUF/resolve/main/qwen-image-edit-2511-Q4_K_M.gguf", "07951f61941a81e236cbd4a9b6f250d49626b3ba518f260135bf2e01a87cf1c8", 12842830432),
+}
 TABAN = {"dikey": (544, 960), "yatay": (960, 544), "kare": (736, 736)}      # ×2 büyütülür: 1088×1920 → 1080×1920
 SON = {"dikey": (1080, 1920), "yatay": (1920, 1080), "kare": (1080, 1080)}
 SIGMA, SIGMA2, KARE_SN = "1.0,0.99375,0.9875,0.98125,0.975,0.909375,0.725,0.421875,0.0", "0.85,0.725,0.421875,0.0", 24
@@ -39,9 +47,17 @@ DURGUN = 0.8      # kamera hareketi çıkarılınca karelerin ortalama % kaçı 
 Hata = resim.Hata
 
 
+def _kunye(a):
+    return MODEL.get(a) or KARAKTER[a]
+
+
 def _tamam(a):
     p = KLASOR / a
-    return p.is_file() and p.stat().st_size == MODEL[a][2]
+    return p.is_file() and p.stat().st_size == _kunye(a)[2]
+
+
+def karakter_hazir():
+    return bool(resim.motor() and all(_tamam(a) for a in KARAKTER))
 
 
 def kurulu():
@@ -69,11 +85,19 @@ def indir(a, yaz=print, kol=8, dur=lambda: False):
     """Sekiz koldan, 32 MB'lık parçalarla (24.12: tek kol saniyede 0,85 MB geliyordu, 28 GB dokuz saat sürerdi). Kesilirse biten parçalar durur; sonunda özet denetlenir."""
     import threading
     from .iso import UA, _ozet
-    adres, oz, boy = MODEL[a]
+    adres, oz, boy = _kunye(a)
     h = KLASOR / a
     y, dp = h.with_name(h.name + ".iniyor"), KLASOR / (a + ".parcalar")
     h.parent.mkdir(parents=True, exist_ok=True)
-    h.with_name(h.name + ".yarim").unlink(missing_ok=True)
+    ys = h.with_name(h.name + ".yarim")
+    if ys.is_file():      # tek koldan inmiş baş kısım boşa gitmesin
+        n0 = min(ys.stat().st_size, boy) // PARCA
+        if not y.is_file() and n0:
+            with open(ys, "r+b") as f:
+                f.truncate(boy)
+            os.replace(ys, y)
+            dp.write_text(json.dumps(list(range(n0))), encoding="utf-8")
+        ys.unlink(missing_ok=True)
     bitti = _durum(a) if y.is_file() and y.stat().st_size == boy else set()
     if not y.is_file() or y.stat().st_size != boy:
         with open(y, "wb") as f:
@@ -131,20 +155,21 @@ def indir(a, yaz=print, kol=8, dur=lambda: False):
     dp.unlink(missing_ok=True)
 
 
-def kur(yaz=print, dur=lambda: False):
+def kur(yaz=print, dur=lambda: False, kume=None):
     if not resim.motor():
         resim.kur(yaz)
-    kalan = [a for a in MODEL if not _tamam(a)]
+    M_ = MODEL if kume is None else kume
+    kalan = [a for a in M_ if not _tamam(a)]
     if not kalan:
-        yaz("✔ hareketli video zaten kurulu")
+        yaz("✔ %s zaten kurulu" % ("hareketli video" if kume is None else "karakter modeli"))
         return
     KLASOR.mkdir(parents=True, exist_ok=True)
-    if shutil.disk_usage(str(KLASOR)).free < sum(MODEL[a][2] for a in kalan) + 20 * 1024 ** 3:
-        raise Hata("diskte yer az; %.0f GB boş yer gerekli" % (sum(MODEL[a][2] for a in kalan) / 1024 ** 3 + 20))
-    for a in sorted(kalan, key=lambda x: MODEL[x][2]):      # küçükler önce
-        yaz("• %s iniyor (%.1f GB)" % (Path(a).name, MODEL[a][2] / 1e9))
+    if shutil.disk_usage(str(KLASOR)).free < sum(M_[a][2] for a in kalan) + 20 * 1024 ** 3:
+        raise Hata("diskte yer az; %.0f GB boş yer gerekli" % (sum(M_[a][2] for a in kalan) / 1024 ** 3 + 20))
+    for a in sorted(kalan, key=lambda x: M_[x][2]):      # küçükler önce
+        yaz("• %s iniyor (%.1f GB)" % (Path(a).name, M_[a][2] / 1e9))
         indir(a, yaz, dur=dur)
-    yaz("✔ hareketli video hazır")
+    yaz("✔ %s hazır" % ("hareketli video" if kume is None else "karakter modeli"))
 
 
 # ------------------------------------------------------------------ ölçüm
@@ -198,6 +223,20 @@ def komut(istem, cikti, boyut, sure, tohum, ilk=None, son=None, taslak=False):
     if not taslak:
         k += ["--hires", "--hires-upscalers-dir", str(KLASOR / "buyutucu"), "--hires-upscaler", "ltx-2.3-spatial-upscaler-x2-1.1", "--hires-steps", "3", "--hires-sigmas", SIGMA2]
     return k + ["-o", str(cikti)]
+
+
+def duzenle(istem, refler, cikti, g, y, tohum, sure=900, iptal=lambda: False):
+    """Referans resimlerdeki kişileri / yeri koruyarak yeni kare çizer. Ekran kartı önceden boşaltılmış olmalı."""
+    d = KLASOR / "karakter"
+    k = [str(resim.motor()), "--diffusion-model", str(d / "duzenle.gguf"), "--vae", str(d / "qwen_image_vae.safetensors"), "--llm", str(d / "yazi.gguf"), "--llm_vision", str(d / "goz.gguf"), "--lora-model-dir", str(d),
+         "--cfg-scale", "1", "--steps", "4", "--sampling-method", "euler", "--flow-shift", "3", "--model-args", "qwen_image_zero_cond_t=true", "--offload-to-cpu", "--mmap", "--flash-attn", "on",
+         "-W", str(g), "-H", str(y), "-s", str(tohum), "-p", " ".join(istem.split()) + "<lora:hizli:1>"]
+    for r in refler[:3]:
+        k += ["-r", str(r)]
+    kod, e = _kos(k + ["-o", str(cikti)], sure, iptal)
+    if kod or not Path(cikti).is_file():
+        h = [x for x in e.splitlines() if re.search(r"(?i)error|failed|out of memory|unknown|cannot", x)]
+        raise Hata("Karakterli kare çizilemedi: %s" % (" / ".join(h[-2:])[:300] or "kod %s" % kod))
 
 
 def _kos(k, sure, iptal=lambda: False):

@@ -794,11 +794,14 @@ class Isci:
                 log.info("hareketli video modeli iniyor: %%%d · %s", y, m)
         while ayar.WINDOWS and not self._dur.wait(90):
             try:
-                if canli.kurulu():
+                if canli.kurulu() and canli.karakter_hazir():
                     return
                 if resim.kurulu():
-                    canli.kur(yaz, self._dur.is_set)
-                    log.info("hareketli video modeli hazır")
+                    if not canli.kurulu():
+                        canli.kur(yaz, self._dur.is_set)
+                        log.info("hareketli video modeli hazır")
+                    canli.kur(lambda m: None, self._dur.is_set, canli.KARAKTER)
+                    log.info("karakter modeli hazır")
                     return
             except Exception as h:      # noqa: BLE001 — internet kesildi, disk doldu: sonra yine denenir
                 log.warning("hareketli video modeli: %s", str(h)[:200])
