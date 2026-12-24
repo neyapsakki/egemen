@@ -1,10 +1,9 @@
 {
-"depo": "2.5.4",
+"depo": "2.5.5",
 "ekip": "2.9.0",
 "yenilikler": [
-"Kalan iş artık geçene kadar bırakılmıyor: nedeni derse çevriliyor, aynı iş yeniden yapılıyor",
-"Bir ders ancak aynı işi geçirirse saklanıyor; işe yaramayan ders siliniyor",
-"Güncelleme, süren deneme işinin bitmesini bekliyor"
+"Asistan sayfasında «Yapılanlar»: Egemen'in yaptığı video, oyun, uygulama ve tasarımlar telefonda açılır, çalışır",
+"Konuşarak yazma uygulaması (Egemen Yaz) için bağlantı kapısı"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -13,7 +12,7 @@
 "depo/aktar.py": "8e2e19b6cf191621a3c7bf77534e19e126a2c309f30c53870941ee4aa54cd29d",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "674d332dbcadcf9373d6adfcae4d8e2129bce7f89b791e6a0778990e717f8eaf",
+"depo/ayar.py": "2c83e874b2abd817e7dcbbdf75eb3bb1a6a66b007ab8ca0183fceb570ebad21d",
 "depo/bildirim.py": "63e9b2283d94d5aefb6377df4d7bb83f6dc8dc225bb3132b942de662f1cca63b",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -21,7 +20,7 @@
 "depo/depo_kurtarma.py": "672811dbb58dbbd292e6d6a055d0e1527d1e34acbd9778d52095a4813119e604",
 "depo/dosya.py": "b6ed74c474e7c4050a6f88886b12b3139cafab932024230f79aa50b34b9425df",
 "depo/dugme.py": "5003981ffa69fbcd79f56791ca403b3ce84d5fa01ab5c4b1adcd0f3de9b716cb",
-"depo/ekip.py": "a4894786e715ad5407c8e307f0e67a9aabad086c1226bd540a2f0b6752a25703",
+"depo/ekip.py": "32688a26f5b6c1e2c2f04e23a6138b16e5efdaa24c704fcf54e014b7201f7b53",
 "depo/eklenti.py": "76cb0abe1640f4a2c0cf5bdc02638c16760cf8408476e6cd095e2d9fd18a3726",
 "depo/ekran.py": "a884ba8954a9a413fa479d9c8cd69adfa1b1698062a34d20c4bef1d7b62bfcfa",
 "depo/farkinda.py": "93a3dba625e77c8163f284f6bb1ed76030f3d91d9478d6a8b84749543a8728bf",
@@ -77,9 +76,9 @@
 "depo/statik/tanitim/7-telefon-otomatik.mp4": "0d3f68eeac5e298978a739097c9bdc66cc4b3a98483a082677172979dc28e518",
 "depo/statik/tanitim/ozellikler.json": "5389fdd3f6b9fb02315b96d01927180c19384268c967c4f4cdeb1b9b3b3b8c3f",
 "depo/statik/uc.js": "2a3d68f4bafec6dee836785d6176116837f9f2429ba5ac3105bb6df72f5192ec",
-"depo/statik/uygulama.css": "c56ab533102f313d37d1bf0248ded510f7f15beae24086a7f93e865297c1b3f3",
-"depo/statik/uygulama.html": "0b44387138b94dce784423b2ab07805b40760634b21fac6a2c1da097c55837c9",
-"depo/statik/uygulama.js": "872a6bbad3704237a26c386ce28eb93ab20231f67c5f85d8c3215536281070b9",
+"depo/statik/uygulama.css": "32d8fbe63e2007769c77f60da277fa40e5b7ce1370b1fb5512f279cf3496241c",
+"depo/statik/uygulama.html": "d258f8f86fb3ecd55dc84c4b8ea50ddbb08fd8c1a0d6e0748cf77163e3d30294",
+"depo/statik/uygulama.js": "559d60e1d3dce3a4cf6d078cd15a7573a9c7457e5da000b0d16a299540fb229c",
 "depo/takip.py": "25fc56d23629833079e17a14105f37648aa35c3d1ae18d5aac12a69022c358b7",
 "depo/tarayici_linux.py": "01d9dab4a9b35adaa0d6688786f458b49a220b189623f4d4c1a35e47b50e7720",
 "depo/telefon.py": "75ad39ea8ce758e07c680694c54206b78a48f38fc066c0b6b70b1b7bd98c6888",
@@ -89,7 +88,7 @@
 "depo/video.py": "a667d956bacb300f1a1add5b2fe8c10b32efb73f55971c827b015962e0c58b98",
 "depo/vt.py": "7753f91e3302c4cac20b58ea9630843f9f42a7b15f4abbc6246cf559f7d99092",
 "depo/vt_tasi.py": "84eb0c6e251d47fe447696d0f7fbf3649e410e99d0956e2760ca8605734dea30",
-"depo/web.py": "6e6a51e8654fafbc57d86f8b8985f863c328c785c1c1768471ab8e21981ca5f0",
+"depo/web.py": "1d95249bb84bd6020d3c23af8a28a8298dbc79a5752af727cafe1c87d6424ad9",
 "depo/yedek.py": "4509aa3334e7d8c56f9c9d961651c64911fb8bfc9e9df57b5884a6adb26d2880",
 "depo/yerel_ag.py": "7be4e27180104b6fd075fac10792b0a32b8065d3bcb3894d572c5627acfdd4d8"
 },
