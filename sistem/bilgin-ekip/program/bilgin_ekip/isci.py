@@ -262,6 +262,7 @@ class Isci:
             self.sohbet_ayri = bool(j.get("sohbet_ayri"))
             self.cift_is = bool(j.get("cift_is"))
             self.sohbet_bekle = min(25, int(j.get("sohbet_bekle") or 0))
+            self.bekleyen_say = int(j.get("bekleyen") or 0)
             if (j.get("bekleyen_kisi", j.get("bekleyen")) and not self.cift_is) or isinstance(j.get("guncelle"), dict):      # 2.7: kendini geliştirme, kullanıcının işinin önüne geçmez (2.7.7: deneme işleri onu kesmez)
                 from . import gelisim
                 gelisim.birak("bekleyen_kisi" in j or isinstance(j.get("guncelle"), dict))
@@ -651,7 +652,13 @@ class Isci:
                     from . import ozet
                     sonuc["motor"] = dict(sonuc.get("motor") or {}, ozet=ozet.sesli(sonuc.get("sonuc"), self.model if sonuc.get("durum") != "basarisiz" else None))
             gonderilen = set()
-            for yol_ in reversed(sonuc.get("dosyalar") or []):      # aynı adlı iki dosyadan sonuncusu gider
+            try:
+                from . import site_paketi
+                site_ = site_paketi.paketler(sonuc.get("dosyalar"), ayar.ISLER / ("%s.kilit" % iid) / "site") if sonuc.get("durum") != "basarisiz" else []
+            except Exception:      # noqa: BLE001
+                log.warning("sayfa paketi", exc_info=True)
+                site_ = []
+            for yol_ in reversed((sonuc.get("dosyalar") or []) + site_):      # aynı adlı iki dosyadan sonuncusu gider
                 ad = os.path.basename(yol_)
                 if ad in gonderilen:
                     continue
@@ -731,6 +738,7 @@ class Isci:
         from . import nobet
         nobet.basla(self, self._dur)      # Teftiş: hep açık
         threading.Thread(target=self._canli_indir, daemon=True).start()
+        threading.Thread(target=self._eski_sayfalar, daemon=True).start()
         from . import telegram, zamanli
         kanal = telegram.Kanal(self.depo, lambda: "Asıl bilgisayar çalışıyor. Model: %s. Çalışan iş: %s" % (self.model_durum, self.calisan or "yok"))
         kanal_acik = False
@@ -885,6 +893,16 @@ class Isci:
                 log.info("iyileştirme sağlam: %s", d["rel"])
         except Exception:      # noqa: BLE001
             log.warning("iyileştirme", exc_info=True)
+
+    def _eski_sayfalar(self):
+        """2.9.9: «Linux'a giremiyorum» — önceden yapılmış çok dosyalı sayfalar da Yapılanlar'da çalışsın (bir kez, arkada)."""
+        if self._dur.wait(75):
+            return
+        try:
+            from . import site_paketi
+            site_paketi.eskileri_gonder(self.depo, self._dur.is_set)
+        except Exception:      # noqa: BLE001
+            log.warning("eski sayfalar", exc_info=True)
 
     def _canli_indir(self):
         """2.8: gerçek hareketli video modeli (28,5 GB) arkada, kendiliğinden iner; kesilirse kaldığı yerden sürer. Kimse bir yere basmaz."""

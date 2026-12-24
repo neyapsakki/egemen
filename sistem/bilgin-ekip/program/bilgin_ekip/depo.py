@@ -152,14 +152,15 @@ class Depo:
         import os
         k = ayar.gizli_oku(ANAHTAR_DOSYA)
         with open(yol_, "rb") as f:
-            veri = f.read(15 * 1024 * 1024 + 1)
-        if len(veri) > 15 * 1024 * 1024:
-            raise DepoHata("Dosya 15 MB'tan büyük; gönderilmedi.")
+            en = (45 if str(yol_).lower().endswith(".site.zip") else 15) * 1024 * 1024
+            veri = f.read(en + 1)
+        if len(veri) > en:
+            raise DepoHata("Dosya %d MB'tan büyük; gönderilmedi." % (en >> 20))
         r = urllib.request.Request(self.adres() + "/api/ekip/isci/is/%d/dosya?ad=%s" % (iid, urllib.parse.quote(os.path.basename(yol_))), data=veri,
                                    headers={"X-Depo": "1", "X-Ekip-Anahtar": k or "", "Content-Type": "application/octet-stream",
                                             "User-Agent": "BilginEkip/%s" % SURUM}, method="POST")
         try:
-            with urllib.request.urlopen(r, timeout=120, context=self._ssl) as c:
+            with urllib.request.urlopen(r, timeout=600 if len(veri) > 8 << 20 else 120, context=self._ssl) as c:
                 return json.loads(c.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             try:

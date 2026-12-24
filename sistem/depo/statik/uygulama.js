@@ -3131,6 +3131,12 @@
   function yapAc(x, d) {
     var u = '/api/ekip/is/' + x.id + '/dosya/' + encodeURIComponent(d.ad);
     if (d.tur === 'uc') return izle3({ ad: d.ad, yol: d.ad }, u + '?a=1');
+    if (/\.site\.zip$/i.test(d.ad)) return api('POST', '/api/ekip/is/' + x.id + '/site/' + encodeURIComponent(d.ad), {}).then(function (j) {      /* 2.6.0: çok dosyalı sayfa (Linux gibi) */
+      var s = el('<div class="izleyici"><div class="ust-c"><b></b><button class="ikon-d" title="Kapat">' + ikon('kapat') + '</button></div><iframe title="Sayfa" sandbox="allow-scripts allow-forms allow-modals allow-downloads" referrerpolicy="no-referrer" style="flex:1;width:100%;min-height:0;border:0;background:#fff"></iframe></div>');
+      s.querySelector('b').textContent = x.metin; s.querySelector('iframe').src = j.yol;
+      function kapatS() { s.remove(); window.removeEventListener('hashchange', kapatS); }
+      s.querySelector('button').onclick = kapatS; window.addEventListener('hashchange', kapatS); document.body.appendChild(s);
+    }).catch(hataGoster);
     if (d.tur === 'sayfa') return api('POST', '/api/uygulama', { is_id: x.id, dosya: d.ad }).then(function (j) { location.hash = '#uygulama/' + j.id; }).catch(hataGoster);
     if (d.tur === 'uygulama' || (d.tur === 'belge' && !/\.pdf$/i.test(d.ad)) || /\.svg$/i.test(d.ad)) { location.href = u; return; }
     if (d.tur === 'belge') { window.open(u + '?ac=1', '_blank'); return; }

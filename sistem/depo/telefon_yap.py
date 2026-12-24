@@ -5,14 +5,15 @@ işin dosyaları. Notlar, dosyalar, ayarlar, kasa bu kapıdan görülmez. Bilet 
 telefonun erişimi kaldırılınca bileti de ölür."""
 import asyncio
 import os
+import re
 import secrets
 import threading
 import time
 
-from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 
-from . import ayar, dosya as D, ekip as EP, jarvis as J, uygulamacik as UY
+from . import ayar, dosya as D, ekip as EP, jarvis as J, site_kutu as SK, uygulamacik as UY
 
 SURE, EN_COK = 12 * 3600, 60
 _B, _KILIT = {}, threading.Lock()
@@ -138,6 +139,28 @@ async def veri(r):
     return JSONResponse({"ok": True})
 
 
-YOLLAR = [Route("/v1/bilet", bilet, methods=["POST"]), Route("/v1/yap/{b}/", sayfa), Route("/v1/yap/{b}/liste", liste), Route("/v1/yap/{b}/is", is_ver, methods=["POST"]),
+@biletli
+async def site_ac(r):
+    """Çok dosyalı sayfa (2.6.0): yalnız o pakete ait geçici adres."""
+    return JSONResponse({"ok": True, "yol": await asyncio.to_thread(lambda: SK.ver(EP.dosya_yolu(r.path_params["iid"], r.path_params["ad"])))}, headers=_J0)
+
+
+async def site_ver(r):
+    x = await asyncio.to_thread(SK.oku, r.path_params["t"], r.path_params["yol"])
+    if not x:
+        return PlainTextResponse("Bulunamadı ya da süresi doldu; Yapılanlar'dan yeniden açın.", status_code=404)
+    v, tur = x
+    b = {"Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "private, max-age=3600", "Accept-Ranges": "bytes"}
+    if tur.startswith(("text/html", "image/svg")):
+        b["Content-Security-Policy"] = SK.CSP
+    m = re.fullmatch(r"bytes=(\d+)-(\d*)", r.headers.get("range") or "")
+    if m and int(m[1]) < len(v):
+        i, j = int(m[1]), min(len(v) - 1, int(m[2] or len(v) - 1))
+        if j >= i:
+            return Response(v[i:j + 1], 206, dict(b, **{"Content-Range": "bytes %d-%d/%d" % (i, j, len(v))}), media_type=tur)
+    return Response(v, media_type=tur, headers=b)
+
+
+YOLLAR = [Route("/v1/yap/site/{t}/{yol:path}", site_ver), Route("/v1/yap/{b}/site/{iid:int}/{ad}", site_ac, methods=["POST"]), Route("/v1/bilet", bilet, methods=["POST"]), Route("/v1/yap/{b}/", sayfa), Route("/v1/yap/{b}/liste", liste), Route("/v1/yap/{b}/is", is_ver, methods=["POST"]),
           Route("/v1/yap/{b}/is/{iid:int}", is_bak, methods=["GET", "POST"]), Route("/v1/yap/{b}/d/{iid:int}/{ad}", dosya), Route("/v1/yap/{b}/calistir/{iid:int}/{ad}", calistir, methods=["POST"]),
           Route("/v1/yap/{b}/kutu/{uid:int}", kutu), Route("/v1/yap/{b}/veri/{uid:int}", veri, methods=["POST"])]

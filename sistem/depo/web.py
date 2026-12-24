@@ -1849,6 +1849,14 @@ async def api_yapilanlar(r):
 
 @girisli
 @yonetici
+async def api_ekip_site(r):
+    """2.6.0: çok dosyalı sayfayı (Linux gibi) Yapılanlar'dan çalıştırma; yalnız o pakete ait geçici adres."""
+    from . import site_kutu
+    return JSONResponse({"ok": True, "yol": await asyncio.to_thread(lambda: site_kutu.ver(EP.dosya_yolu(int(r.path_params["iid"]), r.path_params["ad"])))}, headers=_J0)
+
+
+@girisli
+@yonetici
 async def api_ekip_dosya(r):
     yol_ = await asyncio.to_thread(EP.dosya_yolu, int(r.path_params["iid"]), r.path_params["ad"])
     if r.query_params.get("ac") and os.path.splitext(yol_)[1].lower() in (".mp4", ".webm", ".mp3", ".wav", ".pdf", ".png", ".jpg", ".jpeg", ".webp"):      # 2.5.5: Yapılanlar sayfasında yerinde açılır
@@ -2246,7 +2254,7 @@ def uygulama():
         Route("/api/ekip/isci/eslestir", api_isci_eslestir, methods=["POST"]), Route("/api/ekip/isci/nabiz", api_isci_nabiz, methods=["POST"]),
         Route("/api/ekip/isci/al", api_isci_al, methods=["POST"]), Route("/api/ekip/isci/is/{iid:int}", api_isci_is, methods=["GET", "POST"]),
         Route("/api/ekip/isci/onay/{oid:int}", api_isci_onay), Route("/api/ekip/isci/is/{iid:int}/dosya", api_isci_dosya, methods=["POST"]),
-        Route("/api/ekip/yapilanlar", api_yapilanlar), Route("/api/ekip/is/{iid:int}/dosya/{ad}", api_ekip_dosya),
+        Route("/api/ekip/yapilanlar", api_yapilanlar), Route("/api/ekip/is/{iid:int}/dosya/{ad}", api_ekip_dosya), Route("/api/ekip/is/{iid:int}/site/{ad}", api_ekip_site, methods=["POST"]),
         Route("/api/ekip/is/{iid:int}/ek", api_ekip_ek_yukle, methods=["POST"]), Route("/api/ekip/is/{iid:int}/ek/{ad}", api_ekip_ek_al),
         Route("/api/ekip/isci/is/{iid:int}/ek/{ad}", api_isci_ek), Route("/api/ekip/isci/notlar", api_isci_notlar), Route("/api/ekip/isci/celiski", api_isci_celiski),
         Route("/api/ekip/isci/soz", api_isci_soz, methods=["POST"]),

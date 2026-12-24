@@ -16,6 +16,7 @@ log = logging.getLogger("ekip.gelisim")
 BEKLE_SN, GUNLUK, SURE_SN, YAVAS_SN = 900, 3, 1200, 600
 _D = {"suruyor": False, "b": None, "sira": None}
 HEMEN_GUNLUK, TEKRAR_SN = 25, 900
+UZUN_SN = 420      # 2.9.9: bundan uzun süren işin tekrarı, sıradaki işi bekletmez (iş 207, 209: 24 dakikalık iki tekrar geceyi yedi)
 SIKAYET = re.compile(r"(?i)yanlış|hata|olma(?:dı|mış)|değil|bozuk|eksik|çalışmıyor|istemişti|beğenme|düzelt|kötü|saçma|böyle\s+iste|neden\s+böyle")
 KENDINI = re.compile(r"(?i)kendi(?:ni|\s+(?:kod|hata|yanlış|kaynak)\w*).{0,60}?\b(?:düzelt|iyileştir|gider|onar|geliştir)\w*")
 
@@ -222,6 +223,16 @@ def duzelt(isci, no, sikayet="", b=None, soyle=lambda m: None):
         if not _tekrarlanir(k):
             iyilestir.gunluk("ONARILDI iş %s (%.0f sn), tekrarı yapılamaz tür: %s" % (no, kac, r["rel"]))
             return True, ne + " Bu işi kendi başıma yeniden yapamayacağım için yalnız küçük denemesiyle doğruladım."
+        if eski_sn > UZUN_SN and not sikayet:
+            if eski_gecti is not False:      # iş zaten doğru çıkmıştı; yalnız yavaş diye baştan yapılmaz
+                iyilestir.gunluk("ONARILDI iş %s (%.0f sn), uzun ve doğru iş baştan yapılmadı: %s" % (no, kac, r["rel"]))
+                return True, ne + " İş zaten doğru çıkmıştı; %.0f dakikalık işi baştan yapmadım, düzeltmeyi küçük denemesiyle doğruladım." % (eski_sn / 60)
+            if int(getattr(isci, "bekleyen_say", 0) or 0) > 0:
+                iyilestir.gunluk("ONARILDI iş %s (%.0f sn), tekrarı sıra boşalınca: %s" % (no, kac, r["rel"]))
+                d = _defter()
+                d["kanit_bekleyen"] = [x for x in d["kanit_bekleyen"] if x["no"] != str(no)][-9:] + [{"no": str(no), "rel": r["rel"], "kontrol": r["kontrol"], "sikayet": ""}]
+                iyilestir._yaz(iyilestir.kl("gelisim.json"), d)
+                return True, ne + " Aynı işle denemesi, sıradaki işler bitince yapılacak."
         y, yk, kesildi = _yeniden_yap(isci, no, k, b, min(TEKRAR_SN, max(600, eski_sn * 2)))
         kotu = onar.kontrol_et(r["kontrol"], yk)
         if sikayet and not kotu and y and not kesildi:
@@ -316,7 +327,7 @@ def hemen(isci):
     """İş döngüsünde, bir sonraki iş alınmadan: sırada yanlış varsa düzeltir. Döner: çalıştı mı."""
     d = _defter()
     s, _D["sira"] = d["sirada"][-1] if d["sirada"] else None, None
-    if not s and not d["kanit_bekleyen"]:
+    if not s and (not d["kanit_bekleyen"] or int(getattr(isci, "bekleyen_say", 0) or 0) > 0):      # kanıt denemesi sıradaki işi bekletmez
         return False
     g = time.strftime("%Y-%m-%d") + " hemen"
     from . import uyku

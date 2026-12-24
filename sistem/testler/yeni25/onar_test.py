@@ -51,6 +51,13 @@ d("kod suçlu değilse dokunmaz", not O.onar(Mo("NEDEN: bilgi eksik\nDOSYA: YOK"
 # yama denemeden geçse de eldeki yanlış teslim hâlâ geçiyorsa kabul edilmez (iş 170)
 BOS = '=== BUL\n    if not py("gomulu").is_file():\n        return None, "«gomulu» paketi kurulu değil"\n=== KOY\n    if not py("gomulu").is_file():\n        return False, "✘ paket yok"\n=== DENEME\nimport tempfile\nfrom pathlib import Path\nfrom bilgin_ekip.uzman import studyo\nk = Path(tempfile.mkdtemp()) / "a.ino"; k.write_text("x")\nassert studyo.denetle(k)[0] is False\n=== SON'
 kayit(156); mo = Mo(YERC, BOS, KOD); r = O.onar(mo, 156, ayar.ISLER / "156", Y._json(ayar.ISLER / "156/kayit.json", {}), "tek .ino istiyordum"); d("eldeki yanlış teslimi geri çevirmeyen yama reddedilir", r["ok"] and ("ASIL yanlış teslimin" in mo.g[2] or "çok geniş" in mo.g[2]), (r, mo.g[2:])); shutil.rmtree(Y.kl("bekleyen"), ignore_errors=True)
+# 2.9.9: uzun iş, yalnız yavaş diye baştan yapılmaz; kalan uzun işin tekrarı sırayı bekletmez
+ESO, ESU, YY = O.onar, Y.uygula, []; O.onar = lambda *a, **k: {"ok": True, "rel": "uzman/evrak.py", "neden": "yavaş", "soz": "x", "kontrol": "", "degisiklik": "y"}; Y.uygula = lambda: ([("uzman/evrak.py", "yavaş")], True)
+EY = G._yeniden_yap; G._yeniden_yap = lambda *a: YY.append(a[1]) or ({"kapi": {"gecti": True}, "sure_sn": 10}, ayar.ISLER / "171", False); II = N(model=None, bekleyen_say=2)
+kayit(170, sn=1440); g_ = G.duzelt(II, 170); d("uzun ve doğru iş baştan yapılmaz", g_[0] and not YY and "baştan yapmadım" in g_[1], (g_, YY))
+kayit(171, sn=1440, gecti=False); g_ = G.duzelt(II, 171); d("kalan uzun işin tekrarı sırayı bekletmez, saklanır", g_[0] and not YY and [x["no"] for x in G._defter()["kanit_bekleyen"]] == ["171"], (g_, YY)); d("sırada iş varken kanıt denemesi başlamaz", G.hemen(II) is False)
+II.bekleyen_say = 0; g_ = G.duzelt(II, 171); d("sıra boşken yapılır", YY == [171], YY); kayit(172, sn=200); G.duzelt(N(model=None, bekleyen_say=3), 172); d("kısa iş hemen kanıtlanır", YY[-1] == 172, YY)
+O.onar, Y.uygula, G._yeniden_yap = ESO, ESU, EY; Y._yaz(Y.kl("gelisim.json"), {}); [shutil.rmtree(ayar.ISLER / x) for x in ("170", "171", "172")]
 # 2.9.8: genel kural, eskiden geçen doğru işi geri çevirirse reddedilir (iş 207: «iş metnindeki her söz denemelerde geçmeli»)
 kayit(160, dosya=("taslak.ino",)); kayit(161, gecti=False, dosya=("taslak2.ino",)); ESK = Y.teslim_dene; ZIYA = []
 def _td(r_, yeni_, kl_): ZIYA.append((r_, Path(kl_).name)); return [["denetle", not (r_ and Path(kl_).name == "160"), "✘ söz geçmiyor"]]

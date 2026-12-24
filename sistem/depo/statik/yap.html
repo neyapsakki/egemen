@@ -40,6 +40,7 @@ textarea{width:100%;min-height:76px;border:1px solid var(--cizgi);background:var
   function ac(x, d) {
     var u = dy(x, d), e;
     if (d.tur === 'uygulama' || d.tur === 'belge' || /\.svg$/i.test(d.ad)) { soyle(d.tur === 'uygulama' ? 'İniyor. Bitince bildirimdeki dosyaya dokunup yükle.' : 'İniyor…'); location.href = u + '?indir=1'; return; }
+    if (/\.site\.zip$/i.test(d.ad)) return api('site/' + x.id + '/' + encodeURIComponent(d.ad), {}).then(function (j) { e = el('iframe'); e.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-downloads'); e.src = j.yol; e.title = x.metin; goster(x.metin, e); }).catch(function (h) { soyle(h.message); });
     if (d.tur === 'sayfa') return api('calistir/' + x.id + '/' + encodeURIComponent(d.ad), {}).then(function (j) {
       e = el('iframe'); e.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals'); e.src = 'kutu/' + j.id; e.title = d.ad;
       var zi = Promise.resolve(); dinle = function (o) { if (o.source !== e.contentWindow || !o.data || o.data.depo_uygulama !== 1 || ['yaz', 'sil', 'temizle'].indexOf(o.data.islem) < 0) return; var v = o.data; zi = zi.then(function () { return api('veri/' + j.id, { islem: v.islem, anahtar: String(v.anahtar == null ? '' : v.anahtar), deger: v.deger == null ? '' : String(v.deger) }); }).catch(function (h) { soyle(h.message); }); };
