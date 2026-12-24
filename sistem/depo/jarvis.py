@@ -144,7 +144,7 @@ def zaman_coz(metin, simdi=None, gunsuz=False):
         gun_ifade = "bugün"
     elif not gunsuz:
         for ad, no in GUNLER.items():
-            mm = re.search(r"\b%s(ya|ye|a|e|ı|i|günü)?\b" % ad, t)
+            mm = re.search(r"\b%s((?:\s+günü)?|ya|ye|a|e|ı|i)?\b" % ad, t)
             if mm and not (ad == "pazar" and re.search(r"\bpazartesi\b", t)):
                 fark = (no - simdi.weekday()) % 7 or 7
                 gun = gun + timedelta(days=fark)
@@ -162,7 +162,7 @@ def zaman_coz(metin, simdi=None, gunsuz=False):
     if m:
         saat, dakika = int(m.group(1)), int(m.group(2))
     else:
-        m = re.search(r"(?:saat\s*)?\b(\d{1,2})\s*(buçuk)?\s*'?(?:de|da|te|ta|ye|ya)\b", t) or re.search(r"\bsaat\s*(\d{1,2})\s*(buçuk)?\b", t)
+        m = re.search(r"(?:saat\s*)?\b(\d{1,2})\s*(buçu[kğ]a?|yarım)?\s*(?:'?(?:de|da|te|ta|ye|ya|ğa|ga)|'e|'a)\b", t) or re.search(r"\bsaat\s*(\d{1,2})\s*(buçu[kğ]a?|yarım)?\b", t) or re.search(r"\b(\d{1,2})\s*(buçu[kğ]a?|yarım)\b", t)
         if m:
             saat, dakika = int(m.group(1)), (30 if m.group(2) else 0)
     if m:
@@ -247,6 +247,19 @@ def tarih_coz(t, simdi):
         if (m.group(1) or "").strip() in ("gelecek", "önümüzdeki") or g < simdi.day:
             y, a = (y + 1, 1) if a == 12 else (y, a + 1)
         return datetime(y, a, min(g, calendar.monthrange(y, a)[1])).date(), u.replace(m.group(0), " ")
+    m = re.search(r"\b(" + "|".join(AYLAR) + r")'?(?:ın|in)?\s+(\d{1,2})'?(?:s?[iıuü])?n[dd]e\b", u)      # «ocak'ın 3'ünde»
+    if m and 1 <= int(m.group(2)) <= 31:
+        a = AYLAR.index(m.group(1)) + 1
+        for y in (simdi.year, simdi.year + 1):
+            if datetime(y, a, int(m.group(2))).date() >= simdi.date():
+                return datetime(y, a, int(m.group(2))).date(), u.replace(m.group(0), " ")
+        return None, t
+    m = re.search(r"\b(\d{1,2})'?(?:s?[iıuü])?n[dd]e\b", u)      # «14'ünde» (ayı söylenmemiş: bugün geçtiyse aySonu olmasa da gelecek ay)
+    if m and 1 <= int(m.group(1)) <= 31:
+        g, y, a = int(m.group(1)), simdi.year, simdi.month
+        if g < simdi.day:
+            y, a = (y + 1, 1) if a == 12 else (y, a + 1)
+        return datetime(y, a, min(g, calendar.monthrange(y, a)[1])).date(), u.replace(m.group(0), " ")
     m = re.search(r"\bhafta sonu\w*\b", t)
     if m:
         return (simdi + timedelta(days=(5 - simdi.weekday()) % 7)).date(), t.replace(m.group(0), " ")
@@ -314,6 +327,40 @@ def _temiz_metin(t):
     t = re.sub(r"\b(bana|beni|lütfen|için|diye|bir|kur|kurar mısın|hatırlat\w*|alarm\w*|haber ver\w*|saat)\b", " ", t)
     t = re.sub(r"[\s,.;:!?]+", " ", t).strip(" -'")
     return t
+
+
+# 2.5.2 (25.12.2026: «7 gibi, hatta 8'e, tam 8'e» denince son sözülen saat alınır; «7'de kalkıp 8'de» iki ayrı saatir)
+_VAZGEC = r"(?:hatta|yok|dur|daha\s+doğrusu|doğrusu|tam|en\s+iyisi|olmaz|hayır|yanlış|değil|gibi|doğru|civarı|falan|filan|yaklaşık|yahut|veya)"
+_SUF_T = r"(?:'?(?:de|da|te|ta|ye|ya|ğa|ga)|'e|'a)"
+_SUF = _SUF_T + "?"
+_BELIRSIZ = r"(?:gibi|doğru|civarı|yaklaşık|falan|filan)"      # çıplak sayı yalnız ek ya da bunlarla saat adayı olur («7 gibi», «8'e»; «3 kasa» değil)
+_Saat_R = re.compile(
+    r"(?:\bsaat\s+)?"
+    r"(?:\d{1,2}\s*(?:buçu[kğ]a?|yarım)\s*" + _SUF + r"|"                                   # «7 buçukta», «5 buçuğa» (buçuk + ek: k düşer)
+    r"\d{1,2}[:.]\d{2}" + _SUF + r"|"                                                  # «6.30», «14:00'te»
+    r"\d{1,2}(?!\d)(?!'?(?:s?[iıuü])?nd[ea])(?=\s*(?:" + _BELIRSIZ + "|" + _SUF_T + r"))\s*" + _SUF + r")"     # «8'de», «8'e», «7 gibi» (tarih «14'ünde», miktar «3 kasa» değil)
+)
+_ARA_R = re.compile(r"(?:[\s,;:!?…–—\.]|%s|\s+(?:ve|ile)\s+)*" % _VAZGEC)
+
+
+def _saat_kume_temizle(t):
+    """Vazgeçme sözü (hatta, yok, dur, daha doğrusu, tam, en iyisi, olmaz) ya da yalnız «gibi, doğru, civarı» ve
+    noktalama ile bağlı ardışık saatleri TEK KÜME say: kümenin sonuncusunu bırak, diğerlerini (bağlaçlarıyla) çıkar.
+    Araya başka söz girmişse («7'de kalkıp 8'de») ayrı saatir; ilki kalır, ikincisi metinde."""
+    m = list(_Saat_R.finditer(t))
+    if len(m) < 2:
+        return t
+    parca, i = [], 0
+    while i < len(m):
+        j = i
+        while j + 1 < len(m) and _ARA_R.fullmatch(t[m[j].end():m[j + 1].start()]):
+            j += 1
+        if j > i:                                    # çok saatli küme: sonuncusunu bırak, tamamını tek ifadeye indir
+            parca.append((m[i].start(), m[j].end(), m[j].group(0)))
+        i = j + 1
+    for a, b, yeni in reversed(parca):
+        t = t[:a] + " " + yeni + " " + t[b:]
+    return re.sub(r" {2,}", " ", t)
 
 
 # 2.4.7 (24.12.2026: «kendi konuştuklarımızı notlara eklemiyor»)
@@ -448,6 +495,7 @@ def niyet(metin, simdi=None):
         return {"tur": "pc_is", "metin": ham, "degistirir": False}
     if _HATIRLAT.search(t):
         tk, t_ = tekrar_coz(t)
+        t_ = _saat_kume_temizle(t_)      # 2.5.2: «7 gibi, hatta 8'e, tam 8'e» kümesinin sonuncusu alınır
         simdi_ = simdi or datetime.now()
         g_, t_ = (None, t_) if tk is not None else tarih_coz(t_, simdi_)
         z, kalan = zaman_coz(t_, simdi_, False) if tk is None and not g_ else zaman_coz(t_, simdi_.replace(hour=0, minute=0), True)      # «her gün 7'de» sabahtır; geçtiyse yarından başlar
