@@ -53,9 +53,41 @@ def ayarlar():
     return v
 
 
+def _giris_dosya():
+    return ayar.KOK / "dis-akil-giris.json"
+
+
+def giris_yaz(servis, var):
+    try:
+        d = json.loads(_giris_dosya().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    d[servis] = bool(var)
+    _giris_dosya().write_text(json.dumps(d), encoding="utf-8")
+
+
+def giris_var(servis):
+    """2.9.3: Gemini'ye giriş hiç yapılmamıştı; her soruda bilgisayarda yeni bir «Google ile oturum aç» sekmesi açılıyor, iş bir dakika boş bekliyordu (günde 34 kez).
+    Yalnız girişi bir kez kanıtlanmış servis çağrılır: CLAUDE-GEMINI-BAGLA.cmd sonunda ya da başarılı bir cevapta yazılır. Claude'un durumu tarayıcı açmadan sorulabilir."""
+    try:
+        d = json.loads(_giris_dosya().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    if servis not in d and servis == "claude" and _yol("claude"):
+        try:
+            y = _yol("claude")
+            c = subprocess.run((["cmd", "/c"] if y.lower().endswith(".cmd") else []) + [y, "auth", "status"], capture_output=True, timeout=30, stdin=subprocess.DEVNULL, creationflags=0x08000000 if ayar.WINDOWS else 0)
+            var = c.returncode == 0 and b'"loggedIn": false' not in c.stdout.replace(b'":f', b'": f')
+        except (OSError, subprocess.SubprocessError):
+            var = False
+        giris_yaz(servis, var)
+        return var
+    return bool(d.get(servis))
+
+
 def hazir_mi(servis):
     a = ayarlar()
-    return bool(a.get("etkin")) and servis in a.get("gunluk_sinir", {}) and bool(_yol(servis))
+    return giris_var(servis) and bool(a.get("etkin")) and servis in a.get("gunluk_sinir", {}) and bool(_yol(servis))
 
 
 def durum():
@@ -141,6 +173,8 @@ def sor(b, servis, soru, dosyalar=(), kip="oku", sure=None):
     if not _yol(servis):
         return ("%s bu bilgisayarda kurulu değil ya da giriş yapılmamış. Asıl bilgisayarda «CLAUDE-GEMINI-BAGLA.cmd» bir kez çalıştırılmalı."
                 % AD[servis])
+    if not giris_var(servis):
+        return "%s hesabına bu bilgisayarda giriş yapılmamış; sorulmadı. İstenirse «CLAUDE-GEMINI-BAGLA.cmd» bir kez çalıştırılır. İşe kendi bilginle devam et." % AD[servis]
     sinir = int(a["gunluk_sinir"].get(servis, 0))
     if _sayac().get(servis, 0) >= sinir:
         return "%s için bugünkü soru sınırı doldu (%d). Yarın yeniden açılır; sınır ayar.json → dis_akil.gunluk_sinir." % (AD[servis], sinir)
@@ -180,9 +214,12 @@ def sor(b, servis, soru, dosyalar=(), kip="oku", sure=None):
         cevap, hata = cevap_ayikla(servis, c.stdout.decode("utf-8", "replace"))
         if hata is not None:
             err = c.stderr.decode("utf-8", "replace")[-800:]
+            if any(x in (hata + err).lower() for x in ("login", "log in", "sign in", "authenticat", "authoriz", "oauth", "credential", "accounts.google", "401")):
+                giris_yaz(servis, False)
             ipucu = " Giriş süresi dolmuş olabilir: «CLAUDE-GEMINI-BAGLA.cmd»." if any(
                 x in (hata + err).lower() for x in ("login", "auth", "credential", "oturum", "401", "403")) else ""
             return "%s hata verdi: %s%s" % (AD[servis], (hata or err)[:1500], ipucu)
+        giris_yaz(servis, True)
         # üretilen / değişen dosyaları işin klasörüne al
         alinan = []
         hedef = b.calisma / ("%s-cikti" % servis)

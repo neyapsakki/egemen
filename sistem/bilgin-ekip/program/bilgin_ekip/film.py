@@ -129,12 +129,14 @@ def _karakterli(metin, p):
 
 
 def kare_istemi(p, y):
+    if y.get("duzelt"):
+        return "%s IMPORTANT, must be clearly visible: %s. Setting: %s. Style: %s. No text, no watermark." % (_karakterli(str(y["kare"]).strip(), p).rstrip(".") + ".", str(y["duzelt"]).strip(" ."), str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
     return "%s Setting: %s. Style: %s. No text, no watermark." % (_karakterli(str(y["kare"]).strip(), p).rstrip(".") + ".", str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
 
 
 def karakterli_istem(p, y, sira):
     """Referanslı çizim: kişiler «image 1», «image 2» diye anılır."""
-    m = str(y["kare"]).strip().rstrip(".") + "."
+    m = str(y["kare"]).strip().rstrip(".") + "." + (" IMPORTANT, must be clearly visible: %s." % str(y["duzelt"]).strip(" .") if y.get("duzelt") else "")
     for i, x in enumerate(sira, 1):
         m = re.sub(r"\b%s\b" % re.escape(x["ad"]), "the person from image %d" % i, m, flags=re.I)
     return "Create a new photo. %s Setting: %s. Keep each person's face, age, body, hair, moustache and clothes exactly the same as in the reference images; change only the pose, expression, framing and place. Style: %s. No text, no watermark." % (
@@ -242,6 +244,51 @@ def telefona(c, sure):
     return o
 
 
+# ------------------------------------------------------------------ çizilen şey tarif edilene benziyor mu
+_NE = 'Bu resme ilk kez bakıyorsun. İlk bakışta ne görüyorsun? Yalnız JSON: {"ana":"en belirgin nesne ya da kişi, Türkçe","olan":"ne oluyor, tek cümle","bozuk":"parmak, yüz, nesne biçimi bozuksa neresi; yoksa boş"}'
+_UYAR = """Çizilmesi istenen kare: {kare}
+Resmi hiç bilgisi olmayan biri şöyle gördü: {gorulen}
+Bu resim istenen kare olarak bir filmde kullanılabilir mi? Ana nesneler ilk bakışta DOĞRU tanınmalı (ekmek ekmeğe, fırın fırına benzemeli), anlatılan iş görülmeli, belirgin bozukluk olmamalı. Küçük farkları (renk tonu, arka plan ayrıntısı) sorun etme.
+Yalnız JSON: {{"uygun":true/false,"eksik":"Türkçe, tek kısa cümle; uygunsa boş","duzelt":"ENGLISH, 10-25 words: concrete visual description of what must be drawn differently (shape, texture, colour, size, position); uygunsa boş"}}"""
+
+
+def bak(model, resim_yolu, kare):
+    """Gören model önce ne istendiğini BİLMEDEN resme bakar, sonra istenenle karşılaştırılır (işletme sahibi 24.12: «ekmek koymuşsun, ekmeğe benzemiyor»). Döner: (uygun, eksik, düzeltme)."""
+    from . import medya
+    g = model.sohbet([{"role": "user", "content": [{"type": "text", "text": _NE}, medya.resim_parcasi(resim_yolu, 1024)]}], dusunme="off", en_cok=400, sure=90, json_kip=True, dil_denetimi=False).icerik
+    g = json_cikar(g) or {}
+    j = json_cikar(model.sohbet([{"role": "user", "content": [{"type": "text", "text": _UYAR.format(kare=kare[:900], gorulen=json.dumps(g, ensure_ascii=False)[:700])}, medya.resim_parcasi(resim_yolu, 1024)]}],
+                                dusunme="off", en_cok=400, sure=90, json_kip=True, dil_denetimi=False).icerik)
+    if not isinstance(j, dict) or not isinstance(j.get("uygun"), bool):
+        return True, "", ""      # cevap okunamadı: kare atılmaz
+    return j["uygun"], str(j.get("eksik") or "")[:200], str(j.get("duzelt") or "")[:300]
+
+
+def kareleri_denetle(isci, p, d, b):
+    """Döner: yeniden çizilecek sahne numaraları (tarifine düzeltme eklenir, kötü kare kenara alınır)."""
+    from . import medya
+    if not medya.goz_var() or b.iptal or not isci.goz_ac():
+        return []
+    kotu = []
+    for y in p["sahneler"]:
+        k = d / ("kare-%02d.png" % y["no"])
+        if y.get("bakildi") or not k.is_file() or b.iptal:
+            continue
+        try:
+            u, eksik, duz = bak(isci.model, k, str(y["kare"]))
+        except Exception:      # noqa: BLE001 — bakılamadıysa film durmaz
+            log.warning("kare denetimi", exc_info=True)
+            continue
+        if u:
+            y["bakildi"] = True
+            y.pop("eksik", None)
+            continue
+        kotu.append(y["no"])
+        y["eksik"], y["duzelt"] = eksik, duz
+        b.olay("👁 %d. kare olmamış: %s Yeniden çiziliyor." % (y["no"], eksik.rstrip(".") + "."))
+    return kotu
+
+
 # ------------------------------------------------------------------ iş
 def calistir(isci, is_, b):
     """Döner: sonuç sözlüğü ya da None (ajan yapsın)."""
@@ -259,7 +306,7 @@ def calistir(isci, is_, b):
         sp.write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
     n = len(p["sahneler"])
     b.olay("📝 «%s»: %d sahne. Kareler çiziliyor…" % (p.get("ad"), n))
-    durgun, donmus, sesli, tohum = [], [], 0, 1 + sum(map(ord, istek)) % 100000
+    durgun, donmus, benzemeyen, sesli, tohum = [], [], [], 0, 1 + sum(map(ord, istek)) % 100000
     # dış ses (işlemcide)
     for y in p["sahneler"]:
         if y.get("anlatici") and not (d / ("ses-%02d.mp3" % y["no"])).is_file():
@@ -286,27 +333,43 @@ def calistir(isci, is_, b):
                         os.replace(d / "yeni.png", k)
                 if k.is_file():
                     ref[x["ad"]] = k
-        for y in p["sahneler"]:
-            k = d / ("kare-%02d.png" % y["no"])
-            for i in range(3):
-                if k.is_file() or b.iptal:
-                    break
-                sira = [x for x in p["karakterler"] if x["ad"] in ref and re.search(r"\b%s\b" % re.escape(x["ad"]), str(y["kare"]), re.I)]
-                try:
-                    if not sira or i == 2:
-                        raise LookupError
-                    canli.duzenle(karakterli_istem(p, y, sira), [ref[x["ad"]] for x in sira], d / "yeni.png", kg, kh, tohum + y["no"] + i * 7919, iptal=lambda: b.iptal)
-                except (LookupError, resim.Hata) as h_:
-                    if b.iptal:
+        for tur in range(3):      # çiz → gören model baksın → benzemeyeni tarifini düzelterek yeniden çiz
+            for y in p["sahneler"]:
+                k = d / ("kare-%02d.png" % y["no"])
+                for i in range(3):
+                    if k.is_file() or b.iptal:
                         break
-                    if not isinstance(h_, LookupError):
-                        log.warning("karakterli kare: %s", h_)
-                        continue
-                    resim._bir(kare_istemi(p, y), d / "yeni.png", kg, kh, tohum + i * 7919, 600)
-                if not resim.denetle(d / "yeni.png", kg, kh):
-                    os.replace(d / "yeni.png", k)
-            if not k.is_file() and not b.iptal:
-                raise resim.Hata("%d. sahnenin karesi çizilemedi." % y["no"])
+                    sira = [x for x in p["karakterler"] if x["ad"] in ref and re.search(r"\b%s\b" % re.escape(x["ad"]), str(y["kare"]), re.I)]
+                    try:
+                        if not sira or i == 2:
+                            raise LookupError
+                        canli.duzenle(karakterli_istem(p, y, sira), [ref[x["ad"]] for x in sira], d / "yeni.png", kg, kh, tohum + y["no"] + i * 7919 + tur * 104729, iptal=lambda: b.iptal)
+                    except (LookupError, resim.Hata) as h_:
+                        if b.iptal:
+                            break
+                        if not isinstance(h_, LookupError):
+                            log.warning("karakterli kare: %s", h_)
+                            continue
+                        resim._bir(kare_istemi(p, y), d / "yeni.png", kg, kh, tohum + i * 7919 + tur * 104729, 600)
+                    if not resim.denetle(d / "yeni.png", kg, kh):
+                        os.replace(d / "yeni.png", k)
+                if not k.is_file() and not b.iptal:
+                    raise resim.Hata("%d. sahnenin karesi çizilemedi." % y["no"])
+            if b.iptal or not medya.goz_var() or all(y.get("bakildi") for y in p["sahneler"]):
+                break
+            if s:
+                s.birakildi = False
+            kotu = kareleri_denetle(isci, p, d, b)
+            sp.write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
+            if s:
+                s.birakildi = True
+                s.durdur()
+                _kart_bosalsin()
+            if not kotu or tur == 2:
+                break
+            for no in kotu:
+                os.replace(d / ("kare-%02d.png" % no), d / ("kare-%02d-olmadi-%d.png" % (no, tur + 1)))
+        benzemeyen = [y["no"] for y in p["sahneler"] if y.get("eksik")]
         for y in p["sahneler"]:
             if b.iptal:
                 break
@@ -347,17 +410,19 @@ def calistir(isci, is_, b):
     sure = kurgu(p, d, b, c)
     o = canli.hareket(c)
     tel = telefona(c, sure)
-    gecti = bool(o and not o["donuk"] and abs(medya.sure_sn(c) - sure) < 1.5 and not durgun)
+    gecti = bool(o and not o["donuk"] and abs(medya.sure_sn(c) - sure) < 1.5 and not durgun and not benzemeyen)
     son = "«%s» hazır: %.0f saniye, %d sahne, gerçek hareketli görüntü. Dosya: %s%s" % (p.get("ad"), sure, n, c.name, "" if tel == c else " (telefona sığması için küçültülmüş kopyası: %s)" % tel.name)
     son += "\n\n" + "\n".join("%d. %s" % (i, x if isinstance(x, str) else x.get("anlatici") or "") for i, x in enumerate(json.loads(sp.read_text(encoding="utf-8")).get("ozet") or [str(y.get("anlatici") or y.get("konusma") or y.get("yazi") or "").strip() or "(sessiz sahne)" for y in p["sahneler"]], 1))
     if durgun:
         son += "\n\nDikkat: %s. sahne iki denemede de durgun kaldı." % ", ".join(map(str, durgun))
+    if benzemeyen:
+        son += "\n\nDikkat: %s. sahnenin resmi üç denemede de istenene tam benzemedi: %s" % (", ".join(map(str, benzemeyen)), " ".join(str(y["eksik"]).rstrip(".") + "." for y in p["sahneler"] if y.get("eksik")))
     if donmus:
         son += "\n\n%s. sahnede karakterin kendi sesi anlaşılır Türkçe çıkmadı; üstüne seslendirme koydum, dudak hareketi tam tutmayabilir." % ", ".join(map(str, donmus))
     son += "\n\nBeğenmediğin sahnenin numarasını ve nasıl olmasını istediğini yaz."
     kan = "Sahneler tek tek ölçüldü: kamera hareketi çıkarılınca karenin ortanca %%%.1f'i değişiyor (donuk resimde %%1'in altında) · %.0f dakikada üretildi" % ((o or {}).get("alan") or 0, (time.time() - t0) / 60)
     (Path(b.calisma) / "kayit.json").write_text(json.dumps({"id": is_.get("id"), "is": {"metin": istek, "tur": is_.get("tur")}, "metin": istek, "durum": "teslim" if gecti else "danisma", "cevap": son, "sure_sn": round(time.time() - t0, 1),
-                                                              "motor": {"profil": "film", "denemeler": [], "adimlar": []}, "hareket": o, "kapi": {"gecti": gecti, "eksikler": [] if gecti else ["durgun sahne: %s" % durgun]}}, ensure_ascii=False, indent=1), encoding="utf-8")
+                                                              "motor": {"profil": "film", "denemeler": [], "adimlar": []}, "hareket": o, "kapi": {"gecti": gecti, "eksikler": [] if gecti else ["durgun sahne: %s, benzemeyen kare: %s" % (durgun, benzemeyen)]}}, ensure_ascii=False, indent=1), encoding="utf-8")
     return {"durum": "teslim" if gecti else "danisma", "sonuc": son, "dogrulama": kan, "dogrulama_gecti": gecti, "danisma": None, "dosyalar": [str(tel)]}
 
 

@@ -110,7 +110,7 @@ class Vekil:
     Yalnız kod ajanı çalışırken açıktır; iş bitince kapanır."""
 
     def __init__(self, hedef, dusunme=None, sure=900, seviye=None, butce=None, en_cok=None, hedef_kilidi="", is_klasoru=None,
-                 yedek_klasor=None, cikti_klasor=None, kart=None, tekrar_serbest=False):
+                 yedek_klasor=None, cikti_klasor=None, kart=None, tekrar_serbest=False, sira=None):
         """dusunme: (eski) True/False → high/off. seviye: off|low|high|xhigh (önceliklidir). None ikisi de: gövdeye dokunma."""
         import http.server
         import socketserver
@@ -188,6 +188,8 @@ class Vekil:
                             Path(KAYIT).write_bytes(govde)
                     except ValueError:
                         pass
+                if sira:      # 2.9.3: arka plan işi kullanıcının işine yol verir
+                    sira()
                 vekil._kart_bos.wait(900)      # resim üretilirken model ekran kartında değildir; geri gelince sürer
                 bas = {k: v for k, v in self.headers.items() if k.lower() in ("content-type", "accept", "authorization")}
                 r = urllib.request.Request(hedef + self.path, data=govde, method=yontem, headers=bas)

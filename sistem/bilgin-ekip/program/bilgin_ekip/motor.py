@@ -33,7 +33,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import ayar, basari, beceri, bilgin_mcp, cikti, danisma, dersler, dis_akil, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol, tekrar
+from . import ayar, basari, beceri, bilgin_mcp, cikti, danisma, dersler, dis_akil, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol, oncelik, tekrar
 from . import denetci as D
 from .ajan import beklenen_ciktilar, cikti_var_mi
 from .govde import adim as adim_butce
@@ -514,7 +514,7 @@ def opencode(b, mesaj, klasor, oturum=None, dusun=False, sure=900, sinav=False, 
     kilit = kabul.kilit_klasoru(b)
     vekil = kodcu.Vekil(ayar.oku()["model"]["adres"], seviye=seviye, butce=butce, en_cok=en_cok, sure=min(FREN["cagri_sn"], max(60, int(sure))),
                         hedef_kilidi=kilit_blok, is_klasoru=kl, yedek_klasor=kilit / "yedek", cikti_klasor=cikti.klasor(b.calisma), kart=getattr(b, "kart", None),
-                        tekrar_serbest=bool(TEKRAR_ISTENDI.search(mesaj[:12000])))
+                        tekrar_serbest=bool(TEKRAR_ISTENDI.search(mesaj[:12000])), sira=lambda: oncelik.yol_ver(b))
     kisa = None      # 2.5: işe en uygun araçlar önde. 2.5.8: liste iş boyunca aynı kalır (düzeltmede 28 aracın hepsi yükleniyordu)
     if ayar.duzenek("arac_kisa") and profil != "hepsi" and not sinav:
         if b.__dict__.get("kisa_profil") != profil:
@@ -525,7 +525,7 @@ def opencode(b, mesaj, klasor, oturum=None, dusun=False, sure=900, sinav=False, 
     p = None
     try:
         p = isnesnesi.baslat(k, cwd=str(kl), stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE if uzun else subprocess.DEVNULL,
-                             env=kodcu.ortam(adres=vekil.adres, mcp=mcp, disari=True))
+                             env=dict(kodcu.ortam(adres=vekil.adres, mcp=mcp, disari=True), BILGIN_GECE="1" if getattr(b, "gece_denemesi", False) else "0"))
         if uzun:
             threading.Thread(target=_girise_yaz, args=(p, mesaj), daemon=True).start()
         _izle(b, p, c, sure, vekil)
@@ -557,13 +557,15 @@ def _izle(b, p, c, sure, vekil=None):
         if not durdur["neden"]:
             durdur["neden"] = neden
             isnesnesi.oldur(p)
-    zaman = threading.Timer(max(30, int(sure)), lambda: kes("sure_siniri"))
-    zaman.start()
+    bas_an = oncelik.an(b)
 
     def bekci():      # ajan uzun süre sessiz kalsa da (model düşünürken) «Durdur» bir saniyede işlesin
-        while p.poll() is None and not durdur["neden"]:
+        while p.poll() is None and not durdur["neden"] and not durdur.get("bitti"):
             if b.iptal:
                 kes("iptal")
+                return
+            if oncelik.an(b) - bas_an > max(30, int(sure)):      # yol verdiği süre sayılmaz
+                kes("sure_siniri")
                 return
             if vekil is not None and vekil.acik == 0 and vekil.son_arac[0] in ("bash", "shell") and time.time() - vekil.son > max(FREN["takilma_sn"], vekil.son_arac[1] + 45):
                 b.olay("⛔ Son komut geri dönmedi (kapanmayan bir program başlatılmış olabilir); kesildi, başka yoldan sürdürülüyor.")
@@ -573,7 +575,7 @@ def _izle(b, p, c, sure, vekil=None):
     threading.Thread(target=bekci, daemon=True).start()
     from . import nobet
     threading.Thread(target=nobet.boru_bekcisi, args=(b, p, vekil, lambda: bool(durdur["neden"])), daemon=True).start()      # 2.9.2: biten komutun arkada kalanı işi bekletmesin
-    sayac, hata_sayac, gorulen, son_bildirim, zor, bas_t = {}, {}, set(), 0.0, [], time.time()
+    sayac, hata_sayac, gorulen, son_bildirim, zor = {}, {}, set(), 0.0, []
     try:
         for satir in p.stdout:
             if b.iptal:
@@ -650,7 +652,7 @@ def _izle(b, p, c, sure, vekil=None):
                 zor.append(hatali)      # 2.5.7 (iş 67): KiCad kütüphanesi ararken 15 dk'da birbirinden farklı hatalar; hiçbiri «aynı hata» sayılmıyordu
                 if hatali:
                     c.son_hatalar = (c.son_hatalar + [re.sub(r"\s+", " ", cikti.strip())[-160:]])[-3:]
-                if not b.__dict__.get("yol_degisti") and time.time() - bas_t > FREN["zorlanma_sn"] and len(zor) >= 8 and sum(zor[-12:]) >= FREN["zorlanma_hata"]:
+                if not b.__dict__.get("yol_degisti") and oncelik.an(b) - bas_an > FREN["zorlanma_sn"] and len(zor) >= 8 and sum(zor[-12:]) >= FREN["zorlanma_hata"]:
                     b.yol_degisti = True
                     b.olay("⛔ Bu yol tutmuyor (son 12 adımın %d'i hatalı); durduruldu, daha basit bir yol denenecek." % sum(zor[-12:]))
                     kes("zorlanma")
@@ -670,7 +672,7 @@ def _izle(b, p, c, sure, vekil=None):
                         break
         p.wait()
     finally:
-        zaman.cancel()
+        durdur["bitti"] = True
     hata_ok.join(5)
     c.cikis = p.returncode
     c.durma = durdur["neden"]
@@ -741,6 +743,9 @@ class Motor:
     def __init__(self, sunucu=None, model=None):
         self.sunucu = sunucu
         self.model = model
+
+    def _an(self):
+        return oncelik.an(getattr(self, "_b", None))
 
     def _model(self):
         if self.model is None:
@@ -1048,7 +1053,7 @@ class Motor:
             return ""      # 2.6.0 (iş 113, 135): dosyayı program kendi denetçisiyle zaten açıp denedi; ajan aynı şeyi kendi betiğiyle 35-150 saniyede yineliyordu. Anlamı denetçi değerlendirir.
         if profil == "kod" and self._program_kosuldu(b):
             return ""      # iş 85: program 24. saniyede hazırdı ve ajan onu gerçekten çalıştırmıştı; kanıt betiği yazmaya 210 saniye ve 107 adım daha gitti. O çıktıları denetçi artık doğrudan görür.
-        bitis = min(bitis, time.time() + FREN["hedefli_sn"])
+        bitis = min(bitis, self._an() + FREN["hedefli_sn"])
         ilk_hal, veri = _anlik(b.calisma), {}
         for p in ilk_hal:      # kanıt ararken bozulan kayıt dosyaları (stok.json…) sonra eski hâline döner
             if Path(p).suffix.lower() in VERI_UZANTI and os.path.getsize(p) < 5_000_000:
@@ -1201,7 +1206,8 @@ class Motor:
         self._adimlar = []
         guvenlik.calisti_sifirla(b.calisma, bool(BIR_DAHA.search(is_["metin"])))
         kritik = bool(is_.get("kritik"))
-        bitis = t0 + FREN["kritik_is_sn" if kritik else "is_sn"]
+        self._b = b
+        bitis = self._an() + FREN["kritik_is_sn" if kritik else "is_sn"]
         profil = profil_sec(is_)
         self._is_yaz(is_, b)
         kayit = {"kademe": 0, "denemeler": [], "durma_nedeni": "", "test_sonucu": "yok", "profil": profil, "tikanma": [], "dis_etki": [],
@@ -1297,7 +1303,7 @@ class Motor:
             # temiz sayfa açılmaz. Hiçbir dosyayı değiştirmeyen düzeltme de yinelenmez.
             while not k_["gecti"] and n < (1 if self._yalniz_gorus(k_) and not kritik else FREN["duzeltme"]) and not self._sure_bitti(bitis) and oturum:
                 n += 1
-                bitis_d = min(bitis, time.time() + FREN["gorus_sn"]) if self._yalniz_gorus(k_) and not kritik else bitis
+                bitis_d = min(bitis, self._an() + FREN["gorus_sn"]) if self._yalniz_gorus(k_) and not kritik else bitis
                 onceki, eski_eksik = _anlik(b.calisma), list(k_["eksikler"])
                 kayit["kademe"] = 2
                 b.olay("🔁 Düzeltme %d/%d (derin düşünme)…" % (n, FREN["duzeltme"]))
@@ -1611,12 +1617,12 @@ class Motor:
                     "\n".join("%s. [%s] %s" % (x["no"], x["durum"], x["metin"]) for x in maddeler),
                     "\n".join(k_["kanit"])[-2500:] or "(yok)", ", ".join(degisen) or "(yok)",
                     "\n".join("- " + e for e in k_["eksikler"][:8]) or "(yok)", "\n".join("- " + d for d in denenen) or "(yok)",
-                    max(0, int((bitis - time.time()) / 60)), sonraki[:300], once["_kok"]))
+                    max(0, int((bitis - self._an()) / 60)), sonraki[:300], once["_kok"]))
 
     def _sure_bitti(self, bitis):
         if getattr(self, "_kesim", 0) >= FREN["kesim"]:
             return True
-        return time.time() >= bitis - 30
+        return self._an() >= bitis - 30
 
     def _calistir_guvenli(self, b, mesaj, oturum, adim, bitis, kayit, is_, profil="genis", kilit_blok="", durum=None):
         """Tek ajan çalıştırması; süre işin kalanıyla sınırlı. Model sunucusu düşmüşse bir kez yeniden başlatıp tekrarlar
@@ -1629,7 +1635,7 @@ class Motor:
         devir = tekrar_n = 0
         c = None
         for deneme in range(4 + FREN["devir"]):
-            kalan = max(60, int(bitis - time.time()))
+            kalan = max(60, int(bitis - self._an()))
             sure = min(tavan, kalan)
             c = opencode(b, mesaj, b.calisma, oturum, adim == "temiz", sure, sinav=bool(is_.get("_sinav")), adim=adim, profil=profil,
                          kilit_blok=kilit_blok)

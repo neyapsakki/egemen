@@ -70,6 +70,22 @@ def sduz(istem, refler, c, g, y, t, sure=900, iptal=None):
     sbir("", c, g, y, t, 1)
 C.duzenle = sduz; SAY["kare"] = 0; SAY["donuk"] = set(); b3 = Baglam(7, ayar.ISLER / "7"); i.model = M(PLAN, {"sahneler": [SAH(1), dict(SAH(2), kare="Close-up of a fresh loaf of bread on a wooden table, steam rising, warm light from window")]}); r = F.calistir(i, {"id": 7, "metin": "10 saniyelik reklam videosu yap"}, b3)
 d("karakter portresi + referanslı kare; olmazsa yazıdan; karaktersiz sahne yazıdan", r["durum"] == "teslim" and (ayar.ISLER / "7/film/karakter-1.png").is_file() and len(ED) == 2 and ED[0][1] == ["karakter-1.png"] and "the person from image 1" in ED[0][0] and SAY["kare"] == 3, (ED, SAY)); C.karakter_hazir = lambda: False
+# 2.9.3: gören model kareye bakar; benzemeyen kare düzeltilmiş tarifle yeniden çizilir, üç kez olmazsa dürüstçe yazılır
+eg, medya.goz_var = medya.goz_var, lambda: True
+class GM(M):
+    def __init__(s, bakis, *c): super().__init__(*c); s.b = list(bakis); s.gor = 0
+    def sohbet(s, m, **k):
+        if isinstance(m[-1]["content"], list):
+            s.gor += 1; t = m[-1]["content"][0]["text"]
+            return N(icerik='{"ana":"kahverengi taş"}' if "ilk kez" in t else json.dumps(s.b.pop(0)))
+        return super().sohbet(m, **k)
+EK = {"uygun": False, "eksik": "Ekmek taşa benziyor.", "duzelt": "a golden crusty loaf with a scored top and visible soft crumb"}; OK = {"uygun": True, "eksik": "", "duzelt": ""}
+IS = []; sb2 = lambda istem, c, g, y, t, s: (IS.append((istem, t)), sbir(istem, c, g, y, t, s))[1]; R._bir = sb2; SAY["donuk"] = set(); SV.l.clear(); OL.clear()
+b4 = Baglam(8, ayar.ISLER / "8", olay=lambda m, t="adim": OL.append(m)); g = GM([EK, OK, OK], PLAN, {"sahneler": [SAH(1), SAH(2)]}); i.model = g; i.goz_ac = lambda: SV.l.append("göz") or True
+r = F.calistir(i, {"id": 8, "metin": "10 saniyelik reklam videosu yap"}, b4)
+d("benzemeyen kare tarifle yeniden çizilir, uygun olana bir daha bakılmaz", r["durum"] == "teslim" and len(IS) == 3 and "golden crusty loaf" in IS[2][0] and IS[2][1] != IS[0][1] and g.gor == 6 and any("taşa benziyor" in x for x in OL) and (ayar.ISLER / "8/film/kare-01-olmadi-1.png").is_file() and SV.l == ["dur", "göz", "dur", "göz", "dur", "ana"], (r, IS, g.gor, SV.l))
+b5 = Baglam(9, ayar.ISLER / "9"); i.model = GM([EK, OK, EK, EK], PLAN, {"sahneler": [SAH(1), SAH(2)]}); r = F.calistir(i, {"id": 9, "metin": "10 saniyelik reklam videosu yap"}, b5); d("üç denemede olmayan sahne saklanmaz", r["durum"] == "danisma" and "tam benzemedi: Ekmek taşa benziyor." in r["sonuc"], r)
+medya.goz_var = eg; R._bir = sbir
 # gerçek _kos: süre ve bırakma
 import importlib; importlib.reload(C); R.motor = lambda: Path(sys.executable)
 t = time.time()

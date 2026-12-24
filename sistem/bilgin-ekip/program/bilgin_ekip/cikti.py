@@ -6,12 +6,15 @@ istediği satırları okur. Hiçbir satır kaybolmaz.
 
 Kısaltma belirlenimcidir: aynı çıktı her seferinde aynı özete dönüşür (llama.cpp'nin istem önbelleği bozulmaz)."""
 import hashlib
+import json
 import re
 from pathlib import Path
 
 SINIR = 6000            # komut / arama çıktısı (~1.500–2.000 kelime-parçası)
 SINIR_OKUMA = 24000     # dosyanın kendisini okuma: içerik işin malzemesi, daha geniş pay
 OKUMA = re.compile(r"(?i)^(read|bilgin_(dosya_oku|satir_oku|beceri_ac|cikti_oku|belge_oku|not_oku|web_oku|metin_isle|resme_bak|tablo_hesapla))$")
+# 2.9.3 (iş 201): ajan 11 KB'lık kod dosyasını komutla (Get-Content) okuyunca 6.000 harfte kırpılıyordu; aynı dosyayı dört beş parçada yeniden okudu. Yalnız dosya okuyan komut da «okuma»dır.
+OKUYAN_KOMUT = re.compile(r"(?is)^(?:\s*(?:\[console\]::\w+\s*=[^;\n]*|\$\w+\s*=\s*[\"'][^\"'\n]*[\"']|chcp\s+\d+[^;\n]*|write-(?:host|output)[^;\n]*|[\"'][^\"'\n]*[\"'])\s*[;\n]+)*\s*(?:get-content|gc|cat|type|more)\b(?!.*(?:\bnpm\b|\bpytest\b|gradle(?:w|\.bat)?\s|\bpython\b\s|\bdotnet\b\s))")
 ONEMLI = re.compile(r"(?i)\b(error|errors|failed|failure|exception|traceback|fatal|assert\w*|hata\w*|başarısız|bulunamadı|undefined|cannot|warning: unused)\b|✘|^E\s{2,}")
 
 
@@ -87,15 +90,23 @@ def mesajlari_kisalt(j, kl):
     """Vekil: modele giden araç sonuçları. Döner: kısaltılan sayısı."""
     if kl is None:
         return 0
-    ad, n = {}, 0
+    ad, okuyan, n = {}, set(), 0
     for m in j.get("messages") or []:
         if not isinstance(m, dict):
             continue
         for tc in m.get("tool_calls") or []:
-            ad[tc.get("id")] = (tc.get("function") or {}).get("name") or ""
+            f = tc.get("function") or {}
+            ad[tc.get("id")] = f.get("name") or ""
+            if ad[tc.get("id")].lower() in ("bash", "shell"):
+                try:
+                    k = json.loads(f.get("arguments") or "{}").get("command") or ""
+                except (ValueError, AttributeError):
+                    k = ""
+                if OKUYAN_KOMUT.match(str(k)[:4000]):
+                    okuyan.add(tc.get("id"))
         if m.get("role") != "tool":
             continue
-        s = SINIR_OKUMA if OKUMA.match(ad.get(m.get("tool_call_id")) or m.get("name") or "") else SINIR
+        s = SINIR_OKUMA if OKUMA.match(ad.get(m.get("tool_call_id")) or m.get("name") or "") or m.get("tool_call_id") in okuyan else SINIR
         c = m.get("content")
         if isinstance(c, str):
             if (len(c) > s or TAM_YER.search(c[:1500])) and "⟦ÇIKTI UZUN:" not in c[: s]:
