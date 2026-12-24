@@ -172,8 +172,11 @@ def kodlama_duzelt(yollar):
 
 def duz_yazi(c):
     """2.5.7 (iş 70): «## Cevap / ### Hesap:» gibi başlık işaretleri telefonda sesli okunuyor ve çirkin duruyor. Yazıya dokunmaz, yalnız işareti atar; kod varsa hiç dokunmaz."""
-    if not c or "```" in c or not re.search(r"(?m)^#{1,6} ", c):
+    if not c or "```" in c:
         return c
+    c = re.sub(r"(?m)^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\n?", "", c)      # 2.7.5: «---» çizgisi telefonda anlamsız duruyor
+    if not re.search(r"(?m)^#{1,6} ", c):
+        return re.sub(r"\n{3,}", "\n\n", c)
     c = re.sub(r"(?im)^#{1,6} *\**(?:cevap|yanıt|sonuç|özet)\**:? *$\n*", "", c)
     c = re.sub(r"(?m)^#{1,6} +(.+?) *#* *$", lambda m: m.group(1) if m.group(1).endswith((":", ".", "?", "!")) else m.group(1) + ":", c)
     return re.sub(r"\n{3,}", "\n\n", c).strip()
@@ -900,12 +903,12 @@ class Motor:
         if tur == "dosya_var":
             ok = bool(deger) and (bool(k.get("yol")) and os.path.exists(k["yol"]) or cikti_var_mi(os.path.basename(deger), b, t0))
             return ok, "var" if ok else "«%s» yok" % deger
-        if tur == "metin_var":
+        if tur == "metin_var":      # 2.7.6 (iş 151): .kicad_pcb, .ino, .svg de düz yazıdır; «LED bulunamadı» deniyordu, 1 dakikada biten kart 8 dakika uğraştırdı
             ad = os.path.basename(str(k.get("dosya") or ""))
             adaylar = [p for p in Path(b.calisma).rglob(ad or "*") if p.is_file() and not _atla(p)] if ad else []
             adaylar = ([Path(k["yol"])] if k.get("yol") and os.path.isfile(k["yol"]) else []) + adaylar
             for p in adaylar[:5]:
-                yazi = p.read_text(encoding="utf-8", errors="replace") if _metin_mi(p) else (kontrol._docx_metni(p) if p.suffix == ".docx"
+                yazi = p.read_text(encoding="utf-8", errors="replace") if _metin_mi(p) or _yazi_dosyasi(p) else (kontrol._docx_metni(p) if p.suffix == ".docx"
                                                                                               else _belge_yazisi(p, 200000))
                 if D._normal(deger) and D._normal(deger) in D._normal(yazi):
                     return True, "«%s» içinde «%s» var" % (p.name, deger[:60])
