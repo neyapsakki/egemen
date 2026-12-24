@@ -298,7 +298,7 @@ def yap(v, hedef, png=True):
 
 def arac(b, kutular, oklar, baslik="", yon="asagi", dosya_adi="sema"):
     try:
-        c, bilgi = yap({"baslik": baslik, "yon": yon or "asagi", "kutular": kutular, "oklar": oklar}, b.calisma / (re.sub(r"[^\w-]+", "-", dosya_adi or "sema").strip("-")[:60] or "sema"))
+        c, bilgi = yap({"baslik": baslik, "yon": yon or "asagi", "kutular": kutular, "oklar": oklar}, b.calisma / (re.sub(r"[^\w-]+", "-", re.sub(r"(?i)\.(png|svg|pdf|jpe?g)$", "", str(dosya_adi or "").strip()) or "sema").strip("-")[:60] or "sema"))
     except (Hata, ValueError, KeyError, TypeError, AttributeError) as e:
         return "HATA. %s" % e
     for p in c:

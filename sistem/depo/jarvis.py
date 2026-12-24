@@ -283,7 +283,15 @@ def duz(t):
 _SAGLIK = re.compile(r"\b(?:yavas\w*|kasiyor|kasma\w*|donuyor|agirlas\w*|bellek|belleg\w*|ram(?:i|in|de)?|islemci\w*|disk\w*|isin\w*|sicak\w*|kac derece|yer(?:i)? (?:kald|var)\w*|bos yer\w*|dolu mu|saglig\w*)\b")
 
 
+_KLASOR = [(re.compile(r"\bindir(?:ilenler|diklerim|ilen(?:ler)? klasor)\w*"), "indirilenler"), (re.compile(r"\bmasaustu(?:nde|ndeki|m|mde|mdeki|nun)?\b"), "masaüstü"), (re.compile(r"\bbelgeler(?:im|imde|de|in)?\b(?! (?:sayfa|bolum))"), "belgeler"), (re.compile(r"\bresimler klasor\w*"), "resimler")]
+_KLASOR_NE = re.compile(r"\b(?:ne(?:ler)? var|kac (?:tane )?dosya|en buyuk\w*|ne kadar yer|ozetle|ozet\w* (?:ver|cikar)|dolu mu)\b")
+
+
 def _hizli_mi(t):
+    if len(t.split()) <= 14 and _KLASOR_NE.search(t) and not re.search(r"\b(?:depo\w*|telefon\w*|not\w*|sunucu\w*|ekran\w*|yaz|sil|tasi|duzenle|temizle|excel\w*|yedek\w*)\b", t):
+        k_ = next((a for rx, a in _KLASOR if rx.search(t)), None)
+        if k_:
+            return "klasor:" + k_, ""      # «indirilenler klasörümde ne var» (2.5.0)
     if re.search(r"\b(?:bilgisayar|asil|pc)\w*", t) and len(t.split()) <= 12 and _SAGLIK.search(t) and not re.search(r"\b(?:yaz|hazirla|yap|temizle|sil|kapat|yer kapla\w*|klasor\w*|dosya\w*|al(?:sam|ayim|mali\w*)?|tak\w*|sonra|nasil)\b", t):
         return "saglik", ""      # «bilgisayarım neden yavaş», «bilgisayarda ne kadar yer var»: ölçüp söyler (2.4.9)
     if not re.search(r"\b(?:bilgisayar|asil|pc)\w*", t) or len(t.split()) > 12 or re.search(r"\b(?:yaz|hazirla|nasil|neden|sonra)\b", t):
@@ -669,7 +677,7 @@ def pc_hizli(n, kim):
         return "Bilgisayar kapalı ya da uykuda. «Bilgisayarı uyandır» diyebilirsiniz."
     if not _surum_en_az(2, 5, 6):
         return "Bunun için bilgisayardaki ekibin yeni sürümü (2.5.6) kurulmalı."
-    if n["ne"] == "saglik" and not _surum_en_az(2, 5, 7):
+    if (n["ne"] == "saglik" or n["ne"].startswith("klasor:")) and not _surum_en_az(2, 5, 7):
         return "Bunun için bilgisayardaki ekibin yeni sürümü (2.5.7) kurulmalı."
     x = EP.hizli({"soru": n["metin"], "hizli": n["ne"]}, kim)
     return "Bilgisayar cevap vermedi." if not x else (n["soz"] or x.get("sonuc")) if x["durum"] == "cevap" else (x.get("sonuc") or "Yapılamadı.")
