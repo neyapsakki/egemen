@@ -67,6 +67,14 @@ def model_maddeleri(is_, model):
     return l
 
 
+def tam_yol(dosya, istek):
+    """Kullanıcı dosyayı tam yoluyla yazdıysa («E:\\…\\x.cmd») o yol; yoksa boş."""
+    if not dosya:
+        return ""
+    m = re.search(r"(?i)(?:[a-z]:[\\/]|(?<![\w/])/)[^\"'«»<>|*?\n]*?" + re.escape(dosya) + r"(?!\w)", istek or "")
+    return m.group(0) if m else ""
+
+
 def _kontrol_dogrula(k, istek):
     """Modelin yazdığı kontrol ancak KULLANICININ SÖZÜNE dayanıyorsa «kesin» olur (gerçek denemede küçük model dosya adını çevirdi,
     istem örneğini kopyaladı, dosyaya YAZAN bir komutu «kontrol» diye verdi). Komut kontrolü modelden hiç alınmaz."""
@@ -75,12 +83,15 @@ def _kontrol_dogrula(k, istek):
     ist = re.sub(r"\s+", " ", (istek or "").lower())
     tur = k.get("tur")
     dosya = os.path.basename(str(k.get("deger") if tur == "dosya_var" else k.get("dosya") or "")).lower()
+    tam = tam_yol(dosya, istek)
     if tur == "dosya_var":
-        return {"tur": tur, "deger": os.path.basename(str(k["deger"]))} if dosya and dosya in ist else None
+        if tam and os.path.exists(tam):
+            return None      # 2.5.9 (iş 109): zaten var olan dosya işin çıktısı değildir; «MERHABA.cmd yok» deyip çalıştırmayı 13 kez tekrarlatmıştı
+        return dict({"tur": tur, "deger": os.path.basename(str(k["deger"]))}, **({"yol": tam} if tam else {})) if dosya and dosya in ist else None
     if tur == "metin_var":
         d = re.sub(r"\s+", " ", str(k.get("deger") or "")).strip()
         if dosya and dosya in ist and len(d) >= 3 and d.lower() in ist:
-            return {"tur": tur, "dosya": os.path.basename(str(k["dosya"])), "deger": d}
+            return dict({"tur": tur, "dosya": os.path.basename(str(k["dosya"])), "deger": d}, **({"yol": tam} if tam else {}))
     return None
 
 

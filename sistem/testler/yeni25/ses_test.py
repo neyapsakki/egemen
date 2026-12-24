@@ -18,6 +18,7 @@ G=.5; r=M.seslendir(b,"Taze ekmek çıktı, buyurun","taze_ekmek.mp3"); d("denet
 G=0; r=M.seslendir(b,"Taze ekmek","bos"); d("boş ses hata verir",r.startswith("HATA"),r)
 class S:      # hedefli tur açılırsa ajan çağrılır
     def _sure_bitti(s,x): return False
+    def _program_kosuldu(s,b): return False
     def _calistir_guvenli(s,*a,**k): raise RuntimeError("açıldı")
 def acildi(profil,kanit):
     try: MO.Motor.hedefli(S(),types.SimpleNamespace(olay=lambda *a:0,calisma=Path(T)),{"metin":"x"},"o",{"kanit":kanit},[{"no":"M1","metin":"a","durum":"kanitsiz"}],9e9,{"denemeler":[]},profil,""); return False

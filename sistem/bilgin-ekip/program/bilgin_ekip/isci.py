@@ -75,6 +75,14 @@ def _kopru():
         return False
 
 
+def _guncelleme():
+    from . import guncelle
+    try:
+        return guncelle.durum()
+    except Exception:      # noqa: BLE001
+        return {}
+
+
 def ozellikler():
     """Telefondaki «Özellikler / Tanıtım» ekranı için: hangi yetenek bu bilgisayarda hazır? (10 dk'da bir hesaplanır)"""
     if time.time() - _OZ["t"] < 600 and _OZ["v"]:
@@ -208,7 +216,7 @@ class Isci:
         g = M.nvidia() or {}
         a = ayar.oku()["model"]
         return dict(self.ag, model=a.get("ad"), model_durum=self.model_durum, ekran_karti=g.get("ad"), vram_bos_mb=g.get("bos_mb"),
-                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, uyku=uyku.durum(), ozellik=dict(ozellikler(), anayasa_eksik=_OZ.get("anayasa") or []))
+                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, uyku=uyku.durum(), guncelleme=_guncelleme(), ozellik=dict(ozellikler(), anayasa_eksik=_OZ.get("anayasa") or []))
 
     def model_ac(self):
         if not self.model_yonet:
@@ -245,6 +253,10 @@ class Isci:
                 self.telefon_ayari(j["ayarlar"])
             if j.get("komut"):
                 self.komut_isle(j["komut"])
+            if isinstance(j.get("guncelle"), dict):      # 2.5.9: telefondaki «Güncelle» (yalnız yönetici, iki dokunuş)
+                from . import guncelle
+                if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.sohbette)):
+                    log.info("telefondan güncelleme istendi: %s", j["guncelle"].get("surum"))
             return j
         except DepoHata as h:
             if h.durum == 401:
@@ -316,7 +328,11 @@ class Isci:
                 try:
                     if not oturumda_mi() and ayar.WINDOWS:
                         raise OSError("bilgisayarda oturum açık değil")
-                    durum, cevap, dosya = masa.yap(str(y["hizli"])[:40], Path(t))
+                    if y["hizli"] == "program":      # 2.5.9: «Claude'u aç» süren işi beklemeden
+                        r = masa.hemen(str(y.get("istek") or "")[:160])
+                        durum, cevap, dosya = ("cevap" if r[0] else "basarisiz", r[1], None) if r else ("basarisiz", "Bunu tanımıyorum.", None)
+                    else:
+                        durum, cevap, dosya = masa.yap(str(y["hizli"])[:40], Path(t))
                     if dosya:
                         self.depo.dosya_gonder(iid, str(dosya))
                 except DepoHata as h:
@@ -454,6 +470,32 @@ class Isci:
         from .motor import Motor
         return Motor(self.sunucu if self.model_yonet else None, self.model).calistir(is_, b)
 
+    def _hemen(self, is_):
+        """2.5.9: yapay zekâ gerektirmeyen iki istek: «X programını aç» (birkaç saniye) ve «kilidi aç» (yapılamaz; dürüstçe söylenir). Uymuyorsa None: iş her zamanki yoldan yürür."""
+        from . import guvenlik, masa
+        t0 = time.time()
+        if is_.get("tur") == "toplanti" or is_.get("ekler") or is_.get("talimat") or len(is_["metin"]) > 160:
+            return None
+        try:
+            if guvenlik.kilit_istegi(is_["metin"]):
+                g, soz = False, guvenlik.KILIT_SOZ
+            else:
+                r = masa.hemen(is_["metin"]) if oturumda_mi() else None
+                if not r:
+                    return None
+                g, soz = r
+        except Exception:      # noqa: BLE001 — hızlı yol olmazsa her zamanki yol
+            log.warning("hızlı yol", exc_info=True)
+            return None
+        s = {"durum": "cevap" if g else "basarisiz", "sonuc": soz, "dogrulama": "Program açık pencerelere baktı (%.1f sn)" % (time.time() - t0) if g else "", "dogrulama_gecti": g, "danisma": None, "dosyalar": []}
+        try:
+            k = ayar.ISLER / str(is_["id"])
+            k.mkdir(parents=True, exist_ok=True)
+            (k / "kayit.json").write_text(json.dumps({"id": is_["id"], "metin": guvenlik.sir_ort(is_["metin"]), "durum": s["durum"], "cevap": soz, "sure_sn": round(time.time() - t0, 1), "motor": {"profil": "hemen", "denemeler": []}, "kapi": {"gecti": g, "eksikler": [], "maddeler": []}}, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+        return s
+
     def is_yap(self, is_):
         iid = is_["id"]
         if is_.get("tur") == "sohbet":
@@ -467,7 +509,10 @@ class Isci:
         uyku_engelle(True)
         log.info("iş %s alındı: %s", iid, is_["metin"][:100])
         try:
-            if not self.model_ac():
+            sonuc = self._hemen(is_)
+            if sonuc:
+                pass
+            elif not self.model_ac():
                 sonuc = {"durum": "basarisiz", "sonuc": "Yerel model başlatılamadı: %s\n\nAyrıntı: Asıl bilgisayarda BilginEkip\\gunluk\\model-sunucu.log"
                          % self.model_durum, "dogrulama": "", "dogrulama_gecti": False, "danisma": None}
             else:
@@ -500,7 +545,16 @@ class Isci:
                         from . import karsi
                         sonuc = karsi.calistir(is_, b, self.model)
                     else:
-                        sonuc = self._asil_is(is_, b)
+                        from . import arastir
+                        sonuc = None
+                        if arastir.uygun(is_):      # 2.5.9: kısa araştırma sabit sırayla; olmazsa ajan
+                            try:
+                                sonuc = arastir.calistir(is_, b, self.model)
+                            except Exception:      # noqa: BLE001
+                                log.warning("hızlı araştırma", exc_info=True)
+                            if not sonuc and not b.iptal:
+                                b.olay("🔁 Kısa yoldan yeterli kaynak çıkmadı; ayrıntılı araştırmaya geçiliyor.")
+                        sonuc = sonuc or self._asil_is(is_, b)
                 except DepoHata:
                     raise
                 except Exception as h:      # noqa: BLE001 — iş «çalışıyor»da asılı kalıp sonsuza dek yeniden denenmesin
@@ -586,6 +640,10 @@ class Isci:
                         zamanli.denetle(self.depo)
                     except Exception:      # noqa: BLE001
                         log.warning("zamanlanmış görev denetimi", exc_info=True)
+                from . import guncelle
+                if guncelle.suruyor():      # güncelleme isteniyor: yeni iş alınmaz, süren iş biter
+                    self._dur.wait(3)
+                    continue
                 is_ = self.depo.al("is" if self.sohbet_ayri else None)
                 if is_:
                     self.is_yap(is_)

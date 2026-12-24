@@ -275,6 +275,11 @@ _HIZLI = [(re.compile(r"\bses\w*\s+(?:biraz\s+|iyice\s+)?(?:kis|azalt|dusur)\w*"
           (re.compile(r"\bnot defteri\w*['’]?\w*\s+ac\w*"), "ac:notepad", "Not Defteri açıldı."), (re.compile(r"\bhesap makinesi\w*\s+ac\w*"), "ac:calc", "Hesap Makinesi açıldı."), (re.compile(r"\b(?:dosya gezgini|dosyalar|bilgisayarim simgesi)\w*\s+ac\w*"), "ac:explorer", "Dosyalar açıldı.")]
 
 
+# 2.5.1: «Claude'u aç», «bilgisayarımda Steam'i aç» → program 1-3 saniyede açılır, süren işi beklemez (Ekip 2.5.9). Ses tanıma «Claude»u çoğu zaman «cloud / klod» yazıyor.
+_PROG_AC = re.compile(r"^(?:(?:asıl |benim )?bilgisayar\w*\s+)?(?:claude|cloud|klod|kloud|claud|clod|klot|excel|word|powerpoint|steam|moonlight|discord|spotify|paint|autocad|photoshop|obs|visual studio code|chrome|edge|firefox)\s?['’]?[a-zıüöğşç]{0,3}(?:\s+(?:programını|programı|uygulamasını|uygulaması))?\s+(?:aç|açar mısın|açsana|açıver|başlat)(?:[,.]? (?:ve )?açık kalsın)?[.! ]*$")
+_AC_KISA = re.compile(r"^[^,.:;!?\\/]{2,60}\s+(?:aç|açar mısın|açsana|açıver|başlat|başlatır mısın)(?: lütfen)?(?:[,.]? (?:ve )?açık kalsın)?[.! ]*$")
+
+
 def duz(t):
     """Türkçe harfsiz yazılsa da anlaşılsın («ne yapiyor» = «ne yapıyor»)."""
     return kucuk(t).translate(str.maketrans("çğıöşüâî", "cgiosuai"))
@@ -430,6 +435,8 @@ def niyet(metin, simdi=None):
     if _UYANDIR.search(t):
         return {"tur": "uyandir", "degistirir": False}
     m = _IS.search(t)
+    if not m and _PROG_AC.search(t):
+        return {"tur": "pc_is", "metin": ham, "degistirir": False}
     if not m and _PC_DE.search(t) and (_EYLEM.search(t) or _SITE_FIIL.search(t)) and not _PC_SORU.search(t) and not _HATIRLAT.search(t):
         return {"tur": "pc_is", "metin": ham, "degistirir": False}      # «bilgisayarımdan YouTube'u aç, Furkan yaz»
     if m:
@@ -724,6 +731,10 @@ def pc_isi(metin, oturum, kim, sesli=False):
             if x["durum"] in EP.BITMIS:
                 return _cevap(oturum, (x.get("sonuc") or "Açıldı.").strip(), "pc", sesli)
             time.sleep(.12)
+    if not s and _AC_KISA.search(t) and _surum_en_az(2, 5, 9):      # Başlat menüsündeki program: tanınmazsa her zamanki yol
+        x = EP.hizli({"soru": metin, "hizli": "program", "istek": str(metin)[:160]}, kim)
+        if x and (x["durum"] == "cevap" or not (x.get("sonuc") or "").startswith("Bunu tanımıyorum")):
+            return _cevap(oturum, (x.get("sonuc") or "Yapılamadı.").strip(), "pc", sesli)
     iid, soz = _is_ver(metin, metin, kim)
     return _cevap(oturum, soz, "komut", sesli, is_id=iid)
 

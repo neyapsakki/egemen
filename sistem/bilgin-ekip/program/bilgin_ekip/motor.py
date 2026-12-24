@@ -270,6 +270,36 @@ def _yazi_dosyasi(p):
         return False
 
 
+_ACTIM = re.compile(r"(?i)\b(?:aç|başlat|çalıştır)(?:tım|dım|tim|dım|ıldı|ildi|ildı)\b")
+
+
+def acilmadi_notu(cevap, adimlar):
+    """2.5.9 (iş 110): açma komutu «✘» verdiği hâlde «başlattım» denildi. Programın kendi gördüğü cevabın başına yazılır."""
+    k = [x for x in adimlar or [] if re.search(r"bilgin_ekip\.masa\s+(?:ac|baslat|calistir)\b", str(x.get("hedef") or ""))]
+    if not k or any("✔" in str(x.get("cikti") or "") for x in k) or not _ACTIM.search(cevap or "") or (cevap or "").startswith("⚠ Açma"):
+        return cevap
+    s = re.search(r"✘\s*(.{3,160})", str(k[-1].get("cikti") or ""))
+    return ("⚠ Açma komutu sonuç vermedi%s. Aşağıdaki «açtım» sözüne güvenmeyin; pencere önceden de açık olabilir.\n\n" % (" (%s)" % s[1].strip(" .") if s else "")) + cevap if s else cevap
+
+
+BIR_DAHA = re.compile(r"(?i)\b(?:\d+|iki|üç|dört|beş|on|birkaç)\s*(?:kez|kere|defa)\b|\btekrar\w*|\byeniden\b|\bbir daha\b|\bher (?:dakika|saat|gün)")      # kullanıcı dosyanın birden çok çalışmasını kendisi istedi
+_TURLER = ((r"video", (".mp4", ".mkv", ".mov", ".webm", ".avi")), (r"ses|müzik|mp3", (".mp3", ".wav", ".ogg", ".m4a", ".flac")), (r"resim|görsel|fotoğraf|png|jpg", (".png", ".jpg", ".jpeg", ".webp", ".svg")),
+           (r"pdf", (".pdf",)), (r"excel", (".xlsx", ".xlsm")), (r"word", (".docx",)), (r"powerpoint|sunum|slayt", (".pptx",)))
+
+
+def _tur_maddesi(metin, dosyalar):
+    """Yalnız «ürün bir … dosyasıdır» diyen maddeyi programın kendisi karara bağlar. İçinde başka şart (süre, konu, sayı) varsa karışmaz."""
+    t = re.sub(r"\s+", " ", (metin or "").lower().replace("i̇", "i")).strip(" .")
+    m = re.fullmatch(r"(?:teslim edilen |üretilen |hazırlanan |oluşturulan |istenen )?(?:ürün|çıktı|sonuç|teslimat|dosya),? (?:tek )?(?:bir )?(\w+)(?: (?:dosyası|belgesi|biçimi))?(?:nda|ında)?(?:dır|dir|dur|dür| olmalı| olarak teslim edil\w+)?", t)
+    if not m:
+        return ""
+    for ad, uz in _TURLER:
+        if re.fullmatch(ad, m[1]):
+            y = [p for p in dosyalar if str(p).lower().endswith(uz) and os.path.isfile(p) and os.path.getsize(p) > 200]
+            return "%s (%d KB)" % (os.path.basename(str(y[0])), os.path.getsize(y[0]) // 1024) if y else ""
+    return ""
+
+
 def _metin_mi(p):
     return Path(p).suffix.lower() in {".py", ".txt", ".md", ".csv", ".json", ".js", ".ts", ".html", ".css", ".cs", ".cpp", ".c", ".h",
                                      ".java", ".xml", ".yml", ".yaml", ".ini", ".cfg", ".toml", ".ps1", ".cmd", ".bat", ".sql", ".log",
@@ -797,6 +827,10 @@ class Motor:
                     continue      # önceki turun kararı korunur: dosyalar o karardan beri değişmedi
                 x["durum"], x["kanit"] = "kanitsiz", ""      # dosyalar değişti: yeniden kanıt gerekir
             k = x.get("kontrol")
+            tm = None if k else _tur_maddesi(x["metin"], dosyalar)      # 2.5.9 (iş 103): «teslim edilen ürün bir video dosyasıdır»a denetçi mp4 varken «hayır» dedi
+            if tm:
+                x["durum"], x["kanit"] = "kesin_gecti", tm
+                continue
             if not k:
                 x["durum"], x["kanit"] = "kanitsiz", ""
                 continue
@@ -842,11 +876,12 @@ class Motor:
     def _madde_kontrol(self, k, b, t0):
         tur, deger = k.get("tur"), str(k.get("deger") or "")
         if tur == "dosya_var":
-            ok = bool(deger) and cikti_var_mi(os.path.basename(deger), b, t0)
+            ok = bool(deger) and (bool(k.get("yol")) and os.path.exists(k["yol"]) or cikti_var_mi(os.path.basename(deger), b, t0))
             return ok, "var" if ok else "«%s» yok" % deger
         if tur == "metin_var":
             ad = os.path.basename(str(k.get("dosya") or ""))
             adaylar = [p for p in Path(b.calisma).rglob(ad or "*") if p.is_file() and not _atla(p)] if ad else []
+            adaylar = ([Path(k["yol"])] if k.get("yol") and os.path.isfile(k["yol"]) else []) + adaylar
             for p in adaylar[:5]:
                 yazi = p.read_text(encoding="utf-8", errors="replace") if _metin_mi(p) else (kontrol._docx_metni(p) if p.suffix == ".docx"
                                                                                               else _belge_yazisi(p, 200000))
@@ -1027,9 +1062,9 @@ class Motor:
             s = r["maddeler"].get(x["no"]) or {"karar": "belirsiz"}
             x["durum"] = {"karsilandi": "denetci_gecti", "karsilanmadi": "denetci_kaldi"}.get(s["karar"], "belirsiz")
             ad_ = {"ana_1": "ana model 1", "ana_2": "ana model 2", "ek_denetci": "ek denetçi"}
-            oy = ", ".join("%s: %s" % (ad_.get(o["oy"], o["oy"]), "evet" if o["karsilandi"] else "hayır") for o in s.get("oylar") or [])
+            oy = ", ".join("%s: %s" % (ad_.get(o["oy"], o["oy"]), "evet" if o["karsilandi"] else "evet, alıntısı bulunamadı" if o.get("evet") else "hayır") for o in s.get("oylar") or [])
             x["kanit"] = ("alıntı: «%s» (%s)" % (s.get("alinti", "")[:120], oy)) if x["durum"] == "denetci_gecti" else \
-                ("%s (%s)%s" % ("denetçiler anlaşamadı" if x["durum"] == "belirsiz" else "denetçiler karşılanmadı dedi", oy,
+                ("%s (%s)%s" % ("denetçiler uygun buldu ama gösterdikleri yer bulunamadı" if x["durum"] == "belirsiz" and all(o.get("evet") for o in s.get("oylar") or [{}]) else "denetçiler anlaşamadı" if x["durum"] == "belirsiz" else "denetçiler karşılanmadı dedi", oy,
                                 next((" — neden: " + re.sub(r"\s+", " ", o["neden"])[:220] for o in s.get("oylar") or [] if not o["karsilandi"] and o.get("neden")), "")))
         b.olay("⚖ Denetçi: %d uygun, %d eksik, %d belirsiz%s." % (
             sum(1 for x in kanitsiz if x["durum"] == "denetci_gecti"), sum(1 for x in kanitsiz if x["durum"] == "denetci_kaldi"),
@@ -1084,6 +1119,7 @@ class Motor:
         olcer = Olcer()
         self._tazeleme = self._kesim = 0
         self._adimlar = []
+        guvenlik.calisti_sifirla(b.calisma, bool(BIR_DAHA.search(is_["metin"])))
         kritik = bool(is_.get("kritik"))
         bitis = t0 + FREN["kritik_is_sn" if kritik else "is_sn"]
         profil = profil_sec(is_)
@@ -1343,7 +1379,7 @@ class Motor:
         """Kesin kapı → (kesin hata yoksa) hedefli tur [yalnız ilk kez] → kesin kapı yeniden → denetçi → en iyi hâl kaydı."""
         self._kabul_duzeltmesi(b, maddeler)
         kodlama_duzelt([p for p in self._uretilenler(b, once) if p not in (once.get("_ozet") or {})])
-        son_cevap = asil_metin(self._turkcelestir(is_, son_cevap))
+        son_cevap = acilmadi_notu(asil_metin(self._turkcelestir(is_, son_cevap)), self._adimlar)
         k_ = self._kapi_olay(b, self.kapi(is_, b, t0, son_cevap, once, maddeler, durum))
         if k_["gecti"] and k_["kanitsiz"] and ilk and self._uretilenler(b, once):      # bilgi işinde komutla kanıt aranmaz
             metin = self.hedefli(b, is_, oturum, k_, maddeler, bitis, kayit, profil, kilit_blok)
@@ -1364,12 +1400,12 @@ class Motor:
 
     def _masa_kaniti(self):
         """Bilgisayar işinde (site aç, pencere kapat) programın KENDİ gördüğü: komutun çıktısı + şu an gerçekten açık olan pencereler. Denetçi sözle değil bununla karar verir (iş 89)."""
-        k = [x for x in getattr(self, "_adimlar", None) or [] if re.search(r"bilgin_ekip\.masa\s+(ac|baslat|kapat|tus|not-yaz)\b", str(x.get("hedef") or "")) and re.search(r"✔|kapatıldı:", str(x.get("cikti") or ""))]
+        k = [x for x in getattr(self, "_adimlar", None) or [] if re.search(r"bilgin_ekip\.masa\s+(ac|baslat|calistir|kapat|tus|not-yaz)\b", str(x.get("hedef") or "")) and re.search(r"✔|kapatıldı:", str(x.get("cikti") or ""))]
         olcum = [x for x in getattr(self, "_adimlar", None) or [] if re.search(r"bilgin_ekip\.masa\s+(klasor|durum|buyuk)\b", str(x.get("hedef") or "")) and not x.get("hata") and len(str(x.get("cikti") or "")) > 30][-2:]
         o = ["✔ programın kendi ölçümü (doğru say): %s" % x["cikti"].strip()[:1200] for x in olcum]      # iş 92: 134 dosya doğru sayılmıştı, denetçi «kanıt yok» dedi
         if not k:
             return o
-        l = o + ["✔ bilgisayar komutu: %s → %s" % (re.search(r"bilgin_ekip\.masa\s+(.{1,160})", x["hedef"])[1], x["cikti"].strip().split("\n")[0][:200]) for x in k[-4:]]
+        l = o + ["✔ bilgisayar komutu: %s → %s" % (re.search(r"bilgin_ekip\.masa\s+(.{1,160})", x["hedef"])[1], x["cikti"].strip()[:900] if "masa calistir" in x["hedef"] else x["cikti"].strip().split("\n")[0][:200]) for x in k[-4:]]
         try:
             from . import masa
             on, p = masa.pencereler()

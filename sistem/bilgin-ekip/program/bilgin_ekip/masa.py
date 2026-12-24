@@ -98,8 +98,8 @@ def yap(ne, klasor):
         tus(ne)
         return "cevap", "Yapıldı.", None
     if ne.startswith("ac:") and ne[3:] in PROGRAM:
-        subprocess.Popen([PROGRAM[ne[3:]]])
-        return "cevap", "Açıldı.", None
+        g, m = baslat(PROGRAM[ne[3:]])
+        return ("cevap", "Zaten açıktı." if m.startswith("zaten") else "Açıldı.", None) if g else ("basarisiz", "Açılamadı: %s" % m, None)
     return "basarisiz", "Bunu tanımıyorum.", None
 
 
@@ -338,12 +338,132 @@ def disarida(k, klasor=None):
 ADLAR = {"not defteri": "notepad", "hesap makinesi": "calc", "word": "winword", "powerpoint": "powerpnt", "dosya gezgini": "explorer", "gezgin": "explorer", "ayarlar": "ms-settings:", "paint": "mspaint", "görev yöneticisi": "taskmgr"}
 
 
+# ses tanımanın yanlış yazdıkları (iş 105: «cloud'u aç» → Claude istenmişti, Google Drive ve OneDrive açıldı)
+SES = {"cloud": "claude", "klod": "claude", "kloud": "claude", "claud": "claude", "clod": "claude", "klot": "claude", "klaud": "claude", "eksel": "excel", "vörd": "word", "stim": "steam", "munlayt": "moonlight", "mun layt": "moonlight"}
+_MAGAZA = [0.0, []]
+
+
+def _kucuk(s):
+    return re.sub(r"\s+", " ", str(s).replace("İ", "i").replace("I", "ı").lower().replace("i̇", "i")).strip()
+
+
+def magaza():
+    """Başlat menüsündeki BÜTÜN programlar, mağaza uygulamaları dahil: [(ad, kimlik)]. 2.5.9 (iş 110): Claude mağaza paketi olduğu için bulunamamış, 1,5 dakika aranmıştı."""
+    if not ayar.WINDOWS:
+        return _MAGAZA[1]
+    if time.time() - _MAGAZA[0] > 600:
+        try:
+            r = subprocess.run(["powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;Get-StartApps|%{$_.Name+[char]9+$_.AppID}"], capture_output=True, timeout=25, creationflags=0x08000000)
+            l = [tuple(x.strip() for x in s.split("\t", 1)) for s in r.stdout.decode("utf-8", "replace").splitlines() if "\t" in s]
+        except (OSError, subprocess.SubprocessError):
+            l = []
+        if l:
+            _MAGAZA[:] = [time.time(), l]
+    return _MAGAZA[1]
+
+
+_TARAYICI_SON = re.compile(r"(?i)[-—–] (?:profil \d+ [-—–] )?(?:google chrome|microsoft\W*edge|mozilla firefox|brave|opera)\s*$")
+
+
+def acik_pencere(adlar):
+    """Bu programın hâlihazırda açık penceresi (başlığında adı geçen). Tarayıcıdaki aynı adlı sayfa sayılmaz."""
+    for t in pencereler()[1]:
+        for a in adlar:
+            if len(a) >= 3 and re.search(r"(?<!\w)%s(?!\w)" % re.escape(_kucuk(a)), _kucuk(t)) and (not _TARAYICI_SON.search(t) or _TARAYICI_SON.search("- " + a) or a in TARAYICI):
+                return t
+    return ""
+
+
+def one_getir(baslik):
+    """Pencereyi öne alır. Döner: gerçekten önde mi."""
+    if not ayar.WINDOWS:
+        return False
+    import ctypes
+    from ctypes import wintypes
+    u, bul = ctypes.windll.user32, []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+    def f(h, _):
+        b = ctypes.create_unicode_buffer(400)
+        u.GetWindowTextW(wintypes.HWND(h), b, 400)
+        if b.value.strip() == baslik and u.IsWindowVisible(wintypes.HWND(h)):
+            bul.append(h)
+        return True
+    u.EnumWindows(f, 0)
+    if bul:
+        if u.IsIconic(wintypes.HWND(bul[0])):
+            u.ShowWindow(wintypes.HWND(bul[0]), 9)
+        u.SetForegroundWindow(wintypes.HWND(bul[0]))
+        time.sleep(.4)
+    return pencereler()[0] == baslik
+
+
+def calistir(yol, ek=(), sn=100):
+    """Kullanıcının komut dosyasını / programını KENDİ klasöründe BİR KEZ çalıştırır, ekrana yazdığını döndürür (iş 109). Döner: (oldu, söz)."""
+    import os
+    from pathlib import Path
+    p = Path(yol)
+    if not p.is_file():
+        return False, "«%s» diye bir dosya yok." % yol
+    u = p.suffix.lower()
+    k = (["cmd", "/d", "/c", "call", str(p)] if u in (".cmd", ".bat") else ["powershell", "-NoProfile", "-File", str(p)] if u == ".ps1" else ["python", str(p)] if u == ".py" else [str(p)]) + list(ek)
+    if os.name != "nt" and u in (".cmd", ".bat", ".sh"):
+        k = ["sh", str(p)] + list(ek)
+    t0 = time.time()
+    try:
+        r = subprocess.run(k, cwd=str(p.parent), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=sn, creationflags=0x08000000 if os.name == "nt" else 0)
+    except subprocess.TimeoutExpired as h:
+        return False, "%d saniyede bitmedi, durduruldu. O ana kadar yazdığı:\n%s\nPencereli / açık kalan bir programsa: python -m bilgin_ekip.masa baslat \"%s\"" % (sn, _yazi(h.stdout)[-3000:], p)
+    except OSError as h:
+        return False, "Başlatılamadı: %s" % str(h)[:200]
+    y = _yazi(r.stdout).strip()
+    return r.returncode == 0, "Çalıştı ve bitti (%.1f sn, çıkış kodu %d). Ekrana yazdığı:\n%s" % (time.time() - t0, r.returncode, y[-6000:] or "(hiçbir şey yazmadı)")
+
+
+def _yazi(b):
+    b = b or b""
+    try:
+        return b.decode("utf-8")
+    except UnicodeDecodeError:
+        return b.decode("cp857" if ayar.WINDOWS else "utf-8", "replace")
+
+
+_AC_ISTEK = re.compile(r"(?:lütfen )?(?:(?:asıl )?bilgisayar(?:ım)?(?:da|dan|daki)?\s+)?(?P<ad>[^,.:;!?\\/\"«»]{2,40}?)(?P<p>\s+(?:programını|programı|uygulamasını|uygulaması|uygulamayı))?\s+(?:aç|açar mısın|açsana|açıver|başlat|başlatır mısın)(?: lütfen)?(?:[,.]? (?:ve )?açık kalsın| ve açık bırak)?[.! ]*")
+
+
+def hemen(metin):
+    """2.5.9: «Claude'u aç», «bilgisayarımda Hesap Makinesi'ni aç, açık kalsın» → yapay zekâsız, birkaç saniyede. Adı TAM tutmayan hiçbir şey açılmaz (None döner, iş her zamanki yoldan yürür).
+    Yalnız Başlat menüsündeki programlar; yol, komut, adres kabul edilmez."""
+    m = _AC_ISTEK.fullmatch(_kucuk(metin))
+    if not m or not ayar.WINDOWS:
+        return None
+    ham = m["ad"].strip()
+    adlar = list(dict.fromkeys(x.strip() for x in (ham, re.sub(r"\s*['’].*$", "", ham), re.sub(r"\s?[yn]?[ıiuü]$", "", ham)) if len(x.strip()) >= 2))
+    menu = {_kucuk(n): n for n, _ in magaza()}
+    for a in adlar:
+        s = SES.get(a, a)
+        if s in ADLAR or s in menu or s in ("excel", "word", "powerpoint", "chrome", "edge", "firefox"):
+            break
+    else:
+        l = [n for k_, n in menu.items() if m["p"] and any(re.match(r"%s(?!\w)" % re.escape(a), k_) for a in adlar)]
+        if len(l) != 1:
+            return None
+        a = s = l[0]
+    g, soz = baslat(s)
+    ad = menu.get(_kucuk(s), s[:1].replace("i", "İ").upper() + s[1:])
+    if not g:
+        return False, "%s açılamadı: %s" % (ad, soz)
+    return True, "%s %s." % (ad, "zaten açıktı%s" % ("; öne getirdim" if "öne getirildi" in soz else "") if soz.startswith("zaten açıktı") else "açıldı")
+
+
 def program_bul(ad):
     """«excel», «not defteri», «steam», tam yol → başlatılacak dosya ya da None (App Paths, PATH, Başlat menüsü)."""
     import os
     import shutil
     from pathlib import Path
-    a = ADLAR.get(str(ad).strip().lower().replace("i̇", "i"), str(ad).strip())
+    a = str(ad).strip()
+    a = SES.get(_kucuk(a), a)
+    a = ADLAR.get(_kucuk(a), a)
     if Path(a).is_file() or a.startswith("ms-settings:"):
         return a
     if os.name == "nt":
@@ -356,6 +476,9 @@ def program_bul(ad):
                         return y
             except OSError:
                 pass
+    for n, i in magaza():      # komut satırındaki aynı adlı araçtan (ör. claude) önce, menüdeki program
+        if _kucuk(a) == _kucuk(n):
+            return "shell:AppsFolder\\" + i
     y = shutil.which(a) or shutil.which(a + ".exe")
     if y:
         return y
@@ -364,7 +487,8 @@ def program_bul(ad):
         l = sorted((x for x in m.rglob("*.lnk") if a.lower() in x.stem.lower() and not re.search(r"(?i)uninstall|kaldır", x.stem)), key=lambda x: len(x.stem)) if m.is_dir() else []
         if l:
             return str(l[0])
-    return None
+    l = sorted(((n, i) for n, i in magaza() if re.search(r"(?<!\w)%s(?!\w)" % re.escape(_kucuk(a)), _kucuk(n)) and not re.search(r"(?i)uninstall|kaldır", n)), key=lambda x: len(x[0]))
+    return "shell:AppsFolder\\" + l[0][1] if l else None
 
 
 def baslat(ad, ek=(), sn=12):
@@ -375,8 +499,11 @@ def baslat(ad, ek=(), sn=12):
     if not exe:
         return False, "«%s» bu bilgisayarda bulunamadı." % ad
     ek = [str(Path(x).resolve()) if Path(x).exists() else x for x in ek]
-    once = set(pencereler()[1])
-    if exe.lower().endswith(".lnk") or exe.startswith("ms-settings:"):
+    adlar = list(dict.fromkeys([_kucuk(ad), SES.get(_kucuk(ad), _kucuk(ad))] + ([Path(exe).stem.lower()] if not exe.startswith(("shell:", "ms-settings:")) else [])))
+    onde, once = pencereler()
+    once = set(once)
+    vardi = "" if ek else acik_pencere(adlar)
+    if exe.lower().endswith(".lnk") or exe.startswith(("ms-settings:", "shell:AppsFolder")):
         exe, ek = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe"), [exe]
     disarida([exe] + list(ek))
     son = time.time() + sn
@@ -385,7 +512,12 @@ def baslat(ad, ek=(), sn=12):
         y = [x for x in pencereler()[1] if x not in once]
         if y:
             return True, y[0]
-    return (True, "yeni pencere başlığı görünmedi; zaten açık olan pencere öne gelmiş olabilir") if [x for x in pencereler()[1] if Path(exe).stem.lower() in x.lower()] else (False, "%d saniyede yeni pencere görünmedi" % sn)
+        if vardi and time.time() > son - sn + 3:      # tek pencereli program: ikincisi açılmaz, var olan öne gelir
+            break
+    v = acik_pencere(adlar)
+    if v:
+        return True, "zaten açıktı%s: %s" % (", öne getirildi" if pencereler()[0] == v or one_getir(v) else "", v)
+    return False, "%d saniyede yeni pencere görünmedi" % sn
 
 
 def not_yaz(metin, sn=12):
@@ -492,7 +624,11 @@ def main(a):
         return 0 if g else 1
     if len(a) >= 2 and a[0] == "baslat":
         g, m = baslat(a[1], a[2:])
-        print(("✔ Açıldı, ekranda: " if g else "✘ ") + m)
+        print(("✔ " if m.startswith("zaten açıktı") else "✔ Açıldı, ekranda: " if g else "✘ ") + m)
+        return 0 if g else 1
+    if len(a) >= 2 and a[0] == "calistir":
+        g, m = calistir(a[1], a[2:])
+        print(("✔ " if g else "✘ ") + m)
         return 0 if g else 1
     if a[:1] == ["pencereler"]:
         on, l = pencereler()
@@ -519,7 +655,7 @@ def main(a):
         tus(a[1])
         print("✔")
         return 0
-    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · baslat PROGRAM [dosya] · not-yaz «yazı» · durum · klasor indirilenler|masaüstü|belgeler|YOL · buyuk KLASÖR · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
+    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · baslat PROGRAM [dosya] · calistir DOSYA.cmd · not-yaz «yazı» · durum · klasor indirilenler|masaüstü|belgeler|YOL · buyuk KLASÖR · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
     return 2
 
 

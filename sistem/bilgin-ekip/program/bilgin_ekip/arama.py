@@ -120,6 +120,8 @@ def _viki_sor(dil, q, n):
 
 def vikipedi(q, n):
     """Vikipedi bütün kelimeleri birden arar; uzun soruda hiçbir şey bulmaz. Boşsa kelimelerden herhangi biri yeter."""
+    if re.fullmatch(r"[\x00-\x7f]+", q) and re.search(r"(?i)\b(energy|heat|oven|bakery|bread|efficiency|recovery|saving|insulation|industrial|how|what|the|of|and|for|water|power|cost|health|machine|system|process|industry|management|production|history|effects?|types?)\b", q):
+        return _viki_sor("en", q, n)      # 2.5.9 (iş 111): İngilizce söz Türkçe Vikipedi'de aranınca «heat» için NBA maçları geliyordu
     l = _viki_sor("tr", q, n)
     k = [x for x in dict.fromkeys(re.findall(r"\w{4,}", q)) if x.lower() not in BOS_SOZ][:8]
     if not l and len(k) > 1:

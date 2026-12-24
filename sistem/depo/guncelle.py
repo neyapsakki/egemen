@@ -4,6 +4,7 @@ Nasıl çalışır: yönetici Ayarlar → «Depo sürümü» kartından bakar, i
 * Kaynak SABİTTİR: işletmenin kendi herkese açık deposu (github.com/neyapsakki/egemen). Adres ekrandan ya da istekten değiştirilemez.
 * sistem/surum.json her dosyanın SHA256 özetini taşır; tek bir dosya bile tutmazsa kurulum başlamaz. Yalnız değişen dosyalar iner.
 * Kurulumu, çift tıklanan paketin aynısı olan egemen-kur.ps1 yapar (yedek, deneme, sağlık denetimi, açılmazsa eskisine dönüş).
+* 2.5.2: işletme sahibi «Kendiliğinden güncellensin» anahtarını KENDİSİ açtıysa (varsayılan kapalı) onay yerine o anahtar geçer; ötekiler aynen geçerlidir.
 * Yönetici izni istemez, Windows ayarına dokunmaz. Eski sürüme bu yoldan dönülmez."""
 import asyncio
 import hashlib
@@ -81,6 +82,24 @@ def _liste():
 def bak():
     sha, j = _liste()
     return dict(durum(), yeni=j["depo"] if _s(j["depo"]) > _s(ayar.SURUM) else "", son=j["depo"], yenilikler=[str(x)[:200] for x in j.get("yenilikler") or []][:12])
+
+
+def ekip_bak():
+    """2.5.2: Asıl bilgisayardaki Ekip için yeni sürüm var mı."""
+    from . import ekip as EP
+    _, j = _liste()
+    d = EP.guncelleme_durumu()
+    son = str(j.get("ekip") or "")
+    yeni = son if d["var"] and isinstance(j.get("ekip_dosyalar"), dict) and re.fullmatch(r"\d+(\.\d+){1,3}", son) and _s(son) > _s(str(d["surum"] or "0")) else ""
+    return dict(d, yeni=yeni, son=son, yenilikler=[str(x)[:200] for x in j.get("yenilikler") or []][:12])
+
+
+def ekip_basla(surum, kim):
+    from . import ekip as EP
+    _, j = _liste()
+    if j.get("ekip") != surum:
+        raise Hata("Bu arada başka bir sürüm yayımlandı (%s). Yeniden bakın." % j.get("ekip"))
+    EP.guncelle_iste(surum, kim)
 
 
 def _sonuc_yolu():
@@ -214,6 +233,89 @@ def _bildir():
     from . import bildirim as BL
     with vt.ana():
         BL.herkese({"baslik": "Depo %s kuruldu" % d["hedef"] if d["tamam"] else "Depo güncellenemedi", "metin": "Notlarınız yerinde." if d["tamam"] else "Depo %s ile çalışmaya devam ediyor." % ayar.SURUM, "id": None, "adres": "/#ayarlar", "etiket": "guncelle"})
+
+
+# ------------------------------------------------------------------ 2.5.2: kendiliğinden (24.12.2026 10.51: «Ben hiçbir şeye basmadan otomatik güncellemeyi yap»)
+SON_KULLANIM = [0.0]      # telefondan son yazma isteği: kullanılırken Depo kapatılıp açılmaz
+_BOZUK = re.compile(r"geçmedi|açılmadı|açılamadı|aynı değil")
+
+
+def _deneme_hakki(tur, surum, simdi, hata=""):
+    """Aynı sürüm en çok 3 kez, en az 2 saat arayla denenir; bozuk olduğu görülen bir daha denenmez."""
+    with vt.ana():
+        v = vt.ayar_oku("oto_guncelle_kayit", {})
+    k = (v if isinstance(v, dict) else {}).get(tur) or {}
+    if k.get("surum") != surum:
+        return True
+    return not (k.get("bozuk") or _BOZUK.search(hata or "") or k.get("sayi", 0) >= 3 or simdi - k.get("t", 0) < 7200)
+
+
+def _kaydet(tur, surum, simdi):
+    with vt.ana():      # Islem'in içinden okunmaz: kilit kendini bekler
+        v = vt.ayar_oku("oto_guncelle_kayit", {})
+    v = dict(v) if isinstance(v, dict) else {}
+    k = v.get(tur) or {}
+    v[tur] = {"surum": surum, "t": simdi, "sayi": (k.get("sayi", 0) if k.get("surum") == surum else 0) + 1}
+    with vt.ana(), vt.Islem() as c:
+        vt.ayar_yaz(c, "oto_guncelle_kayit", v)
+
+
+def oto_tur(simdi=None):
+    """Yeni sürüm varsa kurdurur. Önce bilgisayardaki Ekip, o bitince Depo. Döner: yapılan ("" = bir şey yok)."""
+    from . import dugme, ekip as EP
+    simdi = simdi or time.time()
+    if not dugme.acik("oto_guncelle"):
+        return ""
+    e = EP.guncelleme_durumu()
+    if e.get("suruyor") or durum()["suruyor"]:
+        return ""
+    if e.get("var") and e.get("cevrimici") and e.get("destek"):
+        b = ekip_bak()
+        if b["yeni"] and _deneme_hakki("ekip", b["yeni"], simdi, b["hata"] if (b.get("son_is") or {}).get("hedef") == b["yeni"] else ""):
+            _kaydet("ekip", b["yeni"], simdi)
+            ekip_basla(b["yeni"], "Kendiliğinden güncelleme")
+            return "ekip " + b["yeni"]
+    if simdi - SON_KULLANIM[0] < 900:
+        return ""
+    b = bak()
+    i = b.get("son_is") or {}
+    if b["yeni"] and _deneme_hakki("depo", b["yeni"], simdi, "geçmedi" if i.get("hedef") == b["yeni"] and i.get("bitti") and not i.get("tamam") else ""):
+        _kaydet("depo", b["yeni"], simdi)
+        basla(b["yeni"], "Kendiliğinden güncelleme")
+        return "depo " + b["yeni"]
+    return ""
+
+
+def _ekip_bildir():
+    """Ekip'in güncellemesi bitince (elle ya da kendiliğinden) bir kez haber verir."""
+    from . import bildirim as BL, ekip as EP
+    s = EP.guncelleme_durumu().get("son_is")
+    if not s:
+        return False
+    im = "%s|%s" % (s["hedef"], s["basla"])
+    with vt.ana():
+        if vt.ayar_oku("ekip_guncelle_bildirildi", "") == im:
+            return False
+    with vt.ana(), vt.Islem() as c:
+        vt.ayar_yaz(c, "ekip_guncelle_bildirildi", im)
+    with vt.ana():
+        BL.herkese({"baslik": "Bilgisayardaki yapay zekâ %s oldu" % s["hedef"] if s["tamam"] else "Bilgisayardaki yapay zekâ güncellenemedi", "metin": "Her şey çalışıyor." if s["tamam"] else "Eski sürümle çalışmaya devam ediyor.",
+                    "id": None, "adres": "/#ayarlar", "etiket": "guncelle"})
+    return True
+
+
+async def oto_dongu():
+    await asyncio.sleep(120)
+    son = 0.0
+    while True:
+        try:
+            await asyncio.to_thread(_ekip_bildir)
+            if time.time() - son > 900:      # GitHub'a on beş dakikada bir sorulur
+                son = time.time()
+                await asyncio.to_thread(oto_tur)
+        except Exception:      # noqa: BLE001 — internet yok, GitHub cevap vermiyor: bir sonraki turda
+            pass
+        await asyncio.sleep(60)
 
 
 async def acilis():

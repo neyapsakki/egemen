@@ -21,8 +21,8 @@ ISTEM = """Sen bağımsız ve titiz bir denetçisin. İşi yapanın açıklamala
 Her madde için karar ver: madde GERÇEKTEN karşılanmış mı?
 Kurallar:
 - Varsayılan cevap «karşılanmadı». Ancak çıktının içinde maddeyi karşıladığını gösteren yer varsa «karşılandı» de.
-- «karşılandı» dediğin her madde için, aşağıdaki ÇIKTILARDAN birebir kopyalanmış kısa bir alıntı ver (8–200 karakter). Alıntı uydurma;
-  programla aranacak, bulunamazsa madde düşer.
+- «karşılandı» dediğin her madde için, aşağıdaki ÇIKTILARDAN ya da PROGRAMIN KESİN KONTROLLERİNDEN birebir kopyalanmış kısa bir alıntı ver (8–200 karakter). Alıntı uydurma;
+  programla aranacak. Bir şeyin YAPILMADIĞINI söyleyen maddede (ör. «başka dosyaya dokunulmamış») alıntı boş kalabilir; aykırı bir iz yoksa «karşılandı» de.
 - Uzun dosyalar kısaltılmıştır («satır atlandı»). Görmediğin yer için «yok» deme: programın kesin kontrolüne ve komut çıktılarına da bak; «neden»e neyin eksik olduğunu yaz.
 - Maddelerde olmayan ama istekte açıkça istenmiş bir eksik görürsen «listede_olmayan_eksikler»e yaz.
 Yalnız JSON ver:
@@ -43,7 +43,18 @@ def alinti_var_mi(alinti, derlem):
     if "…" in a or "..." in a:
         parca = [x.strip() for x in re.split(r"…|\.\.\.", a) if len(x.strip()) >= 8]
         return bool(parca) and all(p in derlem for p in parca)
+    # 2.5.9 (iş 103, 114): «ders.mp4: süre 30 sn» yerine «ders.mp4 süre 30 saniye» diye aktarınca olumlu karar «hayır» sayılıyordu; sözcüklerin hemen hepsi aynı yerde yan yana geçiyorsa alıntı doğrudur
+    k = [w for w in re.findall(r"\w{3,}", a) if w not in _BOS]
+    if 4 <= len(set(k)) and len(a) <= 260:
+        for m in list(re.finditer(re.escape(max(k, key=len)), derlem))[:40]:
+            y = derlem[max(0, m.start() - 200):m.end() + 200]
+            if sum(w in y for w in set(k)) >= .85 * len(set(k)):
+                return True
     return False
+
+
+# «başka pencereye dokunulmamış», «uydurma bilgi yok»: olmayan bir şeyin alıntısı olmaz
+_YOKLUK = re.compile(r"(?i)(?:ma|me)mış|(?:ma|me)miş|(?:ılma|ilme|ulma|ülme|ma|me)(?:dı|di)\b|\byok(?:tur)?\b|\bdeğil(?:dir)?\b|(?:mıyor|miyor|muyor|müyor)\b|\bhiçbir\b")
 
 
 _BOS = set("için olan olarak ve ile bir bu gibi daha kadar sonra önce veya her tüm bütün şekilde dosya dosyası dosyasında sayfa sayfada sayfadaki bulunur bulunmaktadır edilir gösterilir oluşturulmuş".split())
@@ -102,7 +113,7 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=Fal
     Döner: {"maddeler": {no: {"karar": karsilandi|karsilanmadi|belirsiz, "alinti", "oylar": [...]}}, "ek_eksikler": [...], "oy_veren": n}"""
     if not maddeler:
         return {"maddeler": {}, "ek_eksikler": [], "oy_veren": 0}
-    derlem_n = _normal(derlem)
+    derlem_n = _normal(derlem) + "\n" + _normal(kapi_raporu) + "\n" + _normal(ciktilar)      # 2.5.9: programın kendi ölçümünden yapılan alıntı «uydurma» sayılıyordu
     liste = "\n".join("%s. %s" % (x["no"], x["metin"]) for x in maddeler)
     kullanici = ("İSTEK:\n%s\n\nKABUL MADDELERİ (her biri için karar ver):\n%s\n\nPROGRAMIN YAPTIĞI KESİN KONTROLLER:\n%s\n\nÇIKTILAR:\n%s" %
                  (istek[:8000], liste, kapi_raporu[:3000] or "(yok)", ciktilar[:30000]))
@@ -110,7 +121,7 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=Fal
 
     def karsilar(j, no):
         m = next((y for y in (j.get("maddeler") or []) if isinstance(y, dict) and str(y.get("no", "")).upper() == no), None)
-        return bool(m and m.get("karsilandi")) and alinti_var_mi(m.get("alinti"), derlem_n)
+        return bool(m and m.get("karsilandi"))
     oylar, hatalar = [], []
     kilit = threading.Lock()
 
@@ -161,15 +172,16 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=Fal
             if ad == "ek_denetci" and not tam and x["no"] not in hakem:
                 continue
             m = next((y for y in (j.get("maddeler") or []) if isinstance(y, dict) and str(y.get("no", "")).upper() == x["no"]), None)
-            ok = bool(m and m.get("karsilandi")) and alinti_var_mi(m.get("alinti"), derlem_n)
+            evet = bool(m and m.get("karsilandi")) and (len(_normal(m.get("alinti"))) >= 8 or bool(_YOKLUK.search(x["metin"])))      # hiç yer göstermeyen «evet» yine «hayır»dır
+            ok = evet and (alinti_var_mi(m.get("alinti"), derlem_n) or bool(_YOKLUK.search(x["metin"])))
             if ok and not alinti:
                 alinti = str(m.get("alinti"))[:200]
-            kararlar.append({"oy": ad, "karsilandi": ok, "neden": (m or {}).get("neden", "") if m else "cevapta yok",
+            kararlar.append({"oy": ad, "karsilandi": ok, "evet": evet, "neden": (m or {}).get("neden", "") if m else "cevapta yok",
                              "alinti_bulundu": bool(m and m.get("karsilandi")) and ok})
         if not kararlar:
             karar = "belirsiz"
-        elif all(k["karsilandi"] for k in kararlar):
-            karar = "karsilandi"
+        elif all(k["evet"] for k in kararlar):      # hepsi «karşılandı» dedi: birinin gösterdiği yer bulunduysa tamam, hiçbiri bulunamadıysa «belirsiz» (eksik var denmez, düzeltme turu açılmaz)
+            karar = "karsilandi" if any(k["karsilandi"] for k in kararlar) else "belirsiz"
         elif not any(k["karsilandi"] for k in kararlar):
             karar = "karsilanmadi"
         elif x["no"] in hakem and len(kararlar) == 3:

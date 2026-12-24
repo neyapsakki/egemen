@@ -183,7 +183,7 @@ d("denetçi: ana model 2 örnek (ek denetçi kapalı)", r["motor"]["denetci"]["o
 d("denetçi sonrası: teslim", r["durum"] == "teslim", r["durum"])
 
 r, cag, ol, b, s = kos("sahte_alinti", "haftalık satış raporunu rapor.md olarak yaz SAHTE_ALINTI", tur="belge")
-d("denetçi: uydurma alıntı → madde düşer (karşılanmadı) → iş kalır", madde(r)["durum"] == "denetci_kaldi" and r["durum"] == "danisma",
+d("denetçi: uydurma alıntı → «geçti» denmez, kullanıcı bakmalı (2.5.9: düzeltme turu da açmaz)", madde(r)["durum"] == "belirsiz" and r["durum"] == "dogrulanamadi" and "Lütfen bakın" in r["sonuc"],
   (r["motor"]["maddeler"], r["durum"]))
 
 r, cag, ol, b, s = kos("anlasmazlik", "haftalık satış raporunu rapor.md olarak yaz ANLASMAZLIK", tur="belge")

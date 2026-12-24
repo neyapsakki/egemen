@@ -14,7 +14,13 @@ for p in sorted((S / "depo").rglob("*")):
         y = p.relative_to(S).as_posix()
         assert re.fullmatch(r"depo/[A-Za-z0-9_./-]+", y), y
         d[y] = oz(p)
+e = {}      # 2.5.9: Asıl bilgisayardaki Ekip'in telefondan güncellenmesi (bilgin_ekip/guncelle.py). Ayrı anahtar: eski Depo sürümleri «dosyalar»da tanımadığı yolu reddeder
+for p in sorted((S / "bilgin-ekip").rglob("*")):
+    if p.is_file() and "__pycache__" not in p.parts:
+        y = "ekip/" + p.relative_to(S / "bilgin-ekip").as_posix()
+        assert re.fullmatch(r"ekip/[A-Za-z0-9_./-]+", y), y
+        e[y] = oz(p)
 sur = lambda p: re.search(r'(?m)^SURUM = "(.+)"', p.read_text("utf-8"))[1]      # noqa: E731
-j = {"depo": sur(S / "depo/ayar.py"), "ekip": sur(S / "bilgin-ekip/program/bilgin_ekip/__init__.py"), "yenilikler": sys.argv[1:], "dosyalar": d}
+j = {"depo": sur(S / "depo/ayar.py"), "ekip": sur(S / "bilgin-ekip/program/bilgin_ekip/__init__.py"), "yenilikler": sys.argv[1:], "dosyalar": d, "ekip_dosyalar": e}
 (S / "surum.json").write_text(json.dumps(j, ensure_ascii=False, indent=0) + "\n", "utf-8")
-print(j["depo"], j["ekip"], len(d), "dosya")
+print(j["depo"], j["ekip"], len(d), "+", len(e), "dosya")

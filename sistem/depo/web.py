@@ -81,6 +81,7 @@ def girisli(f):
             return JSONResponse({"ok": False, "hata": "Geçersiz istek."}, status_code=403)
         r.state.kul = k
         if r.method not in ("GET", "HEAD"):
+            GU.SON_KULLANIM[0] = time.time()
             D.boyut_unut()      # 13.12: bir şey yazılınca saklı klasör boyutları yeniden hesaplanır
         jeton = vt.AKTIF.set(k if k.get("rol") == "uye" else None)      # 1.6: istek, giren kişinin kendi alanında çalışır
         try:
@@ -2155,8 +2156,13 @@ async def api_guncelle(r):
     """2.3: Depo'yu telefondan yenileme. Kaynak değiştirilemez: yalnız işletmenin kendi deposu."""
     if r.method == "POST":
         g = await govde(r)
+        if g.get("ekip"):      # 2.5.2: Asıl bilgisayardaki yapay zekâ
+            await asyncio.to_thread(GU.ekip_basla, str(g.get("surum") or ""), r.state.kul["ad"])
+            return JSONResponse(dict(await asyncio.to_thread(EP.guncelleme_durumu), ok=True), headers=_J0)
         await asyncio.to_thread(GU.basla, str(g.get("surum") or ""), r.state.kul["ad"])
         return JSONResponse(dict(await asyncio.to_thread(GU.durum), ok=True), headers=_J0)
+    if r.query_params.get("ekip"):
+        return JSONResponse(dict(await asyncio.to_thread(GU.ekip_bak if r.query_params.get("bak") else EP.guncelleme_durumu), ok=True), headers=_J0)
     return JSONResponse(dict(await asyncio.to_thread(GU.bak if r.query_params.get("bak") else GU.durum), ok=True), headers=_J0)
 
 

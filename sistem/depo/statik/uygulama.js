@@ -2761,7 +2761,7 @@
       $('#sesKaydet').onclick = function () { api('POST', '/api/ses', { cihaz: $('#sesCihaz').value, sozluk: $('#sesSozluk').value, duzelt: $('#sesDuzelt').value, bellekte: $('#sesBellek').checked, kaydet: $('#sesKayit').checked }).then(function () { bildir('Kaydedildi. Değişiklik bir sonraki kayıtta geçerli.'); }).catch(hataGoster); };
       iz.appendChild(bildirimKarti());
       var tyk = el('<div class="kart ic" data-g="ayar-telefon"><h2 style="font-size:16px;margin:0 0 6px">Telefonu yedekle</h2><p class="soluk kucuk">iPhone\'un tamamı; Android\'in dosyaları, kişileri, mesajları 10 TB diske. Telefon Sunucu\'ya kabloyla takılır.</p><div class="dugmeler"><button class="dugme ana-d">Aç</button></div></div>'); tyk.querySelector('button').onclick = function () { location.hash = '#telefon'; }; tyk.hidden = gizli('ayar-telefon'); iz.appendChild(tyk);
-      if (!uye) iz.appendChild(guncelleKarti());
+      if (!uye) { iz.appendChild(guncelleKarti()); iz.appendChild(guncelleKarti(true)); }
       if (!uye) iz.appendChild(sesKimKarti());
       if (!uye) iz.appendChild(egemenKarti());
       if (!uye) iz.appendChild(tanitimKarti());
@@ -3470,28 +3470,32 @@
     return k;
   }
   // ------------------------------------------------------------ 2.3 DEPO'YU TELEFONDAN GÜNCELLE
-  function guncelleKarti() {
-    var k = el('<div class="kart ic"><h2 style="font-size:16px;margin:0 0 6px">Depo sürümü</h2><div id="guI"><p class="soluk kucuk">Bakılıyor…</p></div></div>'), z = null;
+  function guncelleKarti(pc) {      // pc: Asıl bilgisayardaki yapay zekâ (2.5.2); boşsa Depo
+    var Q = pc ? '?ekip=1' : '', B = pc ? '?ekip=1&bak=1' : '?bak=1';
+    var k = el('<div class="kart ic"><h2 style="font-size:16px;margin:0 0 6px">' + (pc ? 'Bilgisayardaki yapay zekâ' : 'Depo sürümü') + '</h2><div id="guI"><p class="soluk kucuk">Bakılıyor…</p></div></div>'), z = null;
     function ciz(j) {
       var a = k.querySelector('#guI'), s = j.son_is; a.innerHTML = ''; clearTimeout(z);
+      if (pc && !j.var) { a.appendChild(el('<p class="soluk kucuk">Asıl bilgisayar bağlı değil.</p>')); return; }
       a.appendChild(el('<div class="anahtar"><span>Kurulu</span><b>' + h(j.surum) + '</b></div>'));
-      if (j.suruyor) { a.appendChild(el('<p class="kucuk"><span class="rozet mavi">⏳ ' + h(j.asama) + '</span></p>')); a.appendChild(el('<p class="soluk kucuk">Notlarınıza dokunulmaz. Sayfayı kapatabilirsiniz, bitince haber gelir.</p>')); izle(); return; }
+      if (j.suruyor) { a.appendChild(el('<p class="kucuk"><span class="rozet mavi">⏳ ' + h(j.asama) + '</span></p>')); a.appendChild(el('<p class="soluk kucuk">' + (pc ? 'Bilgisayarın başına geçmeniz gerekmez. Sayfayı kapatabilirsiniz.' : 'Notlarınıza dokunulmaz. Sayfayı kapatabilirsiniz, bitince haber gelir.') + '</p>')); izle(); return; }
       if (j.hata) a.appendChild(el('<p class="kucuk" style="color:var(--tehlike)">' + h(j.hata) + '</p>'));
       else if (s && s.bitti) a.appendChild(el('<p class="kucuk">' + (s.tamam ? '✔ ' + h(s.hedef) + ' kuruldu · ' + zamanYaz(s.basla) : '⚠ ' + h(s.hedef) + ' kurulamadı, eski sürüm çalışıyor.') + '</p>'));
+      if (pc && !j.suruyor && !j.cevrimici) { a.appendChild(el('<p class="soluk kucuk">Bilgisayar kapalı ya da uykuda. Açılınca buradan güncelleyebilirsiniz.</p>')); return; }
+      if (pc && j.yeni && !j.destek) { a.appendChild(el('<p class="kucuk">Yeni sürüm var: <b>' + h(j.yeni) + '</b>. Bu seferlik bilgisayardan kurulmalı; sonrakiler buradan kurulur.</p>')); return; }
       if (j.yeni) {
         a.appendChild(el('<p><b>Yeni sürüm var: ' + h(j.yeni) + '</b></p>'));
         if (j.yenilikler.length) a.appendChild(el('<ul class="kucuk">' + j.yenilikler.map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul>'));
         var d = el('<div class="dugmeler"><button class="dugme ana-d">Güncelle</button></div>'), b = d.querySelector('button');
-        ikiDokun(b, function () { b.disabled = true; api('POST', '/api/guncelle', { surum: j.yeni }).then(ciz).catch(function (e) { b.disabled = false; hataGoster(e); }); });
+        ikiDokun(b, function () { b.disabled = true; api('POST', '/api/guncelle', { surum: j.yeni, ekip: !!pc }).then(ciz).catch(function (e) { b.disabled = false; hataGoster(e); }); });
         a.appendChild(d);
       } else {
-        if (j.son) a.appendChild(el('<p class="soluk kucuk">Depo güncel.</p>'));
+        if (j.son) a.appendChild(el('<p class="soluk kucuk">' + (pc ? 'Güncel.' : 'Depo güncel.') + '</p>'));
         var y = el('<div class="dugmeler"><button class="dugme">Yeni sürüm var mı?</button></div>'); y.querySelector('button').onclick = function () { var t = this; t.disabled = true; t.textContent = 'Bakılıyor…'; bakG(); }; a.appendChild(y);
       }
     }
-    function bakG() { api('GET', '/api/guncelle?bak=1').then(ciz).catch(function (e) { hataGoster(e); api('GET', '/api/guncelle').then(ciz).catch(function () {}); }); }
-    function izle() { z = setTimeout(function () { if (!document.body.contains(k)) return; fetch('/api/guncelle', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { if (j.ok) ciz(j); else izle(); }).catch(izle); }, 4000); }      /* Depo kapanıp açılırken hata gösterme */
-    api('GET', '/api/guncelle').then(function (j) { ciz(j); }).catch(function (e) { k.querySelector('#guI').textContent = e.message; });
+    function bakG() { api('GET', '/api/guncelle' + B).then(ciz).catch(function (e) { hataGoster(e); api('GET', '/api/guncelle' + Q).then(ciz).catch(function () {}); }); }
+    function izle() { z = setTimeout(function () { if (!document.body.contains(k)) return; fetch('/api/guncelle' + Q, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { if (j.ok) ciz(j); else izle(); }).catch(izle); }, 4000); }      /* Depo kapanıp açılırken hata gösterme */
+    api('GET', '/api/guncelle' + Q).then(function (j) { ciz(j); }).catch(function (e) { k.querySelector('#guI').textContent = e.message; });
     return k;
   }
   function ozellikKarti() {
