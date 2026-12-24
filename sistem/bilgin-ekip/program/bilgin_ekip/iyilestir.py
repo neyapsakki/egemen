@@ -101,8 +101,8 @@ def _agac(r, yeni):
     return k
 
 
-def _kos(k, a, sure=300, cwd=None):
-    o = dict(os.environ, PYTHONPATH=str(k), PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1", BILGIN_EKIP_KOK=str(ayar.KOK))
+def _kos(k, a, sure=300, cwd=None, dissiz=False):
+    o = dict(os.environ, **({"BILGIN_DISSIZ": "1"} if dissiz else {}), PYTHONPATH=str(k), PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1", BILGIN_EKIP_KOK=str(ayar.KOK))
     try:
         r = subprocess.run([sys.executable] + [str(x) for x in a], cwd=str(cwd or k), env=o, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=sure, creationflags=0x08000000 if os.name == "nt" else 0)
         return r.returncode, r.stdout.decode("utf-8", "replace")
@@ -156,12 +156,12 @@ def sinama(r, yeni, deneme=None, kati=False):
         y, e = _agac(r, yeni), _agac(r, None)
         for a in (y, e):
             (a / "deneme.py").write_bytes(deneme)
-        kd, o = _kos(y, [y / "deneme.py"], 60 if kati else 300)
+        kd, o = _kos(y, [y / "deneme.py"], 60 if kati else 300, dissiz=kati)
         if kd == -1:
             return False, "Deneme çok uzun sürdü (%s): derleyici, indirme ya da başka program çalıştıran yola girmesin; denetimin en başında karar verdir." % o
         if kd:
             return False, "Deneme YENİ programda geçmedi (çıkış %s): %s" % (kd, o.strip()[-700:])
-        kd, eo = _kos(e, [e / "deneme.py"], 60 if kati else 300)
+        kd, eo = _kos(e, [e / "deneme.py"], 60 if kati else 300, dissiz=kati)
         if kd == 0:
             return False, "Deneme eski programda da geçiyor: iyileşmeyi göstermiyor. Düzelttiğin sorunu gerçekten yakalayan bir deneme yaz."
         if kati and "AssertionError" not in eo:

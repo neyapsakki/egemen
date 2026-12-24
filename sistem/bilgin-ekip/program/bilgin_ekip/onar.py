@@ -72,7 +72,7 @@ import json, tempfile
 from pathlib import Path
 from {modul} import {ad}
 k = Path(tempfile.mkdtemp())
-Dosyaları k içinde kendin kur (iş klasöründe her zaman kayit.json bulunur: {{"metin": "<iş metni>"}}). İnternete çıkma, derleyici ya da program çalıştırmaya dayanma: kurulu olmayabilir. Yalnız dosyada ZATEN VAR olan işlevi (işte kullanılanı, ör. studyo.denetle) çağır; yeni eklediğin işlevi doğrudan çağırma. Bozulmaması gereken bir durumu da bir assert ile dene.>
+Dosyaları k içinde kendin kur (iş klasöründe her zaman kayit.json bulunur: {{"metin": "<iş metni>"}}). İnternete çıkma. Bu denemede stüdyonun dış programları (derleyici, benzetim) çalıştırılmaz, «sorunsuz bitti» sayılır; denemen onların çıktısına dayanmasın. Yalnız dosyada ZATEN VAR olan işlevi (işte kullanılanı, ör. studyo.denetle) çağır; yeni eklediğin işlevi doğrudan çağırma. Bozulmaması gereken bir durumu da bir assert ile dene.>
 """
 
 
@@ -245,7 +245,7 @@ def onar(model, no, klasor, k, sikayet="", onceki="", iptal=lambda: False, soyle
             ok = yeni is not None
             if ok:
                 ok, soz = iyilestir.sinama(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, kati=True)
-        log.info("onarım %s, %d. tur (%.0f sn): %s %s", no, tur, time.time() - t0, "✔" if ok else "✘", soz[:300])
+        log.info("onarım %s, %d. tur (%.0f sn): %s %s", no, tur, time.time() - t0, "✔" if ok else "✘", soz[:120] + " … " + soz[-180:] if len(soz) > 300 else soz)
         if ok:
             iyilestir.birak(r, yeni.encode("utf-8"), deneme.encode("utf-8") if deneme else None, neden, str(no))
             return son(True, soz, rel=r, neden=neden, kontrol=kural, degisiklik=deg)

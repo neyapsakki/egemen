@@ -64,6 +64,8 @@ def py(p):
 
 def kos(a, cwd=None, sure=600, env=None, girdi=None):
     """(kod, çıktı)"""
+    if os.environ.get("BILGIN_DISSIZ") == "1":      # 2.8: kendini düzeltme denemesi (iyilestir.py) derleme beklemez
+        return 0, "(denemede dış program çalıştırılmadı)"
     e = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8", **(env or {}))
     e.pop("PYTHONPATH", None) if not (env or {}).get("PYTHONPATH") else None
     if "w64devkit" in str(a[0]):      # gcc, yanındaki as / ld'yi PATH'ten arıyor (Asıl, 23.12: «cannot execute 'as'»)

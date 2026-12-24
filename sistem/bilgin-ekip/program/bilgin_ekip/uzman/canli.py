@@ -129,15 +129,24 @@ def komut(istem, cikti, boyut, sure, tohum, ilk=None, son=None, taslak=False):
     return k + ["-o", str(cikti)]
 
 
-def _kos(k, sure):
-    try:
-        r = subprocess.run(k, capture_output=True, timeout=sure, creationflags=resim.PENCERESIZ, cwd=str(resim.motor().parent), stdin=subprocess.DEVNULL)
-    except subprocess.TimeoutExpired:
-        raise Hata("Sahne %d dakikada bitmedi." % (sure / 60))
-    e = (r.stdout + r.stderr).decode("utf-8", "replace")
+def _kos(k, sure, iptal=lambda: False):
+    """Motoru çalıştırır; çıktı günlüğe akar. Süre dolarsa ya da iş bırakılırsa motor kapatılır."""
     ayar.GUNLUK.mkdir(parents=True, exist_ok=True)
-    (ayar.GUNLUK / "canli.log").write_text(time.strftime("%Y-%m-%d %H:%M:%S\n") + e[-60000:], encoding="utf-8")
-    return r.returncode, e
+    g, t0 = ayar.GUNLUK / "canli.log", time.time()
+    with open(g, "wb") as f:
+        p = subprocess.Popen(k, stdout=f, stderr=subprocess.STDOUT, creationflags=resim.PENCERESIZ, cwd=str(resim.motor().parent), stdin=subprocess.DEVNULL)
+        try:
+            while p.poll() is None:
+                if iptal():
+                    raise Hata("Yarıda bırakıldı.")
+                if time.time() - t0 > sure:
+                    raise Hata("Sahne %d dakikada bitmedi." % (sure / 60))
+                time.sleep(.3)
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait(30)
+    return p.returncode, g.read_text(encoding="utf-8", errors="replace")[-60000:]
 
 
 def kare_uydur(p, boyut, hedef):
@@ -149,7 +158,7 @@ def kare_uydur(p, boyut, hedef):
     return hedef
 
 
-def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, taslak=False, deneme=2, soyle=lambda m: None, sinir=2400):
+def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, taslak=False, deneme=2, soyle=lambda m: None, sinir=2400, iptal=lambda: False):
     """Bir sahne üretir. Ekran kartı ÖNCEDEN boşaltılmış olmalı (film.py / arac yapar). Döner: {"yol", "sure", "tohum", "hareket", "taslak", "uretim_sn"}"""
     from .. import medya
     istem = " ".join(str(istem or "").split())
@@ -173,11 +182,11 @@ def yap(istem, cikti, ilk=None, son=None, sure=5, boyut="dikey", tohum=None, tas
             t = int(tohum) + n * 7919 if tohum not in (None, "") else random.randrange(1, 2 ** 31)
             ham = ara / ("ham%d.webm" % n)
             ek = "" if n == 0 else " The scene is alive with clear, continuous, natural motion from the first frame to the last."
-            kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, taslak), sinir)
+            kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, taslak), sinir, iptal)
             if (kod or not ham.is_file()) and not taslak and re.search(r"(?i)out of memory|failed to allocate|alloc.*fail|cudaMalloc", e):
                 soyle("Ekran kartının belleği büyük boya yetmedi; aynı sahne küçük boyda üretilip büyütülüyor.")
                 taslak = True
-                kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, True), sinir)
+                kod, e = _kos(komut(istem + ek, ham, boyut, sure, t, i1, i2, True), sinir, iptal)
             if kod or not ham.is_file() or ham.stat().st_size < 5000:
                 h = [x for x in e.splitlines() if re.search(r"(?i)error|failed|out of memory|unknown|cannot", x)]
                 sorun = "motor üretemedi: %s" % (" / ".join(h[-2:])[:300] or "kod %s" % kod)

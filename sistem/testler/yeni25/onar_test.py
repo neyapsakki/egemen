@@ -59,6 +59,10 @@ i = I(Mo(YERC, KOD, "YOK\ntemiz"), lambda p: (p / "z.ino").write_text("x")); SOY
 ok, soz = G.duzelt(i, "152", "tek .ino istiyordum", soyle=SOY.append)
 d("düzeltir, yerine koyar, aynı işle kanıtlar", ok and i.n == 1 and i.is_["metin"] == MET and "Arduino Uno için tek .ino" in (Y.PROG / "uzman/studyo.py").read_text("utf-8") and "KANITLANDI" in Y.kl("gunluk.txt").read_text("utf-8"), soz)
 d("yeni kod hemen geçerli (yeniden açılmadan)", studyo.denetle(kl / "platformio.ini")[0] is False, studyo.denetle(kl / "platformio.ini")); print(soz); print(SOY)
+dm = b'from bilgin_ekip.uzman import studyo\nimport sys\nassert studyo.kos([sys.executable, "-c", "import time; time.sleep(50)"])[0] == 0\nassert "yepyeni" in (studyo.__doc__ or "")\n'
+ys = (Y.PROG / "uzman/studyo.py").read_text("utf-8"); ys = ys.replace('"""', '"""yepyeni ', 1); t = time.time(); ol = Y.sinama("uzman/studyo.py", ys.encode(), dm, kati=True); d("onarım denemesi derleme beklemez (%.0f sn)" % (time.time() - t), ol[0] and time.time() - t < 25, ol)
+# eski Depo: bekleyen işin kimin olduğu bilinmiyor
+G._D.update(b=N(iptal=False), hemen=True); G.birak(False); bir = G._D["b"].iptal; G.birak(True); d("deneme işi bekliyor diye onarım kesilmez, kullanıcı beklerse kesilir", not bir and G._D["b"].iptal); G._D.update(b=None, hemen=False)
 # hiç çağrılmayan işlev ekleyip kendi işlevini deneyen yama geçmez (iş 165)
 OLU = '=== BUL\ndef _ino(d):\n=== KOY\ndef _celiski(d):\n    return False\n\n\ndef _ino(d):\n=== DENEME\nfrom bilgin_ekip.uzman import studyo\nassert studyo._celiski("x") is False\n=== SON'
 v = O.uygula((Y.PROG / "uzman/studyo.py").read_text("utf-8"), O.parcala(OLU)[0])[0]; ol = Y.sinama("uzman/studyo.py", v.encode(), O.parcala(OLU)[1].encode(), kati=True)
