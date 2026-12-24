@@ -1,5 +1,5 @@
 {
-"depo": "2.5.0",
+"depo": "2.5.1",
 "ekip": "2.5.8",
 "yenilikler": [
 "Kendi işlerinin farkında: «dün gece neler yaptın», «yaptığın X'i aç», «dur», «devam et», «bitince haber ver» hemen cevaplanır",
@@ -16,7 +16,7 @@
 "depo/aktar.py": "8e2e19b6cf191621a3c7bf77534e19e126a2c309f30c53870941ee4aa54cd29d",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "c55e6fba6fc7025ad8a309e2e1781cdae537bc2c194108db1eef9d62559af2b8",
+"depo/ayar.py": "0b86d1a4ec9e3bd6198f4085263549ac8b36cb55ef9ab4487c1915007d296b2d",
 "depo/bildirim.py": "63e9b2283d94d5aefb6377df4d7bb83f6dc8dc225bb3132b942de662f1cca63b",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
