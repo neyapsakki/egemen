@@ -16,7 +16,7 @@ KAYIT = lambda: ayar.KOK / "zamanli-son.json"      # noqa: E731
 SABAH_BULTENI = {
     "ad": "Sabah bülteni", "saat": "07:45", "gunler": "her_gun", "tur": "arastirma", "etkin": True,
     "metin": ("SABAH BÜLTENİ: Şu haber kaynaklarının son 24 saatteki haberlerini web_oku ile oku: https://www.aa.com.tr/tr/rss/default?cat=guncel , "
-              "https://feeds.bbci.co.uk/turkce/rss.xml , https://rss.dw.com/xml/rss-tur-all . metin_isle ile en önemli 10 haberi 1-2 cümleyle, "
+              "https://feeds.bbci.co.uk/turkce/rss.xml , https://rss.dw.com/xml/rss-tur-all . En önemli 10 haberi 1-2 cümleyle, "
               "kaynak bağlantısıyla özetle. Un, buğday, ekmek, enerji, akaryakıt, döviz, asgari ücret gibi bir fırını ilgilendiren haberleri "
               "«Fırını ilgilendirenler» başlığıyla ayrıca yaz. Uydurma; okuyamadığın kaynağı belirt. Notlara ekleme, yalnız cevap olarak yaz."),
 }
@@ -27,7 +27,7 @@ def gorevler():
     if "zamanli" not in a:      # ilk kurulumda sabah bülteni hazır gelir (ayardan kapatılır)
         ayar.yaz({"zamanli": [SABAH_BULTENI]})
         return [SABAH_BULTENI]
-    return [g for g in a.get("zamanli") or [] if isinstance(g, dict)]
+    return [dict(g, metin=str(g.get("metin") or "").replace(". metin_isle ile en önemli", ". En önemli")) for g in a.get("zamanli") or [] if isinstance(g, dict)]      # 2.5.8: eski bülten sözünde ajanda olmayan bir araç adı geçiyordu
 
 
 def _gun_uygun(g, t):

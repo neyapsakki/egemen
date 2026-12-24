@@ -1,6 +1,6 @@
 {
 "depo": "2.5.0",
-"ekip": "2.5.7",
+"ekip": "2.5.8",
 "yenilikler": [
 "Kendi işlerinin farkında: «dün gece neler yaptın», «yaptığın X'i aç», «dur», «devam et», «bitince haber ver» hemen cevaplanır",
 "Tekrarlayan hatırlatma: her gün, haftanın günleri, ayın günü; «her sabah 6'da uyandır»",
@@ -45,7 +45,7 @@
 "depo/ogren.py": "061a3c6c5cd29b210abbf2ff09cbdbf5ecf7423ed45a3280cc613655cfd5a83a",
 "depo/olcer.py": "f7c6873d25e9e218485a23d8aef93fa93ff7001a9bda4edad76f2d5b4decb022",
 "depo/pg_kur.py": "80b22ef5135e9af3170dc82d2d541a6010dfd6c79dfb14c14f82a4e23cc0b709",
-"depo/pgvt.py": "4e0ae7ac8717efe12bd6fe2ea97bce08106a8323cbd1fa8699e3753e5c371d0f",
+"depo/pgvt.py": "a854deefd171a6936a8d35d06b08c47261284c445c9234025c15d4fb689ab9e0",
 "depo/ses.py": "d633dcd24d532bf2a6f561ff3d5f202c53146ffe8f6f34b6509b83ec0d0cad2a",
 "depo/sozler.py": "d5273375892799d20963c6732db08390b7ffd88ea2276f6deb35f15459b30040",
 "depo/soztarih.py": "361a85504fc54c7bec418634502ff34c5cb58f3482000e8e818304759abddb4a",

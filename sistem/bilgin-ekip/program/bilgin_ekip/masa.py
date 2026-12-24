@@ -388,6 +388,43 @@ def baslat(ad, ek=(), sn=12):
     return (True, "yeni pencere başlığı görünmedi; zaten açık olan pencere öne gelmiş olabilir") if [x for x in pencereler()[1] if Path(exe).stem.lower() in x.lower()] else (False, "%d saniyede yeni pencere görünmedi" % sn)
 
 
+def not_yaz(metin, sn=12):
+    """Yeni bir Not Defteri penceresi açar, yazıyı içine koyar; dosyaya KAYDETMEZ, pencere açık kalır (iş 91: tıklayarak denerken 4 dakika sürmüş, «Farklı Kaydet» penceresi açılmıştı)."""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    u.SendMessageW.argtypes, u.SendMessageW.restype = [wintypes.HWND, wintypes.UINT, ctypes.c_size_t, ctypes.c_void_p], ctypes.c_ssize_t
+
+    def bul(ust=None):
+        r = []
+
+        @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+        def f(h, _):
+            b = ctypes.create_unicode_buffer(80)
+            u.GetClassNameW(wintypes.HWND(h), b, 80)
+            if ust is None and b.value == "Notepad" and u.IsWindowVisible(wintypes.HWND(h)) or ust is not None and b.value in ("Edit", "RichEditD2DPT"):
+                r.append(h)
+            return True
+        u.EnumWindows(f, 0) if ust is None else u.EnumChildWindows(wintypes.HWND(ust), f, 0)
+        return r
+    once, metin = set(bul()), str(metin).replace("\r\n", "\n").replace("\n", "\r\n")
+    disarida([program_bul("notepad") or "notepad"])
+    son = time.time() + sn
+    while time.time() < son:
+        time.sleep(.3)
+        for h in [x for x in bul() if x not in once]:
+            for e in bul(h):
+                u.SendMessageW(e, 0x000C, 0, ctypes.cast(ctypes.c_wchar_p(metin), ctypes.c_void_p))      # WM_SETTEXT
+                u.SendMessageW(e, 0x00B9, 1, None)      # EM_SETMODIFY: kapatırken «kaydedilsin mi» diye sorsun, yazı sessizce kaybolmasın
+                n = u.SendMessageW(e, 0x000E, 0, None)
+                b = ctypes.create_unicode_buffer(n + 1)
+                u.SendMessageW(e, 0x000D, n + 1, ctypes.cast(b, ctypes.c_void_p))
+                if b.value.replace("\r", "") == metin.replace("\r", ""):
+                    u.SetForegroundWindow(wintypes.HWND(h))
+                    return True, "Not Defteri açık, içinde «%s» yazıyor; kaydedilmedi" % (metin[:80] + ("…" if len(metin) > 80 else ""))
+    return False, "Not Defteri'ne yazılamadı"
+
+
 def site_ac(adresler, tarayici=None, sn=15):
     """Adresleri kullanıcının tarayıcısında yeni pencerede açar (her adres bir sekme). Döner: (oldu, açılan pencerenin başlığı ya da neden)."""
     import re
@@ -449,6 +486,10 @@ def main(a):
         g, m = site_ac(l, t)
         print(("✔ Açıldı, ekranda: " if g else "✘ ") + m)
         return 0 if g else 1
+    if len(a) >= 2 and a[0] == "not-yaz":
+        g, m = not_yaz(" ".join(a[1:]).replace("\\n", "\n"))
+        print(("✔ " if g else "✘ ") + m)
+        return 0 if g else 1
     if len(a) >= 2 and a[0] == "baslat":
         g, m = baslat(a[1], a[2:])
         print(("✔ Açıldı, ekranda: " if g else "✘ ") + m)
@@ -478,7 +519,7 @@ def main(a):
         tus(a[1])
         print("✔")
         return 0
-    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · baslat PROGRAM [dosya] · durum · klasor indirilenler|masaüstü|belgeler|YOL · buyuk KLASÖR · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
+    print("python -m bilgin_ekip.masa ac ADRES [ADRES…] [--tarayici chrome|edge|firefox] · baslat PROGRAM [dosya] · not-yaz "yazı" · durum · klasor indirilenler|masaüstü|belgeler|YOL · buyuk KLASÖR · pencereler · ekran resim.jpg · kapat «başlıktan bir parça» · tus %s" % "|".join(list(TUS) + ["masaustu"]))
     return 2
 
 

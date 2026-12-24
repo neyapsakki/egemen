@@ -1,7 +1,7 @@
 ---
 name: bilgisayar-kullanma
 description: Bu bilgisayarın masaüstünü kullanma ve durumuna bakma — site / program açma, neden yavaş, disk ve bellek, arama yapma, pencere kapatma, ekran resmi, ses, Not Defteri'ne yazma, ayar bakma. «bilgisayarımda … aç / ara / yaz / kapat» isteklerinde kullan.
-tetik: ^(?!.*\b(ubuntu|debian|linux|sunucu\w*|telefon\w*)\b)(?s:.*?)\b(yavaş|kasıyor|donuyor|disk\w*|bellek|belleğ\w*|ram|işlemci\w*|yönetici|indirilenler)\b|(bilgisayar(ım|ımda|ımdan|da|dan)?|masaüstü|ekran(ım|ımda|da)?|tarayıcı(yı|dan|da)?|chrome|edge|firefox|pencere|sekme|not defteri)\b.{0,80}\b(aç|ara|yaz|gir|kapat|göster|başlat|oynat|bak)\w*|\b(youtube|haber|google)\S*.{0,40}\b(aç|gir|ara)\w*
+tetik: ^(?!.*\b(ubuntu|debian|linux|sunucu\w*|telefon\w*)\b)(?s:.*?)\b(yavaş|kasıyor|donuyor|disk\w*|bellek|belleğ\w*|ram|işlemci\w*|yönetici|indirilenler)\b|(bilgisayar(ım|ımda|ımdan|da|dan)?|masaüstü|ekran(ım|ımda|da)?|tarayıcı(yı|dan|da)?|chrome|edge|firefox|pencere|sekme|not defteri)\b.{0,80}\b(aç|ara|yaz|gir|kapat|göster|başlat|oynat|bak)\w*|\b(youtube|haber|google)\S*.{0,40}\b(aç|gir|ara|kapat)\w*|\b(sayfa\w*|sekme\w*|pencere\w*)\b.{0,30}\bkapat\w*
 oncelik: 60
 ---
 # Bilgisayarı kullanma
@@ -19,7 +19,8 @@ oncelik: 60
 | Ekranı gör | `python -m bilgin_ekip.masa ekran ekran.jpg`, sonra gerekirse `bilgin_resme_bak` |
 | Pencere kapat | `python -m bilgin_ekip.masa kapat "YouTube"` (içinde başka sekme varsa dokunmaz) |
 | Ses, oynat / durdur | `python -m bilgin_ekip.masa tus ses_kis` (ses_ac, ses_kapat, oynat, sonraki, masaustu) |
-| Not Defteri'nde yazı | yazıyı `not.txt` dosyasına yaz, `python -m bilgin_ekip.masa baslat notepad not.txt` ile aç |
+| Not Defteri'ne yaz (kaydetmeden, açık kalsın) | `python -m bilgin_ekip.masa not-yaz "Yarın 40 çuval un gelecek"` (tek komut; tıklama, yazma aracı kullanma) |
+| Not Defteri'nde dosya aç | `python -m bilgin_ekip.masa baslat notepad not.txt` |
 | Program aç | `python -m bilgin_ekip.masa baslat excel` (yanına dosya da verilebilir; Başlat menüsündeki adı da olur). `Start-Process` ile açılan pencere iş bitince KAPANIR, kullanma |
 | Yavaş mı, bellek, işlemci, ısı, disk, yönetici miyim | `python -m bilgin_ekip.masa durum` (hepsi tek seferde, 2 saniye) |
 | En çok yer kaplayanlar | `python -m bilgin_ekip.masa buyuk E:\` (ya da bir klasör) |
