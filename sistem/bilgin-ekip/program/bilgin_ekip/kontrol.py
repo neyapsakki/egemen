@@ -238,6 +238,9 @@ def _url_normal(u):
         return (u, "")
 
 
+AD_ALANI = re.compile(r"(?i)https?://(www\.w3\.org/(\d{4}/|XML/|TR/|ns/)|schemas\.(openxmlformats|microsoft)\.|purl\.org/|(www\.)?schema\.org|ns\.adobe\.com|(www\.)?sitemaps\.org|localhost\b|127\.0\.0\.1)")
+
+
 def kaynaklar(dosyalar, cevap, gezilen):
     """Çıktıda geçen her bağlantı bu işte gerçekten açılmış (ya da arama sonucu olarak görülmüş) olmalı. Uydurma kaynak → FAIL."""
     metin = cevap or ""
@@ -246,7 +249,8 @@ def kaynaklar(dosyalar, cevap, gezilen):
             metin += "\n" + _metin_oku(p, 200_000)
         elif Path(p).suffix.lower() == ".docx":
             metin += "\n" + _docx_metni(p)
-    adresler = list(dict.fromkeys(URL.findall(metin)))
+    # 2.5.7 (iş 61): SVG'nin ad alanı (http://www.w3.org/2000/svg) «açılmamış kaynak» sayılıp hazır uygulama 9 dakika boşuna düzeltiliyordu
+    adresler = [u for u in dict.fromkeys(URL.findall(metin)) if not AD_ALANI.match(u)]
     if not adresler:
         return []
     gor = {_url_normal(u) for u in gezilen}

@@ -800,11 +800,13 @@ class Motor:
         kanitsiz = [x for x in maddeler if x["durum"] == "kanitsiz"]
         if not kanitsiz:
             return None
-        b.olay("⚖ %d madde denetçiye gidiyor (ana model 2 temiz örnek%s)…" % (len(kanitsiz), "; anlaşamazlarsa ek denetçi" if D._ek_kurulu() else ""))
+        # 2.5.7 (iş 62): dosya üretilmeyen, yalnız bakıp söyleme işinde («en çok yer kaplayan klasörler») tek örnek yeter; ikinci örnek ve hakem işin kendisinden uzun sürüyordu
+        tek = 1 if not self._uretilenler(b, once) and not is_.get("kritik") and not is_.get("_sinav") else 0
+        b.olay("⚖ %d madde denetçiye gidiyor%s…" % (len(kanitsiz), " (tek bakış)" if tek else " (ana model 2 temiz örnek%s)" % ("; anlaşamazlarsa ek denetçi" if D._ek_kurulu() else "")))
         ciktilar, derlem = self._denetci_girdisi(b, once, son_cevap)
         istek = is_["metin"] + (("\n\nEk talimat:\n" + is_["talimat"]) if is_.get("talimat") else "")
         try:
-            r = D.incele(istek, kanitsiz, ciktilar, derlem, self._model(), "\n".join(k_.get("kanit") or []), tam=bool(is_.get("kritik")))
+            r = D.incele(istek, kanitsiz, ciktilar, derlem, self._model(), "\n".join(k_.get("kanit") or []), tam=bool(is_.get("kritik")), ornek=tek)
         except Exception as e:      # noqa: BLE001  denetim yapılamazsa «geçti» denmez
             log.exception("denetçi")
             for x in kanitsiz:

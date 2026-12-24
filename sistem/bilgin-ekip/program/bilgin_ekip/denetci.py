@@ -52,7 +52,7 @@ def _cagir(model, mesajlar, aile, tohum, sure=900):
     return json_cikar(c.icerik) or {}
 
 
-def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=False):
+def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=False, ornek=0):
     """maddeler: [{"no","metin"}] (yalnız kanıtsız olanlar). ciktilar: denetçiye gösterilecek metin. derlem: alıntı aranacak tüm metin.
     Döner: {"maddeler": {no: {"karar": karsilandi|karsilanmadi|belirsiz, "alinti", "oylar": [...]}}, "ek_eksikler": [...], "oy_veren": n}"""
     if not maddeler:
@@ -90,7 +90,7 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=Fal
         t = threading.Thread(target=ek_oy, daemon=True)
         t.start()
         is_parcaciklari.append(t)
-    n_ornek = 2 if ayar.duzenek("denetci_cift") else 1
+    n_ornek = ornek or (2 if ayar.duzenek("denetci_cift") else 1)
     for i in range(n_ornek):      # ekran kartında tek yuva: sırayla
         oy("ana_%d" % (i + 1), ana_model, None, 101 + i)
     for t in is_parcaciklari:
@@ -106,6 +106,8 @@ def incele(istek, maddeler, ciktilar, derlem, ana_model, kapi_raporu="", tam=Fal
             ek_oy([mesaj[0], {"role": "user", "content": kisa}], 100)
         elif not hakem and _ek_kurulu():
             ek_durum["var"] = None      # gerek kalmadı
+    elif ornek == 1 and not tam:
+        ek_durum["var"] = None
     sonuc, ek_eksik = {}, []
     for x in maddeler:
         kararlar, alinti = [], ""
