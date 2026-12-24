@@ -1,5 +1,5 @@
 {
-"depo": "2.5.6",
+"depo": "2.5.7",
 "ekip": "2.9.0",
 "yenilikler": [
 "Egemen telefon uygulamasının içinde «Yapılanlar»: iş ver, gidişini gör, yapılanları aç ve dene"
@@ -11,7 +11,7 @@
 "depo/aktar.py": "8e2e19b6cf191621a3c7bf77534e19e126a2c309f30c53870941ee4aa54cd29d",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "e36753a84bc69ecf4b2fefbf9ff3d0678f2aff36a574b1ad275c700610adb5dc",
+"depo/ayar.py": "a3662c4408e1c5d03e7a929a88b07ff42fa3d65a8fa906a8094cdbb2bd64b24f",
 "depo/bildirim.py": "63e9b2283d94d5aefb6377df4d7bb83f6dc8dc225bb3132b942de662f1cca63b",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -78,7 +78,7 @@
 "depo/statik/uygulama.css": "32d8fbe63e2007769c77f60da277fa40e5b7ce1370b1fb5512f279cf3496241c",
 "depo/statik/uygulama.html": "d258f8f86fb3ecd55dc84c4b8ea50ddbb08fd8c1a0d6e0748cf77163e3d30294",
 "depo/statik/uygulama.js": "559d60e1d3dce3a4cf6d078cd15a7573a9c7457e5da000b0d16a299540fb229c",
-"depo/statik/yap.html": "546b56b781e0cfedf0696266639c165ee93795b705ac43a74cedf08197e0651e",
+"depo/statik/yap.html": "e4d17d2eb1ca4b05d60d4012cb1881219a543b708bd33ac0a15b1d93da46266f",
 "depo/takip.py": "25fc56d23629833079e17a14105f37648aa35c3d1ae18d5aac12a69022c358b7",
 "depo/tarayici_linux.py": "01d9dab4a9b35adaa0d6688786f458b49a220b189623f4d4c1a35e47b50e7720",
 "depo/telefon.py": "75ad39ea8ce758e07c680694c54206b78a48f38fc066c0b6b70b1b7bd98c6888",

@@ -18,7 +18,7 @@ textarea{width:100%;min-height:76px;border:1px solid var(--cizgi);background:var
 </style></head><body><main id="m"><p class="y">Açılıyor…</p></main><div id="iz" hidden><header><b></b><button>Kapat</button></header><div id="ic"></div></div><div id="uy" role="status" hidden></div>
 <script>
 (function () {
-  var q = function (i) { return document.getElementById(i); }, m = q('m'), iz = q('iz'), ic = q('ic'), Z = null, J = null, TUR = 'hepsi', taslak = '', ucKapat = null, dinle = null;
+  var q = function (i) { return document.getElementById(i); }, m = q('m'), iz = q('iz'), ic = q('ic'), Z = null, J = null, TUR = 'hepsi', taslak = '', ucKapat = null, dinle = null, YENI = '';
   var TA = { hepsi: 'Hepsi', video: 'Video', sayfa: 'Oyun ve sayfa', uygulama: 'Uygulama', uc: '3 boyutlu', resim: 'Resim', belge: 'Belge', ses: 'Ses' };
   var DU = { video: 'İzle', sayfa: 'Çalıştır', uygulama: 'Yükle', uc: 'Döndür', resim: 'Bak', belge: 'İndir', ses: 'Dinle' };
   var DR = { ek_bekliyor: 'Ek bekliyor', bekliyor: 'Sırada', calisiyor: 'Çalışıyor', onay: 'Onayını bekliyor', dogrulandi: 'Bitti, denendi', teslim: 'Bitti', kabul: 'Bitti', cevap: 'Cevaplandı', dogrulanamadi: 'Bitti, tam denenemedi', basarisiz: 'Olmadı', danisma: 'Eksiği var', iptal: 'Bırakıldı' };
@@ -70,7 +70,7 @@ textarea{width:100%;min-height:76px;border:1px solid var(--cizgi);background:var
     clearTimeout(Z); api('is/' + id).then(function (j) {
       if (location.hash !== '#is/' + id) return; var x = j.is, suren = SUREN.indexOf(x.durum) >= 0, ta = q('duz'), yaz = ta && ta.value; if (ta && document.activeElement === ta) { Z = setTimeout(yon, 5000); return; }
       m.replaceChildren(dug('‹ Geri', function () { history.length > 1 ? history.back() : location.hash = ''; })); m.appendChild(el('h2', '', DR[x.durum] || x.durum)); var k = el('div', 'k'); k.appendChild(el('div', 'sonuc', x.metin)); m.appendChild(k);
-      var f = ((J && J.yapilan) || []).filter(function (y) { return y.id === x.id; })[0], b = el('div', 's'); if (f) dugmeler(f, f.dosyalar, b);
+      var f = ((J && J.yapilan) || []).filter(function (y) { return y.id === x.id; })[0], b = el('div', 's'); if (f) dugmeler(f, f.dosyalar, b); else if (!suren && x.dosyalar.length && YENI !== x.id + x.guncelleme) { YENI = x.id + x.guncelleme; api('liste').then(function (j_) { J = j_; isGoster(id); }).catch(function () {}); }
       x.dosyalar.forEach(function (d) { if (!f || !f.dosyalar.some(function (y) { return y.ad === d.ad; })) b.appendChild(dug(d.ad + ' ↓', function () { location.href = dy(x, d) + '?indir=1'; soyle('İniyor…'); })); }); if (b.childNodes.length) m.appendChild(b);
       if (x.sonuc) { m.appendChild(el('h2', '', 'Söylediği')); k = el('div', 'k sonuc', x.sonuc); m.appendChild(k); }
       m.appendChild(el('h2', '', suren ? 'Ne yapıyor' : 'Nasıl yaptı')); k = el('div', 'k'); x.olaylar.slice().reverse().forEach(function (o) { var r = el('div', 'o'); r.appendChild(el('i', '', String(o.zaman).slice(11, 16))); r.appendChild(document.createTextNode(o.metin)); k.appendChild(r); }); m.appendChild(k);
