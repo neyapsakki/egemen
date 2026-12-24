@@ -3,7 +3,7 @@ $ErrorActionPreference='Continue'
 $p = ConvertTo-SecureString 'Aa1!deneme-gecici-9x' -AsPlainText -Force
 try { New-LocalUser -Name $env:COMPUTERNAME -Password $p -ErrorAction Stop | Out-Null; 'SNC ayni adli kullanici acildi'; Add-LocalGroupMember -SID S-1-5-32-544 -Member "$env:COMPUTERNAME\$env:COMPUTERNAME" } catch { "SNC acilamadi: $_" }
 $a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit'
-foreach ($lt in 'S4U','Interactive') {
+foreach ($lt in 'Interactive') {
 $k = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$env:COMPUTERNAME" -LogonType $lt -RunLevel Highest
 try { Register-ScheduledTask -TaskName "D$lt" -TaskPath '\Bilgin\' -Action $a -Principal $k -Force -ErrorAction Stop | Out-Null; "SNC ${lt}: ilk gorev tamam" } catch { "SNC ${lt} ilk: $_" }
 $g = Get-ScheduledTask -TaskName "D$lt" -TaskPath '\Bilgin\' ; "SNC geri okunan kullanici adi alan adsiz mi: $($g.Principal.UserId -eq $env:COMPUTERNAME) $($g.Principal.LogonType) $($g.Principal.RunLevel)"
