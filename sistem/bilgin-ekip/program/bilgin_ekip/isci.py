@@ -690,19 +690,21 @@ class Isci:
                 if self._iyilestirmeler():      # kendi iyileştirmesi yerine kondu: program kendini yeniden açar (calis.cmd)
                     return 0
                 from . import gelisim
-                if gelisim.hemen(self):      # 2.7.7: yanlış yaptığı işten HEMEN sonra kendi kodunu düzeltir, aynı işi yeniden yapıp kanıtlar; sonra sıradaki iş
+                kendi = not getattr(self, "_once_is", True)      # 2.9.1 (işletme sahibi 24.12: «hangi aşamada?»): bekleyen iş varken kendi çalışması art arda gelmez; her birinin ardından önce sıradaki iş alınır
+                if kendi and gelisim.hemen(self):      # 2.7.7: yanlış yaptığı işten HEMEN sonra kendi kodunu düzeltir, aynı işi yeniden yapıp kanıtlar; sonra sıradaki iş
                     self._programi_koru()
-                    son_is = time.time()
+                    son_is, self._once_is = time.time(), True
                     continue
                 from . import hedef
-                if getattr(self, "_hedef_sirasi", True):      # 2.9: her işten sonra bir el «geçene kadar» listesi
+                if kendi and getattr(self, "_hedef_sirasi", True):      # 2.9: her işten sonra bir el «geçene kadar» listesi
                     self._hedef_sirasi = False
                     hedef.tohum()
                     if hedef.sira(self):
                         self._programi_koru()
-                        son_is = time.time()
+                        son_is, self._once_is = time.time(), True
                         continue
                 is_ = self.depo.al("is" if self.sohbet_ayri else None)
+                self._once_is = False
                 if is_:
                     self.is_yap(is_)
                     self._programi_koru()
@@ -711,6 +713,8 @@ class Isci:
                     bekle = 1.0
                     continue
                 self._hedef_sirasi = True      # kuyruk boş: listeye devam
+                if not kendi:
+                    continue
                 if self.sohbette:
                     son_is = time.time()
                 if gelisim.uygun(son_is):      # 2.7: 15 dakikadır boş, başında kimse yok
