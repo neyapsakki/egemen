@@ -47,6 +47,14 @@ def birak(kesin=True):
         _D["b"].iptal, _D["birak"] = True, True
 
 
+def kanit_birak():
+    """Sıraya iş girdi: süren yalnız kanıt denemesiyse bırakılır, düzeltme yerinde durur."""
+    if _D.get("kanit") and _D["b"] is not None and not _D["b"].iptal:
+        _D["b"].iptal, _D["birak"] = True, True
+        return True
+    return False
+
+
 def _defter():
     d = iyilestir._json(iyilestir.kl("gelisim.json"), {})
     return {"bakilan": list(d.get("bakilan") or [])[-300:], "gunler": dict(list((d.get("gunler") or {}).items())[-10:]), "kanit_bekleyen": list(d.get("kanit_bekleyen") or []), "sirada": [list(x) for x in d.get("sirada") or []]}
@@ -292,6 +300,13 @@ def kanitla(isci, b):
     if y and not kesildi and _ortam_sorunu(y):
         iyilestir.gunluk("BEKLİYOR iş %s: bilgisayarda bir parça bozuk, düzeltme sayılmadı: %s" % (x["no"], _ortam_sorunu(y)))
         return True
+    if _D.get("kanit") and b.iptal:      # sıraya iş girdiği için bırakıldı: bu kez sayılmaz
+        z = _defter()
+        for q in z["kanit_bekleyen"]:
+            if q["no"] == x["no"]:
+                q["kez"] = max(0, int(q.get("kez") or 1) - 1)
+        iyilestir._yaz(iyilestir.kl("gelisim.json"), z)
+        return True
     if kesildi or not y:
         return True      # yine yarıda kaldı: en çok üç kez denenir, sonra düzeltme küçük denemesiyle kalır
     bitti()
@@ -345,6 +360,7 @@ def hemen(isci):
         if not isci.model_ac():
             return False
         if not s:
+            _D["kanit"] = True      # 2.9.15: yalnız kanıt denemesi; bu sırada iş gelirse bırakılır (nabız), sonra yeniden denenir
             return kanitla(isci, b)
         log.info("yanlışımı düzeltiyorum: iş %s", s[0])
         ok, soz = duzelt(isci, *s, b=b)
@@ -352,7 +368,7 @@ def hemen(isci):
     except Exception:      # noqa: BLE001
         log.warning("hemen onarım", exc_info=True)
     finally:
-        _D.update(suruyor=False, b=None, hemen=False)
+        _D.update(suruyor=False, b=None, hemen=False, kanit=False)
         os.environ.pop("BILGIN_GECE", None) if eski is None else os.environ.__setitem__("BILGIN_GECE", eski)
     return True
 
