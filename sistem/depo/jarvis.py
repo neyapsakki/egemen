@@ -492,6 +492,16 @@ _TEL_ARA = re.compile(r"\b(ara|arayip|arayarak|arar misin|arasin|arayiver|telefo
 _TEL_KONUS = re.compile(r"\b(soyle\w*|sor\w*|konus\w*|iste|teyit\w*|ogren\w*|randevu\w*|siparis\w*|bildir\w*|haber ver\w*|ilet\w*|de\b|rica\w*|hatirlat\w*|davet\w*|iptal\w*|onayla\w*)")
 
 
+_MESAJ = re.compile(r"^(?:egemen,?\s+)?(?:(?:whatsapp|sms|mesaj)(?:['’]?(?:tan|ten|dan|den|la|le))?\s+)?([A-ZÇĞİÖŞÜ][a-zçğıöşü]+(?:\s+(?:abi|abla|amca|teyze|usta|bey|hanım|[A-ZÇĞİÖŞÜ][a-zçğıöşü]+))?|[Aa]nnem|[Bb]abam|[Kk]ardeşim|[Aa]bim|[Aa]blam|[Ee]şim|[Oo]ğlum|[Kk]ızım)['’]?[yn]?[ea]\s+(?:bir\s+)?(?:mesaj\s+)?(?:yaz|at|gönder|yolla)(?:ıver|ar mısın|sana)?\s*[:,]?\s*(.{4,300})$")
+_MESAJ_DEGIL = re.compile(r"(?i)^(?:ban$|san$|on$|biz|siz|word|excel|not|defter|dosya|google|youtube|chrome|claude|telegram|masa|depo|egemen|ekran|bilgisayar|telefon|bu|şu|ora|bura|liste|tablo|sayfa|kağıt|grub)")
+
+
+def mesaj_mi(m):
+    """«Ahmet'e yaz geç kalacağım» → (kime, ne) ya da None. 2.6.32 (söz A25): yapay zekâ «söyledim» diyordu; bu ekran mesaj gönderemez."""
+    x = _MESAJ.match(" ".join(str(m or "").split()))
+    return None if not x or _MESAJ_DEGIL.match(x.group(1)) else (x.group(1), x.group(2).strip(" .\"«»"))
+
+
 def telefon_isi_mi(m):
     no = {re.sub(r"[^\d+]", "", x) for x in _NUMARA.findall(m or "")}
     if len(no) != 1 or len(m) > 1500:
@@ -579,6 +589,9 @@ def niyet(metin, simdi=None):
         return {"tur": "kilit", "degistirir": False}
     if telefon_isi_mi(ham):
         return {"tur": "telefon", "metin": ham, "degistirir": False}
+    me = mesaj_mi(ham)
+    if me and not _HATIRLAT.search(t):
+        return {"tur": "mesaj", "kime": me[0], "ne": me[1], "metin": ham, "degistirir": False}
     if _HSIL.search(t):
         return {"tur": "hatirlatma_sil", "degistirir": True}
     if re.search(r"^(?:egemen,? )?(?:senin |su an )?teftis\w*\b.{0,30}$", duz(ham).strip()) and re.search(r"\b(?:acik|kapali|calisiyor|ne durumda|durumu?|nasil|var)\b", duz(ham)):      # 2.5.9
@@ -845,7 +858,7 @@ def oz_bilgi(telefon=None, soru=None):
         i_ = (EP.durum().get("isciler") or [{}])[0]
         return ("Güncellemen: sunucudaki parçan %s, bilgisayardaki parçan %s; ikisi de yeni sürümü kendiliğinden kurar, kullanıcı bir şey yapmaz. Telefon uygulaması 1.0.17'den sonra ekran kapalıyken, Wi-Fi'de kendiliğinden güncellenir; daha eskisi son kez dokunuş ister. Telefondaki sürümü buradan göremezsin. "
             "Kullanıcı telefonda kendisi güncellemek isterse yolu: ekranın kenarındaki yuvarlak Egemen düğmesi → Ayarlar → «Uygulama sürümü» → Güncelle (düğme yoksa «Yeni sürüm var mı, bak»); 1.0.19'dan sonra Egemen → Ayarlar'ın en üstünde de «Güncelle» var. Başka yer söyleme. "
-            "Klavyede konuşarak yazma: klavye açılınca üstünde küçük mikrofon çıkar, basıp konuşulur, yeniden basınca biter; hazır ve kullanıcının telefonunda çalıştı (25.12.2026). Dinleme ve yazıya dökme kodunun çoğunu sen yazdın, düğmesini ve uygulamaya yerleştirmesini Claude yaptı; tek başına yaptığını söyleme. «Bağlanıyorum, konuşun» yazısı: sesi yazıya bilgisayar çeviriyor, telefon ona bağlanırken konuşmaya başlanabilir, söz kaybolmaz. Bu yazma ŞU AN internet ister; internetsiz de aynı kalitede yazması istendi, sırada, daha yapılmadı. İnternetsiz çalışmazsa «kaliteden ödün vermeden önce ölçülecek» de, yeni bir düzen uydurma.") % (ayar.SURUM, i_.get("surum") or "bilinmiyor")
+            "Klavyede konuşarak yazma: klavye açılınca üstünde küçük mikrofon çıkar, basıp konuşulur, yeniden basınca biter; hazır ve kullanıcının telefonunda çalıştı (25.12.2026). Dinleme ve yazıya dökme kodunun çoğunu sen yazdın, düğmesini ve uygulamaya yerleştirmesini Claude yaptı; tek başına yaptığını söyleme. «Mikrofonu yapmadın mı» denirse: yapıldı, Egemen'in içinde; bunun için YENİ İŞ AÇMA, denemesini iste, çalışmıyorsa ne gördüğünü sor. Ayrı kurulan eski «Egemen Yaz» uygulaması bırakıldı, onu anma. «Bağlanıyorum, konuşun» yazısı: sesi yazıya bilgisayar çeviriyor, telefon ona bağlanırken konuşmaya başlanabilir, söz kaybolmaz. Bu yazma ŞU AN internet ister; internetsiz de aynı kalitede yazması istendi, sırada, daha yapılmadı. İnternetsiz çalışmazsa «kaliteden ödün vermeden önce ölçülecek» de, yeni bir düzen uydurma.") % (ayar.SURUM, i_.get("surum") or "bilinmiyor")
     if _oz_gerek("surum", soru):
         dene(surumler)
     def video():      # 2.6.22 (ham söz A30): «video modeli bende kurulu değil» dedi; kuruluydu
@@ -1359,6 +1372,8 @@ def yap(n, oturum, kim, sesli=False):
         return _cevap(oturum, KILIT_CEVABI, "komut", sesli)
     if t == "pc_is":
         return pc_isi(n["metin"], oturum, kim, sesli)
+    if t == "mesaj":
+        return _cevap(oturum, mesaj_cevabi(n), "komut", sesli)
     if t == "telefon":
         i = (EP.durum().get("isciler") or [{}])[0]
         if [int(x) for x in re.findall(r"\d+", str(i.get("surum") or "0"))[:3]] < [2, 5, 7]:
@@ -1602,8 +1617,14 @@ def _coklu_soz(liste, satir):
     return "Tamam, %d hatırlatma kurdum:\n%s" % (len(satir), "\n".join(satir)) + ("\n%s için saat söylemediniz, 09:00 seçtim. Değiştirmek için saatini söyleyin." % ", ".join("«%s»" % x["metin"] for x in b) if b else "")
 
 
+def mesaj_cevabi(n):
+    return "Kime: %s. Ne: «%s». Daha göndermedim. Bu sohbet ekranından mesaj çıkmaz, onu telefonun üstünde yaparım: ekranın kenarındaki mavi halkaya dokunup aynı sözü söyleyin. Göndermeden önce size sorarım." % (n["kime"], n["ne"])
+
+
 def kuru_yazi(n):
     """Deneme kipi: komut yapılmaz, ne yapılacağı yazılır. Yalnız bilgi veren cevaplar (hiçbir şeyi değiştirmez) aynen verilir."""
+    if n.get("tur") == "mesaj":
+        return mesaj_cevabi(n)
     if n.get("tur") == "hatirlat_coklu":
         return "[deneme] " + _coklu_soz(n["liste"], [_coklu_satir(x) for x in n["liste"]])
     if n.get("tur") == "farkinda" and n.get("ne") in ("fayda", "neler", "hatirlatmalar", "konustuk"):

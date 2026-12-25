@@ -189,7 +189,7 @@ def _sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=2
         elif iid:
             y["cevap"] += " Resmi bu sürüm gösteremiyor; uygulamanın yeni sürümünde burada görünecek, şimdilik Depo → Egemen'den isteyin."
         return y
-    if J.cevap_bekliyor("cihaz-%d" % cihaz["id"], soru) or J.niyet(soru)["tur"] not in ("soru", "bos"):      # «yarın 9'da hatırlat», «bilgisayarı uyandır»: ekranla ilgisi yok
+    if J.cevap_bekliyor("cihaz-%d" % cihaz["id"], soru) or J.niyet(soru)["tur"] not in ("soru", "bos", "mesaj"):      # «yarın 9'da hatırlat», «bilgisayarı uyandır»: ekranla ilgisi yok
         c, b = J.telefon_cevap(cihaz, [{"role": "user", "content": soru}], durdur=durdur)
         return {"cevap": c, "beyin": b}
     if resim and len(ek) < 40 and not sec:

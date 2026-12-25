@@ -23,7 +23,7 @@ _BOS = set("yaptigin yaptiginiz hazirladigin olusturdugun yazdigin cizdigin kodl
 _AD = {"dogrulandi": "bitti, denendi", "teslim": "bitti", "cevap": "bitti", "kabul": "bitti", "dogrulanamadi": "bitti, bir bakmanız iyi olur", "basarisiz": "olmadı", "danisma": "tam olmadı", "iptal": "durduruldu"}
 
 
-_KALDIRILAN = re.compile(r"\blinux2\b|tarayıcıda çalışan linux", re.I)      # 2.6.26 (yeni söz B10): kaldırılmış iş «elimdeki Linux» diye anlatıldı
+_KALDIRILAN = re.compile(r"\blinux2\b|tarayıcıda çalışan linux|\begemen[- ]yaz\b", re.I)      # 2.6.26 (yeni söz B10): kaldırılmış iş «elimdeki Linux» diye anlatıldı
 
 
 def kaldirildi(metin):

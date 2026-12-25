@@ -176,6 +176,12 @@ def ara(q, adet=8):
     return l, hata
 
 
+def guclu():
+    """Vikipedi dışında, şu an sorulabilecek bir arama yeri var mı? Yoksa boşuna beklenmez (2.9.63)."""
+    d, t = _durum(), time.time()
+    return bool((ayar.oku().get("arama") or {}).get("searxng")) or d.get("DuckDuckGo", 0) <= t or bool((ayar.gizli_oku(ANAHTAR) or "").strip()) and d.get("Tavily", 0) <= t
+
+
 def anahtar_gir():
     """Kullanıcının kendi anahtarını kendisinin girdiği küçük pencere (yazılan görünmez)."""
     import getpass

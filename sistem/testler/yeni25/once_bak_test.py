@@ -17,4 +17,6 @@ def yavas(q, n): time.sleep(30); return [], []
 d("yalnız Vikipedi çıkarsa kullanılmaz", O.bak(M(), "x", lambda q, n: ([("Kazan", "https://tr.wikipedia.org/wiki/Kazan", "Kazan, buhar üretmeye yarayan kapalı kaptır; yakıtla ısıtılır.", "Vikipedi")], [])) == ("", []))
 O.SURE = 3; t = time.time(); r = O.bak(M(), "x", yavas); d("takılırsa beklemez", time.time() - t < 5 and r == ("", []), time.time() - t)
 d("bulunamazsa boş", O.bak(M(), "x", lambda q, n: ([], ["yok"])) == ("", []))
+from bilgin_ekip import arama as A
+A._yaz("DuckDuckGo", time.time() + 900); d("arama yeri yoksa boşuna sorulmaz", not A.guclu() and O.bak(None, "x") == ("", [])); A._yaz("DuckDuckGo", 0); d("arama yeri varsa", A.guclu())
 print("SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata); os._exit(bool(hata))

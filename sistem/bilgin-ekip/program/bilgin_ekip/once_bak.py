@@ -30,6 +30,8 @@ def _sorgular(model, soru):
 
 def bak(model, soru, ara=None):
     """Döner: (isteme eklenecek yazı, bakılan siteler). Bulunamazsa ("", [])."""
+    if not ara and not arama.guclu():
+        return "", []
     t0, ara = time.time(), ara or arama.ara
     q = _sorgular(model, soru)
     if not q:
