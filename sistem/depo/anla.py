@@ -208,6 +208,11 @@ def yarim_al(oturum, metin):
     return "%s\n(Soruma cevabı: %s)" % (y["metin"], metin)
 
 
+def J_kucuk(x):
+    from . import jarvis as J
+    return J.kucuk(x)
+
+
 def hatirlat(n, metin, kim, simdi=None, sor=None):
     """Döner: ("yap", niyet) | ("onay", niyet, söz) | ("sor", soru)."""
     simdi = simdi or datetime.now()
@@ -224,6 +229,9 @@ def hatirlat(n, metin, kim, simdi=None, sor=None):
             return ("yap", m)
         return ("onay", m, "Şöyle anladım: %s. Doğru mu?" % tarif(m, simdi))
     if soru:
+        k = str((n or {}).get("metin") or "")      # 2.6.40 (söz A21): «kitabı almayı, bir de Mehmet'i aramayı» → ikisini de aldığını göstersin
+        if k and k != "Hatırlatma" and not SUPHE.search(J_kucuk(k)) and J_kucuk(k)[:12] not in J_kucuk(soru):
+            soru = "«%s» için: %s" % (k[:90], soru)
         return ("sor", soru)
     if n and n.get("zaman") and n["zaman"] <= simdi.strftime("%Y-%m-%d %H:%M"):
         return ("sor", "Saat %s geçti. Yarın mı hatırlatayım, yoksa başka bir saatte mi?" % n["zaman"][11:])
