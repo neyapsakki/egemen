@@ -2,6 +2,7 @@
 
 İşletme sahibi 25.12.2026: «Öğrendiyse silsin. Tekrar sohbetten sor. Gerçekten öğrenip öğrenmediğini teyit et.» Eski dosya, eski not ya da o denemeden çıkan beceri dururken yapılan iş öğrenme sayılmaz: kopyadır.
 Hiçbir şey yok edilmez: cop\\kenar-<ad>\\ altına taşınır, hafıza satırları orada .json durur. İstek dosyası: <EgemenAI-kaynak>/ham-soz/kenara.json [{"ad": "linux-1", "isler": [275, 276], "beceriler": ["basari-…"]}]; her ad bir kez işlenir, iş sürerken bekler."""
+import hashlib
 import json
 import logging
 import re
@@ -65,30 +66,19 @@ def al(ad, isler, beceriler=(), dosyalar=()):
     return r
 
 
-def _tamamen(h, x, r):
-    """Kullanıcı 25.12.2026: «komple silelim, bütün kalıntıları». Kurulan sistem önce yedeklenir, sonra kaldırılır; çalışma klasörü yedeğin yanına gider."""
-    import os
-    import subprocess
-    ex = str(Path(os.environ.get("ProgramW6432") or "C:/Program Files") / "WSL/wsl.exe")
-    k = lambda *a, sn=1800: subprocess.run([ex, *a], capture_output=True, timeout=sn, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode      # noqa: E731
-    for ad in x.get("sistemler") or []:
-        try:
-            k("--terminate", ad, sn=90)
-            t = h / (ad + ".tar")
-            if k("--export", ad, str(t)) or not t.is_file() or t.stat().st_size < 50_000_000:
-                r["olmadi"].append(ad + ": yedeği alınamadı, silinmedi")
-                continue
-            r.setdefault("sistemler", []).append("%s kaldırıldı=%s" % (ad, k("--unregister", ad, sn=300) == 0))
-        except (OSError, subprocess.SubprocessError) as e:
-            r["olmadi"].append("%s: %s" % (ad, str(e)[:120]))
-    for y in x.get("klasorler") or []:
-        p = Path(str(ayar.KOK)) / re.sub(r"[^\w-]", "", str(y))
-        if p.is_dir() and p.name in ("linux",):
+ESKI = ['c61b92895893', '08a90a7a8570', '0b8d548e4053', '4b7c33f41a11', '0b51368c911d']
+
+
+def eski_parcalar():
+    """Güncelleme, sürümden çıkarılan dosyayı silmiyor; artık kullanılmayanlar (ad özetiyle tanınır) kenara taşınır."""
+    k, h = Path(__file__).parent, Path(str(ayar.COP)) / "kenar-program"
+    for p in list(k.rglob("*")):
+        if p.is_file() and hashlib.sha1(re.sub(r"\.cpython-\d+\.pyc$", ".py", p.name).encode()).hexdigest()[:12] in ESKI:
             try:
-                shutil.move(str(p), str(h / p.name))
-                r.setdefault("klasorler", []).append(p.name)
+                h.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(p), str(h / ("%s-%s" % (p.parent.name, p.name))))
             except OSError as e:
-                r["olmadi"].append("%s: %s" % (y, str(e)[:120]))
+                log.warning("eski parça: %s", e)
 
 
 def adim():
@@ -98,8 +88,6 @@ def adim():
     for x in iyilestir._json(Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz" / "kenara.json", []) or []:
         if isinstance(x, dict) and x.get("ad") and x["ad"] not in d:
             d[x["ad"]] = al(x["ad"], x.get("isler") or [], x.get("beceriler") or [], x.get("dosyalar") or [])
-            if x.get("sistemler") or x.get("klasorler"):
-                _tamamen(Path(str(ayar.COP)) / ("kenar-" + re.sub(r"[^\w-]", "", str(x["ad"]))[:40]), x, d[x["ad"]])
             iyilestir._yaz(y, d)
             log.info("kenara alındı: %s", d[x["ad"]])
             return True
