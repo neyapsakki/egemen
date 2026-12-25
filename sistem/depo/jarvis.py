@@ -521,12 +521,56 @@ def sir_gizle(metin):
     return re.sub(r"(?i)(%s(?:\s+kodu\w*)?\s*[:=]\s*)\S+" % _SIR, r"\1••••", m)
 
 
+_UNUTTURMA = re.compile(r"\b(?:sakın\s+)?(?:bana\s+)?(?:unutturma(?:yın|yasın)?|unutmayayım|unutmayalım|unutmıyım|aklıma getir|aklımda olsun)\b")
+_ZAMANLI = re.compile(r"\b(?:pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar|yarın|bugün|akşam|sabah|öğlen|öğleden|gece|öbür gün|haftaya|saat|dakika|ayın|\d{1,2})\b")
+_GUN_SOZ = re.compile(r"\b(?:pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar|yarın|bugün|öbür gün|haftaya)\b(?:\s+günü)?")
+_AYIR = re.compile(r"\s*(?:[,;.]\s*(?:bir\s+de|bi\s+de|ayrıca|sonra|ve)?|\s(?:bir\s+de|bi\s+de|ayrıca|ve))\s+(?=(?:%s))" % _GUN_SOZ.pattern)
+
+
+def _hatirlat_sozu(ham):
+    """«Salı dörtte dişçi var, unutturma» da hatırlatma isteğidir (2.6.26, yeni söz B08: bilgisayar işine çevrilmişti, telefon çalmayacaktı)."""
+    t = kucuk(ham)
+    if _HATIRLAT.search(t) or not _UNUTTURMA.search(t) or not _ZAMANLI.search(_sayi_degistir(t)) or len(t.split()) > 40:
+        return ham
+    m = _UNUTTURMA.search(t)
+    return (ham[:m.start()] + "hatırlat" + ham[m.end():]) if len(t) == len(ham) else re.sub(_UNUTTURMA, "hatırlat", t)
+
+
+def coklu_hatirlat(ham, simdi=None):
+    """Bir cümlede iki ayrı günün hatırlatması → [niyet, niyet]. Birinden emin olunamazsa None: eski yoldan sorulur."""
+    from . import anla
+    t = kucuk(ham)
+    if not _HATIRLAT.search(t) or re.search(r"\bher\b|\bkadar\b|\bhariç\b|\bdeğil\b|\byok\b|\bhatta\b|daha doğrusu", t):
+        return None
+    p = [x.strip(" ,.;") for x in _AYIR.split(t) if x.strip(" ,.;")]
+    if not 2 <= len(p) <= 6 or any(len(_GUN_SOZ.findall(x)) != 1 for x in p):
+        return None
+    l = []
+    for x in p:
+        ic = re.sub(r"\s+", " ", _GUN_SOZ.sub(" ", _HATIRLAT.sub(" ", x))).strip()
+        if len(ic.split()) < 1 or not re.search(r"[a-zçğıöşü]{3}", ic):
+            return None
+        n = niyet(x if _HATIRLAT.search(x) else x + " hatırlat", simdi)
+        if n.get("tur") != "hatirlat" or not n.get("zaman") or n.get("tekrar") or n["metin"] == "Hatırlatma":
+            return None
+        n["saatsiz"] = not re.search(r"\d|\bsaat\b|\bsabah|\bakşam|\böğle|\bgece", _sayi_degistir(x))
+        if anla.SUPHE.search(kucuk(n["metin"])) or len(x.split()) > 14 or not n["saatsiz"] and anla.supheli(n, x) not in ("", "cümlenin tamamı"):
+            return None
+        m_ = re.sub(r"^(?:de|da)\s+", "", n["metin"], flags=re.I)
+        n["metin"] = {"i": "İ", "ı": "I"}.get(m_[:1], m_[:1].upper()) + m_[1:]
+        l.append(n)
+    return l
+
+
 def niyet(metin, simdi=None):
     """Döner: {"tur": hatirlat|not|uyandir|uyut|hatirlatma_sil|not_sil|is|soru, ..., "degistirir": bool}"""
-    ham = " ".join(str(metin or "").split())
+    ham = _hatirlat_sozu(" ".join(str(metin or "").split()))
     t = kucuk(ham).strip(" .!?")
     if not t:
         return {"tur": "bos"}
+    c_ = coklu_hatirlat(ham, simdi)
+    if c_:
+        return {"tur": "hatirlat_coklu", "liste": c_, "metin": ham, "degistirir": False}
     m = re.search(r"https?://\S+", ham)      # 2.1: «şunun fiyatını takip et https://… (900 liraya inince haber ver)»
     if m and re.search(r"takip|takibe|fiyat.*(haber|izle|düş|in)|haber ver", t):
         h_ = re.search(r"(\d[\d.,]*)\s*(?:tl|lira|₺)?['’]?\w*\s*(?:altına|inince|düşünce|inerse|düşerse)", kucuk(ham.replace(m.group(0), " ")))
@@ -742,9 +786,10 @@ def oz_bilgi(telefon=None):
         y = ["Şu an yaptığın iş: " + ("«%s» — %d dakikadır, %s%s." % (d["is"]["metin"], d["is"]["dk"], d["is"]["adim"], " (kendi denemen; kullanıcı iş verirse bırakırsın)" if d["is"]["deneme"] else "") if d["is"] else "yok, boşsun."),
              "Sıradaki işler: " + (", ".join("«%s»" % x for x in d["sira"][:3]) + (" ve %d iş daha" % (len(d["sira"]) - 3) if len(d["sira"]) > 3 else "") + "." if d["sira"] else "yok.")]
         ad = {"dogrulandi": "bitti, denendi", "teslim": "bitti", "cevap": "bitti", "kabul": "bitti", "dogrulanamadi": "bitti, bakılmalı", "basarisiz": "OLMADI", "danisma": "tam olmadı", "iptal": "durduruldu"}
-        r = vt.oku("SELECT id, metin, durum, guncelleme FROM ekip_is WHERE tur != 'sohbet' AND durum IN ('dogrulandi', 'teslim', 'cevap', 'kabul', 'dogrulanamadi', 'basarisiz', 'danisma') AND COALESCE(kim, '') NOT LIKE ? ORDER BY guncelleme DESC LIMIT 5", "Gece denemesi%")      # 2.6.17: deneme işi kullanıcıya «yaptım» diye anlatılmaz
+        r = vt.oku("SELECT id, metin, durum, guncelleme FROM ekip_is WHERE tur != 'sohbet' AND durum IN ('dogrulandi', 'teslim', 'cevap', 'kabul', 'dogrulanamadi', 'basarisiz', 'danisma') AND COALESCE(kim, '') NOT LIKE ? ORDER BY guncelleme DESC LIMIT 12", "Gece denemesi%")      # 2.6.17: deneme işi kullanıcıya «yaptım» diye anlatılmaz
+        from .farkinda import kaldirildi
         b = []
-        for x in r:
+        for x in [x for x in r if not kaldirildi(x["metin"])][:5]:
             f = [q["ad"] for q in EP.dosyalar(x["id"])][:4]
             b.append("%s «%s» %s%s" % (str(x["guncelleme"])[5:16], gizli.sir_ort(re.sub(r"\s+", " ", x["metin"]))[:70], ad.get(x["durum"], x["durum"]), " (dosyalar: %s)" % ", ".join(f) if f else ""))
         return y + (["Son bitirdiğin işler: " + "; ".join(b) + "."] if b else [])
@@ -799,6 +844,8 @@ def oz_bilgi(telefon=None):
             "hazır, açılıyor." if d["hazir"] else "daha hazır değil" + (" (%s)" % d["metin"] if d["metin"] else "") + ".") + " Daha önceki, tarayıcı içindeki yazı ekranı denemesi kaldırıldı; ondan var gibi söz etme."
     dene(linux)
     l.append("Kullanıcı çoğu zaman KONUŞARAK yazar; ses tanıma bazı sözleri sesçe benzeyen başka sözle yazar. Bir söz cümleye uymuyorsa sesçe benzeyen ve konuya uyan sözü düşün: tek uyan varsa onu anla ve ne anladığını söyle, sözün kendisini konu yapma. "
+             "«Neyse», «boş ver», «unuttum» dediği bölümden vazgeçmiştir: ona cevap verme, hatırlatma önerme, yalnız kalan isteği ele al. "
+             "İstediği makine, parça ya da eşya sana yabancı gelirse «tanımıyorum» deme, ses yanlışı da sanma: adı ne iş yaptığını söyler; adından ne yaptığını tek cümleyle söyle, ölçü gibi eksikleri makul seçip [[IS]] ile çizime başla. "
              "Bir cümlede iki istek varsa ikisini de cevapla. Hangi iş olduğu belli olmayan «şu işi yap» sözünde uydurma, tek cümleyle hangi iş olduğunu sor. «Bu model» denip başka bir ürün geçmiyorsa senin modelindir; araştırılması istenirse [[IS]] ile işe çevir.")
     l.append("Kimin yaptığı sorulursa: yalnız «Son bitirdiğin işler»de ya da burada senin yaptığın yazan şeyi üstlen; yazmıyorsa «bunu ben mi yaptım, bilmiyorum» de. "
              "Sözdeki «bu, şu, o» konuşmada geçmiyorsa önce kendi durumuna bak (modelin, sürümün, son işin): uyan tek şey varsa onu anla ve ne anladığını söyle; yoksa kısaca sor.")
@@ -1242,6 +1289,14 @@ def yap(n, oturum, kim, sesli=False):
     from . import ekip as EP
     from . import notlar as N
     t = n["tur"]
+    if t == "hatirlat_coklu":
+        y = []
+        for x in n["liste"]:
+            hid = BL.kur(x["metin"], x["zaman"], kim)
+            y.append(_coklu_satir(x))
+        with vt.Islem() as c:
+            vt.ayar_yaz(c, "jarvis_son_hatirlatma", hid)
+        return _cevap(oturum, _coklu_soz(n["liste"], y), "komut", sesli, yapilan={"tur": "hatirlatma", "id": hid})
     if t == "hatirlat":
         if not n.get("zaman"):
             return _cevap(oturum, "Ne zaman hatırlatayım? Örnek: «yarın 7'de su faturasını hatırlat» ya da «20 dakika sonra hatırlat».", "komut", sesli)
@@ -1516,11 +1571,23 @@ def _isi_degistir(x, surer, soz, oturum, kim, sesli):
     return {"cevap": c, "beyin": "bekliyor", "mesaj_id": mid, "is_id": iid, "pc_cevrimici": _pc_durum()["cevrimici"], "is_verildi": True}
 
 
+def _coklu_satir(x):
+    z = datetime.strptime(x["zaman"], "%Y-%m-%d %H:%M")
+    return "• %s %s, saat %s: «%s»" % (z.strftime("%d.%m"), ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")[z.weekday()], z.strftime("%H:%M"), x["metin"])
+
+
+def _coklu_soz(liste, satir):
+    b = [x for x in liste if x.get("saatsiz")]
+    return "Tamam, %d hatırlatma kurdum:\n%s" % (len(satir), "\n".join(satir)) + ("\n%s için saat söylemediniz, 09:00 seçtim. Değiştirmek için saatini söyleyin." % ", ".join("«%s»" % x["metin"] for x in b) if b else "")
+
+
 def kuru_yazi(n):
     """Deneme kipi: komut yapılmaz, ne yapılacağı yazılır. Yalnız bilgi veren cevaplar (hiçbir şeyi değiştirmez) aynen verilir."""
-    if n.get("tur") == "farkinda" and n.get("ne") in ("fayda", "neler", "hatirlatmalar"):
+    if n.get("tur") == "hatirlat_coklu":
+        return "[deneme] " + _coklu_soz(n["liste"], [_coklu_satir(x) for x in n["liste"]])
+    if n.get("tur") == "farkinda" and n.get("ne") in ("fayda", "neler", "hatirlatmalar", "konustuk"):
         from . import farkinda
-        return farkinda.cevapla(n["ne"], n["metin"], "", duz)
+        return farkinda.cevapla(n["ne"], n["metin"], "", duz) or "[deneme] Konuşmalardan özet verirdim."
     if n.get("tur") == "pc_is" and konusuz(n.get("metin")):
         return konusuz_cevap(n["metin"], "")
     return "[deneme] Yapacağım: %s" % json.dumps({a: b for a, b in n.items() if a not in ("degistirir",) and b not in (None, "")}, ensure_ascii=False)[:900]
@@ -1755,6 +1822,8 @@ def cevaplari_topla(oturum):
                 g = is_cikar(c, soru) if not kd else None
                 if not g and not kd:
                     g, c = bos_vaat(c, soru, oturum)
+                if g and re.match(r"(?:\S+\s+){0,3}hatirlatma\w*\s+(?:kur|olustur|ekle|ayarla|koy)", duz(g)) and not _YAPIM.search(kucuk(g)):      # 2.6.26 (B08): hatırlatma bilgisayar işi değildir; iş açılırsa telefon hiç çalmaz
+                    g, c = None, "Hatırlatmayı daha kurmadım, emin olmak istedim. Neyi, hangi gün, saat kaçta hatırlatayım? Örnek: «salı 16'da dişçiyi hatırlat»."
                 if g and str(oturum).startswith(TEYIT):      # öğrendi mi diye yeniden soruluyor: iş açılmaz, ne yapacağı yazılır
                     g, c = None, "[deneme] Şu işi başlatırdım: " + g
                 if g:

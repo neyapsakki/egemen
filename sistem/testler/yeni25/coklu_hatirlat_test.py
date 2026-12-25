@@ -1,0 +1,22 @@
+"""Depo 2.6.26: bir cümlede iki günün hatırlatması, «unutturma», saat söylenmemişse bildirme. Önce: arac/sunucu.sh basla."""
+import sys, os, httpx
+B = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(B, "../.."))
+from datetime import datetime
+from depo import jarvis as J
+hata = 0
+def d(ad, k, e=""):
+    global hata; hata += not k; print("✔" if k else "✘", ad, "" if k else str(e)[:600], flush=True)
+S = datetime(2026, 12, 25, 18, 0)      # cuma
+def n(m): return J.niyet(m, S)
+def z(m): x = n(m); return [(y["zaman"], y["metin"]) for y in x["liste"]] if x["tur"] == "hatirlat_coklu" else x["tur"]
+for m, b in (("Salı öğleden sonra dörtte dişçi var unutturma, bir de perşembe arabayı yıkatacağım.", [("2026-12-29 16:00", "Dişçi var"), ("2026-12-31 09:00", "Arabayı yıkatacağım")]),
+             ("Yarın 8'de ilaç içeceğim, pazartesi 21'de de anneme telefon edeceğim, unutturma", [("2026-12-26 08:00", "İlaç içeceğim"), ("2026-12-28 21:00", "Anneme telefon edeceğim")]),
+             ("Bir de pazar 10'da kahvaltı var, cumartesi 15'te maç var bana hatırlat", None),
+             ("Pazartesi ve salı günleri 9'da ilaç hatırlat", "hatirlat"), ("Yarın 7'de su faturasını hatırlat", "hatirlat"), ("Bunu unutturma", "soru"), ("bana dün söylediğim sözü unutma", "soru"),
+             ("yarın 8'de hatırlat yok yok cuma 9'da hatırlat", "hatirlat"), ("Yarın 8'de pazar alışverişini hatırlat", "hatirlat"), ("cuma günü Salih'e uğrayacağım, bugün hava nasıl", "soru")):
+    s = z(m); d(m, s == b if b is not None else isinstance(s, list) and len(s) == 2, s)
+c = httpx.Client(base_url="http://127.0.0.1:5800", timeout=60); X = {"X-Depo": "1"}; c.post("/api/giris", json={"ad": "furkan", "parola": "deneme.parola1"}); c.get("/api/ekip/isler", headers=X)
+s = c.post("/api/jarvis/sor", json={"metin": "Salı öğleden sonra dörtte dişçi var unutturma, bir de perşembe arabayı yıkatacağım.", "oturum": "h1"}, headers=X).json()["cevap"]
+d("sohbette ikisi de kurulur, saat seçildiği söylenir", "2 hatırlatma" in s and "16:00" in s and "09:00 seçtim" in s, s)
+l = c.get("/api/hatirlatma").json()["hatirlatmalar"]; d("listede iki kayıt", len(l) == 2 and {x["zaman"][11:16] for x in l} == {"16:00", "09:00"}, l)
+print("SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))
