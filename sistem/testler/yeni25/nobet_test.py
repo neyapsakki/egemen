@@ -39,6 +39,13 @@ for x in ("▶ iş 7 başladı", "ilerleme yok", "■ iş 7 bitti"): d("raporda:
 d("uyarı bir kez", m.count("ilerleme yok") == 1, m); d("adım günlüğü", "bash derle" in (ayar.ISLER / "7.kilit/adimlar.txt").read_text("utf-8")); d("anlık durum", (ayar.GUNLUK / "nobet.json").is_file())
 v, b = V(), B(); p = ajan(0, True); time.sleep(3); v.son = time.time() - 60      # kabuk nöbetçi bakamadan bitmiş
 threading.Thread(target=nobet.boru_bekcisi, args=(b, p, v), daemon=True).start(); t = time.time(); p.communicate(timeout=60); d("sonradan bakınca da bulunur (%.0f sn)" % (time.time() - t), time.time() - t < 20)
+# 2.9.47 (iş 286): arkada indiren / açan program «artık» değildir; bitene kadar dokunulmaz, bitince ajan sürer
+_c = Path(tempfile.mkdtemp()); (_c / "i.py").write_text("import time\nt=time.time()\nf=open(%r,'wb')\nwhile time.time()-t<22:\n f.write(b'0'*300000);f.flush();time.sleep(.3)\nopen(%r,'w').write('bitti')" % (str(_c / "inen"), str(_c / "tamam")))
+(_c / "k.py").write_text("import subprocess,sys;subprocess.Popen([sys.executable,%r]);print('basladi',flush=True)" % str(_c / "i.py"))
+_km = ["cmd", "/c", PY, str(_c / "k.py")] if W else ["sh", "-c", '"%s" "%s"; true' % (PY, _c / "k.py")]
+v, b = V(), B(); v.son = t = time.time(); p = isnesnesi.baslat([PY, "-c", "import subprocess;p=subprocess.Popen(%r,stdout=subprocess.PIPE);print(p.stdout.read().decode(),flush=True)" % _km], stdout=subprocess.PIPE)
+threading.Thread(target=nobet.boru_bekcisi, args=(b, p, v), daemon=True).start(); p.communicate(timeout=90); g = time.time() - t
+d("arkada indiren program yarıda kesilmedi (%.0f sn)" % g, (_c / "tamam").is_file() and 20 <= g < 40 and not any("kapatıldı" in x for x in b.l), str(b.l)); d("beklendiği bir kez yazıldı", sum("hâlâ çalışıyor" in x for x in b.l) == 1, str(b.l))
 nobet.DURGUN = 6      # soru sorup bekleyen komut
 def soran(cal):
     p_ = Path(tempfile.mkdtemp()) / "s.py"; p_.write_text("import time\nprint('basladi',flush=True)\nt=time.time()\nwhile time.time()-t<%d: %s" % ((25, "sum(range(90000))") if cal else (60, "time.sleep(1)")))

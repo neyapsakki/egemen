@@ -15,6 +15,7 @@ WIN = os.name == "nt"
 KABUK = {"powershell", "pwsh", "cmd", "bash", "sh", "dash", "zsh"}
 BEKLE = 12      # komut verildikten sonra en az bu kadar saniye geçmeden bakılmaz
 DURGUN = 90      # komut açık ama bu kadar saniyedir ne işlemci ne disk kullanıyor: soru sorup bekliyor ya da kapanmayan bir pencere açmış
+ARKADA_EN = 900      # 2.9.47 (iş 286): arkada kalan program gerçekten çalışıyorsa (indiriyor, açıyor) en çok bu kadar beklenir
 SESSIZ = 180      # bu kadar saniye ne model ne komut ilerliyorsa «takıldı» diye yazılır
 
 
@@ -108,6 +109,42 @@ def emek(p):
     return ((v.kul + v.cek) / 1e7, sum(v.io[3:6])) if k.QueryInformationJobObject(w.HANDLE(h), 8, ctypes.byref(v), ctypes.sizeof(v), None) else None
 
 
+def emek_l(nolar):
+    """2.9.47: yalnız verilen süreçlerin (işlemci saniyesi, bayt) toplamı. Boşta duran hizmet artmaz, indiren program artar."""
+    c = b = 0
+    if not WIN:
+        for n in nolar:
+            try:
+                s = open("/proc/%d/stat" % n).read()
+                k = s[s.rindex(")") + 2:].split()
+                c += (int(k[11]) + int(k[12])) / os.sysconf("SC_CLK_TCK")
+                b += sum(int(x.split()[1]) for x in open("/proc/%d/io" % n) if x.startswith(("rchar", "wchar")))
+            except (OSError, ValueError, IndexError):
+                pass
+        return c, b
+    import ctypes
+    from ctypes import wintypes as w
+    k = ctypes.WinDLL("kernel32")
+    k.OpenProcess.restype = w.HANDLE
+    k.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
+    k.CloseHandle.argtypes = [w.HANDLE]
+    k.GetProcessTimes.argtypes = [w.HANDLE] + [ctypes.c_void_p] * 4
+    k.GetProcessIoCounters.argtypes = [w.HANDLE, ctypes.c_void_p]
+    for n in nolar:
+        h = k.OpenProcess(0x1000, False, n)
+        if not h:
+            continue
+        try:
+            t, io = (ctypes.c_uint64 * 4)(), (ctypes.c_uint64 * 6)()
+            if k.GetProcessTimes(h, *[ctypes.byref(t, 8 * i) for i in range(4)]):
+                c += (t[2] + t[3]) / 1e7
+            if k.GetProcessIoCounters(h, ctypes.byref(io)):
+                b += sum(io[3:6])
+        finally:
+            k.CloseHandle(h)
+    return c, b
+
+
 class Boru:
     """Bir ajan sürecinin torunlarını izler: hangi süreç onun kabuğundan doğdu (kabuk ölünce üst bağı kopar; görüldükçe not edilir)."""
 
@@ -154,11 +191,26 @@ def boru_bekcisi(b, p, vekil, bitti=lambda: False):
     """Ajan çalıştığı sürece: komut bitti ama ajan hâlâ onun çıktısını bekliyorsa boruyu tutan artıkları kapatır."""
     boru, bos = Boru(p.pid, lambda: uyeler(p)), 0
     onceki, durgun = None, time.time()
+    a_once, a_son, a_bas = None, 0.0, 0.0      # arkada kalanın emeği · son ilerlediği an · beklemenin başı
     while p.poll() is None and not bitti():
         try:
             canli, artik = boru.bak()
             bekliyor = vekil is not None and vekil.acik == 0 and vekil.son_arac[0] in ("bash", "shell") and time.time() - vekil.son > BEKLE
-            bos = bos + 1 if bekliyor and not canli and [a for a in artik.values() if a != "conhost"] else 0
+            kalan = [n for n, a in artik.items() if a != "conhost"] if bekliyor and not canli else []
+            bos = bos + 1 if kalan else 0
+            if kalan:      # 2.9.47 (iş 286): Linux'u indiren program «artık» sanılıp yarıda kapatıldı. Çalışan artık iş yapıyordur; yalnız boşta duran kapatılır
+                e2, t = emek_l(kalan), time.time()
+                a_bas = a_bas or t
+                if a_once is None or e2[0] - a_once[0] > .1 or e2[1] - a_once[1] > 50_000:
+                    if a_once is not None:
+                        if not a_son:
+                            yaz("⏳ Arkada başlattığı %s hâlâ çalışıyor (indiriyor ya da açıyor); bitmesi bekleniyor." % artik[kalan[0]], b)
+                        a_son = t
+                    a_once = e2
+                if a_son and t - a_son < 20 and t - a_bas < ARKADA_EN:
+                    bos = 0
+            else:
+                a_once, a_son, a_bas = None, 0.0, 0.0
             if bos >= 8:      # sekiz bakışta (4 sn) da aynı: gerçekten bekliyor
                 ad = boru.kapat(artik)
                 bos = 0

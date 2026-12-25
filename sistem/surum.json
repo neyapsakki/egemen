@@ -1,6 +1,6 @@
 {
 "depo": "2.6.17",
-"ekip": "2.9.46",
+"ekip": "2.9.47",
 "yenilikler": [
 "Egemen büyük işe başlamadan internette araştırır, resmî kaynaklara bakar, istediğinize uyan yolu seçer",
 "Takılınca ya da yanlış yola girince yeniden araştırır"
@@ -120,7 +120,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "c0e54905b928c4b2b65ed10fc3c7528a9e4e1a8055cfd90751c482db5a9b2a8b",
+"ekip/program/bilgin_ekip/__init__.py": "26b7e8a33e6f9b1b60025dce16145fb436c0ce412623065349d5ca23c0bd453a",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -175,7 +175,7 @@
 "ekip/program/bilgin_ekip/model_gec.py": "b52fb632d30b0fa30064ebe265483b9e2b3d3502b31a4801268d3fc62a0e6749",
 "ekip/program/bilgin_ekip/motor.py": "1e677f62dc2743bfff41e1402283845e4ad78a479a7f596043368106c93c8600",
 "ekip/program/bilgin_ekip/niyet.py": "7d286c7b0dc5057154e513ff1c221f13961529c576bf1e161fb24b10539d1f77",
-"ekip/program/bilgin_ekip/nobet.py": "fec9436124988f99cae013433623baf77e5d176243f57f5b781c0bca89fa9e31",
+"ekip/program/bilgin_ekip/nobet.py": "83ad7c369ccd6b26554d8de71ed5d976a3f646c3ac2e317baa40960ede8637bd",
 "ekip/program/bilgin_ekip/okunus.py": "7db00ec5391749bac012778b59146d9b461762c6e5d45ee81e167c9626c7af21",
 "ekip/program/bilgin_ekip/olc.py": "c35ff66c8571caecef2fb42c1938addd021cda1b25323b52cd20cca33234c553",
 "ekip/program/bilgin_ekip/onar.py": "2d7d64155ec5f57b0d6ec9917028d0b6519b540165c19f67c56cde48a705bdbc",
