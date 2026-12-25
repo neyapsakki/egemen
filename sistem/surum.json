@@ -1,9 +1,8 @@
 {
 "depo": "2.6.10",
-"ekip": "2.9.30",
+"ekip": "2.9.31",
 "yenilikler": [
-"Kendi denemeleri de günlük konuşma diliyle yapılır; teknik cümleli iş denenmez",
-"Sizin sözünüz, kendi denemesinden hep önce gelir"
+"Kendi iş listesi durdu: yalnız sizin seçtiğiniz işler denenir"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -118,7 +117,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "42f85da8bc82ac7cf8e9e1415dd6f03a10c4ca48596b8748b84823723d277f9c",
+"ekip/program/bilgin_ekip/__init__.py": "de651105f31f6823b96c6315001568610135703ebf25ccd8e2826ff8fa3390e6",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -150,7 +149,7 @@
 "ekip/program/bilgin_ekip/guvenlik.py": "6ee033a8dfdd76de85537801637b7b82fec5039bd0980f4dbdf207e08138494c",
 "ekip/program/bilgin_ekip/hafiza.py": "cd3f1636dfaebbf3ba697b334741c0a532163ffdaaf6266cdbff616b2336a337",
 "ekip/program/bilgin_ekip/ham.py": "5ac678fc328cc98fd7130ee17664867fe1f96f1fd23741137e476b54d5b8cb64",
-"ekip/program/bilgin_ekip/hedef.py": "beced5bda914d91b6f163a846d200d615f6e86cf9c009d4219ef3e27340af257",
+"ekip/program/bilgin_ekip/hedef.py": "df9ccf890921e776b3fc737414dbf05a4e6326911537011efe7fddc8a09dd5a6",
 "ekip/program/bilgin_ekip/ilk_gun.py": "37506bca03c15c39567043f9b6b86a85973c1f9aa2ce3d133a47a389ff0397ac",
 "ekip/program/bilgin_ekip/isci.py": "eeb01397352e8a46679e7f6b00db4784bfa96c9870bb332727bd6d2ebbe67a7b",
 "ekip/program/bilgin_ekip/isnesnesi.py": "a88fec49455782529a276d9686c240b0150a6a9521e777614d490df545b8156c",

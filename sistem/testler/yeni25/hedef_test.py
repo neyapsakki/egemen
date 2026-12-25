@@ -21,6 +21,7 @@ class I:
         s.ders.append([m for _, m in D.bul(is_["metin"])]); p = Path(b.calisma); p.mkdir(parents=True, exist_ok=True); c = s.c[min(s.n, len(s.c) - 1)]; s.n += 1
         if s.kes: G._D["b"].iptal = True; b.iptal = True; time.sleep(.1)
         (p / "kayit.json").write_text(json.dumps({"durum": "teslim", "cevap": c, "kapi": {"gecti": s.g, "eksikler": []}, "sure_sn": 5}), "utf-8"); return {}
+H_onay = H.onayli; H.onayli = lambda: ("M3", "iş", "F", "A", "E", "S", "Y", "L", "O")
 G_d = G.duzelt; G.duzelt = lambda *a, **k: (False, "olmadı")
 son = lambda: H.oku()["isler"][0]
 kur(); i = I("dayanır: 80 MPa"); d("doğrudan geçer", H.sira(i) and son()["durum"] == "gecti" and i.n == 1 and son()["sonuclar"][0]["yol"] == "doğrudan", son()); d("geçen iş yeniden yapılmaz", not H.sira(i) and i.n == 1)
@@ -49,6 +50,7 @@ z = H.oku(); z["isler"] += [dict(z["isler"][0], ad="iş 199: Android", metin="An
 # 2.9.30: yalnız günlük konuşma diliyle yazılmış iş denenir; gerçek söz öne geçer
 Y.kl("hedef.json").unlink(); H.tohum(); l = H.oku()["isler"]; a = [x for x in l if x.get("agiz")]; d("kalan teknik işler konuşma diline çevrildi", len(a) >= 7 and not any(re.search(r"DS18B20|termistör|555|kicad|\.py|\.html|ustaya anlatır", x["metin"]) for x in a), [x["metin"] for x in a])
 d("çevrilmeyen teknik iş sıraya girmez", (H.siradaki() or {}).get("agiz") == 1 and H.siradaki({"isler": [dict(l[0], agiz=0, durum="bekliyor")]}) is None)
+H.onayli = H_onay; d("sahibi seçmeden kendi listesinden iş çalışmaz", H.siradaki() is None); H.onayli = lambda: ("M3",)
 from bilgin_ekip import ham as HM; HM.bekleyen = lambda: True; kur(); i = I("80 MPa"); d("denenmemiş gerçek söz varken kendi denemesi başlamaz", not H.sira(i) and i.n == 0)
 p = ayar.ISLER / "coklu"; p.mkdir(parents=True, exist_ok=True); (p / "uygulama.html").write_text("x" * 50); (p / "src").mkdir(exist_ok=True); (p / "src/main.cpp").write_text("WebServer s;"); d("bütün dosyalara bakılır", H._sina({"tur": "icinde", "dosya": "*.*", "ara": "webserver"}, p, "") == "" and "yok" in H._sina({"tur": "icinde", "dosya": "*.*", "ara": "olmaz"}, p, ""))
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))

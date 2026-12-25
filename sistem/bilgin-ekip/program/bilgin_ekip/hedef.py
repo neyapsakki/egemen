@@ -205,8 +205,16 @@ def _hazir(e):
     return True
 
 
+def onayli():
+    """2.9.31 (işletme sahibi 25.12: «işleri ben vereyim… ben kendim öğreteyim»): kendi listesinden iş, yalnız sahibinin seçtiği adlarla çalışır (<EgemenAI-kaynak>/ham-soz/is-onay.json → ["F20", …]). Dosya yoksa hiçbiri."""
+    from . import ham
+    l = next((x for x in (iyilestir._json(p.with_name("is-onay.json"), None) for p in ham.YER) if isinstance(x, list)), [])
+    return tuple(str(x) for x in l if str(x).strip())
+
+
 def siradaki(d=None):
-    l = [x for x in (d or oku())["isler"] if _hazir(x) and x["durum"] == "bekliyor" and x.get("agiz")]
+    o = onayli()
+    l = [x for x in (d or oku())["isler"] if _hazir(x) and x["durum"] == "bekliyor" and x.get("agiz") and o and x["ad"].startswith(o)]
     return min(l, key=lambda x: x["deneme"]) if l else None
 
 
