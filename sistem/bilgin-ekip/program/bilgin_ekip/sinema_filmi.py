@@ -24,6 +24,7 @@ _N = r"(\d{1,2}|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on)"
 _ADET, _DAK = re.compile(r"\b%s\s*(?:tane|adet|ayrı|farklı)\b" % _N), re.compile(r"\b%s\s*(?:dakika|dk)" % _N)
 _FILM = re.compile(r"\b(?:film|video|hikâye video|hikaye video|dizi)\w*")
 _BASKA = re.compile(r"\b(?:indir|özetle|altyazı ekle|kırp|birleştir|dönüştür|yazıya dök)\w*\b|https?://|youtube")
+DUZEN = "2"      # senaryo yazma düzeni değişince eski taslak kullanılmaz
 STIL = "photorealistic live-action feature film still, shot on a 35mm cinema camera, natural skin texture with pores, soft directional practical light, shallow depth of field, restrained natural colour grade, subtle film grain"
 
 
@@ -68,10 +69,17 @@ CEKIM = """Sen hem yönetmen hem diyalog yazarısın. Filmin planı: {plan}
 Yalnız JSON: {{"cekimler":[{{"kisiler":["ad"],"konusan":"ad ya da boş","soz":"Türkçe söz ya da boş","duygu":"ENGLISH, 2-5 words: how the line is said","goruntu":"ENGLISH, 35-60 words: framing (close-up / medium / wide / over-the-shoulder), who is where, face and hands, what physically happens during the shot, ONE slow camera move or static camera, sounds heard"}}]}}
 Kurallar: {a} ile {b} arası çekim. Çoğu çekimde biri konuşur; konuşanın yüzü kameraya dönük ve net görünür, ekranda en çok iki kişi olur. Bir çekimde yalnız BİR kişi konuşur, en çok 18 sözcük. Karşılıklı konuşmada çekim konuşana geçer. Sahnede en az bir sessiz çekim olsun (bakış, el, mekân, olay).
 Söz: gerçek insanların konuştuğu Türkçe; kısa, yarım kalabilen, birbirine cevap veren cümleler. Açıklama yapan, nutuk çeken, çeviri kokan söz yok. Rakamı yazıyla yaz. goruntu içinde kişiyi yalnız adıyla an, giysisini tarif etme; yazı, ekran yazısı, tabela isteme."""
-DUZELT = """Sen Türkçe senaryo danışmanısın. Filmin konuşmaları sırayla:
+ELESTIR = """Sen senaryo doktorusun; acımasız ve titizsin. {dk} dakikalık filmin taslağı aşağıda. Başrol {bas} ({rol}).
+Şunlara bak: Başrol her sahnede kendi adıyla mı geçiyor, başka ad karışmış mı? İzleyici ilk iki sahnede kimin neyi istediğini ve neyi kaybedeceğini anlıyor mu? Her sahne öncekinin sonucu mu, yeni bir şey oluyor mu, yoksa aynı şey mi dönüyor? Meslek işi gerçekte böyle mi yapılır? En zor kararı başrol mü veriyor, bedeli ne? Son sahnede ne olduğu GÖRÜLÜYOR mu (belirsiz bırakma, ekran kararıp bitmesin)? Mantıksız, tersine işleyen bir şey var mı?
+Kusurları düzeltip hikâyenin TAMAMINI aynı JSON düzeniyle yeniden yaz: {{"kusurlar":["…"],"kisiler":[…],"mekanlar":[…],"sahneler":[…]}}. Tam {s} sahne; başrolü «kisiler»e yazma; başrolden başka 1–3 kişi; tarifler İngilizce, olaylar Türkçe."""
+DUZELT = """Sen Türk sinemasının en iyi diyalog yazarısın. Bir filmin {no}. sahnesinin konuşmalarını son hâline getiriyorsun.
+Film: {plan}
+Bu sahnede olan: {olay}
+Önceki konuşmalar: {once}
+Sahnenin konuşmaları sırayla:
 {l}
-Doğal olmayan, anlamsız, devrik, çeviri kokan, önceki söze cevap olmayan ya da yanlış yazılmış sözü yeniden yaz; iyi olana dokunma. Uzunluk aynı kalsın (en çok 18 sözcük). Rakam kullanma, yazıyla yaz.
-Yalnız JSON: {{"sozler":["…"]}} (tam {n} söz, aynı sırada)"""
+Oyuncu bu sözleri kameraya AYNEN söyleyecek. Her sözü yüksek sesle okur gibi tart: bir Türk bunu gerçekten böyle söyler mi, öncekine cevap veriyor mu, izleyici ne olduğunu anlıyor mu, meslek sözü doğru mu (uydurma kısaltma, yabancı sözcük, yanlış unvan olmasın: «kapitan» değil «kaptan»)? Boş, tekrar eden, anlamsız, çeviri kokan sözü değiştir; iyi söze dokunma. Konuşan kişi ve sıra aynı kalır. Söz başına en çok 18 sözcük, rakam yazıyla.
+Yalnız JSON: {{"sozler":["…"]}} (tam {n} söz, aynı sırada, kişi adı yazmadan)"""
 
 
 def _ing(s):
@@ -179,6 +187,18 @@ def sahne_yaz(model, sistem, adlar, a, hedef):
     return l
 
 
+def _hikaye(model, f, b, dk, s, sart):
+    """Önce yazar, sonra başka bir gözle okuyup kusurlarını düzeltir. Eleştiri olmazsa ilk hâli kalır."""
+    h = film._iste(model, HIKAYE.format(dk=dk, ad=f["ad"], bas=b["ad"], rol=f["rol"], konu=f["konu"], s=s), "Filmi yaz.", sart, 9000, "low")
+    try:
+        y = film._iste(model, ELESTIR.format(dk=dk, bas=b["ad"], rol=f["rol"], s=s), json.dumps({k: h[k] for k in ("kisiler", "mekanlar", "sahneler")}, ensure_ascii=False), sart, 10000, "low")
+        log.info("hikâye kusurları: %s", str(y.get("kusurlar"))[:600])
+        return {k: y[k] for k in ("kisiler", "mekanlar", "sahneler")}
+    except (resim.Hata, KeyError):
+        log.warning("hikâye eleştirisi", exc_info=True)
+        return h
+
+
 def senaryo(model, plan, f, dk, soyle, yer=None):
     """yer: yarım senaryonun durduğu klasör; kesilirse yazılmış sahneler yeniden yazılmaz."""
     b, s = plan["basrol"], max(4, round(dk * 1.6))
@@ -193,10 +213,13 @@ def senaryo(model, plan, f, dk, soyle, yer=None):
             return "tarifler İngilizce ve dolu olmalı."
         for x in l:
             x["kisiler"] = [q for q in (kisi_bul(y, k + [b["ad"]]) for y in x.get("kisiler") or []) if q]
+        ilk = _kucuk(b["ad"]).split()[0]
+        if sum(ilk in _kucuk(x.get("olay")) for x in l) < max(2, len(l) // 2):      # iş 518: başrol Kerem iken hikâye «Deniz»i anlatmıştı
+            return "başrolün adı %s; olaylarda onu bu adla yaz, başka ad uydurma." % b["ad"]
         kotu = [x for x in l if x.get("mekan") not in m or not x.get("olay") or any(y not in k + [b["ad"]] for y in x.get("kisiler") or [])]
         return "sahnelerde yalnız yazdığın mekân kodları ve kişi adları geçmeli." if kotu else ""
     y = _oku(Path(yer) / "senaryo-yarim.json") if yer else None
-    h = y["h"] if y else film._iste(model, HIKAYE.format(dk=dk, ad=f["ad"], bas=b["ad"], rol=f["rol"], konu=f["konu"], s=s), "Filmi yaz.", h1, 7000)
+    h = y["h"] if y else _hikaye(model, f, b, dk, s, h1)
     if not y:
         h["kisiler"] = [{"ad": b["ad"], "tarif": "%s, wearing %s" % (b["tarif"].rstrip(" ."), f["giysi"].rstrip(" .")), "ses": b["ses"], "basrol": True}] + h["kisiler"]
     adlar, mek, l, ozet = [x["ad"] for x in h["kisiler"]], {x["kod"]: x["tarif"] for x in h["mekanlar"]}, list((y or {}).get("l") or []), json.dumps({"film": f["ad"], "basrol": b["ad"], "rol": f["rol"], "sahneler": [x["olay"] for x in h["sahneler"]]}, ensure_ascii=False)
@@ -211,17 +234,20 @@ def senaryo(model, plan, f, dk, soyle, yer=None):
         if yer:
             _yaz(Path(yer) / "senaryo-yarim.json", {"h": h, "l": l})
         soyle("📝 «%s»: %d / %d sahne yazıldı." % (f["ad"], no, s))
-    k = [z for z in l if z["soz"]]
-    for i in range(0, len(k), 20):      # konuşmalar ayrı bir gözle okunur
-        p = k[i:i + 20]
-        try:
-            j = film._iste(model, "İstenen JSON dışında bir şey yazma.", DUZELT.format(l="\n".join("%d. %s: %s" % (q, z["konusan"], z["soz"]) for q, z in enumerate(p, 1)), n=len(p)), lambda j, p=p: "" if len(j.get("sozler") or []) == len(p) else "tam %d söz olmalı." % len(p), 4000)
-            for z, y in zip(p, j["sozler"]):
-                y = re.sub(r"^[^:]{2,30}:\s*", "", str(y)).strip(" «»\"")
-                if 1 <= len(y.split()) <= 22:
-                    z["soz"] = y
-        except resim.Hata:
-            log.warning("konuşma düzeltme", exc_info=True)
+    once = "yok, film yeni başlıyor"
+    for no, x in enumerate(h["sahneler"], 1):      # konuşmalar sahne sahne, bütün film bilinerek, ayrı bir gözle son hâline gelir
+        p = [z for z in l if z["sahne"] == no and z["soz"]]
+        if p:
+            try:
+                j = film._iste(model, "İstenen JSON dışında bir şey yazma.", DUZELT.format(no=no, plan=ozet, olay=x["olay"], once=once, l="\n".join("%d. %s: %s" % (q, z["konusan"], z["soz"]) for q, z in enumerate(p, 1)), n=len(p)), lambda j, p=p: "" if len(j.get("sozler") or []) == len(p) else "tam %d söz olmalı." % len(p), 6000, "low")
+                for z, y in zip(p, j["sozler"]):
+                    y = re.sub(r"^[^:]{2,30}:\s*", "", str(y)).strip(" «»\"")
+                    if 1 <= len(y.split()) <= 22:
+                        z["soz"] = y
+            except resim.Hata:
+                log.warning("konuşma düzeltme", exc_info=True)
+            once = " / ".join("%s: %s" % (z["konusan"], z["soz"]) for z in p[-6:])
+    soyle("✍️ «%s»: konuşmalar bir kez de baştan sona okunup düzeltildi." % f["ad"])
     h["cekimler"] = l
     return h
 
@@ -509,7 +535,7 @@ def calistir(isci, is_, b):
     from . import medya
     n, dk, once = istenen(is_)
     t0, istek = time.time(), guvenlik.sir_ort(re.sub(r"[ \t]+", " ", asil(is_["metin"])).strip())
-    k = ayar.KOK / "filmler" / hashlib.sha1(re.sub(r"\W+", "", _kucuk(istek)).encode()).hexdigest()[:10]      # aynı istek yeniden gelirse kaldığı yerden sürer
+    k = ayar.KOK / "filmler" / hashlib.sha1((DUZEN + re.sub(r"\W+", "", _kucuk(istek))).encode()).hexdigest()[:10]      # aynı istek yeniden gelirse kaldığı yerden sürer
     k.mkdir(parents=True, exist_ok=True)
     b.olay("🎬 %d film, her biri en az %d dakika. Önce başrol ve hikâyeler yazılıyor…" % (n, dk))
     plan = _oku(k / "plan.json")

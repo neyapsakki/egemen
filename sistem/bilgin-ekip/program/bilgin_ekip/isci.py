@@ -543,7 +543,8 @@ class Isci:
         """2.5.4: «Durdur» yalnız adım yazılırken öğreniliyordu; model susunca dakikalarca işlemedi. Artık 4 saniyede bir sorulur."""
         while not bitti.wait(4) and not b.iptal:
             try:
-                if self.depo.is_durumu(iid).get("iptal"):
+                from . import ham
+                if self.depo.is_durumu(iid).get("iptal") or ham.durdur_istendi():      # 2.9.80: film işinde gözcü yok; denemenin «dur»u okunmuyordu (iş 518)
                     log.info("iş %s: durdurma istendi", iid)
                     b.iptal = True
             except Exception:      # noqa: BLE001 — bağlantı yoksa sonraki turda yeniden sorulur

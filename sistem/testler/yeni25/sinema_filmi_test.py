@@ -1,5 +1,5 @@
 """Ekip 2.9.70: sinema filmi düzeni — istek tanıma, senaryo şartları, istemler, kurgu (gerçek ffmpeg, sahte çekim)."""
-import json, os, sys, tempfile
+import re, json, os, sys, tempfile
 B = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(B, "../../bilgin-ekip/program")); os.environ.setdefault("BILGIN_KOK", tempfile.mkdtemp())
 from pathlib import Path
 from types import SimpleNamespace as N
@@ -17,13 +17,14 @@ class M:
     def sohbet(s, msj, **k):
         t = msj[0]["content"] + msj[1]["content"]; say.append(t)
         if "yapımcısın" in t: j = P
-        elif "ödüllü" in t: j = {"kisiler": KIS, "mekanlar": MEK, "sahneler": [{"mekan": "M1", "kisiler": ["Kerem Alkan", "Elif Sönmez"], "olay": "Kerem uyarıyı görür."}] * 4}
+        elif "ödüllü" in t or "senaryo doktorusun" in t: j = {"kisiler": KIS, "mekanlar": MEK, "sahneler": [{"mekan": "M1", "kisiler": ["Kerem Alkan", "Elif Sönmez"], "olay": "Kerem uyarıyı görür."}] * 4}
         elif "görüntü" in t or "yönetmen hem" in t: j = {"cekimler": [{"kisiler": ["Kerem Alkan"], "konusan": "Kerem Alkan" if q % 3 else "", "soz": "Elif, sol motorun sıcaklığına bak, bu gösterge az önce böyle değildi, gördün mü sen de" if q % 3 else "", "duygu": "quietly tense", "goruntu": "Close-up of Kerem Alkan in the left seat, his eyes move to the gauge, Kerem's hand reaches the lever; static camera; engine hum"} for q in range(7)]}
-        else: j = {"sozler": ["Elif, sol motora bak."] * t.count("Kerem Alkan: ")}
+        else: j = {"sozler": ["Elif, sol motora bak."] * int(re.search(r"tam (\d+) söz", t)[1])}
         return N(icerik=json.dumps(j, ensure_ascii=False))
 b = []; p = S.planla(M(), SOZ, 1, 2); H = S.senaryo(M(), p, p["filmler"][0], 2, b.append)
 d("senaryo: başrol giysisiyle, bütün sahneler, sözler düzeltilmiş", H["kisiler"][0]["ad"] == "Kerem Alkan" and "pilot shirt" in H["kisiler"][0]["tarif"] and len({c["sahne"] for c in H["cekimler"]}) == 4 and all(c["soz"] in ("", "Elif, sol motora bak.") for c in H["cekimler"]), H["cekimler"][:2])
 c = next(x for x in H["cekimler"] if x["soz"]); r = [(H["kisiler"][0], "a.png"), (None, "m.png")]; t = S.istem_h3(H, c, r, True)
+d("hikâye ikinci gözle okunur, konuşma sahne sahne düzelir", sum("senaryo doktorusun" in t for t in say) == 1 and sum("diyalog yazarısın. Bir" in t for t in say) == 4, len(say))
 d("sinema istemi altı bölüm, söz birebir, ses kopyası", all(x in t for x in ("subject_definitions:", "summary:", "retention_analysis:", "detailed_description:", "overall_soundscape:", "non_diegetic_music:", "<d>[Turkish] Elif, sol motora bak.</d>", "<Audio 1>: fully_copy", "<Picture 2>")) and "Kerem" not in t.split("<d>")[0], t)
 d("sessiz çekimde söz yok", "<d>" not in S.istem_h3(H, dict(c, soz="", konusan=""), r, False)); d("yedek istemde ad yerine kişi, söz tırnakta", "Kerem" not in S.istem_ltx(H, c) and '"Elif, sol motora bak."' in S.istem_ltx(H, c), S.istem_ltx(H, c))
 k = Path(tempfile.mkdtemp()); l = H["cekimler"][:8]

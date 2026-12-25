@@ -58,11 +58,11 @@ def film_mi(is_):
                 and _FILM.search(m) and _YAP.search(m) and not _DEGIL.search(m))
 
 
-def _iste(model, sistem, soru, sart, en_cok=6000):
+def _iste(model, sistem, soru, sart, en_cok=6000, dusunme="off"):
     """JSON ister; şart sağlanmazsa neyin eksik olduğunu söyleyip iki kez daha sorar."""
     msj, neden = [{"role": "system", "content": sistem}, {"role": "user", "content": soru}], ""
     for _ in range(3):
-        c = model.sohbet(msj, dusunme="off", en_cok=en_cok, sure=240, json_kip=True, dil_denetimi=False).icerik
+        c = model.sohbet(msj, dusunme=dusunme, en_cok=en_cok, sure=240 if dusunme == "off" else 480, json_kip=True, dil_denetimi=False).icerik
         j = json_cikar(c)
         neden = sart(j) if isinstance(j, dict) else "Geçerli JSON değil."
         if not neden:
