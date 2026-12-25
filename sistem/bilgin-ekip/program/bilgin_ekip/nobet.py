@@ -268,9 +268,35 @@ def _hareket(iid, bas):
     return en, ad, n
 
 
+def _inen(d):
+    """2.9.20 (iş 234): ESP32 derleyicisi ilk kez inerken 7 dakika «ilerleme yok» yazıldı. Büyüyen indirme dosyası ilerlemedir. Döner: söz ya da ''."""
+    en = None
+    for kl in (ayar.KOK / "studyo" / "gomulu" / "pio" / ".cache" / "downloads", ayar.KOK / "studyo" / "android" / "sdk" / ".temp"):
+        try:
+            for x in os.scandir(kl):
+                if x.is_file():
+                    z = os.stat(x.path)      # Windows'ta scandir'in boyu açık dosyada eski kalır
+                    if x.name.endswith(".parca"):      # parçalı indirme: biten parça sayısı ilerlemedir
+                        en = (x.path, len(json.loads(open(x.path, encoding="utf-8").read())["bitti"]) * (8 << 20), z.st_mtime + 1e9)
+                    elif z.st_size > 1_000_000 and not x.name.endswith(".yarim") and (en is None or z.st_mtime > en[2]):
+                        en = (x.path, z.st_size, z.st_mtime)
+        except (OSError, ValueError, KeyError):
+            continue
+    o, d["inen"] = d.get("inen"), (en[0], en[1], time.time()) if en else None
+    if not en or not o or o[0] != en[0] or en[1] <= o[1]:
+        return ""
+    return "⬇ gereken araç ilk kez iniyor: %.0f MB (saniyede %.1f MB)" % (en[1] / 1e6, (en[1] - o[1]) / 1e6 / max(.1, time.time() - o[2]))
+
+
 def _bak(i, k, d):
     """Süren bir işin durumu; d: o işin izleme kaydı."""
     t, ad, n = _hareket(i, d["bas"])
+    if time.time() - max(t, d["son"]) > 30:
+        x = _inen(d)
+        if x:
+            d["son"], d["ne"] = time.time() - 31, x
+    else:
+        d["inen"] = None
     son = max(t, d["son"])
     sessiz, dk = time.time() - son, (time.time() - d["bas"]) / 60
     k.update(sure_dk=round(dk, 1), ne=d["ne"], son_dosya=ad, dosya=n, sessiz_sn=round(sessiz))

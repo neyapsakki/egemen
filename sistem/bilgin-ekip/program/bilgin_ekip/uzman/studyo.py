@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -748,6 +749,57 @@ def _platformio_istendi(d):
     return False
 
 
+# ------------------------------------------------------------------ ESP32 derleyicisi (2.9.20, iş 234)
+# Araçlar ~1,4 GB ve ilk derlemede iniyordu; iş süresi dolunca indirme kesiliyor, her seferinde baştan başlıyordu (üç kez 100-280 MB boşa indi). pio_surdur.py: indirme kaldığı yerden sürer.
+ESP_BEKLE = 1500
+_ESP_KILIT = threading.Lock()
+
+
+def _pio():
+    return klasor("gomulu") / "pio"
+
+
+def esp_hazir():
+    return (_pio() / "esp32-hazir.json").is_file()
+
+
+def esp_durum():
+    try:
+        l = max((x.path[:-6] + ".parca" for x in os.scandir(_pio() / ".cache" / "downloads") if x.name.endswith(".yarim")), key=os.path.getmtime)
+        k = json.loads(Path(l).read_text(encoding="utf-8"))
+        return "%.0f / %.0f MB" % (min(k["boy"], len(k["bitti"]) * (8 << 20)) / 1e6, k["boy"] / 1e6)
+    except (OSError, ValueError, KeyError):
+        return "başlıyor"
+
+
+def esp_kur(sure=3 * 3600):
+    """Küçük bir ESP32 programını gerçekten derler; gereken her şey iner ve sınanmış olur. İşlerden bağımsız arka kolda çalışır. Döner: hazır mı"""
+    if esp_hazir():
+        return True
+    if not py("gomulu").is_file() or not _ESP_KILIT.acquire(blocking=False):
+        return False
+    try:
+        t = klasor("gomulu") / "esp-deneme"
+        (t / "src").mkdir(parents=True, exist_ok=True)
+        (t / "platformio.ini").write_text("[env:esp32dev]\nplatform = espressif32\nboard = esp32dev\nframework = arduino\n", encoding="utf-8")
+        (t / "src" / "main.cpp").write_text("#include <Arduino.h>\n#include <WiFi.h>\nvoid setup() { Serial.begin(115200); WiFi.mode(WIFI_STA); }\nvoid loop() { delay(1000); }\n", encoding="utf-8")
+        for _ in range(3):
+            kd, o = kos([py("gomulu"), KIT / "pio_surdur.py", "run", "-d", t], sure=sure, env={"PLATFORMIO_CORE_DIR": str(_pio()), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
+            if kd == 0:
+                (_pio() / "esp32-hazir.json").write_text(json.dumps({"tarih": time.strftime("%Y-%m-%d %H:%M")}), encoding="utf-8")
+                shutil.rmtree(t / ".pio", ignore_errors=True)
+                for x in (_pio() / ".cache" / "downloads").glob("tmp*"):      # kesilmiş indirmelerin artığı
+                    try:
+                        x.unlink()
+                    except OSError:
+                        pass
+                return True
+        (klasor("gomulu") / "esp-olmadi.txt").write_text(o[-3000:], encoding="utf-8")
+        return False
+    finally:
+        _ESP_KILIT.release()
+
+
 def denetle(d):
     """(geçti | None denenemedi, yazı)"""
     d = Path(d)
@@ -825,8 +877,14 @@ def denetle(d):
                 return False, "✘ Uno/Nano/Mega için [env] bölümünde «platform = atmelavr» yazmalı."
         elif re.search(r"(?mi)^\s*platform\s*=\s*atmelavr\s*$", p_ini) and re.search(r"(?mi)^\s*board\s*=\s*(?:[\w-]+:)?(?:uno|nano|mega)\b", p_ini) and not list(d.parent.rglob("*.ino")):
             return False, "✘ Arduino kartı için tek .ino ver; platformio.ini ve src/main.cpp yazma"
+        if re.search(r"(?mi)^\s*platform\s*=.*espressif32", p_ini) and not esp_hazir():
+            t0 = time.time()
+            while time.time() - t0 < ESP_BEKLE and not esp_hazir():      # indirme işçinin arka kolunda sürer; bu iş bitse de yarım kalmaz
+                time.sleep(3)
+            if not esp_hazir():
+                return None, "⏳ ESP32 derleyicisi bu bilgisayara ilk kez iniyor (%s). Kodu tamamla; derlemenin inme bitince yapılacağını söyle, derlendi deme." % esp_durum()
         y = _sade(d.parent, "gomulu", ".pio")
-        kd, o = kos([py("gomulu"), "-m", "platformio", "run", "-d", y], sure=400 if "atmelavr" in d.read_text("utf-8", "replace") else 2400, env={"PLATFORMIO_CORE_DIR": str(klasor("gomulu") / "pio"), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
+        kd, o = kos([py("gomulu"), KIT / "pio_surdur.py", "run", "-d", y], sure=400 if "atmelavr" in d.read_text("utf-8", "replace") else 2400, env={"PLATFORMIO_CORE_DIR": str(klasor("gomulu") / "pio"), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
         m = re.findall(r"(?m)^(?:RAM|Flash):.*$", o)
         if kd == 0 and y != d.parent:
             m.append(_geri(d.parent, [x for x in y.glob(".pio/build/*/firmware.*") if x.suffix in (".bin", ".hex", ".elf")]))

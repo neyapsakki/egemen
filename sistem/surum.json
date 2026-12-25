@@ -1,8 +1,9 @@
 {
 "depo": "2.6.2",
-"ekip": "2.9.19",
+"ekip": "2.9.20",
 "yenilikler": [
-"Her işin sonunda çıkan yanlış «hedef kilidi» uyarısı giderildi"
+"ESP32 derleyicisi arkada, kaldığı yerden sürerek iner; iş onu kesmez",
+"Süren indirme «takıldı» sayılmaz, ne kadarının indiği söylenir"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -113,7 +114,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "ef1a63ef6a9e588c44aa10a9753b1ece8d10c726258f5297c4c9da79e6b1faea",
+"ekip/program/bilgin_ekip/__init__.py": "6d801ba0e5415a31af9609489ac2e75e0408e4505761750bb8ee9df7ee076774",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -146,7 +147,7 @@
 "ekip/program/bilgin_ekip/hafiza.py": "cd3f1636dfaebbf3ba697b334741c0a532163ffdaaf6266cdbff616b2336a337",
 "ekip/program/bilgin_ekip/hedef.py": "6ca19b44095a08f07556daa5ea7a080c47b96d2fa7ffc108f3bcbd9a5681d23d",
 "ekip/program/bilgin_ekip/ilk_gun.py": "37506bca03c15c39567043f9b6b86a85973c1f9aa2ce3d133a47a389ff0397ac",
-"ekip/program/bilgin_ekip/isci.py": "044b7e48a063e0f392cde26b02e6afea9e9459d5f000dd3734a383373a1272b8",
+"ekip/program/bilgin_ekip/isci.py": "32778cee00b6f8711bcd2da9635f98ac540d783049b0f57e54592f15a7e234ee",
 "ekip/program/bilgin_ekip/isnesnesi.py": "a88fec49455782529a276d9686c240b0150a6a9521e777614d490df545b8156c",
 "ekip/program/bilgin_ekip/istemler.py": "351b2f64514fb9d045925d644224edf772e7e14aaaec00e7f05ee424cbb93281",
 "ekip/program/bilgin_ekip/iyilestir.py": "e6b984f5a698b6143b52849e3068d6b04cf3e3d60bac99208a2f4258963f17e2",
@@ -162,7 +163,7 @@
 "ekip/program/bilgin_ekip/model.py": "a43dbccf39fb134cc7d5cbd6c978d41f92481617855a401bdfe5bad056e32f5b",
 "ekip/program/bilgin_ekip/model_gec.py": "b52fb632d30b0fa30064ebe265483b9e2b3d3502b31a4801268d3fc62a0e6749",
 "ekip/program/bilgin_ekip/motor.py": "4aa3657ee9690e8f91cea336b425a556d42917dd7098decc68620551816a56f6",
-"ekip/program/bilgin_ekip/nobet.py": "6a24171068748020c406e84d5212de41ef2d6bb5d3e6dd1a5e2de6f4332a33bb",
+"ekip/program/bilgin_ekip/nobet.py": "3e4544352a8583ce796ef65ee1b07121409f1103f0cea1d5ec5a85e4ac0130e1",
 "ekip/program/bilgin_ekip/okunus.py": "7db00ec5391749bac012778b59146d9b461762c6e5d45ee81e167c9626c7af21",
 "ekip/program/bilgin_ekip/olc.py": "c35ff66c8571caecef2fb42c1938addd021cda1b25323b52cd20cca33234c553",
 "ekip/program/bilgin_ekip/onar.py": "2d7d64155ec5f57b0d6ec9917028d0b6519b540165c19f67c56cde48a705bdbc",
@@ -204,6 +205,7 @@
 "ekip/program/bilgin_ekip/uzman/kit/kart_kit.py": "07ac3fa42ac906a804f9fa824a822e6951ee8d2316a2170c46a57fdf1d39a550",
 "ekip/program/bilgin_ekip/uzman/kit/makine_kit.py": "d7926bb3e8ad4ecf1208bf616a7fbc49eba769a958c6e0252514e5eed5fa18fb",
 "ekip/program/bilgin_ekip/uzman/kit/mekanik_kit.py": "037ba7f639f98fce4544ce066b5ddc92d21be2a835ab9cfa68b5c32dc523ea51",
+"ekip/program/bilgin_ekip/uzman/kit/pio_surdur.py": "bda931864259e6ec9aacdee51e18f146e727ea1342473d2ca9d2ba8039ec4fca",
 "ekip/program/bilgin_ekip/uzman/kit/sinema/balik.js": "cf4401044d2dfa03f7dd2bfc3695bb733014665fb57f8bb31a154aa9b848fc70",
 "ekip/program/bilgin_ekip/uzman/kit/sinema/cekirdek.js": "b37276f392cc5db78086990ceab35ef4bffe9518e9aae514100a2561422677ad",
 "ekip/program/bilgin_ekip/uzman/kit/sinema/dalga.js": "2ac94c0ac030bad592275f30860b8afacaf372b94d64e40b9186d02793bdccce",
@@ -223,7 +225,7 @@
 "ekip/program/bilgin_ekip/uzman/sablon.py": "cd1cf70ef1d95ed741fa0b794f215d1ddd469667d2b36ba5d4bab784d19a1fde",
 "ekip/program/bilgin_ekip/uzman/sema.py": "19eee290d1bbee09bec6a4474aa546f5c8a29f401664ed57676f2ea470dc62ef",
 "ekip/program/bilgin_ekip/uzman/sinema.py": "a440b2a61e475dee7eeee8b5e952b03f8a010009af889dc06fa1d8b14e7b8383",
-"ekip/program/bilgin_ekip/uzman/studyo.py": "f3798c056a4d0561305f63fc4d8f50d8229241e361b7f6dfee9a76c3de29db8c",
+"ekip/program/bilgin_ekip/uzman/studyo.py": "ba55bd145b0bc706bb611afa84dd5de6bd4af55400fb80c0ea22fd438d28827c",
 "ekip/program/bilgin_ekip/uzman/tablo.py": "5f4c43a8de4f3a4ca2a3b12fae2c4d4bccff5c638c18298c631627e2fd1184fd",
 "ekip/program/bilgin_ekip/uzman/tarayici_linux.py": "5299452fcbb3e43127ca9668152c512475b6871470664862f7943427c18233f5",
 "ekip/program/bilgin_ekip/uzman/ucboyut.py": "915b55eb258a5f148fc8df4658d49b605a6d9360484b73d37fd534b5328a555e",

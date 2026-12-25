@@ -196,6 +196,11 @@ class Kilit:
             return False
 
 
+def _esp_iniyor():
+    from .uzman import studyo
+    return studyo._ESP_KILIT.locked()      # yarım gigabaytlık indirme güncelleme yüzünden baştan başlamasın
+
+
 GUNCELLEME_BEKLER = 600
 
 
@@ -279,7 +284,7 @@ class Isci:
                 self.komut_isle(j["komut"])
             if isinstance(j.get("guncelle"), dict):      # 2.5.9: telefondaki «Güncelle» (yalnız yönetici, iki dokunuş)
                 from . import guncelle
-                if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.ikinci or self.sohbette or self._gelisimde())):
+                if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.ikinci or self.sohbette or self._gelisimde() or _esp_iniyor())):
                     log.info("telefondan güncelleme istendi: %s", j["guncelle"].get("surum"))
                     d_ = getattr(self, "_deneme", None)
                     if d_ is not None and self.calisan:      # 2.7.6 (iş 151): güncelleme, kendi deneme işimizin bitmesini 35 dakika bekledi; deneme bırakılır, kullanıcının işi ise beklenir
@@ -773,6 +778,7 @@ class Isci:
         from . import nobet
         nobet.basla(self, self._dur)      # Teftiş: hep açık
         threading.Thread(target=self._canli_indir, daemon=True).start()
+        threading.Thread(target=self._esp_indir, daemon=True).start()
         threading.Thread(target=self._eski_sayfalar, daemon=True).start()
         from . import telegram, zamanli
         kanal = telegram.Kanal(self.depo, lambda: "Asıl bilgisayar çalışıyor. Model: %s. Çalışan iş: %s" % (self.model_durum, self.calisan or "yok"))
@@ -940,6 +946,22 @@ class Isci:
                     return
             except Exception:      # noqa: BLE001
                 log.warning("eski sayfalar", exc_info=True)
+                return
+
+    def _esp_indir(self):
+        """2.9.20: ESP32 derleyicisi işten bağımsız iner (iş bitince kesilip baştan başlıyordu)."""
+        from .uzman import studyo
+        while ayar.WINDOWS and not self._dur.wait(60):
+            try:
+                if studyo.esp_hazir() or not studyo.py("gomulu").is_file():
+                    return
+                log.info("ESP32 derleyicisi iniyor (%s)", studyo.esp_durum())
+                if studyo.esp_kur():
+                    log.info("ESP32 derleyicisi hazır, deneme programı derlendi")
+                    return
+            except Exception:      # noqa: BLE001
+                log.warning("ESP32 derleyicisi", exc_info=True)
+            if self._dur.wait(3600):
                 return
 
     def _canli_indir(self):
