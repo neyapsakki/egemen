@@ -67,9 +67,6 @@ try:
         q = bul("Bitir", 5); sh("input tap %d %d" % (q["x"], q["y"])) if q else None; time.sleep(3); gor("bitti"); d("düzeltilmiş hâli yazıldı, önceki yazı durdu", "selam Yarın un gelecek." in yazi(), yazi()[:300]); d("ses gerçekten gitti, bir kez bitirildi, kimlikle", WS["bayt"] > 6000 and WS["bitir"] == 1 and WS["bas"].startswith("Bearer egm_") and "/ws/ses" in WS["bas"], WS)
         x = gorunen("•+") or gorunen("Parola", 3); sh("input tap %d %d" % x[1:]) if x else None; time.sleep(3); gor("parola"); d("şifre kutusunda çıkmaz", x and not bul("Konuşarak yaz", 2), dokum())
         sh("input keyevent BACK"); time.sleep(2); d("klavye kapanınca gider", not bul("Konuşarak yaz", 2), dokum())
-    # ---- internetsiz, ekran kapalı hatırlatma
-    sh("svc wifi disable; svc data disable"); sh("cmd connectivity airplane-mode enable"); time.sleep(2); yay("--es hatirlat 1"); sh("input keyevent 223"); time.sleep(16); b = bildirim(); d("internet yok, ekran kapalı: hatırlatma çaldı", "Deneme: hatırlatma telefonda çalışıyor" in b, b[:300]); d("titreşim yok", re.search(r"egemen_hatirlatma.{0,900}?mVibrationEnabled=false", b, re.S), re.findall(r"egemen_hatirlatma.{0,500}", b, re.S)[:1])
-    sh("cmd connectivity airplane-mode disable; svc wifi enable; svc data enable"); sh("input keyevent 224; wm dismiss-keyguard; input keyevent 82"); gor("hatirlatma"); time.sleep(12)
     # ---- telefon yeniden açılınca hatırlatma durur mu: alarm kaydı
     yay("--es yayin http://10.0.2.2:5901/yayin")
     # ---- güncelleme: 1 → 2 (son kez dokunuş), 2 → 3 (ekran kapalı, kendiliğinden)
@@ -83,10 +80,13 @@ try:
         if x: sordu = True; gor("telefon-sordu"); sh("input tap %d %d" % x[1:])
         time.sleep(2)
     d("1 → 2 güncellendi (telefon sordu: %s)" % sordu, srm() == "2.0", ek_()[:900]); time.sleep(8)
-    YAYIN["n"] = 3; sh("input keyevent HOME"); time.sleep(2); sh("input keyevent 223"); t0 = time.time()
+    YAYIN["n"] = 3; sh("dumpsys deviceidle force-idle; dumpsys deviceidle unforce"); sh("input keyevent HOME"); time.sleep(2); sh("input keyevent 223"); t0 = time.time()
     while time.time() - t0 < 200 and srm() != "3.0": time.sleep(5)
     d("2 → 3 ekran kapalıyken HİÇ dokunmadan (%d sn)" % (time.time() - t0), srm() == "3.0", sh("run-as %s cat shared_prefs/guncelle.xml" % PK) + sh("dumpsys power | grep -m2 -i wakefulness"))
     sh("input keyevent 224; wm dismiss-keyguard; input keyevent 82"); time.sleep(6); gor("sonra"); d("güncelleme sonrası bağlantı ve yardımcı duruyor", "10.0.2.2" in sh("run-as %s cat shared_prefs/egemen_ekran.xml" % PK) and bul("Egemen", 25, True)); d("ekranda pencere açılmadı", not gorunen("Update|Install", 2))
+    # ---- internetsiz, ekran kapalı hatırlatma
+    sh("svc wifi disable; svc data disable"); sh("cmd connectivity airplane-mode enable"); time.sleep(2); yay("--es hatirlat 1"); sh("input keyevent 223"); time.sleep(16); b = bildirim(); d("internet yok, ekran kapalı: hatırlatma çaldı", "Deneme: hatırlatma telefonda çalışıyor" in b, b[:300]); d("titreşim yok", re.search(r"egemen_hatirlatma.{0,900}?mVibrationEnabled=false", b, re.S), re.findall(r"egemen_hatirlatma.{0,500}", b, re.S)[:1])
+    sh("cmd connectivity airplane-mode disable; svc wifi enable; svc data enable"); sh("input keyevent 224; wm dismiss-keyguard; input keyevent 82"); gor("hatirlatma"); time.sleep(12)
 except Exception: d("beklenmedik", False, traceback.format_exc()[-900:]); print(traceback.format_exc())
 co = adb("logcat", "-d", "-b", "crash"); d("uygulama hiç çökmedi", "com.bilgin" not in co, co[-1500:]); open(O + "/logcat.txt", "w").write(adb("logcat", "-d")[-400000:])
 print("SNC SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata, "(%d OK)" % ok); sys.exit(bool(hata))

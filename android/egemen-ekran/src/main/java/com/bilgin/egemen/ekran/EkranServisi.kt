@@ -95,7 +95,10 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     }
     private fun ekraniDinle() {
         if (ekranDinle != null) return
-        ekranDinle = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: Intent) { ana.removeCallbacks(otoci); if (i.action == Intent.ACTION_SCREEN_OFF) ana.postDelayed(otoci, 60000) else surumeBak() } }
+        ekranDinle = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: Intent) { ana.removeCallbacks(otoci); if (i.action == Intent.ACTION_SCREEN_OFF) {
+            // 1.0.18: telefon uyuyunca bekleme sayacı da duruyordu; sırası geldiyse 75 saniye uyanık tutulur
+            if (Guncelleyici.oto(c) && System.currentTimeMillis() - c.getSharedPreferences("guncelle", 0).getLong("oto_t", 0) > OtoKural.ARA) try { (c.getSystemService(POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "egemen:oto").acquire(75000) } catch (_: Exception) {}
+            ana.postDelayed(otoci, 60000) } else surumeBak() } }
         registerReceiver(ekranDinle, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) })
     }
     override fun onUnbind(i: Intent?): Boolean { BU = null; ana.removeCallbacks(bakici); ana.removeCallbacks(otoci); try { ekranDinle?.let { unregisterReceiver(it) } } catch (_: Exception) {}; ekranDinle = null; hepsiniKapat(); at(halka); halka = null; okuyucu?.kapat(); try { a.birak(this) } catch (_: Exception) {}; return super.onUnbind(i) }
