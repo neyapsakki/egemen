@@ -263,6 +263,10 @@ class Isci:
             self.cift_is = bool(j.get("cift_is"))
             self.sohbet_bekle = min(25, int(j.get("sohbet_bekle") or 0))
             self.bekleyen_say = int(j.get("bekleyen") or 0)
+            if self.bekleyen_say:
+                from . import gelisim as g_
+                if g_.kanit_birak():
+                    log.info("sıraya iş girdi: kanıt denemesi bırakılıyor")
             if (j.get("bekleyen_kisi", j.get("bekleyen")) and not self.cift_is) or isinstance(j.get("guncelle"), dict):      # 2.7: kendini geliştirme, kullanıcının işinin önüne geçmez (2.7.7: deneme işleri onu kesmez)
                 from . import gelisim
                 gelisim.birak("bekleyen_kisi" in j or isinstance(j.get("guncelle"), dict))

@@ -350,7 +350,7 @@ def kareleri_denetle(isci, p, d, b):
 
 
 _KLIP = """Bunlar tek bir kısa videonun sırayla dört karesi (soldan sağa: baş → son). Videoda olması istenen: {hareket}
-İyi bir reklam filmi sahnesi mi? Şunlardan biri varsa «uygun» false: görüntü bir anda bambaşka yere atlıyor; ana kişi ya da nesne kayboluyor; görüntünün içinde bozuk, anlamsız yazı beliriyor; patlama, bembeyaz parlama; el, yüz, nesne eriyor ya da biçimi bozuluyor; istenen ana hareket hiç yok. Küçük farklar, kamera yaklaşması, buhar ve ışık oynaması SORUN DEĞİLDİR.
+İyi bir reklam filmi sahnesi mi? Şunlardan biri varsa «uygun» false: görüntü bir anda bambaşka yere atlıyor; ana kişi ya da nesne kayboluyor; görüntünün içinde bozuk, anlamsız yazı beliriyor; patlama, bembeyaz parlama; el, yüz, nesne eriyor ya da biçimi bozuluyor; istenen ana hareket hiç yok. Tarifteki kamera yolu, hareketin yönü ve ayrıntıları birebir tutmayabilir; seyirci tarifi bilmez, doğal ve inandırıcı görünüyorsa yeter. Küçük farklar, kamera yaklaşması, buhar ve ışık oynaması SORUN DEĞİLDİR.
 "puan": seyirci gözüyle 1-10 (10 kusursuz, 7 reklamda rahat kullanılır, 4 rahatsız eder, 1 bozuk).
 Yalnız JSON: {{"uygun":true/false,"puan":1-10,"eksik":"Türkçe, tek kısa cümle; uygunsa boş","duzelt":"ENGLISH, 10-25 words: what must happen / stay visible in the motion instead; uygunsa boş"}}"""
 
