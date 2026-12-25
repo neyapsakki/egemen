@@ -765,7 +765,7 @@ def esp_hazir():
 
 def esp_durum():
     try:
-        l = [os.stat(x.path) for x in os.scandir(_pio() / ".cache" / "downloads") if x.is_file()]
+        l = [os.stat(x.path) for x in os.scandir(_pio() / ".cache" / "downloads") if x.is_file() and x.name.startswith("tmp")]
         return "inen parça: %.0f MB" % (max(l, key=lambda z: z.st_mtime).st_size / 1e6) if l else "başlıyor"
     except OSError:
         return "başlıyor"
