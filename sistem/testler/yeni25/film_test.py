@@ -85,7 +85,7 @@ try: C.yap("bread moves on the table with steam", K / "z.mp4", sure=2, tohum=5);
 except R.Hata as h_: d("hiçbiri olmazsa söylenir", "boş görüntü" in str(h_) and (C.KLASOR / "motor-ayari-olmadi.json").is_file())
 # 2.9.13: yiyecek gerçek dokusuyla anlatılır (iş 212: «golden round loaf» → cilalı sarı plastik)
 _p = {"karakterler": [{"ad": "USTA", "tarif": "Turkish man, late 40s"}], "stil": "golden firelight", "mekan": "bakery"}
-_k = F.kare_istemi(_p, {"kare": "USTA slides a golden round loaf out of the oven, a shiny, golden crust, golden light."}); d("ekmek gerçek dokusuyla", "golden round loaf" not in _k and "rustic brown loaf" in _k and "rustic brown crust" in _k and "golden light" in _k and _k.count("not plastic") == 1, _k)
+_k = F.kare_istemi(_p, {"kare": "USTA slides a golden round loaf out of the oven, a shiny, golden crust, golden light."}); d("ekmek gerçek dokusuyla", "golden round loaf" not in _k and "rustic brown loaf" in _k and "rustic brown crust" in _k and "golden light" in _k and _k.count("evenly baked") == 1 and "plastic" not in _k, _k)
 d("görüntüye yazı çizdirilmez; öteki cümleler kalır", F.yazisiz("The bread piece settles gently on the workbench. The text 'Korgun Ekmek' materializes on the floor. Camera pulls back smoothly.") == "The bread piece settles gently on the workbench. Camera pulls back smoothly." and F.yazisiz("He reads the dough with his fingers and smiles at the camera.").startswith("He reads"))
 d("yiyecek yoksa söz değişmez", F.dogal("Golden letters on the wall") == "Golden letters on the wall")
 # 2.9.8: motor çökerse aynı boyda daha korumalı çalıştırma; çalışan koruma hatırlanır; bellek yetmezse boy küçülür (koruma değişmez)
