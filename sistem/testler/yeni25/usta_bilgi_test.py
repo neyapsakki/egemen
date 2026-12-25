@@ -16,6 +16,7 @@ d("380/660 yanlış yakalanır", "YILDIZ, 380/660" in U.denetle("380/660 motor 3
 for m, b in (("Trifaze motor aldım üstünde 380/660 yazıyor, bizim elektrik 380. Nasıl bağlayacağım ben bunu?", "Üçgen"), ("220/380 motoru 380 volta nasıl bağlarım", "Yıldız"), ("motorda 230/400 yazıyor yıldız mı üçgen mi", "Yıldız"), ("400/690 motor nasıl bağlanır, şebeke 400", "Üçgen"), ("220/380 motoru 220 volt sürücüye nasıl bağlarım", "Üçgen")):
     c = U.baglanti(m) or ""; d("hesapla bağlantı: " + m[:44], c.startswith(b), c)
 for m in ("motor niye ısınıyor", "380 volt motor nasıl bağlanır", "380/660 kablo ne demek", "motor 100/900 nasıl bağlanır"): d("belirsizse karışmaz: " + m, U.baglanti(m) is None, U.baglanti(m))
+d("pano kartı", "ELEKTRİK" in U.istem("Bir pano yapacağım evdeki atölyeye, içine ne koymam lazım?")); d("mantar panoda çıkmaz", not U.istem("mantar pano alacağım, fotoğraf asacağım"))
 d("kazan kartı", "SIYIRICI" in U.istem("Kazanın dibi yanıyor hep, karıştırıcı var ama dibi sıyırmıyor. Ne yapsam?")); d("kalorifer kazanında çıkmaz", not U.istem("kalorifer kazanı su kaçırıyor"))
 d("kontaktör kartı", "gölge halkası" in U.istem("Kontaktör cızırdıyor sürekli, çekiyor ama ses yapıyor"))
 from bilgin_ekip import hafiza as H

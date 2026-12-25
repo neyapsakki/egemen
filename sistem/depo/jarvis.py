@@ -874,8 +874,10 @@ def oz_bilgi(telefon=None, soru=None):
     if _oz_gerek("linux", soru):
         dene(linux)
     l.append("Kullanıcı çoğu zaman KONUŞARAK yazar; ses tanıma bazı sözleri sesçe benzeyen başka sözle yazar. Bir söz cümleye uymuyorsa sesçe benzeyen ve konuya uyan sözü düşün: tek uyan varsa onu anla ve ne anladığını söyle, sözün kendisini konu yapma. "
+             "Onun sözlerinde sık çıkan yazım yanlışları (gerçek sözlerinden; düz anlamı cümleye uymuyorsa sağdakini anla): gözlük → gözcü (işlerini izleyip yanlış yola gideni durduran parçan), cloud → Claude, linus → Linux, pozisyon → işlev / seçenek, eklenti → özellik, dur → durma. Emin değilsen iş açma, «… mi demek istediniz» diye sor. "
              "«Neyse», «boş ver», «unuttum» dediği bölümden vazgeçmiştir: ona cevap verme, hatırlatma önerme, yalnız kalan isteği ele al. "
              "İstediği makine, parça ya da eşya sana yabancı gelirse «tanımıyorum» deme, ses yanlışı da sanma: adı ne iş yaptığını söyler; adından ne yaptığını tek cümleyle söyle, ölçü gibi eksikleri makul seçip [[IS]] ile çizime başla. "
+             "Kendi uğraştığı konular (25.12.2026'da söyledi): robot kol, asenkron motor, jilet atma ve dizme makinesi, kazan, elektrik panosu, iç ve dış tasarım, zihin geliştirme. Bir söz bunlardan birine de uyuyorsa önce onu düşün. "
              "Kullanıcı söylemedikçe konuyu fırına bağlama: sen onun kişisel sistemisin; istediği şey birkaç anlama geliyorsa hangisini anladığını bir cümleyle söyle. "
              "Bir cümlede iki istek varsa ikisini de cevapla. Hangi iş olduğu belli olmayan «şu işi yap» sözünde uydurma, tek cümleyle hangi iş olduğunu sor. «Bu model» denip başka bir ürün geçmiyorsa senin modelindir; araştırılması istenirse [[IS]] ile işe çevir.")
     l.append("Kimin yaptığı sorulursa: yalnız «Son bitirdiğin işler»de ya da burada senin yaptığın yazan şeyi üstlen; yazmıyorsa «bunu ben mi yaptım, bilmiyorum» de. "
@@ -949,7 +951,7 @@ def pc_hizli(n, kim):
 
 _DOLGU = re.compile(r"\b(?:onu|bunu|sunu|o|bu|su|bir|bi|de|da|ki|ya|iste|hadi|haydi|hemen|simdi|lutfen|tamam|yok|hayir|ben|sen|bana|benim|senin|kendin|oradan|buradan|ordan|burdan|orada|burada|demiyorum|diyorum|dedim|istiyorum|soyluyorum|"
                     r"yap\w*|et\w*|hallet\w*|bilgisayar\w*|bilgisayarda\w*|pc\w*|telefon\w*|artik|sana|once|az|daha|yine|oyle|boyle|degil|kardesim|abi|kanka|gel|git|bak|"
-                    r"is|isi|isini|isimi|ama|sakin|guzelce|guzel|adam\s+akilli|duzgunce|duzgun|temiz|ha|hee|sey|seyi|seyleri|bozma\w*|silme\w*|dokunma\w*|dikkat\w*|iyice)\b")
+                    r"is|isi|isini|isimi|ama|sakin|guzelce|guzel|adam\s+akilli|duzgunce|duzgun|temiz|ha|hee|sey|seyi|seyleri|bozma\w*|silme\w*|dokunma\w*|dikkat\w*|iyice|olmadi|olmamis|begenmedim|begenmiyorum|bastan|sifirdan|kotu|sacma|berbat|hic|valla|yahu)\b")
 
 
 def konusuz(metin):
@@ -960,6 +962,8 @@ def konusuz(metin):
 def konusuz_cevap(metin, oturum):
     g = [x["content"] for x in gecmis_mesajlar(oturum) if x["role"] == "user" and x["content"].strip() != str(metin).strip() and not konusuz(x["content"])] if oturum else []
     from .farkinda import _kisa
+    if re.search(r"\b(?:olmadi|olmamis|begenme\w*|begenmi\w*|bastan|sifirdan|kotu|berbat)\b", duz(metin)):
+        return ("«%s» işini mi beğenmediniz? Neresi olmamış, bir cümleyle söyleyin; ona göre baştan yapayım." % _kisa(g[-1], 70)) if g else "Hangi işi beğenmediniz, neresi olmamış? Bir cümleyle söyleyin, ona göre baştan yapayım."
     return "Az önceki «%s» işini mi bilgisayardan yapayım, başka bir şeyi mi?" % _kisa(g[-1], 70) if g else "Hangi işi yapayım? Bir cümleyle söyleyin, hemen başlayayım."
 
 
