@@ -3,3 +3,4 @@ dependencyResolutionManagement { repositories { google(); mavenCentral() } }
 rootProject.name = 'ekran-deneme'
 include ':app', ':egemen-ekran'
 project(':egemen-ekran').projectDir = file('../egemen-ekran')
+if (System.getenv('COMPOSE')) include ':compose'

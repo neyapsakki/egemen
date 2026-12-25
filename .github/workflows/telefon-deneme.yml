@@ -1,5 +1,5 @@
-name: Telefon deneme
-on: { push: { branches: [telefon-deneme] } }
+name: Telefon kutu
+on: { push: { branches: [telefon-kutu] } }
 permissions: { contents: read, actions: read }
 jobs:
   sanal:
@@ -16,8 +16,10 @@ jobs:
       - run: pip install -q websockets pillow
       - run: |
           curl -sL -o /tmp/g.zip https://services.gradle.org/distributions/gradle-8.14.3-bin.zip; unzip -q /tmp/g.zip -d /tmp; cd android/ekran-deneme; G=/tmp/gradle-8.14.3/bin/gradle
-          $G :app:assembleDebug -q -Pad=com.bilgin.egemen.ornek; cp app/build/outputs/apk/debug/app-debug.apk /tmp/ornek.apk
-          for i in 1 2 3; do $G :app:assembleDebug -q -Psk=$i -Psn=$i.0; cp app/build/outputs/apk/debug/app-debug.apk /tmp/a$i.apk; done; ls -l /tmp/*.apk
+          E=../egemen-ekran/src/main/java/com/bilgin/egemen/ekran/EkranServisi.kt; T=../../sistem/testler/telefon/EkranServisi-eski.txt
+          COMPOSE=1 $G :compose:assembleDebug -q; cp compose/build/outputs/apk/debug/compose-debug.apk /tmp/ornekc.apk
+          $G :app:assembleDebug -q; cp app/build/outputs/apk/debug/app-debug.apk /tmp/a1.apk
+          cp $E /tmp/yeni.kt; cp $T $E; $G :app:assembleDebug -q; cp app/build/outputs/apk/debug/app-debug.apk /tmp/a0.apk; cp /tmp/yeni.kt $E; ls -l /tmp/*.apk; cmp /tmp/a0.apk /tmp/a1.apk && exit 1 || true
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -27,7 +29,7 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: adb install -r /tmp/ornek.apk && adb install -r /tmp/a1.apk && python -X utf8 sistem/testler/telefon/mikrofon_guncelle.py
+          script: python -X utf8 sistem/testler/telefon/yazi_kutusu.py
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: sonuc, path: /tmp/sonuc }

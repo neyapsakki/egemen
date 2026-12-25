@@ -1,0 +1,575 @@
+package com.bilgin.egemen.ekran
+
+import android.Manifest
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.method.LinkMovementMethod
+import android.text.method.ScrollingMovementMethod
+import android.view.Display
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.WindowManager.LayoutParams as LP
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
+
+/** Egemen'in telefondaki gözü ve eli. Ekrana yalnız kullanıcı çağırınca bakar (kenar düğmesi, soru, verilen iş). */
+@SuppressLint("ClickableViewAccessibility", "SetTextI18n")
+class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenceChangeListener {
+    private lateinit var a: Ayar
+    private lateinit var ag: DepoAg
+    private lateinit var cz: Cizer
+    private lateinit var wm: WindowManager
+    private val ana = Handler(Looper.getMainLooper())
+    private var halka: View? = null; private var halkaLp: LP? = null
+    private var menu: View? = null; private var cip: View? = null
+    private var sec: SecGorunum? = null; private var secCubuk: View? = null
+    private var kalem: KalemGorunum? = null; private var kalemLp: LP? = null; private var kalemCubuk: View? = null
+    private var panel: Panel? = null
+    private var okuyucu: Okuyucu? = null
+
+    override fun onServiceConnected() {
+        a = Ayar(this); ag = DepoAg(a); var sonBag = 0L; ag.baglaniyor = { m -> val t = System.currentTimeMillis(); if (t - sonBag > 15000) { sonBag = t; bildir(m) } }; cz = Cizer(this); wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        a.izle(this); BU = this; halkaKur(); ana.postDelayed(bakici, 60000); ekraniDinle(); hatirlatBak()
+    }
+    /** 1.0.15: hatırlatmalar 5 dakikada bir telefona alınır; söylendiği anda ayrıca hemen alınır (bitir). */
+    private fun hatirlatBak() { if (BU !== this) return; Hatirlat.kur(this); Hatirlat.esitle(this); ana.postDelayed({ hatirlatBak() }, 300000) }
+    /** Yeni sürüme bakar. «Kendiliğinden güncellensin» açıksa ekran kapalıyken sessizce kurar; kapalıysa ya da telefon dokunuş isterse bir kez haber verir. */
+    private fun surumeBak() {
+        if (BU !== this) return
+        otoGuncelle()
+        val p = getSharedPreferences("guncelle", 0); val s = System.currentTimeMillis(); val oto = Guncelleyici.oto(this) && Guncelleyici.izinVar(this)
+        if (s - p.getLong("bak", 0) > (if (oto) 3 else 20) * 3600000L || (p.getString("onay", "") != "" && p.getString("onay", "") != p.getString("soylendi", ""))) { p.edit().putLong("bak", s).apply()
+            Guncelleyici.bak(this) { y, _ -> if (y != null && panel == null && p.getString("soylendi", "") != y.ad && (!oto || p.getString("onay", "") == y.ad)) { p.edit().putString("soylendi", y.ad).apply(); cipGoster("Egemen ${y.ad} hazır", "Güncelle", 15000) { startActivity(Intent(this, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } } }
+        ana.removeCallbacks(bakici); ana.postDelayed(bakici, 3600000)
+    }
+    private val bakici = Runnable { surumeBak() }
+    private val otoci = Runnable { otoGuncelle() }
+    private var ekranDinle: android.content.BroadcastReceiver? = null
+    private fun otoGuncelle() {
+        if (BU !== this || Guncelleyici.suruyor) return
+        try {
+            val p = getSharedPreferences("guncelle", 0); val s = System.currentTimeMillis()
+            val pw = getSystemService(POWER_SERVICE) as android.os.PowerManager; val bm = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager; val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val d = OtoKural.Durum(Guncelleyici.oto(this), Guncelleyici.izinVar(this), !pw.isInteractive, cm.activeNetwork != null && !cm.isActiveNetworkMetered, panel != null, (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).mode != android.media.AudioManager.MODE_NORMAL,
+                bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY), bm.isCharging, Hatirlat.kur(this), p.getLong("oto_t", 0))
+            if (!OtoKural.simdiMi(d, s)) return
+            p.edit().putLong("oto_t", s).apply()
+            Guncelleyici.bak(this) { y, _ -> if (y != null && p.getString("onay", "") != y.ad && !(getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive) Guncelleyici.kur(this, y, true) }
+        } catch (_: Exception) {}      // güncelleme denemesi ekran yardımcısını düşürmesin
+    }
+    private fun ekraniDinle() {
+        if (ekranDinle != null) return
+        ekranDinle = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: Intent) { ana.removeCallbacks(otoci); if (i.action == Intent.ACTION_SCREEN_OFF) {
+            // 1.0.18: telefon uyuyunca bekleme sayacı da duruyordu (kendiliğinden güncelleme gecikirdi); sırası geldiyse 75 saniye uyanık tutulur
+            if (Guncelleyici.oto(c) && System.currentTimeMillis() - c.getSharedPreferences("guncelle", 0).getLong("oto_t", 0) > OtoKural.ARA) try { (c.getSystemService(POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "egemen:oto").acquire(75000) } catch (_: Exception) {}
+            ana.postDelayed(otoci, 60000) } else surumeBak() } }
+        registerReceiver(ekranDinle, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) })
+    }
+    override fun onUnbind(i: Intent?): Boolean { BU = null; ana.removeCallbacks(bakici); ana.removeCallbacks(otoci); try { ekranDinle?.let { unregisterReceiver(it) } } catch (_: Exception) {}; ekranDinle = null; hepsiniKapat(); at(halka); halka = null; okuyucu?.kapat(); try { a.birak(this) } catch (_: Exception) {}; return super.onUnbind(i) }
+    override fun onInterrupt() {}
+    override fun onSharedPreferenceChanged(p: SharedPreferences?, k: String?) { if (k == "dugme") { if (a.dugme) halkaKur() else { at(halka); halka = null } } }
+    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); hepsiniKapat(); at(halka); halka = null; cz = Cizer(this); halkaKur() }
+
+    // ------------------------------------------------------------------ pencere yardımcıları
+    private fun lp(w: Int, h: Int, g: Int = Gravity.TOP or Gravity.START, ek: Int = 0) = LP(w, h, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCH_MODAL or LP.FLAG_LAYOUT_IN_SCREEN or ek, PixelFormat.TRANSLUCENT).apply {
+        gravity = g; if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS else LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    }
+    private fun koy(v: View, p: LP) { try { wm.addView(v, p) } catch (_: Exception) {} }
+    private fun at(v: View?) { if (v != null) try { wm.removeView(v) } catch (_: Exception) {} }
+    private fun hepsiniKapat() { yazMik?.kapat(); yazMik = null; menuKapat(); cipKapat(); secKapat(); kalemKapat(); panel?.kapat() }
+    fun bildir(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
+    private fun boy(): Pair<Int, Int> = if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.let { it.width() to it.height() } else android.graphics.Point().let { @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(it); it.x to it.y }
+
+    // ------------------------------------------------------------------ kenar düğmesi
+    private fun halkaKur() {
+        if (halka != null || !a.dugme) return
+        val (gen, yuk) = boy(); val b = cz.dp(46)
+        val p = lp(b, b).apply { x = if (a.sagda) gen - b - cz.dp(2) else cz.dp(2); y = if (a.y < 0) yuk * 2 / 5 else a.y.coerceIn(cz.dp(30), yuk - b - cz.dp(60)) }
+        val v = HalkaGorunum(this, cz).apply { alpha = .82f }
+        var bx = 0f; var by = 0f; var ox = 0; var oy = 0; var tas = false
+        v.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { bx = e.rawX; by = e.rawY; ox = p.x; oy = p.y; tas = false; v.alpha = 1f }
+                MotionEvent.ACTION_MOVE -> if (tas || abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(10)) { if (!tas) menuKapat(); tas = true; p.x = ox + (e.rawX - bx).toInt(); p.y = oy + (e.rawY - by).toInt(); try { wm.updateViewLayout(v, p) } catch (_: Exception) {} }
+                MotionEvent.ACTION_UP -> {
+                    v.alpha = .82f
+                    if (tas) { val (g2, y2) = boy(); a.sagda = p.x + b / 2 > g2 / 2; p.x = if (a.sagda) g2 - b - cz.dp(2) else cz.dp(2); p.y = p.y.coerceIn(cz.dp(30), y2 - b - cz.dp(60)); a.y = p.y; try { wm.updateViewLayout(v, p) } catch (_: Exception) {} } else v.performClick()
+                }
+            }
+            true
+        }
+        v.setOnClickListener { if (menu != null) menuKapat() else menuAc() }
+        halka = v; halkaLp = p; koy(v, p)
+    }
+
+    private fun menuKapat() { at(menu); menu = null }
+    private fun menuAc() {
+        cipKapat(); val s = cz.sutun().apply { background = cz.kutu(R_.ZEMIN, 16, 0x33FFFFFF); setPadding(cz.dp(8), cz.dp(8), cz.dp(8), cz.dp(8)) }
+        fun ek(m: String, ac: String, f: () -> Unit) = s.addView(cz.sutun().apply {
+            setPadding(cz.dp(12), cz.dp(8), cz.dp(12), cz.dp(8)); isClickable = true; background = cz.kutu(Color.TRANSPARENT, 10); contentDescription = m
+            addView(cz.yazi(m, 16f)); addView(cz.yazi(ac, 12f, R_.SOLUK)); setOnClickListener { menuKapat(); f() }
+        }, LinearLayout.LayoutParams(cz.dp(228), -2))
+        ek("Konuş / sor", "Ekranı görerek cevap verir, işi yapar") { panelAc() }
+        ek("Yazı seç", "Resmin, videonun içindeki yazı da olur") { secAc() }
+        ek("Kalem", "Ekranın üstüne yazın, çizin") { kalemAc() }
+        ek("Ekranı nota al", "Resmi ve yazısıyla " + notAdi()) { ekraniNotaAl() }
+        ek("Ayarlar", "Not seçimi, ses, kenar düğmesi") { startActivity(Intent(this, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        val h = halkaLp ?: return; val (_, yuk) = boy()
+        s.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) menuKapat(); false }
+        menu = s; koy(s, lp(-2, -2, Gravity.TOP or (if (a.sagda) Gravity.END else Gravity.START), LP.FLAG_WATCH_OUTSIDE_TOUCH).apply { x = cz.dp(54); y = (h.y - cz.dp(70)).coerceIn(cz.dp(30), maxOf(cz.dp(30), yuk - cz.dp(420))) })
+    }
+    private fun notAdi() = "«" + a.notAd.ifEmpty { "Telefondan" } + "» notuna"
+
+    // ------------------------------------------------------------------ ekran resmi (kendi düğmelerimiz görünmeden)
+    private fun resimAl(cizimKalsin: Boolean = false, f: (Bitmap?, String) -> Unit) {
+        if (Build.VERSION.SDK_INT < 30) { f(null, "Bu Android sürümünde ekran resmi alınamıyor (Android 11 gerekir)."); return }
+        val gz = listOfNotNull(halka, menu, cip, panel?.kok, kalemCubuk, if (cizimKalsin) null else kalem); gz.forEach { it.visibility = View.INVISIBLE }
+        fun bit(b: Bitmap?, h: String) { gz.forEach { it.visibility = View.VISIBLE }; f(b, h) }
+        fun dene(n: Int) {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(s: ScreenshotResult) {
+                    val b = try { Bitmap.wrapHardwareBuffer(s.hardwareBuffer, s.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) } catch (e: Exception) { null }; s.hardwareBuffer.close()
+                    bit(b, if (b == null) "Ekran resmi alınamadı." else "")
+                }
+                override fun onFailure(k: Int) { if (k == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT && n < 4) ana.postDelayed({ dene(n + 1) }, 350) else bit(null, "Bu uygulama ekranının görülmesine izin vermiyor.") }
+            })
+        }
+        ana.postDelayed({ dene(0) }, 160)
+    }
+
+    private fun yaziOku(b: Bitmap, f: (List<SecGorunum.Kelime>) -> Unit) {
+        val t = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        t.process(InputImage.fromBitmap(b, 0)).addOnSuccessListener { r ->
+            val l = r.textBlocks.flatMap { it.lines }.filter { it.boundingBox != null }.sortedWith(compareBy({ it.boundingBox!!.top / 12 }, { it.boundingBox!!.left }))
+            f(l.flatMapIndexed { i, s -> s.elements.filter { it.boundingBox != null }.map { SecGorunum.Kelime(it.text, it.boundingBox!!, i) } }); t.close()
+        }.addOnFailureListener { f(emptyList()); t.close() }
+    }
+
+    private fun kopyala(m: String) { (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Egemen", m)); if (Build.VERSION.SDK_INT < 33) bildir("Kopyalandı") }
+
+    // ------------------------------------------------------------------ nota gönderme
+    fun notaGonder(metin: String, resim: Bitmap?, e: JSONObject? = null, sonra: () -> Unit = {}) {
+        val j = JSONObject().put("metin", metin); if (a.notId > 0) j.put("not_id", a.notId)
+        for (k in listOf("uygulama", "baslik", "adres")) e?.optString(k)?.takeIf { it.isNotEmpty() }?.let { j.put(k, it) }
+        ag.yolla("not", j, resim, { c ->
+            sonra(); val s = c.optJSONArray("satirlar") ?: JSONArray()
+            cipGoster("✓ «${c.optString("baslik")}» notunda", "Geri al") { ag.yolla("geri", JSONObject().put("satirlar", s), null, { cipGoster("Geri alındı", null) {} }, { bildir(it) }) }
+        }, { sonra(); cipGoster(it, null, 7000) {} })
+    }
+    private fun ekraniNotaAl() { val e = EkranOku(this).json(); resimAl { b, h -> if (b == null && e.optString("yazi").isEmpty()) bildir(h) else { cipGoster("Nota gönderiliyor…", null) {}; notaGonder(if (e.optString("yazi").length > 30) e.optString("yazi") else "", b, e) } } }
+
+    private fun cipKapat() { at(cip); cip = null; ana.removeCallbacksAndMessages("cip") }
+    private fun cipGoster(m: String, dugme: String?, sure: Long = 5000, f: () -> Unit) {
+        cipKapat()
+        val s = cz.satir(cz.yazi(m, 14f).apply { maxWidth = cz.dp(230); setPadding(cz.dp(6), 0, cz.dp(6), 0) }).apply { background = cz.kutu(R_.ZEMIN, 24, 0x33FFFFFF); setPadding(cz.dp(10), cz.dp(5), cz.dp(6), cz.dp(5)); minimumHeight = cz.dp(48) }
+        if (dugme != null) s.addView(cz.dugme(dugme, true) { cipKapat(); f() })
+        s.addView(cz.dugme("✕") { cipKapat() }.apply { background = null; contentDescription = "Bildirimi kapat" })
+        cip = s; koy(s, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { y = cz.dp(64) })
+        ana.postAtTime({ cipKapat() }, "cip", android.os.SystemClock.uptimeMillis() + sure)
+    }
+
+    // ------------------------------------------------------------------ herhangi bir uygulamada elle seçilen yazı
+    private var secSon = ""; private var secPak = ""
+    // ---------------------------------------------------------------- 1.0.17: klavye üstündeki mikrofon (YazMikrofonu)
+    private val YAZMA_PAKET = Regex("bank|garanti|akbank|ziraat|yapikredi|finans|papara|enpara|wallet|cuzdan|edevlet|turkiye.gov|authenticator|keepass|1password|bitwarden")
+    private var yazMik: YazMikrofonu? = null
+    private val yazBak = Runnable { yazDenetle() }
+    private fun yazSor(ms: Long = 250) { ana.removeCallbacks(yazBak); ana.postDelayed(yazBak, ms) }
+    private fun klavyeUst(): Int? { val k = try { windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD } } catch (e: Exception) { null } ?: return null
+        val r = Rect(); k.getBoundsInScreen(r); val h = boy().second; return if (r.height() > cz.dp(120) && r.top in h / 5 until h - cz.dp(100)) r.top else null }
+    private inner class DugumAlan(val n: AccessibilityNodeInfo) : YazMikrofonu.Alan {
+        override fun tazele() = try { n.refresh() && n.isFocused && n.isEditable && !YazMikrofonu.sifreMi(n.isPassword, n.inputType) } catch (e: Exception) { false }
+        override val metin: String get() = if (Build.VERSION.SDK_INT >= 26 && n.isShowingHintText) "" else n.text?.toString() ?: ""
+        override val imlec: Int get() = n.textSelectionStart.let { if (it in 0..metin.length) it else metin.length }
+        override fun yaz(metin: String, imlec: Int): Boolean {
+            if (!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, metin) })) return false
+            n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply { putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, imlec); putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, imlec) }); return true
+        }
+        override fun ayniMi(o: YazMikrofonu.Alan) = o is DugumAlan && o.n == n
+    }
+    private fun yazAlani(): YazMikrofonu.Alan? = try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { n -> if (YAZMA_PAKET.containsMatchIn(n.packageName?.toString()?.lowercase() ?: "")) null else DugumAlan(n).takeIf { it.tazele() } } } catch (e: Exception) { null }
+    private fun yazDenetle() {
+        if (BU !== this) return
+        val ust = if (a.yazMik && a.bagli && panel == null && sec == null && kalem == null) klavyeUst() else null
+        if (ust == null && yazMik?.acik != true) return
+        val m = yazMik ?: YazMikrofonu(this, cz, { yazAlani() }, { v -> koy(v, lp(-2, -2, Gravity.TOP or Gravity.END).apply { x = cz.dp(8); y = maxOf(0, (klavyeUst() ?: (boy().second / 2)) - cz.dp(54)) }) }, { at(it) },
+            { g -> val d = com.bilgin.yaz.DepoBaglansi("ws" + a.adres.removePrefix("http"), a.anahtar, g, ana); object : com.bilgin.yaz.Oturum.Baglanti { override fun baglan() = d.baglan(); override fun ses(pcm: ByteArray) = d.ses(pcm); override fun bitir() = d.bitir(); override fun kapat() = d.kapat() } },
+            { p -> val k = com.bilgin.yaz.MikrofonYakalayici(p); k.basla(); { k.durdur() } },
+            { if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) true else { startActivity(Intent(this, AyarActivity::class.java).putExtra("mikrofon", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); false } },
+            { kopyala(it) }).also { yazMik = it }
+        val n = try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT) } catch (e: Exception) { null }
+        val uygunsuz = n != null && (!n.isEditable || YazMikrofonu.sifreMi(n.isPassword, n.inputType) || YAZMA_PAKET.containsMatchIn(n.packageName?.toString()?.lowercase() ?: ""))
+        m.denetle(ust != null, kesin = uygunsuz || !a.yazMik || !a.bagli || panel != null || sec != null || kalem != null)
+        if (m.acik && ust != null) m.gorunum?.let { v -> val p = v.layoutParams as? LP; val yy = maxOf(0, ust - cz.dp(54)); if (p != null && p.y != yy) { p.y = yy; try { wm.updateViewLayout(v, p) } catch (_: Exception) {} } }      // klavye büyüyüp küçülünce yanında kalır
+        if (m.acik) yazSor(if (m.bekliyor) 250 else 700)      // düğme görünürken klavyenin kapanması izlenir
+    }
+
+    override fun onAccessibilityEvent(e: AccessibilityEvent) {
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED || e.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) { if (a.yazMik) yazSor(); return }
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { if (a.yazMik) yazSor() }
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { if (e.packageName != packageName && sec == null) secSon = ""; return }
+        if (!a.secince || e.packageName == packageName || e.isPassword || sec != null) return
+        val n = e.source; if (n?.isPassword == true) return
+        val t = (e.text?.joinToString("")?.takeIf { it.isNotEmpty() } ?: n?.text?.toString() ?: return)
+        var i = e.fromIndex; var j = e.toIndex
+        if (n != null && n.textSelectionStart >= 0 && n.textSelectionEnd > n.textSelectionStart) { i = n.textSelectionStart; j = n.textSelectionEnd }
+        if (i > j) { val k = i; i = j; j = k }
+        ana.removeCallbacksAndMessages("sec")
+        if (i < 0 || j > t.length || j - i < 2) { secSon = ""; return }
+        val s = t.substring(i, j).trim(); val duzen = n?.isEditable == true
+        if (s.length < 2 || s == secSon) return
+        secPak = e.packageName?.toString() ?: ""
+        ana.postAtTime({      // parmak kalkıp seçim durulunca
+            secSon = s; val o = EkranOku(this).json()
+            if (a.hemen && !duzen && !Komut.yasak(secPak)) notaGonder(s, null, o)
+            else cipGoster("Seçili: " + s.replace("\n", " ").take(40) + if (s.length > 40) "…" else "", "Nota gönder", 7000) { notaGonder(s, null, o) }
+        }, "sec", android.os.SystemClock.uptimeMillis() + if (a.hemen) 1600 else 700)
+    }
+
+    // ------------------------------------------------------------------ yazı seç (resmin içindeki de)
+    fun secKapat() { at(sec); at(secCubuk); sec = null; secCubuk = null; halka?.visibility = View.VISIBLE }
+    fun secAc() {
+        hepsiniKapat(); val e = EkranOku(this).json()
+        resimAl { b, h ->
+            if (b == null) { bildir(h); return@resimAl }
+            val v = SecGorunum(this, cz, b); sec = v; halka?.visibility = View.GONE
+            koy(v, lp(-1, -1, ek = LP.FLAG_LAYOUT_NO_LIMITS))
+            val on = cz.yazi("Yazılar okunuyor…", 14f).apply { maxLines = 3; setPadding(cz.dp(6), 0, cz.dp(6), cz.dp(6)); ellipsize = android.text.TextUtils.TruncateAt.END; contentDescription = "Seçilen yazı" }
+            fun al(f: (String) -> Unit): (View) -> Unit = { val y = v.yazi(); if (y.isEmpty()) bildir("Önce parmağınızla yazının üstünden geçin.") else f(y) }
+            val d = cz.satir(cz.dugme("Nota gönder", true, f = al { y -> secKapat(); notaGonder(y, null, e) }), cz.dugme("Kopyala", f = al { y -> secKapat(); kopyala(y) }), cz.dugme("Sor", f = al { y -> secKapat(); panelAc(y) }),
+                cz.dugme("Resmini nota al") { val k = v.kirp(); val y = v.yazi(); secKapat(); cipGoster("Nota gönderiliyor…", null) {}; notaGonder(y, k, e) }, cz.dugme("Hepsi") { v.hepsi() }, cz.dugme("Kapat") { secKapat() })
+            val c = cz.sutun().apply { background = cz.kutu(R_.ZEMIN, 16, 0x33FFFFFF); setPadding(cz.dp(10), cz.dp(10), cz.dp(10), cz.dp(10)); addView(on); addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(d) }) }
+            secCubuk = c; koy(c, lp(boy().first - cz.dp(16), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { y = cz.dp(28) })
+            v.degisti = { val y = v.yazi(); on.text = if (y.isEmpty()) "Parmağınızla yazının üstünden geçin ya da kelimelere dokunun." else y }
+            yaziOku(b) { k -> if (sec === v) { v.kelimeler = k; on.text = if (k.isEmpty()) "Bu ekranda yazı bulunamadı. «Resmini nota al» yine çalışır." else "Parmağınızla yazının üstünden geçin ya da kelimelere dokunun." } }
+        }
+    }
+
+    // ------------------------------------------------------------------ kalem
+    private fun kalemKapat() { at(kalem); at(kalemCubuk); kalem = null; kalemCubuk = null }
+    private fun kalemAc() {
+        hepsiniKapat(); val v = KalemGorunum(this, cz); val p = lp(-1, -1, ek = LP.FLAG_LAYOUT_NO_LIMITS); kalem = v; kalemLp = p; koy(v, p)
+        lateinit var mod: TextView; lateinit var rk: View; var kay = false; var ri = 0
+        fun modYaz() { mod.text = if (kay) "✋ Kaydır" else "✎ Kalem"; mod.contentDescription = if (kay) "Kaydırma açık, kaleme geç" else "Kalem açık, kaydırmaya geç"; mod.background = cz.kutu(if (kay) R_.YUZEY else R_.VURGU, 12); mod.setTextColor(if (kay) R_.YAZI else R_.KOYU) }
+        mod = cz.dugme("") { kay = !kay; p.flags = if (kay) p.flags or LP.FLAG_NOT_TOUCHABLE else p.flags and LP.FLAG_NOT_TOUCHABLE.inv(); try { wm.updateViewLayout(v, p) } catch (_: Exception) {}; modYaz() }; modYaz()
+        rk = cz.dugme("●") { ri = (ri + 1) % KalemGorunum.RENK.size; v.renk = KalemGorunum.RENK[ri]; (rk as TextView).setTextColor(v.renk) }.apply { setTextColor(v.renk); textSize = 20f; contentDescription = "Renk" }
+        val d = cz.satir(mod, rk, cz.dugme("↶") { v.geri() }.apply { contentDescription = "Son çizgiyi geri al" }, cz.dugme("Temizle") { v.temizle() },
+            cz.dugme("Nota al") { val e = EkranOku(this).json(); resimAl(true) { b, h -> if (b == null) bildir(h) else { cipGoster("Nota gönderiliyor…", null) {}; notaGonder("", b, e) } } }, cz.dugme("Kapat") { kalemKapat() })
+        val c = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; background = cz.kutu(R_.ZEMIN, 16, 0x33FFFFFF); setPadding(cz.dp(8), cz.dp(8), cz.dp(8), cz.dp(8)); addView(d) }
+        kalemCubuk = c; koy(c, lp(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { y = cz.dp(28) })
+    }
+
+    // ------------------------------------------------------------------ konuş / sor
+    fun panelAc(secili: String = "") { menuKapat(); cipKapat(); secKapat(); kalemKapat(); panel?.kapat(); if (okuyucu == null) okuyucu = Okuyucu(this); panel = Panel(secili).also { it.ac() } }
+
+    inner class Panel(private var secili: String) {
+        lateinit var kok: LinearLayout; private lateinit var p: LP
+        private val gecmis = ArrayList<JSONObject>(); private lateinit var akis: LinearLayout; private lateinit var kay: ScrollView
+        private lateinit var giris: EditText; private lateinit var mik: TextView; private lateinit var durumY: TextView; private lateinit var durD: TextView
+        private var dinle: Dinleyici? = null; private var dur = AtomicBoolean(false); private var kisi: JSONObject? = null; private var mesgul = false
+
+        fun ac() {
+            val g = boy()
+            akis = cz.sutun(); kay = ScrollView(this@EkranServisi).apply { addView(akis); isVerticalFadingEdgeEnabled = true; visibility = View.GONE }
+            durumY = cz.yazi(if (secili.isEmpty()) "Ekrana bakıyorum. Sorun ya da ne yapacağımı söyleyin." else "Seçtiğiniz yazı bende. Ne yapayım?", 13f, R_.SOLUK).apply { setPadding(cz.dp(4), 0, cz.dp(4), cz.dp(6)); contentDescription = "Durum" }
+            durD = cz.dugme("Durdur", renk = R_.TEHLIKE) { durdur() }.apply { visibility = View.GONE }
+            val kapD = cz.dugme("✕") { kapat() }.apply { textSize = 18f; minWidth = cz.dp(48); contentDescription = "Paneli kapat" }      // 1.0.9: hep görünür; önceden kaydırılan sıranın en sonundaydı
+            val sesD = cz.dugme(sesYazi()) {}; sesD.setOnClickListener { a.sesli = !a.sesli; sesD.text = sesYazi(); if (!a.sesli) okuyucu?.sus() }
+            val cipler = cz.satir(*listOf("Özetle", "Ne önerirsin?", "Bunu not al", "Cevap yaz").map { m -> cz.dugme(m) { gonder(if (m == "Cevap yaz") "Buna kısa ve nazik bir cevap yaz; yalnız cevabı yaz." else m) } }.toTypedArray(), sesD)
+            mik = cz.dugme("🎤", true) { if (dinle != null) dinle?.dur() else dinleBasla() }.apply { textSize = 20f; contentDescription = "Konuş"; minWidth = cz.dp(54) }
+            giris = EditText(this@EkranServisi).apply {
+                hint = "Yazın…"; setHintTextColor(R_.SOLUK); setTextColor(R_.YAZI); textSize = 16f; maxLines = 4; background = cz.kutu(R_.YUZEY, 12); setPadding(cz.dp(12), cz.dp(10), cz.dp(12), cz.dp(10)); contentDescription = "Soru kutusu"
+                imeOptions = EditorInfo.IME_ACTION_SEND; setRawInputType(android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+                setOnTouchListener { v, e -> if (e.action == MotionEvent.ACTION_UP) odak(true); v.onTouchEvent(e) }
+                setOnKeyListener { _, k, e -> if (k == KeyEvent.KEYCODE_BACK && e.action == KeyEvent.ACTION_UP) { kapat(); true } else false }
+                setOnEditorActionListener { _, k, _ -> if (k == EditorInfo.IME_ACTION_SEND) { yolla(); true } else false }
+            }
+            val alt = LinearLayout(this@EkranServisi).apply { gravity = Gravity.CENTER_VERTICAL; addView(mik); addView(giris, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = cz.dp(8); rightMargin = cz.dp(8) }); addView(cz.dugme("Gönder", true) { yolla() }) }
+            kok = cz.sutun().apply {
+                background = cz.kutu(R_.ZEMIN, 18, 0x33FFFFFF); setPadding(cz.dp(12), cz.dp(12), cz.dp(12), cz.dp(12))
+                addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(durumY, LinearLayout.LayoutParams(0, -2, 1f)); addView(durD); addView(kapD) }); addView(kay, LinearLayout.LayoutParams(-1, -2))
+                addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(cipler); setPadding(0, cz.dp(6), 0, cz.dp(8)) }); addView(alt)
+                var by = 0f      // paneli aşağı çekmek de kapatır
+                setOnTouchListener { _, e -> when (e.action) { MotionEvent.ACTION_OUTSIDE -> { odak(false); false }; MotionEvent.ACTION_DOWN -> { by = e.rawY; true }; MotionEvent.ACTION_UP -> { if (e.rawY - by > cz.dp(60)) kapat(); true }; else -> false } }
+            }
+            p = lp(g.first.coerceAtMost(cz.dp(560)) - cz.dp(12), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, LP.FLAG_WATCH_OUTSIDE_TOUCH).apply { y = cz.dp(24); softInputMode = LP.SOFT_INPUT_ADJUST_RESIZE }
+            koy(kok, p); halka?.visibility = View.GONE
+        }
+        private fun sesYazi() = if (a.sesli) "🔊 Sesli cevap" else "🔇 Yazılı cevap"
+
+        /** Yazarken klavye için odak alınır; bitince alttaki uygulamaya geri verilir. */
+        private fun odak(v: Boolean) {
+            val f = if (v) p.flags and LP.FLAG_NOT_FOCUSABLE.inv() else p.flags or LP.FLAG_NOT_FOCUSABLE
+            if (f == p.flags) return
+            p.flags = f; try { wm.updateViewLayout(kok, p) } catch (_: Exception) {}
+            val im = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            if (v) { giris.requestFocus(); ana.postDelayed({ im.showSoftInput(giris, 0) }, 150); klavyeIzle() } else { im.hideSoftInputFromWindow(giris.windowToken, 0); yukselt(cz.dp(24)) }
+        }
+        private fun yukselt(y: Int) { if (p.y != y) { p.y = y; try { wm.updateViewLayout(kok, p) } catch (_: Exception) {} } }
+        /** Klavye açıkken panel klavyenin üstünde durur. */
+        private fun klavyeIzle() { ana.postDelayed({
+            if (panel === this && p.flags and LP.FLAG_NOT_FOCUSABLE == 0) {
+                val r = Rect(); val k = try { windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD } } catch (e: Exception) { null }
+                val h = boy().second; k?.getBoundsInScreen(r); yukselt(if (k != null && r.top in h / 4 until h - cz.dp(60)) h - r.top + cz.dp(6) else cz.dp(24)); klavyeIzle()
+            }
+        }, 260) }
+        fun kapat() { durdur(); at(kok); panel = null; halka?.visibility = View.VISIBLE }
+        private fun durdur() { dur.set(true); dinle?.dur(); okuyucu?.sus(); mesgul = false; durD.visibility = View.GONE; durumY.text = "Durduruldu." }
+        private fun yolla() { val m = giris.text.toString().trim(); if (m.isEmpty()) return; giris.setText(""); odak(false); kisi = null; gonder(m) }
+
+        private fun balon(m: String, ben: Boolean): TextView {
+            kay.visibility = View.VISIBLE
+            val t = cz.yazi(m, 15f, if (ben) R_.SOLUK else R_.YAZI).apply { setPadding(cz.dp(6), cz.dp(4), cz.dp(6), cz.dp(6)); setTextIsSelectable(false); setLineSpacing(0f, 1.15f); if (!ben) { contentDescription = "Cevap: $m"; setOnClickListener { kopyala(m) } } }
+            akis.addView(t); val en = boy().second * 38 / 100
+            kay.post { kay.layoutParams = kay.layoutParams.apply { height = if (akis.height > en) en else -2 }; kay.post { kay.smoothScrollTo(0, t.top) } }
+            return t
+        }
+
+        // ---- ses
+        private fun dinleBasla(beklemeSn: Int = 8) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { startActivity(Intent(this@EkranServisi, AyarActivity::class.java).putExtra("mikrofon", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
+            okuyucu?.sus(); odak(false); mik.text = "■"; durumY.text = "Dinliyorum… Susunca kendim bitiririm."
+            dinle = Dinleyici({ s -> mik.alpha = .6f + .4f * s }) { ses, h ->
+                dinle = null; mik.text = "🎤"; mik.alpha = 1f
+                if (panel !== this) return@Dinleyici
+                if (ses == null) { durumY.text = h.ifEmpty { "Bir şey duymadım." }; return@Dinleyici }
+                durumY.text = "Yazıya çevriliyor…"
+                ag.ham("ses", ses, { j -> kisi = j.optJSONObject("kim"); val m = j.optString("metin").trim(); if (m.isEmpty()) durumY.text = "Anlayamadım, bir daha söyler misiniz?" else gonder(m, true) }, { durumY.text = it })
+            }.also { it.basla(beklemeSn) }
+        }
+
+        // ---- soru / iş
+        private var bekleyen: (() -> Unit)? = null      // 1.0.10: yalnız telefon aramasında «evet» sözüyle de onay verilir
+        fun gonder(m: String, sesle: Boolean = false) {
+            if (mesgul) return
+            bekleyen?.let { b -> bekleyen = null; val y = Komut.duz(m); if (Regex("^(evet|ara|olur|tamam|yap)( .{0,12})?$").matches(y)) { b(); return }; if (Regex("^(hayir|vazgec|istemiyorum|dur|iptal).*").matches(y)) { bitir("Aramadım.", sesle, m); return } }
+            val ad = kisi?.optString("ad")?.takeIf { it.isNotEmpty() && it != "null" }
+            balon((ad ?: "Siz") + ": " + m, true)
+            when (val k = Komut.coz(m)) {
+                Komut.Kapat -> { okuyucu?.sus(); if (Komut.kucuk(m) in listOf("sus", "dur")) durumY.text = "Tamam." else kapat() }
+                is Komut.Yerel -> if (k.eylem == "ac" && !Komut.varMi(k.deger, uygulamalar())) { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(m, ArrayList(), sesle, 0, "") } else bitir(yerel(k), sesle, m)      // uygulama adı değilse ekrandaki bir şeydir
+                is Komut.Ara -> araAc(k)?.let { bitir(it, sesle, m) } ?: run { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(m, ArrayList(), sesle, 0, "") }
+                is Komut.KisiAra -> kisiAra(k, m, sesle)
+                is Komut.KisiKonus -> kisiAra(Komut.KisiAra(k.ad, Komut.Yonet(m)), m, sesle, k.istek)
+                is Komut.Yonet -> { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(k.istek, ArrayList(), sesle, 0, "") }
+                Komut.Soru -> sor(m, sesle)
+            }
+        }
+        // ---- 1.0.10: «Ahmet'i ara»: rehberden bulur, sorar, arar
+        private fun kisiAra(k: Komut.KisiAra, m: String, sesle: Boolean, konu: String? = null) {
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                bitir("Aramak için rehbere bakma izni gerekiyor. Açılan sayfada izin verip yeniden söyleyin.", false, m)
+                startActivity(Intent(this@EkranServisi, AyarActivity::class.java).putExtra("rehber", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
+            }
+            val l = Komut.kisiBul(k.ad, rehber())
+            fun olur(ad: String, no: String) = if (konu == null) telefonAc(ad, no, m) else { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; sor("$ad, $no numarasını ara, $konu", sesle) }      // görüşmeyi Asıl bilgisayardaki ekip yapar
+            if (l.isEmpty()) { if (konu != null || Regex("['’]").containsMatchIn(m) || k.ad.split(" ").size == 1) bitir("Rehberde «${k.ad}» diye birini bulamadım.", sesle, m) else { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim((k.degilse as Komut.Yonet).istek, ArrayList(), sesle, 0, "") }; return }
+            val tek = l.size == 1; val soz = (if (tek) "${l[0].first} aransın mı?" else "Hangisi aransın?") + if (konu != null) " Ben konuşacağım; yapay zekâ olduğumu söylerim." else ""
+            balon(soz, false); durumY.text = soz
+            val kt = cz.sutun(); fun sil() { bekleyen = null; akis.removeView(kt) }
+            for ((ad, no) in l.take(5)) kt.addView(cz.dugme("📞 $ad · $no", true) { sil(); olur(ad, no) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = cz.dp(6) })
+            kt.addView(cz.dugme("Vazgeç") { sil(); bitir("Aramadım.", false, m) }, LinearLayout.LayoutParams(-2, -2))
+            akis.addView(kt); kay.post { kay.layoutParams = kay.layoutParams.apply { height = minOf(akis.height, boy().second * 38 / 100) }; kay.post { kay.fullScroll(View.FOCUS_DOWN) } }
+            if (tek) bekleyen = { akis.removeView(kt); olur(l[0].first, l[0].second) }
+            if (a.sesli && sesle) okuyucu?.oku(soz) { if (tek && panel === this && dinle == null) dinleBasla(6) }
+        }
+        private fun telefonAc(ad: String, no: String, m: String) {
+            val izin = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+            val u = android.net.Uri.fromParts("tel", no, null)
+            val c = try { startActivity(Intent(if (izin) Intent.ACTION_CALL else Intent.ACTION_DIAL, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); if (izin) "$ad aranıyor." else "$ad için arama ekranı açıldı; yeşil düğmeye basın." } catch (e: Exception) { "Arama açılamadı." }
+            bitir(c, false, m); if (c.endsWith("aranıyor.")) ana.postDelayed({ if (panel === this) kapat() }, 1200)
+        }
+
+        /** Bilgisayarın ekranı gibi gelen resim; dokununca bütün ekranda (yan çevrilmiş) açılır. */
+        private fun resimKoy(b64: String) {
+            val v = try { android.util.Base64.decode(b64, android.util.Base64.DEFAULT) } catch (e: Exception) { return }
+            val b = android.graphics.BitmapFactory.decodeByteArray(v, 0, v.size) ?: return
+            kay.visibility = View.VISIBLE
+            val r = android.widget.ImageView(this@EkranServisi).apply { setImageBitmap(b); adjustViewBounds = true; contentDescription = "Bilgisayarın ekranı"; setPadding(cz.dp(4), cz.dp(4), cz.dp(4), cz.dp(8)); setOnClickListener { resimBuyut(b) } }
+            akis.addView(r, LinearLayout.LayoutParams(-1, -2)); val en = boy().second * 45 / 100
+            kay.post { kay.layoutParams = kay.layoutParams.apply { height = if (akis.height > en) en else -2 }; kay.post { kay.fullScroll(View.FOCUS_DOWN) } }
+        }
+
+        private fun bitir(c: String, sesle: Boolean, soru: String) {
+            mesgul = false; durD.visibility = View.GONE; durumY.text = if (kisi?.optString("ad").isNullOrEmpty() || kisi?.isNull("ad") == true) "Başka?" else "Dinliyorum, ${kisi!!.optString("ad")}."
+            Hatirlat.esitle(this@EkranServisi) { ok, y -> if (panel === this) { if (y != null) durumY.text = "⏰ Telefona kuruldu: ${Hatirlat.saatYaz(y.ms)}" + if (Hatirlat.izinVar(this@EkranServisi)) "" else " · Bildirim izni kapalı, çalamaz!" else if (!ok && c.contains("hatırlatacağım")) durumY.text = "Telefona kurulamadı; internet gelince kurulacak." } }
+            balon(c, false); gecmis.add(JSONObject().put("role", "user").put("content", soru)); gecmis.add(JSONObject().put("role", "assistant").put("content", c)); while (gecmis.size > 60) gecmis.removeAt(0)
+            val yine = { if (sesle && a.sohbet && panel === this && dinle == null) dinleBasla(6) }
+            if (a.sesli && sesle || a.sesli && a.sohbet) okuyucu?.oku(c) { yine() } else yine()
+        }
+        private fun sor(m: String, sesle: Boolean, buluta: Boolean = false) {
+            mesgul = true; dur = AtomicBoolean(false); val d = dur; durD.visibility = View.VISIBLE; durumY.text = "Ekrana bakıyorum…"
+            val e = EkranOku(this@EkranServisi).json().put("soru", m).put("secili", secili).put("gecmis", JSONArray(gecmis.takeLast(6))).put("konusma", JSONArray(gecmis)).put("yonet_olur", true).put("resim_olur", true).put("telefon", telefonum()); if (a.notId > 0) e.put("not_id", a.notId); if (buluta) e.put("buluta", true); kisi?.let { e.put("kim", it) }
+            fun git(b: Bitmap?) = ag.akis("ekran", e, b, d, { durumY.text = it }, { j ->
+                secili = ""
+                if (j.optBoolean("yonet")) { adim(m, ArrayList(), sesle, 0, ""); return@akis }      // 1.0.9: soru sanılan iş; kullanıcının KENDİ sözüyle yapılır
+                bitir(j.optString("cevap"), sesle, m); j.optString("resim").takeIf { it.isNotEmpty() }?.let { resimKoy(it) }
+                if (j.optBoolean("bulut_sorulur")) { val s = cz.dugme("Bu sefer buluta sor", true) {}; s.setOnClickListener { akis.removeView(s); sor(m, sesle, true) }; akis.addView(s, LinearLayout.LayoutParams(-2, -2)); kay.post { kay.fullScroll(View.FOCUS_DOWN) } }
+                j.optJSONObject("not")?.optJSONArray("satirlar")?.let { r -> val s = cz.dugme("Geri al") {}; s.setOnClickListener { ag.yolla("geri", JSONObject().put("satirlar", r), null, { akis.removeView(s); durumY.text = "Geri alındı." }, { durumY.text = it }) }; akis.addView(s, LinearLayout.LayoutParams(-2, -2)) }
+            }, { h -> mesgul = false; durD.visibility = View.GONE; durumY.text = h })
+            if (Build.VERSION.SDK_INT >= 30 && !Komut.yasak(e.optString("paket"))) resimAl { b, _ -> if (!d.get()) git(b) } else git(null)
+        }
+
+        // ---- telefonu kullanma
+        private fun yerel(k: Komut.Yerel): String = when (k.eylem) {
+            "geri" -> { performGlobalAction(GLOBAL_ACTION_BACK); "Geri döndüm." }
+            "ana" -> { performGlobalAction(GLOBAL_ACTION_HOME); "Ana ekrandayız." }
+            "son" -> { performGlobalAction(GLOBAL_ACTION_RECENTS); "Açık uygulamalar." }
+            "kaydir" -> if (kaydir(k.deger, EkranOku(this@EkranServisi))) "Kaydırdım." else "Burada kaydırılacak bir şey yok."
+            "ac" -> uygulamaAc(k.deger) ?: "«${k.deger}» adında bir uygulama bulamadım."
+            else -> ""
+        }
+
+        private fun adim(istek: String, yapilan: ArrayList<String>, sesle: Boolean, bos: Int, son: String) {
+            val d = dur; if (d.get() || panel !== this) return
+            durumY.text = if (yapilan.isEmpty()) "Ekrana bakıyorum…" else yapilan.last()
+            val e = EkranOku(this@EkranServisi)
+            val j = JSONObject().put("istek", istek).put("paket", e.paket).put("uygulama", e.uygulama).put("ogeler", e.ogelerJson()).put("yapilan", JSONArray(yapilan)).put("gecmis", JSONArray(gecmis.takeLast(6)))
+            ag.akis("adim", j, null, d, { durumY.text = it }, { y ->
+                val ey = y.optString("eylem")
+                if (ey == "bitti" || ey == "sor") { bitir(y.optString("metin"), sesle, istek); if (ey == "sor" && sesle && !a.sohbet && dinle == null) ana.postDelayed({ if (panel === this && dinle == null && !mesgul) dinleBasla() }, 2500); return@akis }
+                val o = e.ogeler.firstOrNull { it.n == y.optInt("n", -1) }; val ne = ozet(y, o)
+                fun yap() {
+                    if (d.get()) return
+                    val iz = izi(e); val oldu = uygula(y, o, e); yapilan.add(if (oldu) ne else "$ne (olmadı)")
+                    val b = if (oldu) 0 else bos + 1
+                    if (b >= 3 || ne == son && yapilan.count { it == ne } >= 4) bitir("Olmadı: $ne. Buradan siz devam edin.", sesle, istek) else oturunca(if (oldu) iz else null, if (ey == "ac") 5000 else 1500, d) { adim(istek, yapilan, sesle, b, ne) }
+                }
+                if (y.optBoolean("onay") || (ey == "tikla" && Komut.riskli(o?.yazi ?: "", e.paket))) onaySor("$ne. Yapayım mı?", { yap() }, { bitir("Vazgeçtim, dokunmadım.", sesle, istek) }) else yap()
+            }, { h -> mesgul = false; durD.visibility = View.GONE; durumY.text = h })
+        }
+        private fun izi(e: EkranOku) = e.paket + e.ogeler.size + "|" + e.yazi.hashCode()
+        /** 1.0.9: önceden her adımdan sonra 1,1-2,2 sn körlemesine beklenirdi. Artık ekran değişip durulunca hemen sürer; en çok [enCok] ms. */
+        private fun oturunca(eski: String?, enCok: Int, d: AtomicBoolean, f: () -> Unit) {
+            val t0 = android.os.SystemClock.uptimeMillis(); var once = ""
+            fun bak() {
+                if (d.get() || panel !== this) return
+                val simdi = izi(EkranOku(this@EkranServisi)); val gecti = android.os.SystemClock.uptimeMillis() - t0
+                if (gecti >= enCok || simdi == once && (eski == null || simdi != eski) && gecti > 350) { f(); return }
+                once = simdi; ana.postDelayed({ bak() }, 180)
+            }
+            ana.postDelayed({ bak() }, 220)
+        }
+        private fun ozet(y: JSONObject, o: EkranOku.Oge?) = when (y.optString("eylem")) { "tikla" -> "«${(o?.yazi ?: "").ifEmpty { "adsız düğme" }.take(50)}» düğmesine basıyorum"; "yaz" -> "«${y.optString("metin").take(60)}» yazıyorum" + if (y.optBoolean("gir")) " ve gönderiyorum" else ""; "kaydir" -> "Kaydırıyorum (${y.optString("yon")})"; "ac" -> "${y.optString("uygulama")} açılıyor"; "geri" -> "Geri dönüyorum"; "ana" -> "Ana ekrana dönüyorum"; else -> "Bekliyorum" }
+
+        private fun onaySor(m: String, evet: () -> Unit, hayir: () -> Unit) {
+            durumY.text = m; if (a.sesli) okuyucu?.oku(m)
+            var s: LinearLayout? = null; s = cz.satir(cz.dugme("Evet, yap", true) { akis.removeView(s); evet() }, cz.dugme("Hayır") { akis.removeView(s); hayir() }).apply { setPadding(0, cz.dp(4), 0, cz.dp(4)) }
+            kay.visibility = View.VISIBLE; akis.addView(s); kay.post { kay.fullScroll(View.FOCUS_DOWN) }
+        }
+    }
+
+    /** Adı ve numarası olan rehber kayıtları (yalnız «… ara» denince okunur, hiçbir yere gönderilmez). */
+    private fun rehber(): List<Pair<String, String>> { val l = ArrayList<Pair<String, String>>()
+        try { val t = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+            contentResolver.query(t, arrayOf("display_name", "data1"), null, null, null)?.use { c -> while (c.moveToNext() && l.size < 20000) { val ad = c.getString(0) ?: continue; val no = c.getString(1) ?: continue; if (no.isNotBlank()) l.add(ad to no.trim()) } } } catch (_: Exception) {}
+        return l }
+    /** Yapay zekâ telefonun hâlini bilsin: «pilim ne kadar», «sürümün kaç». */
+    private fun telefonum(): JSONObject { val j = JSONObject().put("surum", try { Guncelleyici.surumum(this) } catch (e: Exception) { "" })
+        try { val i = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); val d = i?.getIntExtra("level", -1) ?: -1; val t = i?.getIntExtra("scale", 100) ?: 100; if (d >= 0 && t > 0) j.put("pil", d * 100 / t).put("sarj", (i?.getIntExtra("plugged", 0) ?: 0) != 0) } catch (_: Exception) {}
+        return j }
+    private var buyuk: View? = null
+    private fun resimBuyut(b: Bitmap) {
+        at(buyuk); val yan = b.width > b.height && boy().first < boy().second
+        val r = if (yan) Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(90f) }, true) else b
+        val v = android.widget.ImageView(this).apply { setImageBitmap(r); setBackgroundColor(0xFF000000.toInt()); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; contentDescription = "Büyük resim, kapatmak için dokunun"; setOnClickListener { at(buyuk); buyuk = null } }
+        buyuk = v; koy(v, lp(-1, -1, Gravity.CENTER))
+    }
+
+    private fun uygulamalar() = packageManager.let { pm -> pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.loadLabel(pm).toString() to it.activityInfo.packageName } }
+    private fun uygulamaAc(ad: String): String? {
+        val pm = packageManager; val l = uygulamalar()
+        val u = Komut.uygulama(ad, l) ?: return null; val i = pm.getLaunchIntentForPackage(u.second) ?: return null
+        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return u.first + " açıldı."
+    }
+
+    /** Arama sayfasını doğrudan açar (uygulaması varsa onda). */
+    private fun araAc(k: Komut.Ara): String? {
+        val q = android.net.Uri.encode(k.aranan)
+        val (ad, adresler) = when (k.yer) {
+            "youtube" -> "YouTube'da" to listOf("com.google.android.youtube" to "https://www.youtube.com/results?search_query=$q", null to "https://www.youtube.com/results?search_query=$q")
+            "harita" -> "Haritada" to listOf("com.google.android.apps.maps" to "geo:0,0?q=$q", null to "https://www.google.com/maps/search/?api=1&query=$q")
+            "play" -> "Play Store'da" to listOf("com.android.vending" to "market://search?q=$q")
+            else -> "Google'da" to listOf(null to "https://www.google.com/search?q=$q")
+        }
+        for ((p, u) in adresler) try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return "$ad «${k.aranan}» arandı." } catch (_: Exception) {}
+        return null
+    }
+
+    private fun kaydir(yon: String, e: EkranOku): Boolean {
+        val ileri = yon == "asagi" || yon == "saga"; val yatay = yon == "saga" || yon == "sola"
+        val (g, y) = boy()
+        if (!yatay) e.kaydirilan.maxByOrNull { it.second }?.first?.let { n -> if (n.performAction(if (ileri) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return true }
+        val p = Path(); val o = g / 2f; val a1 = .68f; val b1 = .30f
+        if (yatay) { p.moveTo(g * (if (ileri) .85f else .15f), y * .5f); p.lineTo(g * (if (ileri) .15f else .85f), y * .5f) } else { p.moveTo(o, y * (if (ileri) a1 else b1)); p.lineTo(o, y * (if (ileri) b1 else a1)) }
+        panel?.kok?.let { gecir(it, 700) }
+        return dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 260)).build(), null, null)
+    }
+
+    /** Hareket kendi penceremize denk gelirse alta geçsin diye pencere kısa süre dokunulmaz yapılır. */
+    private fun gecir(v: View, ms: Long) { val p = v.layoutParams as? LP ?: return; p.flags = p.flags or LP.FLAG_NOT_TOUCHABLE; try { wm.updateViewLayout(v, p) } catch (_: Exception) {}; ana.postDelayed({ p.flags = p.flags and LP.FLAG_NOT_TOUCHABLE.inv(); try { wm.updateViewLayout(v, p) } catch (_: Exception) {} }, ms) }
+
+    private fun uygula(y: JSONObject, o: EkranOku.Oge?, e: EkranOku): Boolean = when (y.optString("eylem")) {
+        "geri" -> performGlobalAction(GLOBAL_ACTION_BACK)
+        "ana" -> performGlobalAction(GLOBAL_ACTION_HOME)
+        "ac" -> uygulamaAc(y.optString("uygulama")) != null
+        "kaydir" -> kaydir(y.optString("yon"), e)
+        "bekle" -> true
+        "tikla" -> if (o == null || o.sifre || Komut.yasak(e.paket)) false else if (o.dugum.performAction(AccessibilityNodeInfo.ACTION_CLICK)) true else {
+            panel?.kok?.let { gecir(it, 400) }
+            val r = Rect(o.yer); val (g, h) = boy(); r.intersect(0, 0, g, h)
+            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(Path().apply { moveTo(r.exactCenterX(), r.exactCenterY()) }, 0, 60)).build(), null, null)
+        }
+        "yaz" -> if (o == null || o.sifre || !o.yaz || Komut.yasak(e.paket)) false else {
+            o.dugum.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            val t = o.dugum.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, y.optString("metin")) })
+            if (t && y.optBoolean("gir") && Build.VERSION.SDK_INT >= 30) ana.postDelayed({ o.dugum.refresh(); o.dugum.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) }, 350)
+            t
+        }
+        else -> false
+    }
+
+    /** Deneme için: açık olan kendi pencerelerimizdeki yazılar ve yerleri. */
+    fun dokum(): String { val a_ = JSONArray(); fun g(v: View) { if (!v.isShown) return; val m = (v.contentDescription ?: (v as? TextView)?.text ?: "").toString(); if (m.isNotEmpty()) { val o = IntArray(2); v.getLocationOnScreen(o); a_.put(JSONObject().put("m", m).put("t", (v as? TextView)?.text?.toString() ?: "").put("x", o[0] + v.width / 2).put("y", o[1] + v.height / 2)) }; if (v is ViewGroup) for (i in 0 until v.childCount) g(v.getChildAt(i)) }
+        listOfNotNull(halka, menu, cip, sec, secCubuk, kalem, kalemCubuk, panel?.kok, buyuk, yazMik?.gorunum).forEach { g(it) }; return a_.toString() }
+
+    companion object { @Volatile var BU: EkranServisi? = null; private set
+        fun acik(c: Context): Boolean = BU != null || (android.provider.Settings.Secure.getString(c.contentResolver, "enabled_accessibility_services") ?: "").contains(c.packageName + "/" + EkranServisi::class.java.name)
+    }
+}

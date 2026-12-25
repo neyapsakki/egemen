@@ -223,7 +223,27 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         }
         override fun ayniMi(o: YazMikrofonu.Alan) = o is DugumAlan && o.n == n
     }
-    private fun yazAlani(): YazMikrofonu.Alan? = try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { n -> if (YAZMA_PAKET.containsMatchIn(n.packageName?.toString()?.lowercase() ?: "")) null else DugumAlan(n).takeIf { it.tazele() } } } catch (e: Exception) { null }
+    private var odakSon: AccessibilityNodeInfo? = null
+    /** Yazı yazılan kutu (şifre kutusu da olabilir; ayıklayan [yazAlani]).
+     *  1.0.19 (25.12: «senin uygulamanda o mikrofon gözükmüyor»): kimi uygulamanın yazı kutusu «odak kimde» sorusuna cevap vermiyor ya da kutu yerine çerçevesini gösteriyor;
+     *  o zaman öndeki pencerede odaktaki yazı kutusu tek tek aranır. */
+    private fun odakKutu(): AccessibilityNodeInfo? {
+        fun uyar(n: AccessibilityNodeInfo?) = n != null && n.isFocused && n.isEditable
+        try { odakSon?.let { if (it.refresh() && uyar(it) && it.isVisibleToUser) return it } } catch (_: Exception) {}
+        odakSon = null
+        val n = try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT) } catch (_: Exception) { null }
+        if (uyar(n)) { odakSon = n; return n }
+        val sira = ArrayDeque<AccessibilityNodeInfo>(); n?.let { sira.add(it) }
+        try { rootInActiveWindow?.let { sira.add(it) } } catch (_: Exception) {}
+        var kalan = 800; val son = android.os.SystemClock.uptimeMillis() + 400
+        while (sira.isNotEmpty() && kalan-- > 0 && android.os.SystemClock.uptimeMillis() < son) {
+            val x = sira.removeFirst(); if (uyar(x)) { odakSon = x; return x }
+            try { for (i in 0 until x.childCount) x.getChild(i)?.let { sira.add(it) } } catch (_: Exception) {}
+        }
+        return null
+    }
+    private fun korunan(n: AccessibilityNodeInfo) = YazMikrofonu.sifreMi(n.isPassword, n.inputType) || YAZMA_PAKET.containsMatchIn(n.packageName?.toString()?.lowercase() ?: "")
+    private fun yazAlani(): YazMikrofonu.Alan? = try { odakKutu()?.let { n -> if (korunan(n)) null else DugumAlan(n).takeIf { it.tazele() } } } catch (e: Exception) { null }
     private fun yazDenetle() {
         if (BU !== this) return
         val ust = if (a.yazMik && a.bagli && panel == null && sec == null && kalem == null) klavyeUst() else null
@@ -233,8 +253,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             { p -> val k = com.bilgin.yaz.MikrofonYakalayici(p); k.basla(); { k.durdur() } },
             { if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) true else { startActivity(Intent(this, AyarActivity::class.java).putExtra("mikrofon", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); false } },
             { kopyala(it) }).also { yazMik = it }
-        val n = try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT) } catch (e: Exception) { null }
-        val uygunsuz = n != null && (!n.isEditable || YazMikrofonu.sifreMi(n.isPassword, n.inputType) || YAZMA_PAKET.containsMatchIn(n.packageName?.toString()?.lowercase() ?: ""))
+        val uygunsuz = ust != null && try { odakKutu()?.let { korunan(it) } == true } catch (e: Exception) { false }
         m.denetle(ust != null, kesin = uygunsuz || !a.yazMik || !a.bagli || panel != null || sec != null || kalem != null)
         if (m.acik && ust != null) m.gorunum?.let { v -> val p = v.layoutParams as? LP; val yy = maxOf(0, ust - cz.dp(54)); if (p != null && p.y != yy) { p.y = yy; try { wm.updateViewLayout(v, p) } catch (_: Exception) {} } }      // klavye büyüyüp küçülünce yanında kalır
         if (m.acik) yazSor(if (m.bekliyor) 250 else 700)      // düğme görünürken klavyenin kapanması izlenir
