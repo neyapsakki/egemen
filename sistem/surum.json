@@ -1,9 +1,8 @@
 {
 "depo": "2.6.2",
-"ekip": "2.9.18",
+"ekip": "2.9.19",
 "yenilikler": [
-"Bilgisayara kendi başına program kurmaya kalkmaz; hazır C++ derleyicisini görür",
-"Filmde ekmek daha doğal; yanık izleri azalır"
+"Her işin sonunda çıkan yanlış «hedef kilidi» uyarısı giderildi"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -114,7 +113,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "4d90a231581b93c0546fce8ca9882af702d9d52710af21a4e52f6d5489f9cd1c",
+"ekip/program/bilgin_ekip/__init__.py": "ef1a63ef6a9e588c44aa10a9753b1ece8d10c726258f5297c4c9da79e6b1faea",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -151,7 +150,7 @@
 "ekip/program/bilgin_ekip/isnesnesi.py": "a88fec49455782529a276d9686c240b0150a6a9521e777614d490df545b8156c",
 "ekip/program/bilgin_ekip/istemler.py": "351b2f64514fb9d045925d644224edf772e7e14aaaec00e7f05ee424cbb93281",
 "ekip/program/bilgin_ekip/iyilestir.py": "e6b984f5a698b6143b52849e3068d6b04cf3e3d60bac99208a2f4258963f17e2",
-"ekip/program/bilgin_ekip/kabul.py": "33a98b17480a7f666b13f774f0ce354ee7598c97398a5fdb1d0a4355d9d14f8c",
+"ekip/program/bilgin_ekip/kabul.py": "d0e395f79278a475426ce5173d9e119f38a4d020c7a06f502a51813f86028774",
 "ekip/program/bilgin_ekip/karsi.py": "a54894a3ee82bd4d5ffa563dc40a621ab2d57b8f3a94e9fbbdd1a65524c0a16a",
 "ekip/program/bilgin_ekip/kart.py": "1e68d93f397c4b87c8d22d0ff82d750c96334b7631d6ab2b5f2a27a861e5360e",
 "ekip/program/bilgin_ekip/kodcu.py": "337963e624b3b9a08df0a18e2be7581780862d1431b607cdfaef9405b0568886",

@@ -167,7 +167,7 @@ def kilit_yaz(b, is_, maddeler, yasaklar):
             os.chmod(p, stat.S_IWRITE | stat.S_IREAD)
         except OSError:
             pass
-    p.write_text(veri, encoding="utf-8")
+    p.write_bytes(veri.encode("utf-8"))      # 2.9.19: write_text Windows'ta satır sonunu değiştiriyor, özet hiç tutmuyor, her işte «kilit değiştirilmiş» deniyordu
     try:
         os.chmod(p, stat.S_IREAD)      # salt okunur
     except OSError:
@@ -188,7 +188,7 @@ def kilit_denetle(b, ozet, yedek):
         os.chmod(p, stat.S_IWRITE | stat.S_IREAD)
     except OSError:
         pass
-    p.write_text(yedek, encoding="utf-8")
+    p.write_bytes(yedek.encode("utf-8"))
     try:
         os.chmod(p, stat.S_IREAD)
     except OSError:
