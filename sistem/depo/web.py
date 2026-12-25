@@ -1387,6 +1387,12 @@ async def v1_egemen(r):
             return JSONResponse(d)
         g = await govde(r) if r.method == "POST" else {}
         g = g if isinstance(g, dict) else {}
+        if ne == "hatirlatmalar":      # 2.6.3: telefonun kendi içinde çalan hatırlatmalar
+            if g.get("isler"):
+                await asyncio.to_thread(BL.telefondan, g["isler"], kim)
+            d = {"ok": True, "hatirlatmalar": await asyncio.to_thread(BL.telefon_listesi, c.get("ad") or "telefon")}
+            _v1_ayni(a_id, "bitti", d)
+            return JSONResponse(d, headers=_J0)
         if r.method == "POST" and ne == "not":
             d = dict(await asyncio.to_thread(ER.not_ekle, g, _v1_resim(g), kim), ok=True)
             _v1_ayni(a_id, "bitti", d)      # 215: not iki kez ekilmesin

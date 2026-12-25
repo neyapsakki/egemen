@@ -5,6 +5,7 @@ from types import SimpleNamespace as N
 K = Path(tempfile.mkdtemp()); os.environ["BILGIN_EKIP_KOK"] = str(K)
 KP = Path(tempfile.mkdtemp()); shutil.copytree(Path(__file__).resolve().parents[2] / "bilgin-ekip/program/bilgin_ekip", KP / "bilgin_ekip", ignore=shutil.ignore_patterns("__pycache__")); sys.path.insert(0, str(KP))
 from bilgin_ekip import ayar, dersler as D, gelisim as G, hedef as H, iyilestir as Y, uyku
+ayar.kendi_kodu = lambda: True      # eski yol (ayarla açılır); varsayılanı bildir_test.py dener
 ayar.klasorleri_hazirla(); uyku.moonlight = lambda *a: False; hata = 0
 def d(ad, k, e=""):
     global hata; hata += not k; print("SNC", "✔" if k else "✘", ad, "" if k else str(e)[:900], flush=True)
@@ -27,8 +28,11 @@ kur(); i = I("rahat dayanır", "gerilme 80 MPa"); H.sira(i); l = D.liste()
 d("dersle geçer; ders kanıtlanır ve ikinci yapışta verilir", son()["durum"] == "gecti" and "dersle" in son()["sonuclar"][0]["yol"] and len(l) == 1 and l[0]["yaradi"] == 1 and i.ders == [[], [KURAL]], (son(), l, i.ders))
 d("kanıtlı ders benzer işte bulunur", D.bul("Krank mili tasarla, yükte dayanım hesapla")[0][1] == KURAL, D.bul("Krank mili tasarla, yükte dayanım hesapla"))
 D.sil(l[0]["id"]); kur(); i = I("rahat dayanır"); H.sira(i); d("işe yaramayan ders silinir, iş listede kalır, nedeni yazılır", not D.liste() and son()["durum"] == "bekliyor" and son()["deneme"] == 1 and "gerilme (MPa)" in son()["sonuclar"][0]["neden"] and son()["yaramayan"] == [KURAL], (son(), D.liste()))
-for _ in range(5): H.sira(i)
-d("altı elde geçmeyen: zor, öneri yazılır, aynı sürümde yeniden denenmez", son()["durum"] == "zor" and any(Y.kl("oneri").glob("*/oneri.md")) and not H.sira(i), son()); H.SURUM = "9.9"; n = i.n; d("program değişince yeniden denenir", H.sira(i) and i.n > n)
+H.sira(i); n = i.n
+d("iki elde geçmeyen: örnek bekler, öneri yazılır, üçüncü kez denenmez", son()["durum"] == "usta" and son()["deneme"] == 2 and any(Y.kl("oneri").glob("*/oneri.md")) and not H.sira(i) and i.n == n, son())
+H.SURUM = "9.9"; H.ayikla(); d("yalnız yeni sürüm yetmez", not H.sira(i) and i.n == n)
+H.HAZIR_ORNEK[son()["ad"]] = "9.9"; H.ayikla(); d("hazır örnek gelince baştan iki hakkı olur", son()["deneme"] == 0 and H.sira(i) and i.n > n, son()); H.ayikla(); d("aynı örnek hakkı yinelemez", son()["deneme"] == 1, son()); H.HAZIR_ORNEK.clear()
+z = H.oku(); z["isler"][-1]["durum"] = "zor"; H.yaz(z); H.ayikla(); d("eski «zor» işler örnek bekler, liste yazılır", son()["durum"] == "usta" and "örnek bekliyor" in H.yazi())
 def duz(isci, no, sik, b=None, soyle=None):
     d("kod düzeltmeye neden ve taze klasör gider", no == "tekrar-hedef-001" and "gerilme (MPa)" in sik, (no, sik)); p = ayar.ISLER / "tekrar-tekrar-hedef-001"; p.mkdir(parents=True, exist_ok=True); (p / "kayit.json").write_text(json.dumps({"durum": "teslim", "cevap": "80 MPa", "kapi": {"gecti": True}})); return True, "düzeldi"
 G.duzelt = duz; kur(); H.sira(I("rahat dayanır")); d("kod düzeltmesiyle geçer", son()["durum"] == "gecti" and "kodunu" in son()["sonuclar"][0]["yol"], son())

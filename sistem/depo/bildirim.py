@@ -11,6 +11,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import struct
 import time
 
@@ -58,6 +59,11 @@ def tablolar():
 _GUN_AD = ("pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar")
 
 
+_DK = re.compile(r"^dk:(\d{1,3})@([0-2]\d:[0-5]\d)-([0-2]\d:[0-5]\d)(?:#(\d{4}-\d\d-\d\d))?$")
+# «sa:08:00,20:00*2!0,4@2026-12-25>2026-12-30»: günde birkaç saat; *N = N günde bir (@tarihten sayılır), !günler, @ilk gün, >son gün
+_SA = re.compile(r"^sa:([0-2]\d:[0-5]\d(?:,[0-2]\d:[0-5]\d){0,11})(?:\*(\d{1,3}))?(?:!([0-6](?:,[0-6]){0,6}))?(?:@(\d{4}-\d\d-\d\d))?(?:>(\d{4}-\d\d-\d\d))?$")
+
+
 def tekrar_duzelt(t):
     """«0,2,4» (0 = pazartesi) → aynı biçim ya da None. Bozuksa Hata."""
     if not t:
@@ -66,6 +72,21 @@ def tekrar_duzelt(t):
         if str(t)[3:].isdigit() and 1 <= int(str(t)[3:]) <= 31:
             return "ay:%d" % int(str(t)[3:])
         raise Hata("Tekrar günü geçersiz.")
+    if str(t).startswith("dk:"):      # 2.6.3: «dk:60@08:00-22:00» her gün o saatler arasında; sonda «#2026-12-25» varsa yalnız o gün
+        m = _DK.match(str(t))
+        if not m or not 5 <= int(m[1]) <= 720 or m[2] > m[3] or max(m[2], m[3]) > "23:59":
+            raise Hata("Tekrar aralığı geçersiz.")
+        return str(t)
+    if str(t).startswith("sa:"):
+        from datetime import date
+        m = _SA.match(str(t))
+        try:
+            ok = m and max(m[1].split(",")) < "24:00" and (not m[2] or (1 <= int(m[2]) <= 366 and m[4])) and all(date.fromisoformat(x) for x in (m[4], m[5]) if x) and not (m[4] and m[5] and m[4] > m[5])
+        except ValueError:
+            ok = False
+        if not ok:
+            raise Hata("Tekrar saatleri geçersiz.")
+        return "sa:" + ",".join(sorted(set(m[1].split(",")))) + str(t)[3 + len(m[1]):]
     try:
         g = sorted({int(x) for x in str(t).split(",")})
     except ValueError:
@@ -75,7 +96,19 @@ def tekrar_duzelt(t):
     return ",".join(map(str, g))
 
 
-def tekrar_yazi(t):
+def tekrar_yazi(t, kisa=False):
+    m = _DK.match(str(t or ""))
+    if m:
+        n = int(m[1])
+        a = "saat başı" if n == 60 and m[2].endswith(":00") else "%s saatte bir" % ("%g" % (n / 60)).replace(".", ",") if n % 60 == 0 or n == 90 else "%d dakikada bir" % n
+        return a if kisa else "%s%s (%s–%s)" % ("" if m[4] else "her gün ", a, m[2], m[3])
+    m = _SA.match(str(t or ""))
+    if m:
+        tek = m[4] and m[4] == m[5]
+        n = int(m[2] or 1)
+        g = "" if tek else ("%d haftada bir" % (n // 7) if n % 7 == 0 else "%d günde bir" % n) if n > 1 else tekrar_yazi(m[3]) if m[3] else "her gün"
+        son = "" if tek or not m[5] else " (son gün %s.%s)" % (m[5][8:], m[5][5:7])
+        return (g + " " + " ve ".join(m[1].replace(",", ", ").rsplit(", ", 1)) + son).strip()
     if str(t or "").startswith("ay:"):
         return "her ayın son günü" if t == "ay:31" else "her ayın %s. günü" % t[3:]
     g = [int(x) for x in str(t or "").split(",") if x != ""]
@@ -86,6 +119,33 @@ def sonraki(zaman, tekrar, simdi=None):
     """Tekrarlayan hatırlatmanın sıradaki zamanı (geçmişte kalmaz; bilgisayar bir hafta kapalı kalsa da tek bildirim gelir)."""
     from datetime import datetime, timedelta
     z, simdi = datetime.strptime(zaman, "%Y-%m-%d %H:%M"), simdi or datetime.now()
+    m = _DK.match(tekrar)
+    if m:      # aralık bittiyse None
+        gun = datetime.strptime(m[4], "%Y-%m-%d").date() if m[4] else max(z, simdi).date()
+        for i in range(2 if not m[4] else 1):
+            g = gun + timedelta(days=i)
+            b, s = (datetime.combine(g, datetime.strptime(x, "%H:%M").time()) for x in (m[2], m[3]))
+            while b <= s:
+                if b > z and b > simdi:
+                    return b.strftime("%Y-%m-%d %H:%M")
+                b += timedelta(minutes=int(m[1]))
+        return None
+    m = _SA.match(tekrar)
+    if m:
+        from datetime import date
+        bas, son, n = m[4] and date.fromisoformat(m[4]), m[5] and date.fromisoformat(m[5]), int(m[2] or 1)
+        gunler = {int(x) for x in m[3].split(",")} if m[3] else set(range(7))
+        g = max(x for x in (z.date(), simdi.date(), bas) if x)
+        for _ in range(800):
+            if son and g > son:
+                return None
+            if g.weekday() in gunler and (n == 1 or (g - bas).days % n == 0):
+                for s in m[1].split(","):
+                    k = datetime.combine(g, datetime.strptime(s, "%H:%M").time())
+                    if k > z and k > simdi:
+                        return k.strftime("%Y-%m-%d %H:%M")
+            g += timedelta(days=1)
+        return None
     if tekrar.startswith("ay:"):      # «31» = ayın son günü; kısa aylarda son güne düşer
         import calendar
         y, a = simdi.year, simdi.month
@@ -273,7 +333,8 @@ def ertele(hid, kim, dakika=10):
     x = vt.tek("SELECT * FROM hatirlatma WHERE id = ?", int(hid))
     if x and x.get("tekrar"):      # tekrarlayanda dizi kendi saatinde kalır: bu seferlik ayrı kurulur, dizi sıradakine geçer
         kur(x["metin"], z, kim, x.get("not_id"), x.get("satir_id"))
-        durum_yaz(hid, "bekliyor", kim, sonraki(x["zaman"], x["tekrar"]))
+        s = sonraki(x["zaman"], x["tekrar"])
+        durum_yaz(hid, "bekliyor" if s else "tamam", kim, s)
     else:
         durum_yaz(hid, "bekliyor", kim, z)
     return z
@@ -285,6 +346,56 @@ def yuk(h_):
             "adres": "/#not/%d" % h_["not_id"] if h_.get("not_id") else "/#hatirlatmalar"}
 
 
+# ------------------------------------------------------------------ 2.6.3: telefonun kendi içinde çalan hatırlatmalar
+# İşletme sahibi 25.12.2026: «İnternet kapalı olsa da hatırlatsın, bilgisayardan bağımsız olsun.» Telefon önümüzdeki günlerin listesini alır, alarmı kendisi kurar ve çalar.
+def telefon_listesi(cihaz, gun=30, en_cok=400, simdi=None):
+    """[{id, metin, ms, tekrar}] — tekrarlar tek tek açılmış olarak. Hangi telefonun hangi listeyi aldığı yazılır."""
+    from datetime import datetime, timedelta
+    tablolar()
+    simdi = simdi or datetime.now()
+    sinir, l = simdi + timedelta(days=gun), []
+    for h_ in vt.oku("SELECT * FROM hatirlatma WHERE durum = 'bekliyor' ORDER BY zaman"):
+        z, i = h_["zaman"], 0
+        while z and (i == 0 or datetime.strptime(z, "%Y-%m-%d %H:%M") <= sinir) and i < 200:
+            l.append({"id": h_["id"], "metin": h_["metin"], "ms": int(datetime.strptime(z, "%Y-%m-%d %H:%M").timestamp() * 1000), "tekrar": tekrar_yazi(h_.get("tekrar"))})
+            z, i = sonraki(z, h_["tekrar"], datetime.strptime(z, "%Y-%m-%d %H:%M")) if h_.get("tekrar") else None, i + 1
+    l = sorted(l, key=lambda x: x["ms"])[:en_cok]
+    with vt.Islem() as c:
+        vt.ayar_yaz(c, "hatirlat_telefon", {"t": time.time(), "cihaz": str(cihaz)[:80], "idler": sorted({x["id"] for x in l})})
+    return l
+
+
+def telefonda_mi(h_):
+    """Son 3 günde liste almış ve bu hatırlatmayı (ya da tekrarının bir öncekini) içinde görmüş bir telefon varsa o çalar."""
+    d = vt.ayar_oku("hatirlat_telefon") or {}
+    return isinstance(d, dict) and time.time() - float(d.get("t") or 0) < 3 * 86400 and (h_["id"] in (d.get("idler") or []) or bool(h_.get("tekrar")) and h_["id"] > max(d.get("idler") or [0]) and h_.get("kim") is not None and _dizi_onceki(h_, d))
+
+
+def _dizi_onceki(h_, d):
+    return any(x["id"] in (d.get("idler") or []) for x in vt.oku("SELECT id FROM hatirlatma WHERE metin = ? AND id < ? ORDER BY id DESC LIMIT 60", h_["metin"], h_["id"]))
+
+
+def telefondan(isler, kim):
+    """Telefonda basılan düğmeler: [{id, metin, ms, ne: tamam|ertele|bitir}]. İnternet yokken basılanlar sonradan gelir; aynı iş iki kez gelse de zararsızdır. Döner: işlenen sayısı."""
+    from datetime import datetime
+    tablolar()
+    n = 0
+    for x in (isler if isinstance(isler, list) else [])[:200]:
+        try:
+            hid, metin, ne, z = int(x["id"]), str(x["metin"])[:500], x["ne"], datetime.fromtimestamp(int(x["ms"]) / 1000).strftime("%Y-%m-%d %H:%M")
+        except (KeyError, TypeError, ValueError, OverflowError, OSError):
+            continue
+        n += 1
+        dizi = vt.oku("SELECT * FROM hatirlatma WHERE metin = ? AND id >= ? AND durum IN ('bekliyor', 'gonderildi')", metin, hid)
+        for h_ in dizi:
+            if ne == "bitir" and h_.get("tekrar") and h_["durum"] == "bekliyor":      # «Bugünlük yeter»
+                s = sonraki(z[:10] + " 23:59", h_["tekrar"], datetime.strptime(z[:10] + " 23:59", "%Y-%m-%d %H:%M"))
+                durum_yaz(h_["id"], "bekliyor" if s else "iptal", kim, s)
+            elif h_["zaman"] <= z and (h_["durum"] == "gonderildi" or not h_.get("tekrar")):
+                durum_yaz(h_["id"], "tamam", kim)
+    return n
+
+
 def sirasi_gelenler():
     tablolar()
     return vt.oku("SELECT * FROM hatirlatma WHERE durum = 'bekliyor' AND zaman <= ? ORDER BY zaman LIMIT 20", time.strftime("%Y-%m-%d %H:%M"))
@@ -293,15 +404,21 @@ def sirasi_gelenler():
 def bir_tur():
     """Zamanı gelen hatırlatmaları gönderir. Hiç cihaz kayıtlı değilse de «gönderildi» olur (uygulamada listede kırmızı görünür)."""
     for h_ in sirasi_gelenler():
-        n, _ = herkese(yuk(h_))
+        if not telefonda_mi(h_):      # telefon kendi içindeki alarmla çalıyor; aynı şey iki kez gelmesin
+            herkese(yuk(h_))
         son = str(vt.ayar_oku("jarvis_son_hatirlatma") or "")      # işlemden ÖNCE: veritabanı kilidi içten içe alınamaz
         with vt.Islem() as c:
             t = h_.get("tekrar")
             c.execute("UPDATE hatirlatma SET durum = 'gonderildi', gonderim = ?, tekrar = NULL WHERE id = ? AND durum = 'bekliyor'", (vt.simdi(), h_["id"]))
+            s = sonraki(h_["zaman"], t) if t else None
             if t:      # sıradaki kurulur; önceki tekrarın «gönderildi» satırı listede birikmesin
-                c.execute("UPDATE hatirlatma SET durum = 'tamam' WHERE metin = ? AND durum = 'gonderildi' AND id < ? AND SUBSTR(zaman, 12) = ?", (h_["metin"], h_["id"], h_["zaman"][11:]))
+                if t.startswith(("dk:", "sa:")):
+                    c.execute("UPDATE hatirlatma SET durum = 'tamam' WHERE metin = ? AND durum = 'gonderildi' AND id < ?", (h_["metin"], h_["id"]))
+                else:
+                    c.execute("UPDATE hatirlatma SET durum = 'tamam' WHERE metin = ? AND durum = 'gonderildi' AND id < ? AND SUBSTR(zaman, 12) = ?", (h_["metin"], h_["id"], h_["zaman"][11:]))
+            if s:
                 c.execute("INSERT INTO hatirlatma (metin, zaman, not_id, satir_id, olusturma, kim, tekrar) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                          (h_["metin"], sonraki(h_["zaman"], t), h_.get("not_id"), h_.get("satir_id"), vt.simdi(), h_.get("kim"), t))
+                          (h_["metin"], s, h_.get("not_id"), h_.get("satir_id"), vt.simdi(), h_.get("kim"), t))
                 yeni = c.execute("SELECT last_insert_rowid()").fetchone()[0]
                 if son == str(h_["id"]):      # «hatırlatmayı sil» sıradakini silsin
                     vt.ayar_yaz(c, "jarvis_son_hatirlatma", yeni)

@@ -183,6 +183,8 @@ def zaman_coz(metin, simdi=None, gunsuz=False):
     if dilim == "öğlen" and saat < 6:
         saat += 12
     z = datetime(gun.year, gun.month, gun.day, saat, dakika or 0)
+    if z <= simdi and gun_ifade == "bugün" and dilim is None and saat < 12 and z + timedelta(hours=12) > simdi:      # 2.6.3: «bugün 5'te» sabah 7'de söylenince geçmişe (05:00) kuruluyordu, hiç çalmıyordu
+        z += timedelta(hours=12)
     if z <= simdi and not gun_ifade:
         if dilim is None and saat < 12 and z + timedelta(hours=12) > simdi:      # «7'de» denince sabah 7 geçtiyse akşam 7
             z = z + timedelta(hours=12)
@@ -225,6 +227,77 @@ def tekrar_coz(t):
     if m:
         return [0, 1, 2, 3, 4, 5, 6], t.replace(m.group(0), " ", 1)
     return None, t
+
+
+# 2.6.3 (25.12.2026: «saat 8'de başlayacaktı, 1 saat aralıklarla hatırlatma yapacaktı, yapmadı»): saat başı / N dakikada bir hatırlatma
+_ADET = r"(yarım|bir buçuk|\d+|%s)" % "|".join(sorted(SAYI, key=len, reverse=True))
+_ARALIK = re.compile(r"\b(?:her saat(?:\s+baş(?:ı|ında))?(?!\s*\d)|saat baş(?:ı|ında|ları|larında)(?:\s+bir)?|saatte bir|(?:her\s+)?" + _ADET + r"\s*(saat|dakika|dk)(?:'?[td][ae]\s+bir(?:\s+(?:kere|kez|defa))?|\s+(?:ara|arayla|aralıkla|aralıklarla|aralıklı|arada bir)))\b")
+_SAATLI = r"(?:(sabah|öğlen|öğleden sonra|akşam|gece)\s+)?(?:saat\s+)?(\d{1,2})(?:[:.](\d{2})|\s*(buçu[kğ]))?\s*"
+_BASTAN = re.compile(r"\b" + _SAATLI + r"'?(?:(?:[dt][ae]n)(?:\s+(?:itibaren|sonra|başla\w*))?|(?:[dt][ae])\s+başla\w*|(?:ile|-)(?=\s*(?:sabah|akşam|gece|öğlen|saat)?\s*\d))(?!\w)")
+_KADAR = re.compile(r"\b" + _SAATLI + r"'?(?:[yğ]?[ae])?\s*(?:kadar|arası(?:nda)?)\b")
+_DILIM_SON = re.compile(r"\b(öğlene|öğleye|akşama|geceye|gece yarısına|yatana|gün boyu)(?:\s+kadar)?\b")
+ARALIK_SON = "22:00"
+
+
+def _saat_dk(m, en_az=None):
+    dilim, s, d = m.group(1), int(m.group(2)), int(m.group(3) or (30 if m.group(4) else 0))
+    if s > 24 or d > 59:
+        return None
+    s = 0 if s == 24 else s
+    if s < 12 and (dilim in ("akşam", "öğleden sonra") or dilim == "gece" and s >= 6 or dilim == "öğlen" and s < 6):
+        s += 12
+    if en_az is not None and dilim is None and s < 12 and s * 60 + d <= en_az:      # «8'den 6'ya kadar» akşam altıdır
+        s += 12
+    return s * 60 + d
+
+
+def aralik_coz(t, simdi):
+    """«8'den itibaren saat başı», «2 saatte bir», «9 ile 18 arası yarım saatte bir» → (tekrar, ilk zaman, aralık sözü çıkarılmış metin, bitiş söylendi mi) ya da None.
+    tekrar: «dk:60@08:00-22:00» (her gün) ya da «dk:60@08:00-22:00#2026-12-25» (yalnız o gün)."""
+    t = _sayi_degistir(t)
+    m = _ARALIK.search(t)
+    if not m:
+        return None
+    a, birim = m.group(1), m.group(2)
+    n = 60 if not a and not birim else {"yarım": 30, "bir buçuk": 90}[a] if birim == "saat" and a in ("yarım", "bir buçuk") else (int(a) if a.isdigit() else SAYI.get(a, 0)) * (60 if birim == "saat" else 1)
+    if not 5 <= n <= 12 * 60:
+        return None
+    k = t.replace(m.group(0), " ", 1)
+    gun = [0, 1, 2, 3, 4, 5, 6] if re.search(r"\b(?:her ?gün|her (?=sabah|akşam))", k) else None
+    k = re.sub(r"\bher ?gün\b|\bher (?=sabah|akşam)", " ", k)
+    yarin = re.search(r"\byarın(?:dan)?\b", k)
+    k = re.sub(r"\b(?:yarın(?:dan)?|bugün)\b", " ", k)
+    b = _BASTAN.search(k)
+    bas = _saat_dk(b) if b else None
+    if b:
+        k = k.replace(b.group(0), " ", 1)
+    s, ds = _KADAR.search(k), _DILIM_SON.search(k)
+    son = _saat_dk(s, bas if bas is not None else (None if yarin or gun else simdi.hour * 60 + simdi.minute)) if s else {"ö": 12 * 60, "a": 19 * 60}.get(ds.group(1)[0], 22 * 60 if ds.group(1) != "gece yarısına" else 23 * 60 + 59) if ds else None
+    for x in (s, ds if not s else None):
+        k = k.replace(x.group(0), " ", 1) if x else k
+    if bas is None:
+        z, kalan = zaman_coz(k, simdi.replace(hour=0, minute=0), True)
+        if z and re.search(r"\d", k):
+            bas, k = z.hour * 60 + z.minute, kalan
+    if bas is None and (yarin or gun):
+        bas = 9 * 60
+    simdi_dk = simdi.hour * 60 + simdi.minute
+    if bas is None:      # başlangıç söylenmedi: saatlikse sıradaki saat başı, değilse şimdiden sayılır
+        bas = (simdi_dk // 60 + 1) * 60 if n % 60 == 0 else simdi_dk + n
+        if bas >= 24 * 60:
+            bas, yarin = bas % (24 * 60), True
+    soylendi = son is not None
+    if son is None:
+        son = 22 * 60 if bas < 21 * 60 else 23 * 60 + 59
+    if son < bas:
+        son = 23 * 60 + 59
+    g = simdi.date() + timedelta(days=1 if yarin else 0)
+    if not gun and not yarin and son <= simdi_dk:      # bugünkü aralık geçmiş
+        g += timedelta(days=1)
+    from . import bildirim
+    tk = "dk:%d@%02d:%02d-%02d:%02d" % (n, bas // 60, bas % 60, son // 60, son % 60) + ("" if gun else "#%s" % g.isoformat())
+    ilk = bildirim.sonraki((datetime(g.year, g.month, g.day, bas // 60, bas % 60) - timedelta(minutes=1)).strftime("%Y-%m-%d %H:%M"), tk, max(simdi, datetime(g.year, g.month, g.day) - timedelta(minutes=1)))
+    return (tk, ilk, re.sub(r"\b(?:başla\w*|itibaren|boyunca|aralık\w*|sabah|akşam)\b", " ", k), soylendi) if ilk else None
 
 
 def tarih_coz(t, simdi):
@@ -324,7 +397,7 @@ _IS = re.compile(r"^(?:asıl\s+)?bilgisayar(?:a|ım)?\s+(?:iş ver|şunu yapsın
 
 
 def _temiz_metin(t):
-    t = re.sub(r"\b(bana|beni|lütfen|için|diye|bir|kur|kurar mısın|hatırlat\w*|alarm\w*|haber ver\w*|saat|haftaya)\b", " ", t)
+    t = re.sub(r"\b(bana|beni|lütfen|için|diye|bir|kur|kurar mısın|hatırlat\w*|alarm\w*|haber ver\w*|saat(?=\s*(?:$|\d))|haftaya)\b", " ", t)
     t = re.sub(r"[\s,.;:!?]+", " ", t).strip(" -'")
     return t
 
@@ -494,6 +567,10 @@ def niyet(metin, simdi=None):
     if not m and _YAPIM.search(t) and not _KOD_ISTER.search(t) and not _HATIRLAT.search(t) and not _K_NOT.search(t):
         return {"tur": "pc_is", "metin": ham, "degistirir": False}
     if _HATIRLAT.search(t):
+        ar = aralik_coz(t, simdi or datetime.now())
+        if ar:
+            icerik = _temiz_metin(ar[2]) or "Hatırlatma"
+            return {"tur": "hatirlat", "zaman": ar[1], "tekrar": ar[0], "metin": {"i": "İ", "ı": "I"}.get(icerik[:1], icerik[:1].upper()) + icerik[1:], "bitis_soylendi": ar[3], "degistirir": False}
         tk, t_ = tekrar_coz(t)
         t_ = _saat_kume_temizle(t_)      # 2.5.2: «7 gibi, hatta 8'e, tam 8'e» kümesinin sonuncusu alınır
         simdi_ = simdi or datetime.now()
@@ -1002,6 +1079,33 @@ def saat_de(sa):
     return sa + "'" + ({1: "de", 2: "de", 3: "te", 4: "te", 5: "te", 6: "da", 7: "de", 8: "de", 9: "da"}[n % 10] if n % 10 else {0: "da", 10: "da", 20: "de", 30: "da", 40: "ta", 50: "de"}[n])
 
 
+def anlama_kapisi(metin, oturum, kim, n=None):
+    """2.6.3: hatırlatmada anladığından emin olmadan yapmaz. Döner: (niyet, None) → yap · (niyet, soru) → onay iste · (None, soru) → sor · (n, None)."""
+    from . import anla
+    duzeltme = None
+    o = _son_onay(oturum)
+    if o:      # «hayır, 9'dan başla», «evet ama 18'e kadar»: önceki sözün düzeltmesidir
+        try:
+            e = json.loads(o["niyet"])
+        except ValueError:
+            e = {}
+        kalan = re.sub(r"(?i)^\s*(?:hayır|evet|yok|tamam|olmaz)\b[\s,.]*(?:ama|öyle değil)?[\s,.]*", "", metin).strip()
+        if e.get("ham") and len(kalan) > 2 and (HAYIR_RX.search(metin) or re.search(r"(?i)\b(?:ama|olsun|değil|kadar|başla\w*)\b", metin)) and not _HSIL.search(kucuk(metin)):
+            _onay_kapat(o["id"], "vazgecildi")
+            duzeltme = "%s\n(Soruma cevabı: %s)" % (e["ham"], metin)
+    b = duzeltme or anla.yarim_al(oturum, metin)
+    n = n or niyet(metin)
+    if b is None and n["tur"] != "hatirlat":
+        return n, None
+    r = anla.hatirlat(n if b is None else None, b or metin, kim)
+    if r[0] == "yap":
+        return r[1], None
+    if r[0] == "onay":
+        return dict(r[1], ham=(b or metin)[:900]), r[2]
+    anla.yarim_yaz(oturum, b or metin)
+    return None, r[1]
+
+
 def yap(n, oturum, kim, sesli=False):
     """Onaylanmış ya da onay gerektirmeyen bir komutu yapar."""
     from . import bildirim as BL
@@ -1016,6 +1120,14 @@ def yap(n, oturum, kim, sesli=False):
             vt.ayar_yaz(c, "jarvis_son_hatirlatma", hid)
         z = datetime.strptime(n["zaman"], "%Y-%m-%d %H:%M")
         gun = "bugün" if z.date() == datetime.now().date() else "yarın" if z.date() == datetime.now().date() + timedelta(days=1) else z.strftime("%d.%m.%Y")
+        if str(n.get("tekrar") or "").startswith("dk:"):
+            hg = "#" not in n["tekrar"]
+            return _cevap(oturum, "Tamam. %s %s hatırlatacağım: «%s». İlki %s saat %s, sonuncusu en geç %s.%s" % (
+                ("Her gün" if hg else gun.capitalize()), BL.tekrar_yazi(n["tekrar"], kisa=True), n["metin"], gun, saat_de(z.strftime("%H:%M")), n["tekrar"].split("-")[1][:5],
+                "" if n.get("bitis_soylendi") else " Bitişini söylemediniz; değiştirmek için «8'den 18'e kadar» gibi söyleyin."), "komut", sesli, yapilan={"tur": "hatirlatma", "id": hid})
+        if str(n.get("tekrar") or "").startswith("sa:"):
+            from . import anla
+            return _cevap(oturum, "Tamam, kurdum: %s. Kaldırmak için «hatırlatmayı sil» deyin." % anla.tarif(n), "komut", sesli, yapilan={"tur": "hatirlatma", "id": hid})
         if n.get("tekrar"):
             return _cevap(oturum, "Tamam. %s saat %s hatırlatacağım: «%s». İlki %s. Kaldırmak için «hatırlatmayı sil» deyin." % (
                 BL.tekrar_yazi(n["tekrar"]).capitalize(), saat_de(z.strftime("%H:%M")), n["metin"], gun), "komut", sesli, yapilan={"tur": "hatirlatma", "id": hid})
@@ -1116,11 +1228,18 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None):
         mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
         return _cevap(oturum, konusma_yaz(g, k, kim)[0], "komut", sesli)
     mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
-    n = niyet(metin)
+    n, soru_ = anlama_kapisi(metin, oturum, kim)
     sonuc = None
     hata = None
     try:
-        if n["tur"] != "soru":
+        if soru_ and n is None:
+            n = {"tur": "anlamadi"}
+            sonuc = _cevap(oturum, soru_, "komut", sesli)
+        elif soru_:
+            oid, b = onay_olustur(n, oturum)
+            mid = mesaj_yaz(oturum, "jarvis", soru_, "onay")
+            sonuc = {"onay": {"id": oid, "belirtec": b, "soru": soru_, "sure": ONAY_SURE}, "beyin": "onay", "mesaj_id": mid, "cevap": soru_}
+        elif n["tur"] != "soru":
             if n.get("degistirir"):
                 oid, b = onay_olustur(n, oturum)
                 soru = onay_sorusu(n)
@@ -1378,6 +1497,15 @@ class _IsVar(Exception):
     pass
 
 
+def cevap_bekliyor(oturum, metin):
+    """Bu söz, az önce sorulan bir onayın / sorunun cevabı mı? (2.6.3: ekran panelinde «evet» denince onay değil yeni soru sanılıyordu, iş hiç yapılmıyordu.)"""
+    o = _son_onay(oturum)
+    if o and (EVET_RX.search(metin) or HAYIR_RX.search(metin) or '"ham"' in o["niyet"] and len(metin) < 160 and re.search(r"\d|kadar|başla|olsun", kucuk(metin))):
+        return True
+    y = vt.ayar_oku("jarvis_yarim")
+    return isinstance(y, dict) and y.get("oturum") == oturum and time.time() - float(y.get("t") or 0) < 240 and len(metin) < 160
+
+
 def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
     c, b = _telefon_cevap(cihaz, mesajlar, bekle_sn, durdur)
     if b in ("pc", "bulut") and mesajlar:
@@ -1409,16 +1537,24 @@ def _telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
     hata = None
     try:
         o = _son_onay(oturum)
-        if o and EVET_RX.search(metin):
+        duzelt_ = bool(o) and '"ham"' in o["niyet"] and len(metin) > 6 and bool(re.search(r"(?i)\b(?:ama|olsun|değil|kadar|başla\w*)\b|\d", metin))      # «evet ama 9'da olsun», «hayır 9'dan başla»
+        if o and EVET_RX.search(metin) and not duzelt_:
             _onay_kapat(o["id"], "kullanildi")
             d = yap(json.loads(o["niyet"]), oturum, kim, True)
             beyin = "komut"
             return d["cevap"], beyin
-        if o and HAYIR_RX.search(metin):
+        if o and HAYIR_RX.search(metin) and not duzelt_:
             _onay_kapat(o["id"], "vazgecildi")
             beyin = "komut"
             return "Vazgeçildi; hiçbir şey yapılmadı.", beyin
-        n = niyet(metin)
+        n, soru_ = anlama_kapisi(metin, oturum, kim)
+        if soru_ and n is None:
+            n, beyin = {"tur": "anlamadi"}, "komut"
+            return soru_, beyin
+        if soru_:
+            onay_olustur(n, oturum)
+            beyin = "onay"
+            return soru_ + " («evet» ya da doğrusunu söyleyin.)", beyin
         if n["tur"] not in ("soru", "bos"):
             if n.get("degistirir"):
                 onay_olustur(n, oturum)

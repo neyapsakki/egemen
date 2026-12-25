@@ -150,6 +150,10 @@ KENDIM_NEDEN = ("Çalışan programın kendisi iş ortasında değiştirilmez. �
                 "Geçerse kendiliğinden kurulur. Çekirdek dosyalar için yalnız fikir: python -m bilgin_ekip.iyilestir oneri \"nerede, ne ters, nasıl düzelir\".")
 
 
+KENDIM_KAPALI = ("Çalışan programın kendisi ve becerileri değiştirilmez. Elindeki işi başka yoldan bitir. Hatayı bildir, düzeltmesi yeni sürümle gelir: "
+                 "python -m bilgin_ekip.iyilestir oneri \"nerede, ne ters, nasıl düzelir\".")
+
+
 def _tek_calistir(y, kok, klasor=None):
     k = str(kok or "")
     if not k or k in TEKRAR_SERBEST:
@@ -209,7 +213,7 @@ def arac_yasagi(ad, arg, kok=None):
     kom = ad in ("bash", "shell")
     y = str(arg.get("command") or "") if kom else " ".join(str(v) for k, v in arg.items() if isinstance(v, str) and k.lower() in ("filepath", "path", "yol", "pattern", "url", "adres")) if ad in ("read", "edit", "grep", "glob", "list") or ad.startswith("bilgin_") else ""
     if kendini_degistirme(ad, arg):
-        return KENDIM_NEDEN
+        return KENDIM_NEDEN if ayar.kendi_kodu() else KENDIM_KAPALI
     if _KILIT.search(y if kom else str(arg.get("content") or arg.get("newString") or "") if ad in ("write", "edit") and re.search(r"(?i)\.(py|ps1|cs|cmd|bat|vbs|cpp|c|js)$", str(arg.get("filePath") or "")) else ""):
         return KILIT_NEDEN
     if _OZEL_KAYIT.search(y) and "--user-data-dir" not in y:

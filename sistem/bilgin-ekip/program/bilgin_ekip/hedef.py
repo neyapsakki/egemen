@@ -18,7 +18,8 @@ from . import SURUM, ayar, dersler, gelisim, iyilestir, onar
 
 log = logging.getLogger("ekip.hedef")
 TOHUM = Path(__file__).resolve().parent / "veri" / "hedef.json"
-EN_COK, SURE = 6, 1500
+EN_COK, SURE = 2, 1500      # 2.9.23: iki elde geçmeyen iş üçüncü kez denenmez; takılan parça hazır örnek olarak sürümle gelir
+HAZIR_ORNEK = {}      # iş adı → örneğin geldiği sürüm: listede «usta» bekleyen iş yeniden denenir
 
 
 def _yer():
@@ -41,7 +42,7 @@ def yaz(d):
 
 def yazi(d=None):
     l = (d or oku())["isler"]
-    ad = {"gecti": "✔", "bekliyor": "…", "zor": "✘"}
+    ad = {"gecti": "✔", "bekliyor": "…", "zor": "✘", "usta": "◆ örnek bekliyor:"}
     s = ["# Geçene kadar: %d işin %d tanesi geçti" % (len(l), sum(x["durum"] == "gecti" for x in l)), ""]
     for x in l:
         son = (x.get("sonuclar") or [{}])[-1]
@@ -78,7 +79,15 @@ def _zincir(d, metin):
 def ayikla():
     """Eski sürümün listeye koyduğu devam işlerini temizler."""
     d = oku()
-    n = len(d["isler"])
+    n, deg = len(d["isler"]), False
+    for x in d["isler"]:
+        if x["durum"] == "zor":
+            x["durum"], deg = "usta", True
+        if x["durum"] == "usta" and HAZIR_ORNEK.get(x["ad"]) and x.get("ornek") != HAZIR_ORNEK[x["ad"]]:
+            x.update(durum="bekliyor", deneme=0, ornek=HAZIR_ORNEK[x["ad"]])
+            deg = True
+    if deg:
+        yaz(d)
     for x in list(d["isler"]):
         if x["durum"] != "gecti" and str(x["ad"]).startswith("iş ") and _zincir(d, x["metin"]):
             d["isler"] = [y for y in d["isler"] if y is not x]
@@ -180,8 +189,8 @@ def _hazir(e):
 
 
 def siradaki(d=None):
-    l = [x for x in (d or oku())["isler"] if _hazir(x) and (x["durum"] == "bekliyor" or x["durum"] == "zor" and x.get("surum") != SURUM)]
-    return min(l, key=lambda x: (x["durum"] == "zor", x["deneme"])) if l else None
+    l = [x for x in (d or oku())["isler"] if _hazir(x) and x["durum"] == "bekliyor"]
+    return min(l, key=lambda x: x["deneme"]) if l else None
 
 
 def el(isci, e, b):
@@ -216,6 +225,9 @@ def el(isci, e, b):
             return True, "dersle: " + m, [], time.time() - t
         e.setdefault("yaramayan", []).append(m)
         eksik, y = eksik2, y2
+    if not ayar.kendi_kodu():
+        gelisim.bildir("tekrar-" + e["kimlik"], "Kontrolde şunlar kaldı: " + "; ".join(eksik)[:900])
+        return False, "ders yetmedi", eksik, time.time() - t
     # 2) kendi kodunu düzelterek
     ok, soz = gelisim.duzelt(isci, "tekrar-" + e["kimlik"], "Kontrolde şunlar kaldı: " + "; ".join(eksik)[:1200], b=b)
     if b.iptal:
@@ -262,11 +274,11 @@ def sira(isci):
     x["deneme"] += 1
     x["surum"] = SURUM
     x["sonuclar"] = (x.get("sonuclar") or [])[-9:] + [{"t": time.strftime("%d.%m %H:%M"), "gecti": gecti, "yol": yol[:400], "neden": "; ".join(eksik)[:600], "sn": round(sn), "surum": SURUM}]
-    x["durum"] = "gecti" if gecti else "zor" if x["deneme"] % EN_COK == 0 else "bekliyor"
+    x["durum"] = "gecti" if gecti else "usta" if x["deneme"] >= EN_COK else "bekliyor"
     yaz(d)
     s = "%d / %d" % (sum(z["durum"] == "gecti" for z in d["isler"]), len(d["isler"]))
     log.info("hedef %s «%s» (%.0f sn): %s · %s", "GEÇTİ" if gecti else "KALDI", x["ad"], sn, yol[:300] if gecti else "; ".join(eksik)[:300], s)
     iyilestir.gunluk("HEDEF %s %s · %s · toplam %s" % ("GEÇTİ" if gecti else "KALDI", x["ad"], yol[:200], s))
-    if x["durum"] == "zor":
+    if x["durum"] == "usta":
         iyilestir.oneri("«%s» %d elde geçmedi: %s" % (x["ad"], x["deneme"], "; ".join(eksik)[:600]))
     return True
