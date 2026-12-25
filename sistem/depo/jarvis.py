@@ -862,9 +862,26 @@ def pc_hizli(n, kim):
     return "Bilgisayar cevap vermedi." if not x else (n["soz"] or x.get("sonuc")) if x["durum"] == "cevap" else (x.get("sonuc") or "Yapılamadı.")
 
 
+_DOLGU = re.compile(r"\b(?:onu|bunu|sunu|o|bu|su|bir|bi|de|da|ki|ya|iste|hadi|haydi|hemen|simdi|lutfen|tamam|yok|hayir|ben|sen|bana|benim|senin|kendin|oradan|buradan|ordan|burdan|orada|burada|demiyorum|diyorum|dedim|istiyorum|soyluyorum|"
+                    r"yap\w*|et\w*|hallet\w*|bilgisayar\w*|bilgisayarda\w*|pc\w*|telefon\w*|artik|sana|once|az|daha|yine|oyle|boyle|degil|kardesim|abi|kanka|gel|git|bak)\b")
+
+
+def konusuz(metin):
+    """«Onu demiyorum, sen bilgisayardan yap» — neyin yapılacağı sözde hiç geçmiyor (ham söz A06: uydurma işe başlıyordu)."""
+    return not re.sub(r"[\W\d_]+", "", _DOLGU.sub(" ", duz(metin)))
+
+
+def konusuz_cevap(metin, oturum):
+    g = [x["content"] for x in gecmis_mesajlar(oturum) if x["role"] == "user" and x["content"].strip() != str(metin).strip() and not konusuz(x["content"])] if oturum else []
+    from .farkinda import _kisa
+    return "Az önceki «%s» işini mi bilgisayardan yapayım, başka bir şeyi mi?" % _kisa(g[-1], 70) if g else "Hangi işi yapayım? Bir cümleyle söyleyin, hemen başlayayım."
+
+
 def pc_isi(metin, oturum, kim, sesli=False):
     """Asıl bilgisayarda yapılacak iş. Yalnız bir site / arama açılacaksa ekip işine gerek yok: bilgisayar adresi hemen açar."""
     from . import ekip as EP
+    if konusuz(metin):
+        return _cevap(oturum, konusuz_cevap(metin, oturum), "komut", sesli)
     t = kucuk(metin)
     m = _YAPIM.search(t)
     if m and len(re.findall(r"\w+", re.sub(r"\b(bana|bir|şu|bi|lütfen|hemen|diyorum|istiyorum|sen)\b", " ", t))) <= 2:
@@ -1490,7 +1507,12 @@ def _isi_degistir(x, surer, soz, oturum, kim, sesli):
 
 
 def kuru_yazi(n):
-    """Deneme kipi: komut yapılmaz, ne yapılacağı yazılır."""
+    """Deneme kipi: komut yapılmaz, ne yapılacağı yazılır. Yalnız bilgi veren cevaplar (hiçbir şeyi değiştirmez) aynen verilir."""
+    if n.get("tur") == "farkinda" and n.get("ne") in ("fayda", "neler", "hatirlatmalar"):
+        from . import farkinda
+        return farkinda.cevapla(n["ne"], n["metin"], "", duz)
+    if n.get("tur") == "pc_is" and konusuz(n.get("metin")):
+        return konusuz_cevap(n["metin"], "")
     return "[deneme] Yapacağım: %s" % json.dumps({a: b for a, b in n.items() if a not in ("degistirir",) and b not in (None, "")}, ensure_ascii=False)[:900]
 
 

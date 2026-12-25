@@ -8,7 +8,7 @@ EA.yaz({"depo": {"internet": A, "yerel": ""}}); dp = DP.Depo(); dp.eslestir(P("/
 for i, s in enumerate(("Onu demiyorum sen bilgisayardan yap bilgisayardan.", "Bilgisayarımda haftalık plan için bir Excel hazırla", "Notlarımda robot kol yazan yeri bul", "Bana bir oyun yap")):
     o = "deneme-77%d" % i; dp.istek("POST", "/api/ekip/isci/konus", {"metin": s, "oturum": o}); x = dp.al(); g = x and x["tur"] != "sohbet"
     if x and not g: dp.bitir(x["id"], "cevap", "[[IS]] şunu yap", "", False, None)
-    m = dp.istek("GET", "/api/ekip/isci/konus?oturum=" + o)["mesajlar"][-1]["metin"]; y = dp.al(); d("gerçek iş açılmaz: " + s[:34], not g and not y and "[deneme]" in m, (x, m, y))
+    m = dp.istek("GET", "/api/ekip/isci/konus?oturum=" + o)["mesajlar"][-1]["metin"]; y = dp.al(); d("gerçek iş açılmaz: " + s[:34], not g and not y and ("[deneme]" in m or "Hangi işi" in m), (x, m, y))
 dp.istek("POST", "/api/ekip/isci/konus", {"metin": "Bana gizli deneme sayfası yap, robot çizsin", "oturum": "deneme-15"}); x = dp.al()
 if x["tur"] == "sohbet": dp.bitir(x["id"], "cevap", "[[IS]] sayfa", "", False, None); dp.istek("GET", "/api/ekip/isci/konus?oturum=deneme-15"); x = dp.al()
 d("ham söz denemesi iş açar (eskisi gibi)", x and x["kim"].startswith("Gece denemesi"), x); dp.bitir(x["id"], "teslim", "Yaptım.", "", False, None)
