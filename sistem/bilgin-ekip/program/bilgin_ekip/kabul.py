@@ -34,14 +34,22 @@ def _temiz(x):
     return re.sub(r"\s+", " ", str(x or "")).strip()
 
 
+_LAF = re.compile(r"(?i)\b(?:anladın|anlıyor|tamam|biliyor|değil|oldu|görüyor)\s?(?:mı|mi|mu|mü|musun|mısın)\b[^\w]*$")      # «anladın mı?» soru değildir
+
+
+def ilk_soz(metin):
+    """Kullanıcının asıl isteği: Egemen'in başlamadan sorduğu soru ve verilen cevap madde olmaz (iş 275: «telefonunun modeli nedir» cevaplanacak soru sanıldı)."""
+    return re.split(r"\n\nBaşlamadan önce bana sorduğun:", str(metin or ""))[0]
+
+
 def kesin_maddeler(is_, beklenen):
     l = []
-    metin = is_.get("metin") or ""
+    metin = ilk_soz(is_.get("metin"))
     for m in _NUMARALI.finditer(metin):
         l.append({"metin": _temiz(m.group(1)), "kontrol": None, "kaynak": "istek"})
     for m in _SORU.finditer(metin):
         s = _temiz(m.group(0))
-        if not any(s in x["metin"] for x in l):
+        if not _LAF.search(s) and not any(s in x["metin"] for x in l):
             l.append({"metin": "Soru cevaplanmış: «%s»" % s, "kontrol": None, "kaynak": "istek"})
     for ad in beklenen:
         l.append({"metin": "«%s» dosyası oluşturulmuş" % ad, "kontrol": {"tur": "dosya_var", "deger": ad}, "kaynak": "istek"})
@@ -98,7 +106,7 @@ def _kontrol_dogrula(k, istek):
 def atlanan_cumle(istek, maddeler):
     """2.9.33 (iş 272): «kapatıp açınca dosyalarım silinmesin» cümlesi listeye hiç girmemişti. Uzun istekte hiçbir maddede karşılığı olmayan cümle olduğu gibi madde olur."""
     from .beceri import kelimeler
-    istek = re.split(r"\n\n\(", str(istek or ""))[0]
+    istek = re.split(r"\n\n\(", ilk_soz(istek))[0]
     if len(istek.split()) < 25:
         return []
     kok = lambda m: {k[:4] for k in kelimeler(m) if len(k) > 3}

@@ -1,9 +1,9 @@
 {
 "depo": "2.6.12",
-"ekip": "2.9.33",
+"ekip": "2.9.34",
 "yenilikler": [
-"İçinde «dosyalarım» geçen büyük iş artık not araması sanılmaz",
-"Uzun istekte hiçbir cümleniz atlanmaz"
+"Çok parçalı büyük iş artık bölünmeden yapılmaz",
+"Egemen kendi sorduğu soruyu iş sanmaz"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -119,7 +119,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "e1504a3579d3e9117c53f282688e76696baab0b8a92473fd92aeaf6728cef427",
+"ekip/program/bilgin_ekip/__init__.py": "543e84c18ca16e84d7fe6e07a57c9dac981c3f904d32a088f5120f37c3fc9b6b",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -157,7 +157,7 @@
 "ekip/program/bilgin_ekip/isnesnesi.py": "a88fec49455782529a276d9686c240b0150a6a9521e777614d490df545b8156c",
 "ekip/program/bilgin_ekip/istemler.py": "351b2f64514fb9d045925d644224edf772e7e14aaaec00e7f05ee424cbb93281",
 "ekip/program/bilgin_ekip/iyilestir.py": "6db4a3cfcf25dc625ade3984fa1400da4b1bb3e819a1157179a54484eb1d8ca3",
-"ekip/program/bilgin_ekip/kabul.py": "966ee00c7303c3a2ff840804b4a2b2eebd2ff6e140ebfbf00eb5a96989c11a15",
+"ekip/program/bilgin_ekip/kabul.py": "a66d6b53e0ef022e0752e9d6311ef41807329be743f953c37f6970cd04718516",
 "ekip/program/bilgin_ekip/karsi.py": "a54894a3ee82bd4d5ffa563dc40a621ab2d57b8f3a94e9fbbdd1a65524c0a16a",
 "ekip/program/bilgin_ekip/kart.py": "47498b4d2a9eb306ae2b85bb6c984e35d050ecd2e6989d4306c6e7db6b612e0e",
 "ekip/program/bilgin_ekip/kodcu.py": "337963e624b3b9a08df0a18e2be7581780862d1431b607cdfaef9405b0568886",
@@ -177,7 +177,7 @@
 "ekip/program/bilgin_ekip/onar.py": "2d7d64155ec5f57b0d6ec9917028d0b6519b540165c19f67c56cde48a705bdbc",
 "ekip/program/bilgin_ekip/oncelik.py": "877cc3ca61bb6b5c14ebf7baa8f2447cd4d4971c8d98c25153987d136c99a812",
 "ekip/program/bilgin_ekip/ozet.py": "5c7e46afcf4d268af4c67f917a5920a075857df2a25fb4fb2c1783dca6e230d4",
-"ekip/program/bilgin_ekip/parca.py": "b44f7ce15ca888b68ddf989db439814798eafae7cc248285b29113290189904d",
+"ekip/program/bilgin_ekip/parca.py": "bcd3cd5c709ddc17b72ece0ea61c844e2de8b78fe197e0845dcd14d0339b0447",
 "ekip/program/bilgin_ekip/pazar.py": "49cb07cee693a98564d687ee5768c4df9fcd955ab1b6eddf6d30dcfb93a8928a",
 "ekip/program/bilgin_ekip/platform_kur.py": "baeed6f91e406d7a6ab1d15df572ee28dbbc04a17d0e2b33fe98ead5518c9cd3",
 "ekip/program/bilgin_ekip/satir.py": "8f488f0e532feff119e246d8f623dc63037ebe95c393c4f4400617bfe42cd5ba",

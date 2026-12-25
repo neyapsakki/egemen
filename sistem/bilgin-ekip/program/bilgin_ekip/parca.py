@@ -47,7 +47,11 @@ def duzenle(l, nolar):
         m = [n for n in map(str, x.get("maddeler") or []) if n in nolar and n not in gorulen]
         gorulen.update(m)
         p.append({"ne": ne[:400], "maddeler": m, "deneme": re.sub(r"\s+", " ", str(x.get("deneme") or "")).strip()[:240]})
-    if not EN_AZ <= len(p) <= EN_COK:
+    while len(p) > EN_COK:      # 2.9.34 (iş 275): model işi 6'dan çok parçaya bölünce bütün bölme atılıyordu; artık en az maddeli iki komşu birleşir
+        i = min(range(len(p) - 1), key=lambda k: (len(p[k]["maddeler"]) + len(p[k + 1]["maddeler"]), k))
+        b = p.pop(i + 1)
+        p[i] = {"ne": (p[i]["ne"].rstrip(".") + "; ardından " + b["ne"])[:500], "maddeler": p[i]["maddeler"] + b["maddeler"], "deneme": "; ".join(x for x in (p[i]["deneme"], b["deneme"]) if x)[:300]}
+    if len(p) < EN_AZ:
         return []
     p[-1]["maddeler"] += [n for n in nolar if n not in gorulen]      # hiçbir madde açıkta kalmaz
     return p
