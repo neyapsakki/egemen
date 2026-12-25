@@ -467,6 +467,14 @@ class Isci:
                             cevap = d
                         if len(cevap.split()) <= KISA_SOZ:
                             break
+                if durum == "cevap" and not resimler and not kisa_istendi(y.get("soru")):
+                    try:
+                        from . import oz_denet
+                        cevap, dn = oz_denet.denetle(self.model, y.get("soru"), cevap, sistem)
+                        if dn:
+                            log.info("öz denetim: %d yanlış düzeltildi: %s", len(dn), json.dumps(dn, ensure_ascii=False)[:700])
+                    except Exception as h:      # noqa: BLE001 — denetlenemezse cevap olduğu gibi gider
+                        log.info("öz denetim: %s", str(h)[:150])
                 if "[[IS]]" not in cevap:
                     try:
                         from . import bozuk_soz

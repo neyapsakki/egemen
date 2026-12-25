@@ -1083,6 +1083,9 @@ def _is_dayanakli(metin, kim):
     return iid
 
 
+_DEVAMI = re.compile(r"^(?:yok|hayır|ama|fakat|peki|o zaman|bir de|bi de|ayrıca|hem|tamam|olur|telefondan|bilgisayardan)\b|\b(?:olsun|olmasın|koy|ekle|çıkar)(?: ama| da| bir de)?[.!]?$|\bama\b[^.]{0,30}$")      # 2.6.37 (M03, M07): «yok ya üç kat olsun» — ölçü önceki sözde kalıyordu
+
+
 def _is_ver(is_metin, soru, kim, oturum=None):
     """Döner: (iş no, kullanıcıya söylenecek). 2.4.8: cümle kendi başına anlaşılıyorsa iş KULLANICININ sözüyle açılır; model açıklamaya istenmeyen
     ayrıntı ekliyordu (sütun adları, klasör, renk). «Bunu yap» gibi öncekine dayanan sözlerde modelin açıklaması kullanılır."""
@@ -1090,7 +1093,7 @@ def _is_ver(is_metin, soru, kim, oturum=None):
     # 2.6.5 (işletme sahibi 25.12.2026: «benim konuştuğum şekilde olacak»): işin metni HER ZAMAN kendi sözüyle başlar; sohbet eden modelin özeti onun yerine geçmez.
     soz_, ek, anlasilan = str(soru or "").strip()[:3000], "", is_metin
     if soz_ and kucuk(soz_) not in kucuk(is_metin):
-        if len(soz_.split()) < 4 or _GONDERME.search(kucuk(soz_)):      # «onu demiyorum», «bunu yap», «evet»: neyi kastettiği önceki konuşmada
+        if len(soz_.split()) < 4 or _GONDERME.search(kucuk(soz_)) or _DEVAMI.search(kucuk(soz_)):      # «onu demiyorum», «bunu yap», «evet»: neyi kastettiği önceki konuşmada
             o_ = [m["content"] for m in gecmis_mesajlar(oturum, 8) if m["role"] == "user" and m["content"].strip() != soz_][-3:] if oturum else []
             ek = (("\n\n(Az önce söyledikleri: %s)" % " / ".join(x[:400] for x in o_)) if o_ else "") + "\n\n(Sohbette anlaşılan, yanlış olabilir: %s)" % is_metin[:1500]
         else:
