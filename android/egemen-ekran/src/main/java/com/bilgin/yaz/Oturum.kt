@@ -1,0 +1,348 @@
+package com.bilgin.yaz
+
+/**
+ * Dinleme oturumunun TÜM akışı burada — Android'e bağımlılık YOK.
+ * Dışarıya yalnızca arayüzlerle bağlanır; birim denemeleri sahte
+ * arayüzlerle baştan sona yürütür (OturumTest, OturumKabulTest).
+ *
+ * Kurallar (iş 207 kabul listesi):
+ * - Düğmeye basınca mikrofon HEMEN açılır; «hazir» gelene kadar gelen
+ *   parçalar Oturum içinde sıraya konur, «hazir» gelince sırayla gönderilir.
+ * - Başlangıçta alanın yazısı ve imleci BİR KEZ saklanır (saklananYazi /
+ *   saklananImlec); gelen her ileti (canli/son/iyi) alanı hep şu yazıyla
+ *   doldurur: öncesi + söz + sonrası. Her ileti öncekinin yerine geçer,
+ *   hiçbir söz iki kez geçmez.
+ * - Dinlerken ikinci basış BİTİRME'dir: mikrofon kapanır, «bitir» bir kez
+ *   gönderilir, bağlantı açık kalır; «son» ve «iyi» beklenir (en çok 15 sn).
+ *   Yalnız bağlanırken ikinci basış vazgeçirir.
+ * - «iyi» gelince, kullanıcı araya yazmışsa (alan.oku() ile son yazdığımız
+ *   metin karşılaştırılır) yazılmaz; olay sayma (alanElleDegisti) YOKTUR.
+ * - Hata gelince yazılan SİLİNMEZ, yalnız kısa uyarı ve oturum sonu.
+ */
+class Oturum(
+    private val alan: Alan,
+    private val mikrofon: Mikrofon,
+    private val baglanti: Baglanti,
+    private val zaman: Zaman,
+    private val geri: GeriBildirim,
+) {
+
+    /** Alan: yazıyı okur ve yazar (erişilebilirlik düğümü ya da deneme kopyası). */
+    interface Alan {
+        /** Anlık yazı ve imleç konumu; imleç -1 ise yazının sonu kabul edilir. */
+        fun oku(): Pair<String, Int>
+
+        /** Yazıyı ve imleç konumunu birlikte ayarlar. */
+        fun yaz(yazi: String, imlec: Int)
+    }
+
+    /** Mikrofon: aç ve kapat; her 100 ms'lik parça [parca] ile gelir. */
+    interface Mikrofon {
+        fun basla(parca: (ByteArray) -> Unit)
+        fun kapat()
+    }
+
+    /** Depo bağlantısı: bağlan, ses gönder, bitir, kapat. */
+    interface Baglanti {
+        fun baglan()
+        fun ses(pcm: ByteArray)
+        fun bitir()
+        fun kapat()
+    }
+
+    /** Zamanlayıcı: [isim] etiketiyle [ms] sonra çalıştır; iptal edilebilir. */
+    interface Zaman {
+        fun sonra(isim: String, ms: Long, calis: () -> Unit)
+        fun iptal(isim: String)
+    }
+
+    /** Servise/Toast'a kısa Türkçe uyarı. */
+    interface GeriBildirim {
+        fun uyari(mesaj: String) {}
+        fun durum(asama: Durum) {}
+    }
+
+    /** DepoBaglansi.GeriCagri'nin Oturum'a bağlanan çekirdeği. */
+    interface BaglantiGeri {
+        fun hazir() {}
+        fun canli(kesin: String, gecici: String)
+        fun son(metin: String)
+        fun iyi(metin: String)
+        fun hata(mesaj: String)
+        fun kapandi() {}
+    }
+
+    enum class Durum { BOS, BAGLANIYOR, DINLIYOR }
+
+    companion object {
+        /** «son»dan sonra «iyi» beklenen süre (kabul: 15 saniye). */
+        const val IYI_BEKLEME_MS = 15_000L
+        private const val IYI_ZAMANLAYICI = "iyi"
+
+        /**
+         * Bir ileti alanı nasıl doldurulur: saklanan yazının imleçten
+         * öncesine söz yerleşir; sonrası imlecin sağından KALKAR ve sözün
+         * SAĞINDAN devam eder. Öncesi boşsa başa boşluk konmaz; önceki yazı
+         * boşlukla bitmiyorsa (ya da söz boşlukla başlıyorsa) araya tek
+         * boşluk girer; sonrası boş değil ve boşlukla başlamıyorsa söz ile
+         * sonrası arasına da tek boşluk girer. İmleç sınırlar dışındaysa
+         * kırpılır.
+         */
+        fun birlestir(saklananYazi: String, saklananImlec: Int, soz: String): String {
+            val i = saklananImlec.coerceIn(0, saklananYazi.length)
+            val once = saklananYazi.substring(0, i)
+            val sonra = saklananYazi.substring(i)
+            return once + solBosluk(once, soz) + soz + sagBosluk(soz, sonra) + sonra
+        }
+
+        /** Öncesi ile söz arasına konacak boşluk: öncesi boşsa başa boşluk YOK. */
+        private fun solBosluk(once: String, soz: String): String = when {
+            soz.isEmpty() -> ""
+            once.isEmpty() -> ""                          // öncesi boşsa başa boşluk YOK
+            once.last().isWhitespace() -> ""             // zaten boşluk var
+            soz.first().isWhitespace() -> ""             // sözün başı zaten boşluk
+            else -> " "
+        }
+
+        /** Söz ile sonrası arasına konacak boşluk: sonrası boş değil ve boşlukla başlamıyorsa. */
+        private fun sagBosluk(soz: String, sonra: String): String = when {
+            soz.isEmpty() -> ""
+            sonra.isEmpty() -> ""
+            sonra.first().isWhitespace() -> ""           // sonrası zaten boşluk başlıyor
+            soz.last().isWhitespace() -> ""              // sözün sonu zaten boşluk
+            else -> " "
+        }
+
+        /** Yeni imleç: eklenen sözün sonu (imleç sınırlar dışındaysa kırpılır). */
+        fun yeniImlec(saklananYazi: String, saklananImlec: Int, soz: String): Int {
+            val i = saklananImlec.coerceIn(0, saklananYazi.length)
+            if (soz.isEmpty()) return i
+            // söz yeni metinde once + solBosluk kadar kayar; imleç sözün sonuna
+            val sol = solBosluk(saklananYazi.substring(0, i), soz)
+            return i + sol.length + soz.length
+        }
+    }
+
+    private enum class Faz { BOS, BAGLANIYOR, DINLIYOR, SONBEKIYOR }
+
+    var durum: Durum = Durum.BOS
+        private set
+
+    /** Düğmeye basıldığı andan itibaren saklanan yazı ve imleç (bir kez). */
+    private var saklananYazi = ""
+    private var saklananImlec = 0
+
+    private var faz = Faz.BOS
+    private var soz = ""                      // şu ana kadar yerleşen söz
+    private var sonYazilan: String? = null    // son alan yazmamızın TAMAMI
+    private var bitirGonderildi = false       // «bitir» bir kez gönderildi mi
+    private var aktif = false                 // oturum sürüyor mu
+    private var baglantiKapandiUyarildi = false // M2: «Bağlantı kapandı» uyarısı verildi mi
+
+    /** «hazir»den önce gelen sesler sıraya konur, «hazir» gelince gönderilir. */
+    private val tampon = ArrayDeque<ByteArray>()
+
+    /** Depo bağlantısı geri çağrılarını Oturum'a bağlayan çekirdek. */
+    private val baglantiGeri = object : BaglantiGeri {
+        override fun hazir() = this@Oturum.hazir()
+        override fun canli(kesin: String, gecici: String) = this@Oturum.canli(kesin, gecici)
+        override fun son(metin: String) = this@Oturum.son(metin)
+        override fun iyi(metin: String) = this@Oturum.iyi(metin)
+        override fun hata(mesaj: String) = this@Oturum.hata(mesaj)
+        override fun kapandi() = this@Oturum.kapandi()
+    }
+
+    /** Depo bağlantısı bu nesneyi kendi geri çağrısıyla sarmalar. */
+    fun baglantiGeriCagrisi(): BaglantiGeri = baglantiGeri
+
+    /**
+     * Düğme basışı.
+     * BOS ise: yeni oturum başlat — mikrofon hemen açılır, bağlantı yapılır.
+     * BAGLANIYOR ise: VAZGEÇ (mikrofon kapanır, bağlantı kapatılır).
+     * DINLIYOR ise: BİTİR (mikrofon kapanır, «bitir» bir kez gönderilir,
+     *   bağlantı AÇIK kalır; «son» ve «iyi» beklenir).
+     */
+    fun dugme() {
+        when (faz) {
+            Faz.BAGLANIYOR -> vazgec()
+            Faz.DINLIYOR -> bitir()
+            else -> basla()
+        }
+    }
+
+    private fun basla() {
+        if (aktif && faz != Faz.SONBEKIYOR) return
+        zaman.iptal(IYI_ZAMANLAYICI)
+        tampon.clear()
+        bitirGonderildi = false
+        baglantiKapandiUyarildi = false
+        soz = ""
+        sonYazilan = null
+
+        val (yazi, imlec) = alan.oku()
+        saklananYazi = yazi
+        saklananImlec = if (imlec < 0) yazi.length else imlec
+
+        aktif = true
+        faz = Faz.BAGLANIYOR
+        durum = Durum.BAGLANIYOR
+        geri.durum(durum)
+
+        // Mikrofon HEMEN açılır; «hazir»e kadar gelen parçalar Oturum içinde
+        // sıraya konur, «hazir» gelince sırayla gönderilir (M3/M4).
+        mikrofon.basla { parca ->
+            if (faz == Faz.BAGLANIYOR) tampon.addLast(parca) else baglanti.ses(parca)
+        }
+        baglanti.baglan()
+    }
+
+    /** Depo bağlantısı sunucuya ulaştı: tampondakiler sırayla gönderilir. */
+    fun hazir() {
+        if (!aktif || faz != Faz.BAGLANIYOR) return
+        faz = Faz.DINLIYOR
+        durum = Durum.DINLIYOR
+        geri.durum(durum)
+        while (tampon.isNotEmpty()) baglanti.ses(tampon.removeFirst())
+    }
+
+    /** Canlı yazı: her ileti saklanan yazının içine söz olarak yerleşir. */
+    fun canli(kesin: String, gecici: String) {
+        if (!aktif || faz == Faz.SONBEKIYOR) return
+        yerlestir(Yerlestirme.canliGorunum(kesin, gecici))
+    }
+
+    /**
+     * «son» geldi: metni yaz, AMA bağlantıyı hemen kapatma — «iyi» beklenir.
+     * 15 saniyelik zamanlayıcı çalışır; kullanıcı bu arada alanı elle
+     * değiştirdiyse (alan.oku() son yazdığımızdan farklıysa) «iyi» yazılmaz.
+     */
+    fun son(metin: String) {
+        if (!aktif || faz == Faz.SONBEKIYOR) return
+        faz = Faz.SONBEKIYOR
+        yerlestir(metin)
+        // M1: «bitir» gönderilince başlayan aynı sayaç (aynı isim, TEK sayaç)
+        // buradan itibaren yeniden 15 saniye sayar.
+        zaman.iptal(IYI_ZAMANLAYICI)
+        zaman.sonra(IYI_ZAMANLAYICI, IYI_BEKLEME_MS) { iyiSureDoldu() }
+    }
+
+    /**
+     * 15 sn'lik sayaç doldu (M1): «bitir» gönderilmiş ama «son» hiç gelmemiş
+     * ya da «son» geldikten sonra «iyi» gelmemiş olabilir — iki durumda da
+     * oturum TAKILMAZ: hiçbir şey yeniden YAZILMAZ (kullanıcı araya yazmışsa
+     * da yazmaz); mikrofon kapanır, bağlantı kapatılır, oturum biter.
+     */
+    private fun iyiSureDoldu() {
+        if (!aktif) return
+        zaman.iptal(IYI_ZAMANLAYICI)
+        mikrofon.kapat()
+        baglanti.kapat()
+        tampon.clear()
+        oturumuSifirla()
+    }
+
+    /** «iyi» geldi: daha doğru hâli yaz (kullanıcı araya yazmışsa YAZILMAZ). */
+    fun iyi(metin: String) {
+        zaman.iptal(IYI_ZAMANLAYICI)
+        if (!aktif || faz != Faz.SONBEKIYOR) return
+        // kullanıcı araya yazmışsa (alan.oku() ile karşılaştırma) iyi yazılmaz
+        if (alan.oku().first == sonYazilan) yerlestir(metin)
+        // sonra bağlantı tamamen kapatılır
+        mikrofon.kapat()
+        baglanti.kapat()
+        oturumuSifirla()
+    }
+
+    /** Hata: yazılan SİLİNMEZ; yalnız kısa uyarı ve oturum sonu. */
+    fun hata(mesaj: String) {
+        if (!aktif) return
+        zaman.iptal(IYI_ZAMANLAYICI)
+        mikrofon.kapat()
+        baglanti.kapat()
+        tampon.clear()
+        geri.uyari("Ses tanıma hatası: $mesaj")
+        oturumuSifirla()
+    }
+
+    /**
+     * Bağlantı sunucu tarafından kapatıldı / düştü.
+     * M2: bağlantı KENDİLİĞİNDEN kapandıysa ve henüz «son» gelmemişse
+     * kullanıcıya kısa bir uyarı ver; uyarı zaten verildiyse (ya da hata
+     * oturumu bitirdiyse) ikinci kez uyarma.
+     */
+    fun kapandi() {
+        if (!aktif) return
+        val sonGelmedi = faz != Faz.SONBEKIYOR
+        zaman.iptal(IYI_ZAMANLAYICI)
+        mikrofon.kapat()
+        if (sonGelmedi && !baglantiKapandiUyarildi) {
+            baglantiKapandiUyarildi = true
+            geri.uyari("Bağlantı kapandı")
+        }
+        oturumuSifirla()
+    }
+
+    /**
+     * Dinlerken ikinci basış = BİTİRME (M3): mikrofon kapanır, «bitir»
+     * BİR KEZ gönderilir, bağlantı AÇIK kalır; «son» ve «iyi» beklenir.
+     * M1: «bitir» gönderilince de 15 saniyelik sayaç (aynı isim, «iyi»)
+     * başlar; «son» hiç gelmezse oturum takılmadan kendiliğinden kapanır.
+     */
+    private fun bitir() {
+        if (faz != Faz.DINLIYOR) return
+        mikrofon.kapat()
+        if (!bitirGonderildi) {
+            bitirGonderildi = true
+            baglanti.bitir()
+        }
+        // «son» gelmese bile 15 sn sonra oturum kapansın diye sayaç başlar
+        zaman.sonra(IYI_ZAMANLAYICI, IYI_BEKLEME_MS) { iyiSureDoldu() }
+        // faz DINLIYOR kalır; «son» gelince SONBEKIYOR'a geçilir
+    }
+
+    /**
+     * Klavye kapandı (iş 207 kural 7): dinleme sürüyorsa BİTİRME —
+     * «bitir» gönderilir, bağlantı açık kalır; bağlanıyorsa vazgeçilir.
+     */
+    fun klavyeKapti() {
+        when (faz) {
+            Faz.DINLIYOR -> bitir()
+            Faz.BAGLANIYOR -> vazgec()
+            else -> {}
+        }
+    }
+
+    /** Bağlanırken vazgeçme (ikinci basış yalnız bu durumda vazgeçirir). */
+    internal fun vazgec() {
+        zaman.iptal(IYI_ZAMANLAYICI)
+        mikrofon.kapat()
+        baglanti.kapat()
+        tampon.clear()
+        oturumuSifirla()
+    }
+
+    private fun oturumuSifirla() {
+        aktif = false
+        faz = Faz.BOS
+        durum = Durum.BOS
+        geri.durum(durum)
+        soz = ""
+        sonYazilan = null
+        baglantiKapandiUyarildi = false
+    }
+
+    // ---------------- içeride ----------------
+
+    /** Söz alanı doldurur: hep SAKLANAN yazıyla birleştirilir (M1). */
+    private fun yerlestir(yeniSoz: String) {
+        val yeniYazi = birlestir(saklananYazi, saklananImlec, yeniSoz)
+        val yeniImlec = if (yeniSoz.isEmpty()) {
+            saklananImlec
+        } else {
+            yeniImlec(saklananYazi, saklananImlec, yeniSoz)
+        }
+        soz = yeniSoz
+        sonYazilan = yeniYazi
+        alan.yaz(yeniYazi, yeniImlec)
+    }
+}

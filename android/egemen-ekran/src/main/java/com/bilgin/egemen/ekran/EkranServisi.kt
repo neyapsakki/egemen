@@ -109,7 +109,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     }
     private fun koy(v: View, p: LP) { try { wm.addView(v, p) } catch (_: Exception) {} }
     private fun at(v: View?) { if (v != null) try { wm.removeView(v) } catch (_: Exception) {} }
-    private fun hepsiniKapat() { menuKapat(); cipKapat(); secKapat(); kalemKapat(); panel?.kapat() }
+    private fun hepsiniKapat() { yazMik?.kapat(); yazMik = null; menuKapat(); cipKapat(); secKapat(); kalemKapat(); panel?.kapat() }
     fun bildir(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
     private fun boy(): Pair<Int, Int> = if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.let { it.width() to it.height() } else android.graphics.Point().let { @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(it); it.x to it.y }
 
@@ -203,7 +203,40 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
 
     // ------------------------------------------------------------------ herhangi bir uygulamada elle seçilen yazı
     private var secSon = ""; private var secPak = ""
+    // ---------------------------------------------------------------- 1.0.17: klavye üstündeki mikrofon (YazMikrofonu)
+    private val YAZMA_PAKET = Regex("bank|garanti|akbank|ziraat|yapikredi|finans|papara|enpara|wallet|cuzdan|edevlet|turkiye.gov|authenticator|keepass|1password|bitwarden")
+    private var yazMik: YazMikrofonu? = null
+    private val yazBak = Runnable { yazDenetle() }
+    private fun yazSor(ms: Long = 250) { ana.removeCallbacks(yazBak); ana.postDelayed(yazBak, ms) }
+    private fun klavyeUst(): Int? { val k = try { windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD } } catch (e: Exception) { null } ?: return null
+        val r = Rect(); k.getBoundsInScreen(r); val h = boy().second; return if (r.height() > cz.dp(120) && r.top in h / 5 until h - cz.dp(100)) r.top else null }
+    private inner class DugumAlan(val n: AccessibilityNodeInfo) : YazMikrofonu.Alan {
+        override fun tazele() = try { n.refresh() && n.isFocused && n.isEditable && !YazMikrofonu.sifreMi(n.isPassword, n.inputType) } catch (e: Exception) { false }
+        override val metin: String get() = if (Build.VERSION.SDK_INT >= 26 && n.isShowingHintText) "" else n.text?.toString() ?: ""
+        override val imlec: Int get() = n.textSelectionStart.let { if (it in 0..metin.length) it else metin.length }
+        override fun yaz(metin: String, imlec: Int): Boolean {
+            if (!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, metin) })) return false
+            n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply { putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, imlec); putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, imlec) }); return true
+        }
+        override fun ayniMi(o: YazMikrofonu.Alan) = o is DugumAlan && o.n == n
+    }
+    private fun yazAlani(): YazMikrofonu.Alan? = try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { n -> if (YAZMA_PAKET.containsMatchIn(n.packageName?.toString()?.lowercase() ?: "")) null else DugumAlan(n).takeIf { it.tazele() } } } catch (e: Exception) { null }
+    private fun yazDenetle() {
+        if (BU !== this) return
+        val ust = if (a.yazMik && a.bagli && panel == null && sec == null && kalem == null) klavyeUst() else null
+        if (ust == null && yazMik?.acik != true) return
+        val m = yazMik ?: YazMikrofonu(this, cz, { yazAlani() }, { v -> koy(v, lp(-2, -2, Gravity.TOP or Gravity.END).apply { x = cz.dp(8); y = maxOf(0, (klavyeUst() ?: (boy().second / 2)) - cz.dp(54)) }) }, { at(it) },
+            { g -> val d = com.bilgin.yaz.DepoBaglansi("ws" + a.adres.removePrefix("http"), a.anahtar, g, ana); object : com.bilgin.yaz.Oturum.Baglanti { override fun baglan() = d.baglan(); override fun ses(pcm: ByteArray) = d.ses(pcm); override fun bitir() = d.bitir(); override fun kapat() = d.kapat() } },
+            { p -> val k = com.bilgin.yaz.MikrofonYakalayici(p); k.basla(); { k.durdur() } },
+            { if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) true else { startActivity(Intent(this, AyarActivity::class.java).putExtra("mikrofon", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); false } },
+            { kopyala(it) }).also { yazMik = it }
+        m.denetle(ust != null)
+        if (m.acik) yazSor(700)      // düğme görünürken klavyenin kapanması izlenir
+    }
+
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED || e.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) { if (a.yazMik) yazSor(); return }
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { if (a.yazMik) yazSor() }
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { if (e.packageName != packageName && sec == null) secSon = ""; return }
         if (!a.secince || e.packageName == packageName || e.isPassword || sec != null) return
         val n = e.source; if (n?.isPassword == true) return
