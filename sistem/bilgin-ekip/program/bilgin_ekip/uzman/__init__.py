@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .. import ayar
+from .. import ayar, surec
 
 MODUL = {**{u: "excel" for u in (".xlsx", ".xlsm")}, **{u: "html" for u in (".html", ".htm")},
          **{u: "ucboyut" for u in (".stl", ".3mf", ".glb", ".gltf", ".obj", ".ply", ".off")},
@@ -39,16 +39,17 @@ def denetle(p, sure=300, ek=()):
     env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     env["PYTHONPATH"] = os.pathsep.join([str(Path(__file__).resolve().parents[2])] + [x for x in env.get("PYTHONPATH", "").split(os.pathsep) if x])
     try:
-        r = subprocess.run([sys.executable, "-W", "ignore", "-m", "bilgin_ekip.uzman." + m, "denetle", str(p), *ek], capture_output=True, timeout=2500 if m == "studyo" else sure,
-                           env=env, creationflags=0x08000000 if os.name == "nt" else 0)
+        # 2.9.21 (iş 234): subprocess.run «iş bırakıldı»yı görmüyordu; iş bırakıldıktan sonra denetim 41 dakika daha sürdü, güncelleme ve sıra bekledi
+        _, o_, h_ = surec.kos([sys.executable, "-W", "ignore", "-m", "bilgin_ekip.uzman." + m, "denetle", str(p), *ek], sure=2500 if m == "studyo" else sure,
+                              env=env, bayrak=0x08000000 if os.name == "nt" else 0)
     except subprocess.TimeoutExpired:
-        return None, m, "denetim %d saniyede bitmedi" % sure
-    y = r.stdout.decode("utf-8", "replace").strip()
+        return None, m, "iş bırakıldı" if surec.birakildi() else "denetim %d saniyede bitmedi" % (2500 if m == "studyo" else sure)
+    y = o_.decode("utf-8", "replace").strip()
     if y.startswith("✔"):
         return True, m, y
     if y.startswith("✘"):
         return False, m, y
-    return None, m, y or r.stderr.decode("utf-8", "replace").strip()[-300:]
+    return None, m, y or h_.decode("utf-8", "replace").strip()[-300:]
 
 
 def kontroller(dosyalar, en_cok=12):

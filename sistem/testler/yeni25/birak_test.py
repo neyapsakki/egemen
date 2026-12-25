@@ -18,4 +18,12 @@ def kos(iptal_sn):
 s, c = kos(2); d("bırakılan iş %.0f sn'de biter (arkadaki 40 sn sürse de)" % s, s < 22 and c.durma == "iptal" and c.metin == ["selam"], (s, c.__dict__))
 # olağan bitişte satır kaybolmaz
 p = subprocess.Popen([sys.executable, "-c", "print('\\n'.join('{\"n\":%d}' % i for i in range(500)))"], stdout=subprocess.PIPE); l = list(M._satirlar(p.stdout, lambda: False)); d("olağan bitişte bütün satırlar okunur", len(l) == 500, len(l))
+# kapıdaki denetim de bırakılınca hemen biter
+from bilgin_ekip import surec, uzman
+(K / "isler/6").mkdir(parents=True); (K / "isler/6/yavas.xlsx").write_text("x"); gercek = sys.executable
+yav = K / "yavas.py"; yav.write_text("import time; time.sleep(30)")
+eski = surec.kos; surec.kos = lambda a, **k: eski([gercek, str(yav)], **k)
+b = N(iptal=False); surec.BU.b = b; threading.Timer(2, lambda: setattr(b, "iptal", True)).start(); t = time.time(); r = uzman.denetle(K / "isler/6/yavas.xlsx"); s = time.time() - t
+d("denetim bırakılınca %.1f sn'de biter" % s, s < 6 and r[0] is None and r[2] == "iş bırakıldı", (s, r))
+surec.kos, b.iptal = eski, False; r = uzman.denetle(K / "isler/6/yavas.xlsx"); d("denetim çıktısı okunur", bool(r[2]), r)
 print("HATASIZ" if not hata else "HATA %d" % hata, flush=True); os._exit(bool(hata))
