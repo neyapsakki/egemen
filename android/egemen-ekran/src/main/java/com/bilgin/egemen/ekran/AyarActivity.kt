@@ -24,7 +24,7 @@ class AyarActivity : Activity() {
     override fun onCreate(b: Bundle?) { super.onCreate(b); a = Ayar(this); cz = Cizer(this); s = cz.sutun().apply { setPadding(cz.dp(16), cz.dp(12), cz.dp(16), cz.dp(40)) }
         window.decorView.setBackgroundColor(0xFF0E141B.toInt()); setContentView(ScrollView(this).apply { setBackgroundColor(0xFF0E141B.toInt()); fitsSystemWindows = true; addView(s) }); gelen(intent) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); gelen(i); ciz() }
-    override fun onResume() { super.onResume(); ciz(); if (a.bagli && baglanti.isEmpty()) dene() }
+    override fun onResume() { super.onResume(); ciz(); if (a.bagli && baglanti.isEmpty()) dene(); Hatirlat.esitle(this) { ok, _ -> if (ok && !isFinishing) ciz() } }
 
     /** egemen://bagla?q=https://…/v1#anahtar=… (Depo → Ayarlar → Egemen → «Bu telefonu bağla») — önce sorulur. */
     private fun gelen(i: Intent) {
@@ -56,12 +56,22 @@ class AyarActivity : Activity() {
         kart("3. Mikrofon izni", if (mk) "✓ Açık" else "Konuşarak kullanmak için.", *(if (mk) arrayOf() else arrayOf<View>(cz.dugme("Mikrofona izin ver", true) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })))
         val rh = ARAMA.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         kart("4. Arama izni", if (rh) "✓ Açık. «Ahmet'i ara» deyince rehberden bulur, size sorar, sonra arar." else "«Ahmet'i ara» diyebilmeniz için rehbere bakma ve arama izni. Rehber telefondan dışarı gönderilmez; aramadan önce hep sorulur.", *(if (rh) arrayOf() else arrayOf<View>(cz.dugme("İzin ver", true) { requestPermissions(ARAMA, 2) })))
+        hatirlatKarti()
         guncelleKarti()
         kart("Nasıl çalışsın", "", anahtar("Kenar düğmesi", "Her uygulamada kenarda durur; sürükleyip taşıyabilirsiniz", a.dugme) { a.dugme = it }, anahtar("Yazı seçince sor", "Elle yazı seçince «Nota gönder» çıkar", a.secince) { a.secince = it; ciz() },
             anahtar("Sormadan hemen gönder", "Seçtiğiniz yazı bekletmeden nota gider; «Geri al» çıkar", a.hemen) { a.hemen = it; if (it) a.secince = true; ciz() }, anahtar("Sesli cevap", "Kapalıyken yalnız yazıyla cevap verir", a.sesli) { a.sesli = it }, anahtar("Sohbet sürsün", "Cevaptan sonra yine dinler; siz susunca biter", a.sohbet) { a.sohbet = it })
         kart("Notlar nereye gitsin?", "«" + a.notAd.ifEmpty { "Telefondan" } + "»", cz.dugme("Başka not seç") { notSec() })
         kart("Neyi görür?", "Yalnız siz çağırınca ekrana bakar. Şifre kutularını okumaz, banka ekranlarına dokunmaz. Mesajlaşma ve kişisel bilgi olan ekranlar internetteki yapay zekâya gitmez; yalnız sizin bilgisayarınız bakar.")
     }
+    /** 1.0.15: hatırlatmalar telefonun içinde. */
+    private fun hatirlatKarti() {
+        val iz = Hatirlat.izinVar(this); val l = Hatirlat.liste(this).filter { it.ms > System.currentTimeMillis() }; val se = Hatirlat.sonEsitleme(this)
+        val yz = (if (iz) "" else "Bildirim izni kapalı: hatırlatmalar ÇALAMAZ.\n\n") + (if (l.isEmpty()) "Kurulu hatırlatma yok." else "Telefonda kurulu: ${l.size}\n" + l.take(4).joinToString("\n") { "• " + Hatirlat.saatYaz(it.ms) + " — " + it.metin } + if (l.size > 4) "\n…" else "") +
+            "\n\nİnternet ve bilgisayar kapalıyken de çalar. Titreşim yoktur." + if (se > 0) "\nSon güncelleme: " + Hatirlat.saatYaz(se) else ""
+        kart("5. Hatırlatmalar", yz, *(if (iz) arrayOf<View>(cz.dugme("Dene: 10 saniye sonra çalsın") { Hatirlat.dene(this); android.widget.Toast.makeText(this, "Ekranı kapatıp bekleyin; 10 saniye sonra çalacak.", android.widget.Toast.LENGTH_LONG).show() })
+            else arrayOf<View>(cz.dugme("Bildirime izin ver", true) { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS).let { true }) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3) else bildirimAyari() }, cz.dugme("Bildirim ayarlarını aç") { bildirimAyari() })))
+    }
+    private fun bildirimAyari() = startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
     private val ARAMA get() = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
     private var yeni: Guncelleyici.Surum? = null; private var gunYazi = ""
     private fun guncelleKarti() {

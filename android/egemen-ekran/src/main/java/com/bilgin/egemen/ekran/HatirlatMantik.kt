@@ -1,0 +1,31 @@
+package com.bilgin.egemen.ekran
+
+/**
+ * Hatırlatmaların Android'siz mantığı (HatirlatMantikTest dener).
+ * İşletme sahibi, 25.12.2026: «İnternet kapalı olsa da hatırlatsın, bilgisayardan bağımsız olsun.» Liste telefonda durur; telefon kendi alarmıyla çalar.
+ */
+object HatirlatMantik {
+    /** [id] sunucudaki kayıt; [yerel] telefonda ertelenmiş (sunucu bilmez). */
+    data class Is(val id: Int, val metin: String, val ms: Long, val tekrar: String = "", val yerel: Boolean = false) {
+        val anahtar: String get() = "$ms|$metin"
+        val sikMi: Boolean get() = tekrar.contains("–")      // «saat başı (08:00–22:00)»: «Bugünlük yeter» düğmesi çıkar
+    }
+
+    const val ERTELE_MS = 10 * 60_000L
+    const val YINE_MS = 5 * 60_000L          // basılmadıysa 5 dakika sonra bir daha çalar
+    const val EN_COK_CALMA = 3
+    const val ESKI_MS = 12 * 3600_000L       // telefon kapalıyken geçen: en çok 12 saat öncesi söylenir
+
+    /** Sunucudan gelen liste + telefondaki ertelemeler. Çalınmış olanlar geri gelmez, aynısı iki kez olmaz. */
+    fun birlestir(gelen: List<Is>, eski: List<Is>, calinan: Set<String>, simdi: Long): List<Is> =
+        (gelen + eski.filter { it.yerel }).filter { it.anahtar !in calinan && it.ms > simdi - ESKI_MS }.distinctBy { it.anahtar }.sortedBy { it.ms }
+
+    fun zamaniGelen(l: List<Is>, calinan: Set<String>, simdi: Long) = l.filter { it.ms <= simdi + 1500 && it.ms > simdi - ESKI_MS && it.anahtar !in calinan }
+
+    /** Sıradaki çalma anı: listedeki ilk gelecek hatırlatma ya da basılmamış birinin yeniden çalması. */
+    fun siradaki(l: List<Is>, calinan: Set<String>, bekleyen: Map<String, Pair<Long, Int>>, simdi: Long): Long? =
+        (l.filter { it.ms > simdi + 1500 && it.anahtar !in calinan }.map { it.ms } + bekleyen.values.filter { it.second < EN_COK_CALMA }.map { maxOf(it.first + YINE_MS, simdi + 2000) }).minOrNull()
+
+    /** «Bugünlük yeter»: aynı metnin o gün kalanları çıkar. [gunSonu] o günün son anı. */
+    fun bugunYeter(l: List<Is>, metin: String, simdi: Long, gunSonu: Long) = l.filterNot { it.metin == metin && it.ms in simdi - ESKI_MS..gunSonu }
+}

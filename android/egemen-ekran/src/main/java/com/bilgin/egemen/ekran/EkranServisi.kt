@@ -65,8 +65,10 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
 
     override fun onServiceConnected() {
         a = Ayar(this); ag = DepoAg(a); var sonBag = 0L; ag.baglaniyor = { m -> val t = System.currentTimeMillis(); if (t - sonBag > 15000) { sonBag = t; bildir(m) } }; cz = Cizer(this); wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        a.izle(this); BU = this; halkaKur(); ana.postDelayed({ surumeBak() }, 60000)
+        a.izle(this); BU = this; halkaKur(); ana.postDelayed({ surumeBak() }, 60000); hatirlatBak()
     }
+    /** 1.0.15: hatırlatmalar 5 dakikada bir telefona alınır; söylendiği anda ayrıca hemen alınır (bitir). */
+    private fun hatirlatBak() { if (BU !== this) return; Hatirlat.kur(this); Hatirlat.esitle(this); ana.postDelayed({ hatirlatBak() }, 300000) }
     /** Günde bir kez yeni sürüme bakar; varsa bir kez haber verir. İndirme ve kurma yalnız dokununca. */
     private fun surumeBak() {
         if (BU !== this) return
@@ -366,6 +368,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
 
         private fun bitir(c: String, sesle: Boolean, soru: String) {
             mesgul = false; durD.visibility = View.GONE; durumY.text = if (kisi?.optString("ad").isNullOrEmpty() || kisi?.isNull("ad") == true) "Başka?" else "Dinliyorum, ${kisi!!.optString("ad")}."
+            Hatirlat.esitle(this@EkranServisi) { ok, y -> if (panel === this) { if (y != null) durumY.text = "⏰ Telefona kuruldu: ${Hatirlat.saatYaz(y.ms)}" + if (Hatirlat.izinVar(this@EkranServisi)) "" else " · Bildirim izni kapalı, çalamaz!" else if (!ok && c.contains("hatırlatacağım")) durumY.text = "Telefona kurulamadı; internet gelince kurulacak." } }
             balon(c, false); gecmis.add(JSONObject().put("role", "user").put("content", soru)); gecmis.add(JSONObject().put("role", "assistant").put("content", c)); while (gecmis.size > 60) gecmis.removeAt(0)
             val yine = { if (sesle && a.sohbet && panel === this && dinle == null) dinleBasla(6) }
             if (a.sesli && sesle || a.sesli && a.sohbet) okuyucu?.oku(c) { yine() } else yine()

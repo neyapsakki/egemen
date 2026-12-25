@@ -1,0 +1,167 @@
+package com.bilgin.egemen.ekran
+
+import android.app.AlarmManager
+import android.app.Activity
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.database.Cursor
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.concurrent.Executors
+import com.bilgin.egemen.ekran.HatirlatMantik.Is
+
+/** Hatırlatmalar telefonun içinde durur ve telefonun alarmıyla çalar: internet, sunucu, bilgisayar gerekmez. Titreşim yoktur. */
+object Hatirlat {
+    private const val KANAL = "egemen_hatirlatma"
+    const val CAL = "com.bilgin.egemen.HATIRLAT_CAL"; const val TAMAM = "com.bilgin.egemen.HATIRLAT_TAMAM"; const val ERTELE = "com.bilgin.egemen.HATIRLAT_ERTELE"; const val YETER = "com.bilgin.egemen.HATIRLAT_YETER"
+    private val hv = Executors.newSingleThreadExecutor(); private val ana = Handler(Looper.getMainLooper()); private val kilit = Any()
+    private fun p(c: Context) = c.applicationContext.getSharedPreferences("egemen_hatirlat", Context.MODE_PRIVATE)
+
+    // ---- saklama
+    private fun oku(s: String?): List<Is> = try { val a = JSONArray(s ?: "[]"); (0 until a.length()).map { val o = a.getJSONObject(it); Is(o.optInt("id"), o.getString("metin"), o.getLong("ms"), o.optString("tekrar"), o.optBoolean("yerel")) } } catch (e: Exception) { emptyList() }
+    private fun yaz(l: List<Is>) = JSONArray(l.map { JSONObject().put("id", it.id).put("metin", it.metin).put("ms", it.ms).put("tekrar", it.tekrar).put("yerel", it.yerel) }).toString()
+    fun liste(c: Context) = oku(p(c).getString("liste", null))
+    private fun calinan(c: Context): Set<String> = p(c).getStringSet("calinan", emptySet())!!.toSet()
+    private fun calindi(c: Context, a: Collection<String>) { val sinir = System.currentTimeMillis() - 2 * HatirlatMantik.ESKI_MS; p(c).edit().putStringSet("calinan", (calinan(c) + a).filter { (it.substringBefore('|').toLongOrNull() ?: 0) > sinir }.toSet()).commit() }
+    /** Çalmış, henüz basılmamış: anahtar → (son çalma, kaç kez) */
+    private fun bekleyen(c: Context): MutableMap<String, Pair<Long, Int>> { val m = HashMap<String, Pair<Long, Int>>(); try { val o = JSONObject(p(c).getString("bekleyen", "{}")!!); for (k in o.keys()) { val a = o.getJSONArray(k); m[k] = a.getLong(0) to a.getInt(1) } } catch (_: Exception) {}; return m }
+    private fun bekleyenYaz(c: Context, m: Map<String, Pair<Long, Int>>) { val o = JSONObject(); m.forEach { (k, v) -> o.put(k, JSONArray().put(v.first).put(v.second)) }; p(c).edit().putString("bekleyen", o.toString()).commit() }
+    private fun kuyrugaKoy(c: Context, i: Is, ne: String) { if (i.id <= 0) return; val a = try { JSONArray(p(c).getString("kuyruk", "[]")) } catch (e: Exception) { JSONArray() }; a.put(JSONObject().put("id", i.id).put("metin", i.metin).put("ms", i.ms).put("ne", ne)); p(c).edit().putString("kuyruk", a.toString()).commit() }
+
+    fun izinVar(c: Context) = (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).let { n -> n.areNotificationsEnabled() && Build.VERSION.SDK_INT >= 26 && (n.getNotificationChannel(KANAL)?.importance ?: 4) >= 3 }
+    fun saatYaz(ms: Long): String { val b = Calendar.getInstance(); val z = Calendar.getInstance().apply { timeInMillis = ms }; val s = SimpleDateFormat("HH:mm", Locale.US).format(z.time)
+        val f = z.get(Calendar.DAY_OF_YEAR) - b.get(Calendar.DAY_OF_YEAR) + 365 * (z.get(Calendar.YEAR) - b.get(Calendar.YEAR)); return (if (f == 0) "bugün " else if (f == 1) "yarın " else SimpleDateFormat("d MMMM ", Locale("tr")).format(z.time)) + s }
+
+    // ---- alarm
+    private fun niyet(c: Context, eylem: String, i: Is? = null, no: Int = 0): PendingIntent = PendingIntent.getBroadcast(c, no, Intent(c, HatirlatAlici::class.java).setAction(eylem).apply { if (i != null) { data = Uri.parse("egemen-hatirlat://" + eylem.hashCode() + "/" + i.ms + "/" + i.metin.hashCode()); putExtra("is", yaz(listOf(i))) } }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun ac(c: Context): PendingIntent = PendingIntent.getActivity(c, 7, Intent(c, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    /** Sıradakine alarm kurar. Her değişiklikte, açılışta ve her çalmadan sonra çağrılır. Döner: kurulan an ya da null. */
+    fun kur(c: Context): Long? = synchronized(kilit) {
+        val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager; val pi = niyet(c, CAL)
+        val t = HatirlatMantik.siradaki(liste(c), calinan(c), bekleyen(c), System.currentTimeMillis())
+        if (t == null) { am.cancel(pi); return null }
+        try { am.setAlarmClock(AlarmManager.AlarmClockInfo(t, ac(c)), pi) } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi) }
+        t
+    }
+
+    @android.annotation.TargetApi(26)
+    private fun kanal(c: Context) {
+        val n = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager; if (n.getNotificationChannel(KANAL) != null) return
+        n.createNotificationChannel(NotificationChannel(KANAL, "Hatırlatmalar", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Egemen'e söylediğiniz hatırlatmalar"; enableVibration(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())      // telefon sessizdeyken de duyulur
+        })
+    }
+
+    @android.annotation.TargetApi(26)
+    private fun goster(c: Context, i: Is, gec: Boolean) {
+        if (Build.VERSION.SDK_INT < 26) return
+        kanal(c); val b = Notification.Builder(c, KANAL).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("⏰ " + i.metin).setContentText(if (gec) saatYaz(i.ms) + " · telefon kapalıyken geçti" else saatYaz(i.ms).replaceFirstChar { if (it == 'i') "İ" else it.uppercase() } + if (i.tekrar.isNotEmpty()) " · " + i.tekrar else "")
+            .setStyle(Notification.BigTextStyle().bigText(i.metin)).setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(false).setAutoCancel(false).setOnlyAlertOnce(false).setShowWhen(true).setWhen(i.ms).setContentIntent(ac(c)).setDeleteIntent(niyet(c, TAMAM, i))
+            .addAction(Notification.Action.Builder(null, "Tamam", niyet(c, TAMAM, i)).build()).addAction(Notification.Action.Builder(null, "10 dk ertele", niyet(c, ERTELE, i)).build())
+        if (i.sikMi) b.addAction(Notification.Action.Builder(null, "Bugünlük yeter", niyet(c, YETER, i)).build())
+        (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify("hatirlat", no(i), b.build())
+    }
+    private fun no(i: Is) = i.metin.hashCode()      // aynı hatırlatmanın yenisi eskisinin yerine geçer, ekran dolmaz
+
+    /** Alarm geldi (ya da telefon yeni açıldı). */
+    fun cal(c: Context) = synchronized(kilit) {
+        val s = System.currentTimeMillis(); val l = liste(c); val b = bekleyen(c)
+        val gelen = HatirlatMantik.zamaniGelen(l, calinan(c), s)
+        gelen.groupBy { it.metin }.values.forEach { g -> val son = g.maxBy { it.ms }; b.keys.filter { it.substringAfter('|') == son.metin }.forEach { b.remove(it) }; goster(c, son, s - son.ms > 20 * 60_000L); b[son.anahtar] = s to 1 }
+        for ((k, v) in b.toMap()) if (gelen.none { it.anahtar == k } && v.second < HatirlatMantik.EN_COK_CALMA && s - v.first >= HatirlatMantik.YINE_MS - 3000) { val ms = k.substringBefore('|').toLong(); l.plus(oku(p(c).getString("gecmis", null))).firstOrNull { it.anahtar == k }?.let { goster(c, it, false) } ?: goster(c, Is(0, k.substringAfter('|'), ms), false); b[k] = s to v.second + 1 }
+        calindi(c, gelen.map { it.anahtar }); bekleyenYaz(c, b.filterValues { it.second < HatirlatMantik.EN_COK_CALMA })
+        p(c).edit().putString("gecmis", yaz((gelen + oku(p(c).getString("gecmis", null))).take(20))).putString("liste", yaz(l.filter { i -> gelen.none { it.anahtar == i.anahtar } })).commit(); kur(c); esitle(c)
+    }
+
+    fun basildi(c: Context, i: Is, ne: String) = synchronized(kilit) {
+        (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel("hatirlat", no(i)); val b = bekleyen(c); b.keys.filter { it.substringAfter('|') == i.metin }.forEach { b.remove(it) }; bekleyenYaz(c, b); val s = System.currentTimeMillis()
+        when (ne) {
+            ERTELE -> { p(c).edit().putString("liste", yaz((liste(c) + Is(0, i.metin, s + HatirlatMantik.ERTELE_MS, "", true)).sortedBy { it.ms })).commit(); kuyrugaKoy(c, i, "tamam") }
+            YETER -> { val g = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59) }.timeInMillis; p(c).edit().putString("liste", yaz(HatirlatMantik.bugunYeter(liste(c), i.metin, s, g))).commit(); kuyrugaKoy(c, i, "bitir") }
+            else -> kuyrugaKoy(c, i, "tamam")
+        }
+        kur(c); esitle(c)
+    }
+
+    // ---- Depo ile eşitleme (internet varsa). [sonra]: (tamam mı, yeni gelen ilk hatırlatma)
+    fun esitle(c0: Context, sonra: ((Boolean, Is?) -> Unit)? = null) {
+        val c = c0.applicationContext
+        hv.execute {
+            var ok = false; var yeni: Is? = null
+            try {
+                val a = Ayar(c); val kuyruk = p(c).getString("kuyruk", "[]") ?: "[]"
+                if (a.bagli) {
+                    val h = (URL(a.adres + "/v1/egemen/hatirlatmalar").openConnection() as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 20000; requestMethod = if (kuyruk.length > 2) "POST" else "GET"; setRequestProperty("Authorization", "Bearer " + a.anahtar); setRequestProperty("Content-Type", "application/json"); doOutput = kuyruk.length > 2 }
+                    if (kuyruk.length > 2) h.outputStream.use { it.write(JSONObject().put("isler", JSONArray(kuyruk)).toString().toByteArray()) }
+                    if (h.responseCode == 200) {
+                        val l = oku(JSONObject(h.inputStream.bufferedReader().readText()).getJSONArray("hatirlatmalar").toString())
+                        synchronized(kilit) {
+                            val eski = liste(c); val s = System.currentTimeMillis(); val y = HatirlatMantik.birlestir(l, eski, calinan(c), s)
+                            yeni = y.firstOrNull { i -> eski.none { it.metin == i.metin && it.ms == i.ms } && i.ms > s }
+                            val simdiki = p(c).getString("kuyruk", "[]") ?: "[]"; val e = p(c).edit().putString("liste", yaz(y)).putLong("esit", s)
+                            if (kuyruk.length > 2) { val n = JSONArray(simdiki); val g = JSONArray(kuyruk).length(); e.putString("kuyruk", JSONArray((g until n.length()).map { n.get(it) }).toString()) }      // giderken basılanlar kaybolmasın
+                            e.commit(); kur(c); ok = true
+                        }
+                    }
+                    h.disconnect()
+                }
+            } catch (_: Exception) {}      // internet yok: telefondaki liste çalmaya devam eder
+            if (sonra != null) ana.post { sonra(ok, yeni) }
+        }
+    }
+    fun sonEsitleme(c: Context) = p(c).getLong("esit", 0)
+    /** Ayar sayfasındaki «10 saniye sonra dene». */
+    fun dene(c: Context) { synchronized(kilit) { p(c).edit().putString("liste", yaz((liste(c) + Is(0, "Deneme: hatırlatma telefonda çalışıyor", System.currentTimeMillis() + 10_000, "", true)).sortedBy { it.ms })).commit() }; kur(c) }
+}
+
+class HatirlatAlici : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        when (i.action) {
+            Hatirlat.TAMAM, Hatirlat.ERTELE, Hatirlat.YETER -> { val o = try { JSONArray(i.getStringExtra("is")).getJSONObject(0) } catch (e: Exception) { return }; Hatirlat.basildi(c, Is(o.optInt("id"), o.getString("metin"), o.getLong("ms"), o.optString("tekrar"), o.optBoolean("yerel")), i.action!!) }
+            else -> Hatirlat.cal(c)      // alarm, telefon açıldı, uygulama güncellendi, saat değişti: zamanı gelen çalar, sıradaki yeniden kurulur
+        }
+    }
+}
+
+/** Uygulama her açıldığında ve ekranından her çıkıldığında liste tazelenir (sohbet ekranında söylenen hatırlatma da hemen telefona girsin). */
+class HatirlatBaslat : ContentProvider() {
+    override fun onCreate(): Boolean {
+        val c = context ?: return false
+        try { Hatirlat.kur(c) } catch (_: Exception) {}
+        (c.applicationContext as? Application)?.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            private val h = Handler(Looper.getMainLooper()); private var acik = false
+            private val don = object : Runnable { override fun run() { if (!acik) return; Hatirlat.esitle(c); h.postDelayed(this, 30000) } }
+            override fun onActivityResumed(a: Activity) { if (!acik) { acik = true; h.post(don) } }
+            override fun onActivityPaused(a: Activity) { acik = false; h.removeCallbacks(don); Hatirlat.esitle(c) }
+            override fun onActivityCreated(a: Activity, b: Bundle?) {} override fun onActivityStarted(a: Activity) {} override fun onActivityStopped(a: Activity) {} override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {} override fun onActivityDestroyed(a: Activity) {}
+        })
+        return true
+    }
+    override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? = null
+    override fun getType(u: Uri): String? = null
+    override fun insert(u: Uri, v: ContentValues?): Uri? = null
+    override fun delete(u: Uri, s: String?, a: Array<out String>?) = 0
+    override fun update(u: Uri, v: ContentValues?, s: String?, a: Array<out String>?) = 0
+}
