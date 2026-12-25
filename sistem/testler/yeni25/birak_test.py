@@ -26,4 +26,12 @@ eski = surec.kos; surec.kos = lambda a, **k: eski([gercek, str(yav)], **k)
 b = N(iptal=False); surec.BU.b = b; threading.Timer(2, lambda: setattr(b, "iptal", True)).start(); t = time.time(); r = uzman.denetle(K / "isler/6/yavas.xlsx"); s = time.time() - t
 d("denetim bırakılınca %.1f sn'de biter" % s, s < 6 and r[0] is None and r[2] == "iş bırakıldı", (s, r))
 surec.kos, b.iptal = eski, False; r = uzman.denetle(K / "isler/6/yavas.xlsx"); d("denetim çıktısı okunur", bool(r[2]), r)
+# son çare: bırakılan iş yine de bitmezse program kendini kapatıp açar
+import json
+from bilgin_ekip import isci as I
+kp = []; w = N(sohbette=False, ikinci=None, model_yonet=True, sunucu=N(durdur=lambda: kp.append("model")), _cik=lambda k: kp.append(k)); F = I.Isci._birakma_bekcisi
+b, bt = N(iptal=False), threading.Event(); th = threading.Thread(target=F, args=(w, 7, b, bt, 1, .1), daemon=True); th.start(); time.sleep(1.5); d("bırakılmayan işe dokunmaz", not kp, kp)
+w.sohbette = True; b.iptal = True; time.sleep(1.8); d("konuşma sürerken kapatmaz", not kp, kp); w.sohbette = False; th.join(5)
+j = json.loads((K / "isler/7/bekleyen-sonuc.json").read_text("utf-8")); d("bitmeyen iş: model kapanır, sonuç yazılır, program kapanır", kp == ["model", 5] and j["id"] == 7 and j["sonuc"] == "Durduruldu.", (kp, j))
+kp.clear(); b, bt = N(iptal=True), threading.Event(); th = threading.Thread(target=F, args=(w, 8, b, bt, 1, .1), daemon=True); th.start(); bt.set(); th.join(3); d("zamanında biten işte kapanmaz", not kp and not th.is_alive(), kp)
 print("HATASIZ" if not hata else "HATA %d" % hata, flush=True); os._exit(bool(hata))
