@@ -36,4 +36,24 @@ class Q:
     def sohbet(s, msj, **k):
         t = msj[0]["content"]; return N(icerik=json.dumps({"sor": True, "soru": "Burada video üretecek bir araç bağlı değil; başka bir yerde mi üreteceksin?"} if "sormadan önce karar" in t else {"istenen": "beş film", "bilinmeyen": ["nerede üretilecek"]}, ensure_ascii=False))
 d("«araç yok, başka yerde mi» diye sormaz", niyet.anla(SOZ, Q(), ["x"])["sorular"] == [])
+# --- 2.9.77 (iş 513): tek yanlış ad bütün filmi düşürmez
+A = ["Kerem Aydın", "Elif Sönmez"]; G = "Close-up of the captain in the left seat, his eyes move to the gauge, his hand reaches the lever; static camera"
+d("ad kısaltması ve ünvan tanınır", [S.kisi_bul(x, A) for x in ("Kerem", "KEREM AYDIN", "Elif:", "Kule", "Kaptan Kerem", "")] == [A[0], A[0], A[1], "", A[0], ""], [S.kisi_bul(x, A) for x in ("Kerem", "KEREM AYDIN", "Elif:", "Kule", "Kaptan Kerem", "")])
+u = " ".join("söz%d" % i for i in range(50)); d("uzun söz bölünür, sözcük kaybolmaz", " ".join(S.soz_bol(u)) == u and max(len(x.split()) for x in S.soz_bol(u)) <= 22 and S.soz_bol("Kısa söz.") == ["Kısa söz."], S.soz_bol(u))
+class Y:
+    n = 0; ist = []
+    def sohbet(s, msj, **k):
+        s.n += 1; s.ist.append(msj[1]["content"]); z = lambda kim, soz: {"kisiler": [kim], "konusan": kim, "soz": soz, "duygu": "calm", "goruntu": G}
+        return N(icerik=json.dumps({"cekimler": [z("Kule", "Yaklaşma izni verilmedi, beklemede kalın.")] + [z("Kerem", "Yakıtımız %d. dakikada bitiyor, başka çare kalmadı artık." % (s.n * 10 + i)) for i in range(3)] + ["bozuk"]}, ensure_ascii=False))
+y = Y(); l = S.sahne_yaz(y, "yönetmen", A, 6, 38); d("iyi çekimler saklanır, eksik kadar yeniden istenir, yanlış ad söylenir", sum(map(S._sure, l)) >= 36 and all(x["konusan"] == A[0] for x in l) and y.n <= 4 and "Kule" in y.ist[1] and "DAHA yaz" in y.ist[1], (y.n, len(l)))
+kl_ = Path(tempfile.mkdtemp()); M.kes = 0
+class Kes(M):
+    def sohbet(s, msj, **k):
+        if "yönetmen hem" in msj[0]["content"]:
+            M.kes += 1
+            if M.kes == 3: raise RuntimeError("kesildi")
+        return M.sohbet(s, msj, **k)
+try: S.senaryo(Kes(), p, p["filmler"][0], 2, b.append, kl_)
+except RuntimeError: pass
+say.clear(); H2 = S.senaryo(M(), p, p["filmler"][0], 2, b.append, kl_); d("kesilen senaryo kaldığı sahneden sürer", len({c["sahne"] for c in H2["cekimler"]}) == 4 and sum("yönetmen hem" in t for t in say) == 2 and not any("ödüllü" in t for t in say), len(say))
 print("SONUÇ", "HATA %d" % len(h) if h else "HATASIZ"); sys.exit(bool(h))

@@ -1424,7 +1424,7 @@ class Motor:
             # ---------------------------------------------- Kademe 1: yap (low) → KESİN kapı
             kayit["kademe"] = 1
             b.olay("🛠 Ajan çalışıyor (hafif düşünme, %s araçları)…" % profil)
-            pl = parca.bol(is_, maddeler, self._model()) if ayar.duzenek("parcala") and parca.buyuk(is_, maddeler, kayit.get("niyet"), profil) else []
+            pl = parca.bol(is_, maddeler, self._model(), kayit.get("yol")) if ayar.duzenek("parcala") and parca.buyuk(is_, maddeler, kayit.get("niyet"), profil) else []
             if pl and not sure_tavani(is_["metin"]):
                 bitis = max(bitis, self._an() + FREN["parcali_sn"])
             c = self._parcali(is_, b, pl, talimat, istek + ekler, maddeler, once, bitis, kayit, profil, kilit_blok, durum) if pl else \
@@ -1622,10 +1622,20 @@ class Motor:
                 bozuk = []
             m = parca.mesaj(talimat, istek, maddeler, pl, i, biten, dosyalar, bozuk, b.calisma)
             b.olay("🧩 %d/%d: %s" % (i + 1, len(pl), p["ne"][:120]))
-            t = self._an()
-            c = self._calistir_guvenli(b, m, None, "ajan", min(bitis, t + parca.PARCA_SN), kayit, is_, profil, kilit_blok, durum=dict(durum, istek=m))
-            kayit["parcalar"].append({"ne": p["ne"], "sn": round(self._an() - t), "durma": c.durma})
-            biten.append((p["ne"][:160], parca.ozet(c.yazi())))
+            for d_ in range(2 if not i else 1):      # 2.9.77 (iş 511): ilk parça işin özüdür; olmadıysa bir kez daha denenir, yine olmazsa üstüne bina kurulmaz
+                t, on = self._an(), _anlik(once["_kok"]) if once.get("_kok") else {}
+                c = self._calistir_guvenli(b, m, None, "ajan", min(bitis, t + parca.PARCA_SN), kayit, is_, profil, kilit_blok, durum=dict(durum, istek=m))
+                son_ = _anlik(once["_kok"]) if once.get("_kok") else {}
+                oldu, neden = parca.sonuc(c.yazi(), [x for x, v in son_.items() if on.get(x) != v and ".kilit" not in x])
+                kayit["parcalar"].append({"ne": p["ne"], "sn": round(self._an() - t), "durma": c.durma, "oldu": oldu, "neden": neden})
+                if oldu or self._sure_bitti(bitis):
+                    break
+                b.olay("⚠ %d. parça olmadı: %s" % (i + 1, neden[:200]))
+                m = parca.mesaj(talimat, istek, maddeler, pl, i, biten, dosyalar, bozuk, b.calisma) + "\n\nBU PARÇAYI AZ ÖNCE DENEDİN, OLMADI: %s\nAynı şeyi yineleme; engeli gerçekten aş ya da başka biçimde yap. Aşamıyorsan taklidini yapma, OLMADI yaz." % neden
+            if not oldu and not i:
+                kayit.setdefault("yanlis_yol", []).append({"yol": p["ne"][:200], "neden": neden})
+                raise YanlisYol()
+            biten.append((p["ne"][:160], parca.ozet(c.yazi()) if oldu else "OLMADI: %s (buna güvenme)" % neden))
             parca.kilitle(b.calisma, "%d/%d %s" % (i + 1, len(pl), p["ne"]))
             if self._sure_bitti(bitis):
                 break

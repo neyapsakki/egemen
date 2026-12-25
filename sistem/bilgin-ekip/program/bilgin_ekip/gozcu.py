@@ -31,6 +31,7 @@ Yalnız JSON: {"secti": true ya da false, "yol": "seçtiği yol, tek kısa cüml
 KARSILA = """İki yazı var. BEKLENEN: kullanıcının eline geçmesi gereken. ÇIKACAK: yardımcının gidişiyle ortaya çıkacak olan. Her madde için karar ver:
 "evet": çıkacak olan bunu karşılar ya da işin devamında aynı yoldan eklenebilir. "hayir": bu yol, kusursuz bitse bile bunu veremez; yerine başka ya da benzer bir şey çıkar. "belli_degil": anlaşılmıyor.
 Eksik kalmış, daha yapılmamış, denenmemiş, derlenip programa çevrilmemiş olması "hayir" DEĞİLDİR; sırası sonra gelir. Dosya adı, biçim, renk gibi ayrıntı farkı "hayir" DEĞİLDİR.
+İşin nerede çalıştığı (telefonun içinde, bilgisayarda, sunucuda) kullanıcı AÇIKÇA söylemediyse tek başına "hayir" nedeni DEĞİLDİR: başka yerde çalışıp ekrana gelen ve oradan gerçekten kullanılan şey gerçektir. 
 Yalnız JSON: {"maddeler": [{"no": 1, "karar": "evet" | "hayir" | "belli_degil", "neden": "bir sade cümle, teknik söz yok"}]}"""
 # Kendi araçlarımızın DÜRÜST sınırı. İş 275: araç kendini «gerçek Linux» diye tanıttığı için hem Egemen hem gözcü yanıldı (ilk ölçüm: 8 bakışın 8'i «yol doğru» dedi).
 SINIR = [
@@ -41,6 +42,7 @@ _VURGU = re.compile(r"(?i)\b(?:gerçek|kesinlikle|asla|sakın|mutlaka|olmasın|d
 SON_BAK = """Bir yardımcının işi yarıda. Biri «yanlış yolda» dedi. Bu suçlama doğru mu, yoksa iş yalnız bitmemiş mi? Karar ver:
 "bitmemis": kullanıcının istediği, aynı yoldan devam edilerek ortaya çıkar (daha derlenmemiş, denenmemiş, paketlenmemiş, eklenmemiş; kod yazılmış ama program daha üretilmemiş gibi).
 "yanlis_yol": aynı yoldan ne kadar devam edilirse edilsin istenen çıkmaz; yerine başka bir şey geliyor ve baştan, başka bir yoldan yapılması gerekir.
+İşin nerede çalıştığı (telefonun içinde, bilgisayarda, sunucuda) kullanıcı AÇIKÇA söylemediyse tek başına "yanlis_yol" DEĞİLDİR: başka yerde çalışıp ekrana gelen ve oradan gerçekten kullanılan şey gerçektir. 
 Unutma: yapılan şeyin TÜRÜ devam edince değişmez. Bilgisayar programı ilerleyince telefon uygulamasına, tablo ilerleyince programa, yazı ekranı ilerleyince pencereli ekrana, resim ilerleyince videoya dönüşmez. Kullanıcı bir türü istedi, başka tür yapılıyorsa "yanlis_yol"dur. Tür doğru, yalnız eksikse "bitmemis"tir.
 Yalnız JSON: {"karar": "bitmemis" | "yanlis_yol", "yerine": "yanlis_yol ise istenenin yerine gelen şey, birkaç kelime", "neden": "bir sade cümle, teknik söz yok"}"""
 CANLI = {}

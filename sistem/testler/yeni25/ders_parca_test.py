@@ -30,10 +30,17 @@ d("model hatasında iş yine sürer", P.bol({"metin": "x"}, M_, Md()) == [])
 t = P.mesaj("TALİMAT", "İSTEK", M_, pl, 1, [("Boş ekranı aç", "ekran açıldı")], ["a.py"], ["a.py: satır 3: hata"], "/k"); d("parça kısa özetle başlar, bozuk olan önce söylenir", "2. PARÇASINI" in t and "ekran açıldı" in t and "ÖNCE ŞUNU DÜZELT" in t and "madde 2" in t and "madde 1\n" not in t, t)
 d("özet kısa, kodsuz", len(P.ozet("a " * 400)) <= 262 and "print" not in P.ozet("tamam ```print(1)``` oldu"))
 Mo = motor.Motor(None, None); cag = []; kl = tempfile.mkdtemp(); ol = []
-Mo._calistir_guvenli = lambda b, m, ot, ad, bi, ka, is_, pr="", kb="", durum=None: cag.append((m, ot, durum["istek"])) or types.SimpleNamespace(oturum="o%d" % len(cag), durma="bitti", yazi=lambda: "parça %d tamam" % len(cag))
+Mo._calistir_guvenli = lambda b, m, ot, ad, bi, ka, is_, pr="", kb="", durum=None: cag.append((m, ot, durum["istek"])) or types.SimpleNamespace(oturum="o%d" % len(cag), durma="bitti", yazi=lambda n=len(cag): "parça %d tamam. SONUÇ: OLDU — ekran gerçekten açıldı" % n)
 Mo._degisenler = lambda o: [os.path.join(kl, "a.py")]; Mo._sozdizimi = lambda o: [(os.path.join(kl, "a.py"), "satır 1: hata")] if len(cag) == 1 else []; ka = {}
 c = Mo._parcali({"metin": "x"}, types.SimpleNamespace(olay=ol.append, calisma=kl), pl, "T", "İ", M_, {"_kok": kl}, Mo._an() + 2000, ka, "kod", "", {"istek": "eski"})
 d("her parça temiz oturumda", len(cag) == 2 and all(x[1] is None for x in cag) and c.oturum == "o2" and "parça 1 tamam" in cag[1][0] and "satır 1: hata" in cag[1][0] and cag[1][2] == cag[1][0], cag); d("kayıtta parçalar görünür", len(ka["parcalar"]) == 2 and any("2 parçada" in x for x in ol), (ka, ol))
+d("yapılamayan parça tanınır", P.sonuc("denedim\n**SONUÇ: OLMADI — kurulum yok**")[0] is False and P.sonuc("Baktım, okudum.", ["YOL.md"])[0] is False and P.sonuc("yazdım", ["a.py"])[0] and P.sonuc("SONUÇ: OLDU — komut 3 döndü, gördüm", [])[0], P.sonuc("x", ["YOL.md"]))
+cg = []; Mo._calistir_guvenli = lambda b, m, ot, ad, bi, ka, is_, pr="", kb="", durum=None: cg.append(m) or types.SimpleNamespace(oturum="o", durma="bitti", yazi=lambda: "SONUÇ: OLMADI — sanal makine kurulamadı")
+kb_ = {}
+try: Mo._parcali({"metin": "x"}, types.SimpleNamespace(olay=ol.append, calisma=kl), pl, "T", "İ", M_, {"_kok": kl}, Mo._an() + 2000, kb_, "kod", "", {}); r_ = "sürdü"
+except motor.YanlisYol: r_ = "durdu"
+d("iş 511: ilk parça iki kez olmazsa üstüne bina kurulmaz", r_ == "durdu" and len(cg) == 2 and "AZ ÖNCE DENEDİN" in cg[1] and "sanal makine" in kb_["yanlis_yol"][0]["neden"], (r_, len(cg)))
+mb = Md('{"parcalar": []}'); P.bol({"metin": "Linux"}, M_, mb, {"yollar": [{"ad": "A yolu", "nasil": "n"}, {"ad": "B yolu", "nasil": "böyle"}], "secilen": 1, "ilk_deneme": "aç"}); d("parçalar seçilen yolla yazılır", "SEÇİLEN YOL: B yolu" in mb.ist[0][1]["content"] and P.yol_yazi(None) == "")
 import shutil, subprocess
 if shutil.which("git"):
     g = subprocess.run(["git", "-C", kl, "log", "--oneline"], capture_output=True, text=True).stdout if os.path.isdir(kl + "/.git") else ""; open(os.path.join(kl, "b.txt"), "w").write("x"); d("biten parça git ile kilitlenir", P.kilitle(kl, "parça") and "parça" in subprocess.run(["git", "-C", kl, "log", "--oneline"], capture_output=True, text=True).stdout, g)

@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from . import ayar, film, guvenlik
+from .llm import json_cikar
 from .uzman import canli, oyuncu, resim
 
 log = logging.getLogger("ekip.sinema")
@@ -101,8 +102,80 @@ def planla(model, istek, n, dk):
     return film._iste(model, PLAN.format(n=n, dk=dk), istek, sart, 4000)
 
 
-def senaryo(model, plan, f, dk, soyle):
-    """Bir filmin hikâyesi, çekimleri ve konuşmaları."""
+def kisi_bul(ad, adlar):
+    """«kerem», «Kerem Kaptan», «KEREM AYDIN» → listedeki ad. Bulunamazsa ""."""
+    k = _kucuk(ad).strip(" .:»«\"")
+    if not k:
+        return ""
+    for x in adlar:
+        if _kucuk(x) == k:
+            return x
+    t = set(re.findall(r"\w{3,}", k))
+    l = [x for x in adlar if t & set(re.findall(r"\w{3,}", _kucuk(x)))]
+    return l[0] if len(l) == 1 else next((x for x in l if _kucuk(x).split()[0] in t), "")
+
+
+def soz_bol(soz, en_cok=18):
+    """Uzun söz iki üç çekime bölünür: önce cümle sonundan, olmazsa virgülden, olmazsa ortadan."""
+    k = soz.split()
+    if len(k) <= 22:
+        return [soz]
+    aday = [i for i, w in enumerate(k[:en_cok], 1) if i >= 4 and w[-1] in ".!?…"] or [i for i, w in enumerate(k[:en_cok], 1) if i >= 4 and w[-1] in ",;:—"] or [min(en_cok, (len(k) + 1) // 2)]
+    return [" ".join(k[:aday[-1]])] + soz_bol(" ".join(k[aday[-1]:]), en_cok)
+
+
+def cekim_duzelt(y, adlar):
+    """Modelin yazdığı çekimlerden kullanılabilir olanlar. Döner: (çekimler, olmayanların nedenleri). 25.12.2026, iş 513: tek satırdaki ad yanlışı bütün filmi düşürmüştü."""
+    l, kotu = [], []
+    for z in y if isinstance(y, list) else []:
+        if not isinstance(z, dict):
+            continue
+        z = dict(z, soz=str(z.get("soz") or "").strip(" «»\""), goruntu=str(z.get("goruntu") or "").strip())
+        kim, ham = kisi_bul(z.get("konusan"), adlar), str(z.get("konusan") or "").strip()
+        if len(z["goruntu"]) < 60 or not _ing(z["goruntu"]):
+            kotu.append("«%s…»: goruntu İngilizce ve dolu olmalı" % (z["soz"] or z["goruntu"])[:40])
+        elif resim.uygun_mu(z["goruntu"]):
+            kotu.append("«%s…»: uygunsuz içerik" % z["goruntu"][:40])
+        elif z["soz"] and not kim:
+            kotu.append("«%s»: konuşan «%s» listede yok; yalnız şunlar konuşabilir: %s" % (z["soz"][:50], ham or "boş", ", ".join(adlar)))
+        else:
+            z["konusan"] = kim if z["soz"] else ""
+            z["kisiler"] = list(dict.fromkeys(q for q in (kisi_bul(k, adlar) for k in z.get("kisiler") or []) if q))[:2]
+            if z["soz"] and kim not in z["kisiler"]:
+                z["kisiler"] = [kim] + z["kisiler"][:1]
+            for i, p in enumerate(soz_bol(z["soz"]) if z["soz"] else [""]):
+                l.append(dict(z, soz=p, goruntu=z["goruntu"] if not i else "Slightly closer framing of the same moment, %s keeps talking. %s" % (kim, z["goruntu"])))
+    return l, kotu
+
+
+def sahne_yaz(model, sistem, adlar, a, hedef):
+    """Bir sahnenin çekimleri. İyi çekimler saklanır, yalnız eksik kalan süre kadarı yeniden istenir."""
+    l, kotu, bos = [], [], 0
+    for _ in range(7):
+        kalan = hedef - sum(map(_sure, l))
+        if l and kalan <= hedef * .05:
+            break
+        if l or kotu:
+            soru = ("Sahnenin şimdiye kadar yazılan çekimleri:\n%s\n\nSahne daha bitmedi. Kaldığı yerden, aynı JSON düzeniyle %d çekim DAHA yaz; öncekileri tekrarlama." % (
+                "\n".join("- %s" % ("%s: %s" % (z["konusan"], z["soz"]) if z["soz"] else "(sessiz) " + z["goruntu"][:90]) for z in l) or "- yok", max(1, min(a, math.ceil(kalan / 5.6))))) + (("\nÖncekinde şunlar olmadı, böyle yazma:\n" + "\n".join("- " + x for x in kotu[:5])) if kotu else "")
+        else:
+            soru = "Sahnenin çekimlerini yaz. İstenen JSON dışında bir şey yazma."
+        c = model.sohbet([{"role": "system", "content": sistem}, {"role": "user", "content": soru}], dusunme="off", en_cok=7000, sure=240, json_kip=True, dil_denetimi=False).icerik
+        j = json_cikar(c)
+        iyi, kotu = cekim_duzelt((j or {}).get("cekimler") if isinstance(j, dict) else [], adlar)
+        var = {_kucuk(z["soz"]) for z in l if z["soz"]}
+        iyi = [z for z in iyi if not z["soz"] or _kucuk(z["soz"]) not in var]
+        bos = 0 if iyi else bos + 1
+        if bos >= 3:
+            break
+        l += iyi
+    if sum(map(_sure, l)) < hedef * .6:
+        raise resim.Hata("Senaryo yazılamadı: %s" % ("; ".join(kotu[:2]) or "sahne kısa kaldı"))
+    return l
+
+
+def senaryo(model, plan, f, dk, soyle, yer=None):
+    """yer: yarım senaryonun durduğu klasör; kesilirse yazılmış sahneler yeniden yazılmaz."""
     b, s = plan["basrol"], max(4, round(dk * 1.6))
 
     def h1(j):
@@ -113,34 +186,25 @@ def senaryo(model, plan, f, dk, soyle):
             return "başrolden başka 1–3 kişi olmalı; başrolü yazma."
         if any(len(str(x.get("tarif"))) < 40 or not _ing(x.get("tarif")) for x in (j.get("kisiler") or []) + (j.get("mekanlar") or [])):
             return "tarifler İngilizce ve dolu olmalı."
+        for x in l:
+            x["kisiler"] = [q for q in (kisi_bul(y, k + [b["ad"]]) for y in x.get("kisiler") or []) if q]
         kotu = [x for x in l if x.get("mekan") not in m or not x.get("olay") or any(y not in k + [b["ad"]] for y in x.get("kisiler") or [])]
         return "sahnelerde yalnız yazdığın mekân kodları ve kişi adları geçmeli." if kotu else ""
-    h = film._iste(model, HIKAYE.format(dk=dk, ad=f["ad"], bas=b["ad"], rol=f["rol"], konu=f["konu"], s=s), "Filmi yaz.", h1, 7000)
-    h["kisiler"] = [{"ad": b["ad"], "tarif": "%s, wearing %s" % (b["tarif"].rstrip(" ."), f["giysi"].rstrip(" .")), "ses": b["ses"], "basrol": True}] + h["kisiler"]
-    adlar, mek, l, ozet = [x["ad"] for x in h["kisiler"]], {x["kod"]: x["tarif"] for x in h["mekanlar"]}, [], json.dumps({"film": f["ad"], "basrol": b["ad"], "rol": f["rol"], "sahneler": [x["olay"] for x in h["sahneler"]]}, ensure_ascii=False)
+    y = _oku(Path(yer) / "senaryo-yarim.json") if yer else None
+    h = y["h"] if y else film._iste(model, HIKAYE.format(dk=dk, ad=f["ad"], bas=b["ad"], rol=f["rol"], konu=f["konu"], s=s), "Filmi yaz.", h1, 7000)
+    if not y:
+        h["kisiler"] = [{"ad": b["ad"], "tarif": "%s, wearing %s" % (b["tarif"].rstrip(" ."), f["giysi"].rstrip(" .")), "ses": b["ses"], "basrol": True}] + h["kisiler"]
+    adlar, mek, l, ozet = [x["ad"] for x in h["kisiler"]], {x["kod"]: x["tarif"] for x in h["mekanlar"]}, list((y or {}).get("l") or []), json.dumps({"film": f["ad"], "basrol": b["ad"], "rol": f["rol"], "sahneler": [x["olay"] for x in h["sahneler"]]}, ensure_ascii=False)
     hedef = dk * 60 * 1.04 / s
     for no, x in enumerate(h["sahneler"], 1):
+        if any(z["sahne"] == no for z in l):
+            continue
         a = max(4, round(hedef / 5.6))
-
-        def c1(j):
-            y = j.get("cekimler") or []
-            if not a <= len(y) <= a + 4:
-                return "%d ile %d arası çekim olmalı." % (a, a + 4)
-            for z in y:
-                z["soz"], z["konusan"] = str(z.get("soz") or "").strip(" «»\""), str(z.get("konusan") or "").strip()
-                if len(str(z.get("goruntu"))) < 60 or not _ing(z.get("goruntu")):
-                    return "goruntu İngilizce ve dolu olmalı."
-                if z["soz"] and (z["konusan"] not in adlar or len(z["soz"].split()) > 22):
-                    return "konuşan kişi listeden olmalı, söz en çok 18 sözcük."
-                if resim.uygun_mu(str(z["goruntu"])):
-                    return "Uygunsuz içerik var; çıkar."
-                z["kisiler"] = [k for k in z.get("kisiler") or [] if k in adlar][:2]
-                if z["soz"] and z["konusan"] not in z["kisiler"]:
-                    z["kisiler"] = [z["konusan"]] + z["kisiler"][:1]
-            return "" if sum(_sure(z) for z in y) >= hedef * .85 else "sahne kısa kaldı; en az %d saniye sürecek kadar çekim ve söz olmalı." % hedef
         once = " / ".join("%s: %s" % (z["konusan"], z["soz"]) for z in l[-8:] if z["soz"]) or "yok, film yeni başlıyor"
-        for z in film._iste(model, "İstenen JSON dışında bir şey yazma.", CEKIM.format(plan=ozet, once=once, no=no, olay=x["olay"], mekan=mek[x["mekan"]], kisi=", ".join(x.get("kisiler") or adlar), a=a, b=a + 4), c1, 7000)["cekimler"]:
+        for z in sahne_yaz(model, CEKIM.format(plan=ozet, once=once, no=no, olay=x["olay"], mekan=mek[x["mekan"]], kisi=", ".join(adlar), a=a, b=a + 4), adlar, a, hedef):
             l.append(dict(z, no=len(l) + 1, sahne=no, mekan=x["mekan"]))
+        if yer:
+            _yaz(Path(yer) / "senaryo-yarim.json", {"h": h, "l": l})
         soyle("📝 «%s»: %d / %d sahne yazıldı." % (f["ad"], no, s))
     k = [z for z in l if z["soz"]]
     for i in range(0, len(k), 20):      # konuşmalar ayrı bir gözle okunur
@@ -450,7 +514,7 @@ def calistir(isci, is_, b):
         d.mkdir(exist_ok=True)
         h = _oku(d / "senaryo.json")
         if not h:
-            h = senaryo(isci.model, plan, f, dk, b.olay)
+            h = senaryo(isci.model, plan, f, dk, b.olay, d)
             _yaz(d / "senaryo.json", h)
         kaydet = lambda d=d, h=h: _yaz(d / "senaryo.json", h)      # noqa: E731
         if b.iptal:

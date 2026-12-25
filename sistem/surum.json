@@ -1,8 +1,8 @@
 {
 "depo": "2.6.45",
-"ekip": "2.9.76",
+"ekip": "2.9.77",
 "yenilikler": [
-"Kaldırılan denemelerin yedeği de kalıcı siliniyor"
+"Film senaryosu tek ad yanlışında düşmüyor; olmayan parçanın üstüne iş kurulmuyor"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -164,7 +164,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "b7a13f7998bbf898773f938957780ee924b6e62e3fd0396da91d4edac617f0f9",
+"ekip/program/bilgin_ekip/__init__.py": "671f813d9783972146cc905496bd39f91dc1ab309223668489632bfc3bb4cb81",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -195,7 +195,7 @@
 "ekip/program/bilgin_ekip/gizli.py": "1afd7604e63cdc4c6a6cb808c8e2eb66574067644588d2e02e5513b6f9f3e6cf",
 "ekip/program/bilgin_ekip/gorusme.py": "aa5aa9ae37a53f964f73e2807aa5c33ee37a0e680e64e3b67d8fa3d36eeb638f",
 "ekip/program/bilgin_ekip/govde.py": "95b13fde1645120741b142eb45717b600a39f818bbc9b9268f7c95a2d1abee40",
-"ekip/program/bilgin_ekip/gozcu.py": "5b3367c75c6ddb043910fcb0e4f13f82fd3301f12f960ad9dcda5318b8b6fc22",
+"ekip/program/bilgin_ekip/gozcu.py": "a79a2d5e81933ba1e84ad286d6e447c69b47ed058eb923b37e762f426679c33f",
 "ekip/program/bilgin_ekip/guncelle.py": "6d0e9370a6d5f333d20efd35c0b99d75d3a9edde478f887c7c9cf63a544799b8",
 "ekip/program/bilgin_ekip/guvenlik.py": "04ef4e79c78fa711ba573f71e530b0656541023ffc30da67b7529fcf3921f55b",
 "ekip/program/bilgin_ekip/hafiza.py": "5669577e58ecd10ec8d0953557d5df0152ca2bd12093869c42f246bbd448cbc9",
@@ -219,7 +219,7 @@
 "ekip/program/bilgin_ekip/medya.py": "f8103601b06407f788103e42676ab665026576e8e447113189e6dea1ce90e79b",
 "ekip/program/bilgin_ekip/model.py": "a43dbccf39fb134cc7d5cbd6c978d41f92481617855a401bdfe5bad056e32f5b",
 "ekip/program/bilgin_ekip/model_gec.py": "b52fb632d30b0fa30064ebe265483b9e2b3d3502b31a4801268d3fc62a0e6749",
-"ekip/program/bilgin_ekip/motor.py": "1e677f62dc2743bfff41e1402283845e4ad78a479a7f596043368106c93c8600",
+"ekip/program/bilgin_ekip/motor.py": "94d18a99c7dcf68a17b18c81fb033b5654c8838174e0e47911045da317d29b04",
 "ekip/program/bilgin_ekip/niyet.py": "3b5c72ae777507d7920c6fd089454e37154a44f6fb401773af4a1d0d313ce98d",
 "ekip/program/bilgin_ekip/nobet.py": "83ad7c369ccd6b26554d8de71ed5d976a3f646c3ac2e317baa40960ede8637bd",
 "ekip/program/bilgin_ekip/okunus.py": "7db00ec5391749bac012778b59146d9b461762c6e5d45ee81e167c9626c7af21",
@@ -229,13 +229,13 @@
 "ekip/program/bilgin_ekip/oncelik.py": "877cc3ca61bb6b5c14ebf7baa8f2447cd4d4971c8d98c25153987d136c99a812",
 "ekip/program/bilgin_ekip/oz_denet.py": "3f4e61b3303876ebfd13c87f65651f12c072f164f7e6629fb8e8afe5ae43ef2c",
 "ekip/program/bilgin_ekip/ozet.py": "5c7e46afcf4d268af4c67f917a5920a075857df2a25fb4fb2c1783dca6e230d4",
-"ekip/program/bilgin_ekip/parca.py": "cd59ecb229bb4765096e5b75dfbf87cb150a4b384fc73a65375f303f8b27d642",
+"ekip/program/bilgin_ekip/parca.py": "19b4501a1b2b9a8f4fe3d0552fa60749b62c02cc2a1b5f80a3fb0490ed7d9e02",
 "ekip/program/bilgin_ekip/pazar.py": "49cb07cee693a98564d687ee5768c4df9fcd955ab1b6eddf6d30dcfb93a8928a",
 "ekip/program/bilgin_ekip/platform_kur.py": "baeed6f91e406d7a6ab1d15df572ee28dbbc04a17d0e2b33fe98ead5518c9cd3",
 "ekip/program/bilgin_ekip/satir.py": "8f488f0e532feff119e246d8f623dc63037ebe95c393c4f4400617bfe42cd5ba",
 "ekip/program/bilgin_ekip/sinav.py": "a8f2cf044aba7ebae22e241994751f508c84f6f052ef8ff155b75bb35b7540a7",
 "ekip/program/bilgin_ekip/sinav_ek.py": "4117d8c321cf5f74b99c353785818d197c209686a9a344fcf7c708e544e2c550",
-"ekip/program/bilgin_ekip/sinema_filmi.py": "5367ca5e598b5f2a4fe38d9a0f64a1e90ba8c4ff760f69d80a10d684ee685140",
+"ekip/program/bilgin_ekip/sinema_filmi.py": "fc2ef823ec10b64ceeb847041f425a6c0d91932131dab0631f5cc3c78806113e",
 "ekip/program/bilgin_ekip/site_paketi.py": "5032d0f42e79d1563b4c9f8d6baceec3e2f4fc52a7dad35006dfe5a7d2a5ef8a",
 "ekip/program/bilgin_ekip/soztarih.py": "361a85504fc54c7bec418634502ff34c5cb58f3482000e8e818304759abddb4a",
 "ekip/program/bilgin_ekip/surec.py": "494027358572e6ba1056674fbf6ba8246cda0f65246f685e812775cd6fb257a6",
