@@ -59,8 +59,24 @@ def tohum():
         if x["ad"] not in var:
             d["isler"].append(dict(x, kimlik="hedef-%03d" % (len(d["isler"]) + 1), durum=x.get("durum") or "bekliyor", deneme=0, sonuclar=[]))
             n += 1
+    n += agza_cevir(d)
     if n:
         yaz(d)
+    return n
+
+
+YOK = {"tur": "cevapta_yok", "ara": "```|M\\d kriter|denetçi|Objective|## ", "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"}
+
+
+def agza_cevir(d):
+    """2.9.30 (işletme sahibi 25.12: «benim seninle konuştuğum gibi talimat veriyorsundur… kolaya kaçmıyorsundur»): listede kalan işler «DS18B20 yerine 10k termistör…» gibi teknik yazılmıştı.
+    Artık yalnız günlük konuşma diliyle yazılmış iş denenir (veri/hedef-soz.json); karşılığı olmayan iş bekler."""
+    n = 0
+    for s in iyilestir._json(TOHUM.with_name("hedef-soz.json"), []):
+        for x in d["isler"]:
+            if x["durum"] != "gecti" and x["ad"].startswith(s["ad"]) and x["metin"] != s["metin"]:
+                x.update(metin=s["metin"], sina=s["sina"] + [YOK], agiz=1, deneme=0, durum="bekliyor", yaramayan=[])
+                n += 1
     return n
 
 
@@ -106,7 +122,7 @@ def ekle(k, no):
     if not gelisim._tekrarlanir(k) or gelisim.KENDINI.search(metin) or any(x["metin"] == metin for x in d["isler"]):
         return False
     d["isler"].append({"ad": "iş %s: %s" % (no, re.sub(r"\s+", " ", metin)[:70]), "metin": metin, "tur": ((k.get("is") or {}) if isinstance(k.get("is"), dict) else {}).get("tur") or "otomatik", "sina": [], "kimlik": "hedef-%03d" % (len(d["isler"]) + 1),
-                       "durum": "bekliyor", "deneme": 0, "sonuclar": []})
+                       "durum": "bekliyor", "deneme": 0, "sonuclar": [], "agiz": int(not re.match(r"Gece denemesi|Kendini", str(((k.get("is") or {}) if isinstance(k.get("is"), dict) else {}).get("kim") or "")))})
     d["isler"] = d["isler"][-300:]
     yaz(d)
     return True
@@ -132,7 +148,8 @@ def _sina(s, kl, cevap):
     if t == "dosya":
         return "" if p.stat().st_size >= int(s.get("en_az", 1)) else "%s çok küçük (%d bayt)" % (p.name, p.stat().st_size)
     if t == "icinde":
-        return "" if re.search(s["ara"], p.read_text(encoding="utf-8", errors="replace"), re.I | re.S) else "%s içinde yok: %s" % (p.name, ne or s["ara"])
+        # 2.9.30: yalnız ilk dosyaya bakılıyordu; ESP32 programı doğruyken «uygulama.html içinde yok» deyip geçerli iş kaldı sayılmıştı
+        return "" if any(re.search(s["ara"], q.read_text(encoding="utf-8", errors="replace"), re.I | re.S) for q in l[:60] if q.stat().st_size < 2_000_000) else "dosyaların içinde yok: %s" % (ne or s["ara"])
     if t == "denetle":
         from . import uzman
         g, _m, y = uzman.denetle(p, sure=600)
@@ -189,7 +206,7 @@ def _hazir(e):
 
 
 def siradaki(d=None):
-    l = [x for x in (d or oku())["isler"] if _hazir(x) and x["durum"] == "bekliyor"]
+    l = [x for x in (d or oku())["isler"] if _hazir(x) and x["durum"] == "bekliyor" and x.get("agiz")]
     return min(l, key=lambda x: x["deneme"]) if l else None
 
 
@@ -248,9 +265,11 @@ def sira(isci):
     if not ayar.telefon("kendini_gelistir") or uyku.moonlight() or gelisim._D["suruyor"] or iyilestir.bekleyen_var():
         return False
     e = siradaki()
-    if not e:
+    from . import ham
+    if not e or ham.bekleyen():
         return False
     b = SimpleNamespace(iptal=False)
+    ham.gozle()
     gelisim._D.update(suruyor=True, b=b, birak=False, hemen=True)
     eski = os.environ.get("BILGIN_GECE")
     os.environ["BILGIN_GECE"] = "1"
