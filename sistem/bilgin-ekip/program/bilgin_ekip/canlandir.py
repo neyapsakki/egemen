@@ -52,9 +52,20 @@ def boyut(p):
     return "yatay" if g > y * 1.2 else "dikey" if y > g * 1.2 else "kare"
 
 
-def _sor(model, soz, p):
+def _sor(model, soz, p, tamam):
+    """Cevap istenen biçimde değilse iki kez daha sorar; ne dediği günlüğe yazılır (iş 220: neden göremediği anlaşılamadı)."""
     from . import medya
-    return json_cikar(model.sohbet([{"role": "user", "content": [{"type": "text", "text": soz}, medya.resim_parcasi(p, 1024)]}], dusunme="off", en_cok=500, sure=90, json_kip=True, dil_denetimi=False).icerik)
+    for n in range(3):
+        c = model.sohbet([{"role": "user", "content": [{"type": "text", "text": soz + ("" if not n else "\nYalnız geçerli JSON yaz; bütün alanlar dolu olsun, true/false tırnaksız.")}, medya.resim_parcasi(p, 1024)]}], dusunme="off", en_cok=1800, sure=90, json_kip=True, dil_denetimi=False).icerik
+        j = json_cikar(c)
+        if isinstance(j, dict):
+            for k in ("insan", "var"):
+                if isinstance(j.get(k), str) and j[k].strip().lower() in ("true", "false", "evet", "hayır"):
+                    j[k] = j[k].strip().lower() in ("true", "evet")
+            if tamam(j):
+                return j
+        log.info("fotoğraf sorusu, %d. cevap okunamadı: %s", n + 1, str(c)[:500])
+    return None
 
 
 def _son(durum, soz, gecti=False, kanit="", dosya=()):
@@ -74,8 +85,9 @@ def calistir(isci, is_, b):
     b.olay("👁 Fotoğrafa bakılıyor…")
     if not isci.goz_ac():
         return None
-    j, k = _sor(isci.model, _BAK.format(istek=istek[:400]), p), _sor(isci.model, _INSAN, p)
-    if not isinstance(j, dict) or not isinstance(k, dict) or not isinstance(j.get("insan"), bool) or not isinstance(k.get("var"), bool) or len(str(j.get("hareket") or "")) < 40:
+    j = _sor(isci.model, _BAK.format(istek=re.sub(r"\s+", " ", _YOL.sub("", istek)).strip()[:400]), p, lambda x: isinstance(x.get("insan"), bool) and (x["insan"] or len(str(x.get("hareket") or "")) >= 40))
+    k = _sor(isci.model, _INSAN, p, lambda x: isinstance(x.get("var"), bool)) if j else None
+    if not j or not k:
         return _son("basarisiz", "Fotoğrafta ne olduğunu emin olacak kadar göremedim. Daha net ya da daha yakın bir fotoğraf gönderir misin?")
     if j["insan"] or k["var"]:
         return _son("cevap", INSAN_SOZ, True)

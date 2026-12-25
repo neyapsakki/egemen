@@ -1047,6 +1047,8 @@ async def ws_ses(ws: WebSocket):
     if not k and not kaynak:      # 2.5.5: «Egemen Yaz» (konuşarak yazma uygulaması) çerezle değil cihaz anahtarıyla gelir; tarayıcı bu başlığı koyamaz
         c_ = await asyncio.to_thread(J.cihaz_bul, ws.headers.get("authorization"))
         k = {"rol": "yonetici", "ad": c_["ad"]} if c_ else None
+        if c_:
+            GU.telefon_kullanimi("ws_ses")      # 215: cihaz anahtarlı ses bağlantısı da «son kullanım» sayılır
     if not k or (kaynak and kaynak not in izinli and not os.environ.get("DEPO_DENEME")):
         await ws.close(code=4401)
         return
@@ -1192,6 +1194,8 @@ def _v1_cihaz(r):
     c = J.cihaz_bul(r.headers.get("authorization"))
     if not c:
         return None, JSONResponse({"error": {"message": "Geçersiz cihaz anahtarı. Depo → Ayarlar → Egemen → Telefon bağla."}}, status_code=401)
+    if r.method == "POST":                         # 219 M7: kullanım yalnız POST isteklerinde sayılır; telefonun arkada yaptığı GET sorguları güncellemeyi sonsuza kadar erteletmesin
+        GU.telefon_kullanimi(r.url.path)
     return c, None
 
 
@@ -1309,12 +1313,59 @@ async def api_kisi(r):
     return JSONResponse({"ok": True, "kurulu": KS.kurulu(), "kisiler": await asyncio.to_thread(KS.liste)}, headers=_J0)
 
 
+# 215: telefon yeniden denemede aynı istek_id gönderir; aynı iş iki kez yapılmasın diye
+# kısa süreli hafıza: istek_id -> (zaman, «suruyor» ya da «bitti», cevap sözlüğü)
+_V1_AYNI, _V1_AYNI_K, _V1_AYNI_OMUR = {}, threading.Lock(), 600
+
+
+def _v1_ayni(iid, durum, yanit=None):
+    """İstek tekrarını kaydet/çık; ömür dolanları at."""
+    if not iid:
+        return
+    with _V1_AYNI_K:
+        _V1_AYNI[iid] = (time.time(), durum, yanit)
+        for k in [k for k, v in _V1_AYNI.items() if time.time() - v[0] > _V1_AYNI_OMUR]:
+            del _V1_AYNI[k]
+
+
+def _v1_ayni_sil(a_id):
+    """219 M4: işareti sil; aynı istek (hata ya da yarıda kesilme sonrası) yeniden yapılabilsin."""
+    if not a_id:
+        return
+    with _V1_AYNI_K:
+        _V1_AYNI.pop(a_id, None)
+
+
 async def v1_egemen(r):
     """2.3: telefondaki Egemen'in ekran yardımcısı. GET notlar · POST not / geri / ekran (soru; cevap satır satır JSON gelir ki bağlantı kopmasın)."""
     c, h = await asyncio.to_thread(_v1_cihaz, r)
     if h:
         return h
     ne, kim = r.path_params["ne"], "Egemen telefon (%s)" % c["ad"]
+    iid = r.query_params.get("istek_id") or ""      # 215: telefon yeniden denemede aynı kimliği taşır
+    # 219 M6: saklama anahtarı yalnız istek_id değil, cihaz kimliğiyle birlikte (c["id"] + istek_id);
+    # biri ötekinin cevabını alamasın. Cihazda "id" yoksa boş ön ek kullanılır (eski davranışa düşmez, çökmez).
+    cid = c["id"] if isinstance(c, dict) and "id" in c else ""
+    a_id = "%s:%s" % (cid, iid) if iid else ""
+    if r.method == "POST" and iid:                  # aynı iş iki kez yapılmasın: «sürüyor» işaretle, cevabı sakla
+        e = _V1_AYNI.get(a_id)
+        if e and time.time() - e[0] <= _V1_AYNI_OMUR:
+            if e[1] != "suruyor":
+                return JSONResponse(e[2], headers=_J0)
+            # 219 M5: ilki sürüyorsa 409 verme; bitmesini yarım saniyede bir bakarak en çok 55 sn bekle.
+            t0 = time.time()
+            while time.time() - t0 < 55:
+                await asyncio.sleep(0.5)
+                e = _V1_AYNI.get(a_id)
+                if not e:                           # ilki hata ile silindiyse: isteği baştan yap
+                    _v1_ayni(a_id, "suruyor")
+                    break
+                if e[1] != "suruyor":
+                    return JSONResponse(e[2], headers=_J0)
+            else:
+                return JSONResponse({"error": {"message": "İstek hâlâ sürüyor; az sonra yeniden dene."}}, status_code=503)
+        else:
+            _v1_ayni(a_id, "suruyor")
     try:
         if not await asyncio.to_thread(DG.acik, "ekran"):
             raise ER.Hata("Ekran yardımcısı kapalı. Depo → Ayarlar → Egemen özellikleri'nden açılır.")
@@ -1328,24 +1379,36 @@ async def v1_egemen(r):
             x = _pcm(await r.body())
             if ne == "kisi":
                 i = await asyncio.to_thread(KS.kaydet, urllib.parse.unquote(r.query_params.get("ad") or ""), x, kim, r.query_params.get("id"))
-                return JSONResponse({"ok": True, "id": i, "kisiler": await asyncio.to_thread(KS.liste)})
-            p, k = await asyncio.gather(S.cevir(x, kesin=True, onceki="Claude'u aç, YouTube'u aç, TikTok'u aç, Google'da ara, WhatsApp, Instagram, Chrome, Haritalar, Ayarlar, geri dön, aşağı in, bunu not al, hatırlat."), asyncio.to_thread(_kim, x))
-            return JSONResponse({"ok": True, "metin": " ".join(t for _, _, t in p if t).strip(), "kim": k})
+                d = {"ok": True, "id": i, "kisiler": await asyncio.to_thread(KS.liste)}
+            else:
+                p, k = await asyncio.gather(S.cevir(x, kesin=True, onceki="Claude'u aç, YouTube'u aç, TikTok'u aç, Google'da ara, WhatsApp, Instagram, Chrome, Haritalar, Ayarlar, geri dön, aşağı in, bunu not al, hatırlat."), asyncio.to_thread(_kim, x))
+                d = {"ok": True, "metin": " ".join(t for _, _, t in p if t).strip(), "kim": k}
+            _v1_ayni(a_id, "bitti", d)      # 215: yeniden denemede aynı iş iki kez yapılmasın, aynı cevap dönsün
+            return JSONResponse(d)
         g = await govde(r) if r.method == "POST" else {}
         g = g if isinstance(g, dict) else {}
         if r.method == "POST" and ne == "not":
-            return JSONResponse(dict(await asyncio.to_thread(ER.not_ekle, g, _v1_resim(g), kim), ok=True))
+            d = dict(await asyncio.to_thread(ER.not_ekle, g, _v1_resim(g), kim), ok=True)
+            _v1_ayni(a_id, "bitti", d)      # 215: not iki kez ekilmesin
+            return JSONResponse(d)
         if r.method == "POST" and ne == "geri":
-            return JSONResponse({"ok": True, "n": await asyncio.to_thread(ER.geri_al, g.get("satirlar"), kim)})
+            d = {"ok": True, "n": await asyncio.to_thread(ER.geri_al, g.get("satirlar"), kim)}
+            _v1_ayni(a_id, "bitti", d)
+            return JSONResponse(d)
         if r.method == "POST" and ne in ("ekran", "adim"):
             resim = _v1_resim(g)
         else:
+            _v1_ayni_sil(a_id)                     # 219 M4: 404 dalında da «sürüyor» işareti kalmasın
             return JSONResponse({"error": {"message": "Bulunamadı."}}, status_code=404)
     except (ER.Hata, KS.Hata, N.Hata, D.Hata, ValueError, TypeError) as e:
+        _v1_ayni_sil(a_id)                         # 219 M4: hata veren dalda da işaret silinsin; aynı istek yeniden yapılabilsin
         return JSONResponse({"error": {"message": str(e)[:300]}}, status_code=400)
+    except Exception as e:      # noqa: BLE001      219 M4: beklenmedik hata; işaret silinsin, 400 dön
+        _v1_ayni_sil(a_id)
+        return JSONResponse({"error": {"message": "Beklenmedik hata: %s" % str(e)[:200]}}, status_code=400)
     dur, dm = threading.Event(), {"m": ""}
 
-    async def uret():
+    async def _uret():
         gorev = asyncio.get_running_loop().run_in_executor(_BEYIN_KOLU, (lambda: ER.adim(c, g, lambda m: dm.update(m=m), dur.is_set)) if ne == "adim" else (lambda: ER.sor(c, g, resim, lambda m: dm.update(m=m), dur.is_set)))
         son, t = "", time.time()
         while not gorev.done():
@@ -1355,6 +1418,7 @@ async def v1_egemen(r):
                 yield json.dumps({"durum": son}, ensure_ascii=False) + "\n"
                 if await r.is_disconnected():
                     dur.set()
+                    _v1_ayni_sil(a_id)             # 219 M4: akış yarıda kesilirse «sürüyor» işareti kalmasın
                     return
         try:
             j = gorev.result()
@@ -1362,7 +1426,22 @@ async def v1_egemen(r):
             j = {"hata": str(e)[:300]}
         except Exception as e:      # noqa: BLE001
             j = {"hata": "Beklenmedik hata: %s" % str(e)[:200]}
+        if iid:
+            if isinstance(j, dict) and j.get("hata"):
+                _v1_ayni_sil(a_id)                 # 219 M4: hata dönen akışta işaret silinsin; yeniden deneme başarılı olabilir
+            else:
+                _v1_ayni(a_id, "bitti", j)      # 215: hata saklanmaz; yeniden deneme başarılı olabilir
         yield json.dumps(j, ensure_ascii=False) + "\n"
+
+    async def uret():
+        try:
+            async for x in _uret():
+                yield x
+        finally:      # telefon bağlantıyı yarıda keserse iş bırakılır, «sürüyor» işareti kalmaz
+            dur.set()
+            e = _V1_AYNI.get(a_id)
+            if e and e[1] == "suruyor":
+                _v1_ayni_sil(a_id)
 
     return StreamingResponse(uret(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
