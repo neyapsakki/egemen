@@ -48,4 +48,9 @@ d("hazır yazıldı", K.durum() == {"hazir": True, "metin": "", "yuzde": 100}, K
 kutu = next(g for k, g in KOM if "wsl.conf" in " ".join(k)).decode(); d("kutu ayarı", "[automount]\nenabled=false" in kutu and "[interop]\nenabled=false" in kutu)
 k = K.ac(); d("ekrana dosya kapısından bağlanır (ağ kapısı yok)", "UNIX-CONNECT:" in k[-1] and not any("0.0.0.0" in x or "TCP" in x for x in k), k)
 s = (Path(K.__file__).with_name("linux_hazirla.sh")).read_text("utf-8"); d("masaüstü ağ kapısı açmaz", "-rfbport=-1" in s and "-rfbunixmode 0600" in s and "\r" not in s)
+H = []; K._ham = lambda k, g=None, sure=0: (H.append((k, g)), (0, b"\x89PNG" + b"x"))[1]
+f = Path(tempfile.mkdtemp()) / "a b'c.txt"; f.write_bytes(b"\x00\xff veri"); K.ver(f); d("dosya Linux'a bozulmadan gider, ad kaçışlı", H[-1][1] == b"\x00\xff veri" and "a b'\\''c.txt" in H[-1][0], H[-1]); K.ekran(f.with_name("e.png")); d("masaüstü resmi", f.with_name("e.png").read_bytes().startswith(b"\x89PNG"))
+import contextlib, io as _io; o = _io.StringIO(); K._D.clear(); K._D.update(hazir=False, metin="iniyor")
+with contextlib.redirect_stdout(o): r = K._ana(["ic", "ls"])
+d("hazır değilken komut çalıştırmaz, söyler", r == 1 and "hazır değil" in o.getvalue())
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))

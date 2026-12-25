@@ -6,10 +6,10 @@ adim() { echo "ADIM $1 $2"; }
 adim 45 "Paket listesi alınıyor"
 apt-get -o Acquire::Retries=5 update -qq
 adim 50 "Masaüstü ve programlar iniyor"
-apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends --download-only xfce4 xfce4-terminal xfce4-taskmanager thunar-archive-plugin mousepad geany ristretto tigervnc-standalone-server tigervnc-common dbus-x11 x11-utils x11-xserver-utils xdotool socat locales \
+apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends --download-only xfce4 xfce4-terminal xfce4-taskmanager thunar-archive-plugin mousepad geany ristretto tigervnc-standalone-server tigervnc-common dbus-x11 x11-utils x11-xserver-utils xdotool socat scrot locales \
   language-pack-tr language-pack-gnome-tr adwaita-icon-theme-full fonts-noto-core fonts-dejavu-core fonts-noto-color-emoji python3 python3-pip python3-venv python3-tk idle3 git nano vim-tiny curl wget unzip zip file build-essential sudo htop bash-completion man-db ca-certificates tzdata >/dev/null
 adim 70 "Programlar kuruluyor"
-apt-get install -y -qq --no-install-recommends xfce4 xfce4-terminal xfce4-taskmanager thunar-archive-plugin mousepad geany ristretto tigervnc-standalone-server tigervnc-common dbus-x11 x11-utils x11-xserver-utils xdotool socat locales \
+apt-get install -y -qq --no-install-recommends xfce4 xfce4-terminal xfce4-taskmanager thunar-archive-plugin mousepad geany ristretto tigervnc-standalone-server tigervnc-common dbus-x11 x11-utils x11-xserver-utils xdotool socat scrot locales \
   language-pack-tr language-pack-gnome-tr adwaita-icon-theme-full fonts-noto-core fonts-dejavu-core fonts-noto-color-emoji python3 python3-pip python3-venv python3-tk idle3 git nano vim-tiny curl wget unzip zip file build-essential sudo htop bash-completion man-db ca-certificates tzdata >/dev/null
 adim 88 "Türkçe ve ayarlar yapılıyor"
 locale-gen tr_TR.UTF-8 >/dev/null 2>&1; ln -sf /usr/share/zoneinfo/Europe/Istanbul /etc/localtime

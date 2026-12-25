@@ -3,7 +3,10 @@
 * Kaynaklar sabit ve doğrulanır: WSL (github.com/microsoft/WSL, SHA256 + Microsoft imzası), Ubuntu (cloud-images.ubuntu.com, SHA256SUMS).
 * Ayrı kutu: Windows diskleri Linux'a bağlanmaz, Linux'tan Windows programı çalıştırılamaz, ağ kapısı açılmaz.
 * Masaüstü telefon kapansa da açık durur; dosyalar bilgisayar kapansa da kalır.
-  python -m bilgin_ekip.uzman.linux_kur kur | durum | dene"""
+  python -m bilgin_ekip.uzman.linux_kur kur | durum | dene
+  python -m bilgin_ekip.uzman.linux_kur ic "komut"        kullanıcının Linux'unun içinde çalıştırır (sudo parolasız; DISPLAY hazır)
+  python -m bilgin_ekip.uzman.linux_kur ver <bu bilgisayardaki dosya> [Linux'taki yol] | al <Linux'taki yol> <buradaki dosya>
+  python -m bilgin_ekip.uzman.linux_kur ekran <resim.png>     masaüstünün şu anki resmi"""
 import hashlib
 import json
 import logging
@@ -255,10 +258,67 @@ def kur():
         SURUYOR[0] = False
 
 
-if __name__ == "__main__":
-    b = (sys.argv[1:] or [""])[0]
+ORTAM = "export LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8 DISPLAY=:7 XDG_RUNTIME_DIR=/tmp/egemen-ekran PATH=$HOME/.local/bin:$PATH; cd ~; "
+
+
+def _ham(komut, girdi=None, sure=120):
+    """İkili veri için: (kod, bayt)."""
+    r = subprocess.run([_wsl(), "-d", AD, "-u", "egemen", "--exec", "/bin/bash", "-c", komut], input=girdi, capture_output=True, timeout=sure, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return r.returncode, r.stdout
+
+
+def _tirnak(y):
+    return "'" + str(y).replace("'", "'\\''") + "'"
+
+
+def ver(dosya, yol=""):
+    d = Path(dosya)
+    y = yol or "Belgeler/" + d.name
+    k, _ = _ham("%scat > %s" % (ORTAM, _tirnak(y)), d.read_bytes(), 600)
+    if k:
+        raise RuntimeError("dosya Linux'a konamadı")
+    return y
+
+
+def al(yol, dosya):
+    k, v = _ham("%scat %s" % (ORTAM, _tirnak(yol)), None, 600)
+    if k:
+        raise RuntimeError("Linux'ta böyle bir dosya yok: %s" % yol)
+    Path(dosya).write_bytes(v)
+    return dosya
+
+
+def ekran(dosya):
+    k, v = _ham(ORTAM + "import -window root png:- 2>/dev/null || (command -v scrot >/dev/null && scrot -o /tmp/e.png && cat /tmp/e.png)")
+    if k or not v.startswith(b"\x89PNG"):
+        raise RuntimeError("Linux masaüstünün resmi alınamadı")
+    Path(dosya).write_bytes(v)
+    return dosya
+
+
+def _ana(a):
+    b = a[0] if a else ""
     if b == "kur":
         kur()
+    elif b in ("ic", "ver", "al", "ekran"):
+        if not durum()["hazir"]:
+            print("Linux daha hazır değil: " + str(durum()["metin"]))
+            return 1
+        try:
+            if b == "ic":
+                k, s = ic(ORTAM + " ".join(a[1:]), sure=900)
+                print(s)
+                return k
+            print({"ver": ver, "al": al, "ekran": ekran}[b](*a[1:]))
+            return 0
+        except (RuntimeError, OSError, TypeError) as h:
+            print("OLMADI: %s" % h)
+            return 1
     elif b == "dene":
         print(dene())
     print(json.dumps(dict(durum(), hata=_D.get("hata"), dene=_D.get("dene")), ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_ana(sys.argv[1:]))
