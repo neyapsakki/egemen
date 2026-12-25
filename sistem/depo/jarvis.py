@@ -931,11 +931,8 @@ def oz_bilgi(telefon=None, soru=None):
         return "Video: gerçek hareketli video modeli bilgisayarda " + ("KURULU; yürüyen, konuşan insanlı, Türkçe sesli kısa filmi internete ve ücretli hizmete gerek kalmadan yaparsın. «Bende yok» deme; istenirse işe başla." if o.get("film") else "daha kurulu değil.")
     if _oz_gerek("video", soru):
         dene(video)
-    def linux():      # 2.6.19: kaldırılmış eski denemeyi «çalışıyor» diye anlatıyordu
-        from . import linux_masa as LM
-        d = LM.durum()
-        return "Linux masaüstü (gerçek Linux; bilgisayarda çalışır, Egemen'in içinden Yapılanlar → «Linux masaüstü» ile açılır): " + (
-            "hazır, açılıyor." if d["hazir"] else "daha hazır değil" + (" (%s)" % d["metin"] if d["metin"] else "") + ".") + " Daha önceki, tarayıcı içindeki yazı ekranı denemesi kaldırıldı; ondan var gibi söz etme."
+    def linux():
+        return "Linux: şu an kurulu DEĞİL. Önce tarayıcı içinde bir yazı ekranı, sonra bir masaüstü denemesi vardı; ikisi de kaldırıldı. Var gibi söz etme."
     if _oz_gerek("linux", soru):
         dene(linux)
     l.append("Kullanıcı çoğu zaman KONUŞARAK yazar; ses tanıma bazı sözleri sesçe benzeyen başka sözle yazar. Bir söz cümleye uymuyorsa sesçe benzeyen ve konuya uyan sözü düşün: tek uyan varsa onu anla ve ne anladığını söyle, sözün kendisini konu yapma. "

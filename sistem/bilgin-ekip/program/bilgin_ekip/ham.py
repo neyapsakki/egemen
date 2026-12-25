@@ -8,7 +8,6 @@ import time
 from pathlib import Path
 
 from . import SURUM, anla_sinav, ayar, gozcu, iyilestir, kenara, yanilgi_teyit
-from .uzman import linux_masa
 
 log = logging.getLogger("ekip.ham")
 YER = [Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz" / "sozler.json"]
@@ -72,7 +71,7 @@ def adim(isci):
         var = {(y["ad"], y["surum"]) for y in d["sonuclar"]}
         y = next((z for z in sozler() if (z["ad"], z.get("surum") or SURUM) not in var), None)
         if not y:
-            _S["suren"] = linux_masa.bir_kez() or gozcu.olc(isci) or yanilgi_teyit.adim(isci) or anla_sinav.adim(isci) or dil(isci) or anlama(isci)
+            _S["suren"] = gozcu.olc(isci) or yanilgi_teyit.adim(isci) or anla_sinav.adim(isci) or dil(isci) or anlama(isci)
             return _S["suren"]
         x = {"ad": y["ad"], "surum": y.get("surum") or SURUM, "sozler": list(y["sozler"]), "oturum": "deneme-%s" % (re.sub(r"\D", "", str(y.get("oturum") or "")) or "%d" % s), "sira": 0, "konusma": [], "basla": s, "durum": "suruyor"}
         if not _yolla(isci, x):
@@ -170,7 +169,7 @@ def _surdur(isci, d, x, s):
     if any(y["beyin"] == "bekliyor" for y in l) and s - x["basla"] < sinir:
         iyilestir._yaz(_yer(), d)
         return True
-    if l and l[-1]["beyin"] == "niyet" and s - x["basla"] < sinir:      # 2.9.32: Egemen soru sorduysa sıradaki söz CEVAP yerine geçmez; cevap yazılana kadar beklenir
+    if l and l[-1]["beyin"] == "niyet" and s - x["basla"] < sinir and not x.get("durduruldu"):      # 2.9.32: Egemen soru sorduysa sıradaki söz CEVAP yerine geçmez; cevap yazılana kadar beklenir
         cv = list(z.get("cevaplar") or [])
         x["soru"] = l[-1]["metin"][-700:]
         if x.get("cev", 0) < len(cv):

@@ -208,15 +208,6 @@ def kisa_istendi(soru):
     return bool(_KISA.search(str(soru or "").replace("İ", "i").replace("I", "ı").lower())) and len(str(soru).split()) <= 60
 
 
-def _linux_kuruluyor():
-    """2.9.49: Windows'a parça kurulurken güncelleme programı kapatmaz."""
-    try:
-        from .uzman import linux_kur
-        return linux_kur.SURUYOR[0]
-    except Exception:      # noqa: BLE001
-        return False
-
-
 def _esp_iniyor():
     from .uzman import studyo
     return studyo._ESP_KILIT.locked()      # yarım gigabaytlık indirme güncelleme yüzünden baştan başlamasın
@@ -305,7 +296,7 @@ class Isci:
                 self.komut_isle(j["komut"])
             if isinstance(j.get("guncelle"), dict):      # 2.5.9: telefondaki «Güncelle» (yalnız yönetici, iki dokunuş)
                 from . import guncelle
-                if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.ikinci or self.sohbette or self._gelisimde() or _esp_iniyor() or _linux_kuruluyor())):
+                if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.ikinci or self.sohbette or self._gelisimde() or _esp_iniyor())):
                     log.info("telefondan güncelleme istendi: %s", j["guncelle"].get("surum"))
                     d_ = getattr(self, "_deneme", None)
                     if d_ is not None and self.calisan:      # 2.7.6 (iş 151): güncelleme, kendi deneme işimizin bitmesini 35 dakika bekledi; deneme bırakılır, kullanıcının işi ise beklenir
@@ -880,7 +871,6 @@ class Isci:
             threading.Thread(target=defter.surdur, args=(self._dur,), daemon=True).start()      # 2.9.68: HAFIZA, laboratuvar defteri
         threading.Thread(target=self._canli_indir, daemon=True).start()
         threading.Thread(target=self._esp_indir, daemon=True).start()
-        threading.Thread(target=self._linux, daemon=True).start()
         threading.Thread(target=self._eski_sayfalar, daemon=True).start()
         from . import telegram, zamanli
         kanal = telegram.Kanal(self.depo, lambda: "Asıl bilgisayar çalışıyor. Model: %s. Çalışan iş: %s" % (self.model_durum, self.calisan or "yok"))
@@ -1115,27 +1105,6 @@ class Isci:
                 log.warning("hareketli video modeli: %s", str(h)[:200])
                 if self._dur.wait(1800):
                     return
-
-    def _linux(self):
-        """2.9.48: Egemen'in içinden açılan gerçek Linux masaüstü. Bir kez kendiliğinden kurulur; köprü sürekli açıktır, telefon istemeden Linux'a dokunmaz."""
-        if not ayar.WINDOWS:
-            return
-        from . import linux_kopru
-        from .uzman import linux_kur
-        threading.Thread(target=linux_kopru.Kopru(self.depo, linux_kur.durum, linux_kur.ac).dongu, args=(self._dur,), daemon=True).start()
-        bekle = 20
-        while not self._dur.wait(bekle):
-            if linux_kur.kur():
-                try:
-                    linux_kur.ac()      # açık programlar dursun, ilk dokunuşta bekletmesin
-                    from . import iyilestir
-                    k_ = iyilestir._json(ayar.KOK / "gunluk" / "linux-kabul.json", {})
-                    if not k_ or k_.get("olan") != k_.get("toplam"):
-                        linux_kur.kabul()
-                except Exception:      # noqa: BLE001
-                    log.warning("linux açılamadı", exc_info=True)
-                return
-            bekle = min(3600, max(120, bekle * 2))
 
     def _anayasa(self):
         """2.3: açılışta dokuz temel kabiliyet denenir; eksik varsa günlüğe ve telefondaki bilgisayar durumuna yazılır. Eski çıktı kayıtları temizlenir."""

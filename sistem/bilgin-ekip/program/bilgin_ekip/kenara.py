@@ -65,6 +65,32 @@ def al(ad, isler, beceriler=(), dosyalar=()):
     return r
 
 
+def _tamamen(h, x, r):
+    """Kullanıcı 25.12.2026: «komple silelim, bütün kalıntıları». Kurulan sistem önce yedeklenir, sonra kaldırılır; çalışma klasörü yedeğin yanına gider."""
+    import os
+    import subprocess
+    ex = str(Path(os.environ.get("ProgramW6432") or "C:/Program Files") / "WSL/wsl.exe")
+    k = lambda *a, sn=1800: subprocess.run([ex, *a], capture_output=True, timeout=sn, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode      # noqa: E731
+    for ad in x.get("sistemler") or []:
+        try:
+            k("--terminate", ad, sn=90)
+            t = h / (ad + ".tar")
+            if k("--export", ad, str(t)) or not t.is_file() or t.stat().st_size < 50_000_000:
+                r["olmadi"].append(ad + ": yedeği alınamadı, silinmedi")
+                continue
+            r.setdefault("sistemler", []).append("%s kaldırıldı=%s" % (ad, k("--unregister", ad, sn=300) == 0))
+        except (OSError, subprocess.SubprocessError) as e:
+            r["olmadi"].append("%s: %s" % (ad, str(e)[:120]))
+    for y in x.get("klasorler") or []:
+        p = Path(str(ayar.KOK)) / re.sub(r"[^\w-]", "", str(y))
+        if p.is_dir() and p.name in ("linux",):
+            try:
+                shutil.move(str(p), str(h / p.name))
+                r.setdefault("klasorler", []).append(p.name)
+            except OSError as e:
+                r["olmadi"].append("%s: %s" % (y, str(e)[:120]))
+
+
 def adim():
     """Boştayken bir istek. Döner: yapıldı mı."""
     y = iyilestir.kl("KENARA.json")
@@ -72,6 +98,8 @@ def adim():
     for x in iyilestir._json(Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz" / "kenara.json", []) or []:
         if isinstance(x, dict) and x.get("ad") and x["ad"] not in d:
             d[x["ad"]] = al(x["ad"], x.get("isler") or [], x.get("beceriler") or [], x.get("dosyalar") or [])
+            if x.get("sistemler") or x.get("klasorler"):
+                _tamamen(Path(str(ayar.COP)) / ("kenar-" + re.sub(r"[^\w-]", "", str(x["ad"]))[:40]), x, d[x["ad"]])
             iyilestir._yaz(y, d)
             log.info("kenara alındı: %s", d[x["ad"]])
             return True
