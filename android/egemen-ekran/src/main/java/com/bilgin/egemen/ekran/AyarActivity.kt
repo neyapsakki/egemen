@@ -77,7 +77,8 @@ class AyarActivity : Activity() {
     private fun guncelleKarti() {
         val y = yeni; val m = Guncelleyici.durum.ifEmpty { gunYazi }
         val yz = "Kurulu: ${Guncelleyici.surumum(this)}" + (if (y != null) " · Yeni: ${y.ad} (${y.boyut / 1000000} MB)" else "") + if (m.isNotEmpty()) "\n$m" else ""
-        kart("Uygulama sürümü", yz, *(if (Guncelleyici.suruyor) arrayOf() else arrayOf<View>(if (y != null) cz.dugme("Güncelle", true) { guncelle(y) } else cz.dugme("Yeni sürüm var mı, bak") { sor() })))
+        val ka = anahtar("Kendiliğinden güncellensin", if (Guncelleyici.izinVar(this)) "Ekran kapalıyken, Wi-Fi'de, siz uğraşmadan kurulur" else "Bir kereliğine izin gerekiyor: aşağıdan güncelleyin", Guncelleyici.oto(this)) { Guncelleyici.otoYaz(this, it) }
+        kart("Uygulama sürümü", yz, ka, *(if (Guncelleyici.suruyor) arrayOf() else arrayOf<View>(if (y != null) cz.dugme("Güncelle", true) { guncelle(y) } else cz.dugme("Yeni sürüm var mı, bak") { sor() })))
     }
     private fun sor() { Guncelleyici.unut(); gunYazi = "Bakılıyor…"; ciz(); Guncelleyici.bak(this) { s, h -> yeni = s; gunYazi = if (h.isNotEmpty()) h else if (s == null) "En yeni sürüm kurulu." else ""; if (!isFinishing) ciz() } }
     private fun guncelle(y: Guncelleyici.Surum) {

@@ -65,19 +65,40 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
 
     override fun onServiceConnected() {
         a = Ayar(this); ag = DepoAg(a); var sonBag = 0L; ag.baglaniyor = { m -> val t = System.currentTimeMillis(); if (t - sonBag > 15000) { sonBag = t; bildir(m) } }; cz = Cizer(this); wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        a.izle(this); BU = this; halkaKur(); ana.postDelayed({ surumeBak() }, 60000); hatirlatBak()
+        a.izle(this); BU = this; halkaKur(); ana.postDelayed(bakici, 60000); ekraniDinle(); hatirlatBak()
     }
     /** 1.0.15: hatırlatmalar 5 dakikada bir telefona alınır; söylendiği anda ayrıca hemen alınır (bitir). */
     private fun hatirlatBak() { if (BU !== this) return; Hatirlat.kur(this); Hatirlat.esitle(this); ana.postDelayed({ hatirlatBak() }, 300000) }
-    /** Günde bir kez yeni sürüme bakar; varsa bir kez haber verir. İndirme ve kurma yalnız dokununca. */
+    /** Yeni sürüme bakar. «Kendiliğinden güncellensin» açıksa ekran kapalıyken sessizce kurar; kapalıysa ya da telefon dokunuş isterse bir kez haber verir. */
     private fun surumeBak() {
         if (BU !== this) return
-        val p = getSharedPreferences("guncelle", 0); val s = System.currentTimeMillis()
-        if (s - p.getLong("bak", 0) > 20 * 3600000L) { p.edit().putLong("bak", s).apply()
-            Guncelleyici.bak(this) { y, _ -> if (y != null && panel == null && p.getString("soylendi", "") != y.ad) { p.edit().putString("soylendi", y.ad).apply(); cipGoster("Egemen ${y.ad} hazır", "Güncelle", 15000) { startActivity(Intent(this, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } } }
-        ana.postDelayed({ surumeBak() }, 3600000)
+        otoGuncelle()
+        val p = getSharedPreferences("guncelle", 0); val s = System.currentTimeMillis(); val oto = Guncelleyici.oto(this) && Guncelleyici.izinVar(this)
+        if (s - p.getLong("bak", 0) > (if (oto) 3 else 20) * 3600000L || (p.getString("onay", "") != "" && p.getString("onay", "") != p.getString("soylendi", ""))) { p.edit().putLong("bak", s).apply()
+            Guncelleyici.bak(this) { y, _ -> if (y != null && panel == null && p.getString("soylendi", "") != y.ad && (!oto || p.getString("onay", "") == y.ad)) { p.edit().putString("soylendi", y.ad).apply(); cipGoster("Egemen ${y.ad} hazır", "Güncelle", 15000) { startActivity(Intent(this, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } } }
+        ana.removeCallbacks(bakici); ana.postDelayed(bakici, 3600000)
     }
-    override fun onUnbind(i: Intent?): Boolean { BU = null; hepsiniKapat(); at(halka); halka = null; okuyucu?.kapat(); try { a.birak(this) } catch (_: Exception) {}; return super.onUnbind(i) }
+    private val bakici = Runnable { surumeBak() }
+    private val otoci = Runnable { otoGuncelle() }
+    private var ekranDinle: android.content.BroadcastReceiver? = null
+    private fun otoGuncelle() {
+        if (BU !== this || Guncelleyici.suruyor) return
+        try {
+            val p = getSharedPreferences("guncelle", 0); val s = System.currentTimeMillis()
+            val pw = getSystemService(POWER_SERVICE) as android.os.PowerManager; val bm = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager; val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val d = OtoKural.Durum(Guncelleyici.oto(this), Guncelleyici.izinVar(this), !pw.isInteractive, cm.activeNetwork != null && !cm.isActiveNetworkMetered, panel != null, (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).mode != android.media.AudioManager.MODE_NORMAL,
+                bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY), bm.isCharging, Hatirlat.kur(this), p.getLong("oto_t", 0))
+            if (!OtoKural.simdiMi(d, s)) return
+            p.edit().putLong("oto_t", s).apply()
+            Guncelleyici.bak(this) { y, _ -> if (y != null && p.getString("onay", "") != y.ad && !(getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive) Guncelleyici.kur(this, y, true) }
+        } catch (_: Exception) {}      // güncelleme denemesi ekran yardımcısını düşürmesin
+    }
+    private fun ekraniDinle() {
+        if (ekranDinle != null) return
+        ekranDinle = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: Intent) { ana.removeCallbacks(otoci); if (i.action == Intent.ACTION_SCREEN_OFF) ana.postDelayed(otoci, 60000) else surumeBak() } }
+        registerReceiver(ekranDinle, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) })
+    }
+    override fun onUnbind(i: Intent?): Boolean { BU = null; ana.removeCallbacks(bakici); ana.removeCallbacks(otoci); try { ekranDinle?.let { unregisterReceiver(it) } } catch (_: Exception) {}; ekranDinle = null; hepsiniKapat(); at(halka); halka = null; okuyucu?.kapat(); try { a.birak(this) } catch (_: Exception) {}; return super.onUnbind(i) }
     override fun onInterrupt() {}
     override fun onSharedPreferenceChanged(p: SharedPreferences?, k: String?) { if (k == "dugme") { if (a.dugme) halkaKur() else { at(halka); halka = null } } }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); hepsiniKapat(); at(halka); halka = null; cz = Cizer(this); halkaKur() }
