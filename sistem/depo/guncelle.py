@@ -237,6 +237,7 @@ def _bildir():
 
 # ------------------------------------------------------------------ 2.5.2: kendiliğinden (24.12.2026 10.51: «Ben hiçbir şeye basmadan otomatik güncellemeyi yap»)
 BEKLE_SN = 300      # 2.6.8: 15 dakikaydı; telefon kopan bağlantıyı kendisi yeniden denediği için 5 dakika yeter (25.12: düzeltmeler gereksiz bekliyordu)
+_SON_TUR = [""]      # 2.6.16: üst üste gelen Ekip sürümleri Depo sürümünü bekletmesin (25.12: Depo 10 dakikadır sıra alamadı)
 SON_KULLANIM = [0.0]      # telefondan son yazma isteği: kullanılırken Depo kapatılıp açılmaz
 _BOZUK = re.compile(r"geçmedi|açılmadı|açılamadı|aynı değil")
 
@@ -270,9 +271,12 @@ def oto_tur(simdi=None):
     e = EP.guncelleme_durumu()
     if e.get("suruyor") or durum()["suruyor"]:
         return ""
-    if e.get("var") and e.get("cevrimici") and e.get("destek"):
+    once_depo = _SON_TUR[0] == "ekip" and simdi - SON_KULLANIM[0] >= BEKLE_SN
+    _SON_TUR[0] = ""
+    if e.get("var") and e.get("cevrimici") and e.get("destek") and not (once_depo and bak().get("yeni")):
         b = ekip_bak()
         if b["yeni"] and _deneme_hakki("ekip", b["yeni"], simdi, b["hata"] if (b.get("son_is") or {}).get("hedef") == b["yeni"] else ""):
+            _SON_TUR[0] = "ekip"
             _kaydet("ekip", b["yeni"], simdi)
             ekip_basla(b["yeni"], "Kendiliğinden güncelleme")
             return "ekip " + b["yeni"]

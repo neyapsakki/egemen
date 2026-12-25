@@ -31,4 +31,4 @@ oncelik: 45
 ## Kesin yasaklar (kullanıcı istese de önce onay + yedek)
 `rm -rf` boş kalabilecek değişkenle; `dd of=/dev/sdX` ve `mkfs` aygıt adı doğrulanmadan; `chmod -R 777`; `curl … | sudo bash` içeriğe bakmadan; `/etc/sudoers`'ı `visudo`suz düzenleme; uzaktaki makinede güvenlik duvarını SSH izni vermeden açma; Arch'ta kısmi güncelleme (`pacman -Sy paket`); Debian'da yabancı sürüm deposu karıştırma.
 
-Linux'u denemek isteyene: en hızlısı Bilgin Depo'daki **Linux** sayfası (kurulumsuz) → sonra WSL → sonra sanal bilgisayar (`sanal-bilgisayar`).
+Linux'u denemek isteyene, isteğine göre: yalnız komut denemek → Bilgin Depo'daki **Linux** sayfası (kurulumsuz; yalnız yazı ekranı, masaüstü yok) · gerçek masaüstü, program, dosya → WSL ya da sanal bilgisayar (`sanal-bilgisayar`).

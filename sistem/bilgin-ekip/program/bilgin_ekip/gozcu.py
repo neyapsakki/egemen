@@ -3,7 +3,8 @@
 İşletme sahibi 25.12.2026: «Saniye saniyesinde ne yaptığını görebilecek bir şey yap… hata yapmaya devam ediyorsa durdur makineyi, buralarda hata yapıyorsun diye sohbet yoluyla yaz. Böyle olursa 14 dakika boşa gitmez.»
 Teftiş (nobet.py) yalnız TAKILMAYI görür. İş 275'te yanlış yol 1. dakikada seçilmişti, ama ancak 12. dakikada, iş bitince denetçi söyledi.
   * Her saniye: gunluk/canli.json — hangi iş, hangi adım, adım kaç saniyedir sürüyor, kaç adım, kaçı hatalı, seçilen yol.
-  * Yön denetimi: ilki ~75. saniyede, sonra yeni adım oldukça iki dakikada bir. Soru «bitti mi» değil: «bu yol kusursuz bitse bile istenen olur mu?» İki ayrı bakış da «olmaz» derse yanlıştır.
+  * Yön denetimi: ilki ~75. saniyede, sonra yeni adım oldukça iki dakikada bir. Soru «bitti mi» değil: «bu yol kusursuz bitse bile istenen olur mu?» Tek soruyla sorulunca model kendi yanlışını göremedi (8'de 0). Bu yüzden üç ayrı bakış:
+    sözden, ne yapıldığı bilinmeden: ekranda ne görülmeli · adımlardan, ne istendiği bilinmeden: ekranda ne çıkacak · ikisi iki kez karşılaştırılır; ikisi de işin özüne «hayır» derse yanlıştır.
   * Birinci kez: ajan durdurulur, AYNI sohbete kullanıcı gibi yazılır (ne istenmişti, nerede yanlış); ne anladığını söyleyip doğru yoldan başlar. İkinci kez: iş bırakılır, nedeni yazılır.
   * Sonunda isler/<no>.kilit/gozcu.md: başından sonuna ne yaptı, nerede hata yaptı, kaç dakika boşa gitti."""
 import json
@@ -18,15 +19,24 @@ from .llm import json_cikar
 
 log = logging.getLogger("ekip.gozcu")
 ILK_SN, ARA_SN, EN_AZ, HAK = 75, 120, 5, 2
-YOL = """Bir yardımcı, kullanıcının işini yapıyor; iş daha sürüyor. Yaptığı adımlara bakıp SEÇTİĞİ YOLU değerlendir.
-Tek soru: Bu yol kusursuz bitirilse bile kullanıcının istediği şey ortaya çıkar mı?
-- İş yarım, dosya eksik, deneme yapılmamış, adım hatalı olması yanlış yol DEĞİLDİR.
-- Yanlış yol: istenen şeyin yerine başka, daha küçük ya da taklit bir şey koymak; kullanıcının «olmasın» dediği biçimde yapmak; istenmeyen başka bir işi yapmak.
-- Araştırıyor, dosyalara bakıyor ve daha yol seçmediyse "secmedi" yaz.
-Yalnız JSON: {"yol": "seçtiği yol, tek kısa cümle", "durum": "dogru" | "yanlis" | "secmedi", "istenen": "kullanıcının sözünden, uymayan yer AYNEN", "neden": "neden istenen olmaz; bir iki sade cümle, teknik söz yok"}"""
-SAVUN = """Kullanıcı bir iş istedi, yardımcı bir yol seçti. Bu yolu SAVUNMAYA çalış: kusursuz biterse kullanıcı açıp baktığında «evet, istediğim buydu» der mi? Dürüst ol; savunulamıyorsa hayır de.
-Yalnız JSON: {"olur": true ya da false, "neden": "tek cümle"}"""
+BEKLENTI = """Bir kullanıcının isteğini okuyacaksın. İş bitince kullanıcının ELİNDE ne olacağını, ekranda ne göreceğini ve ne yapabileceğini yaz. İşin nasıl yapılacağını yazma, yorum katma; yalnız onun söylediğini aç.
+Her madde kullanıcının sözünden bir yere dayanmalı. "oz": o olmadan kullanıcı «ben bunu istemedim» diyecekse true; süs, ayrıntı, sonradan eklenebilecek şeyse false. En çok 7 madde, en çok 3 tanesi "oz".
+Yalnız JSON: {"maddeler": [{"soz": "sözünden AYNEN alınan parça", "gorecek": "ekranda tam olarak ne görür, ne yapar; sade ve somut", "sayilmaz": "buna benzeyip yerine geçmeyecek şey", "oz": true}]}"""
+CIKACAK = """Bir yardımcının bilgisayarda yaptığı adımları göreceksin. NE İSTENDİĞİNİ BİLMİYORSUN; tahmin etme. Yalnız adımlara bakarak söyle: bu gidiş kusursuz biterse ortaya ne çıkar, onu açan kişi ekranda tam olarak ne görür, neyi yapamaz?
+Araçların gerçek sınırları yazıyorsa onlar kesindir; dosya adına ya da yardımcının iddiasına değil onlara inan.
+Yalnız dosyalara bakıyor, okuyor, arıyorsa ve bir şey üretmeye başlamadıysa "secti": false yaz.
+Yalnız JSON: {"secti": true ya da false, "yol": "seçtiği yol, tek kısa cümle", "gorunen": "açan kişi ekranda ne görür, ne yapar; somut", "olmayan": "bu gidişle ortaya çıkmayacak şeyler"}"""
+KARSILA = """İki yazı var. BEKLENEN: kullanıcının eline geçmesi gereken. ÇIKACAK: yardımcının gidişiyle ortaya çıkacak olan. Her madde için karar ver:
+"evet": çıkacak olan bunu karşılar ya da işin devamında aynı yoldan eklenebilir. "hayir": bu yol, kusursuz bitse bile bunu veremez; yerine başka ya da benzer bir şey çıkar. "belli_degil": anlaşılmıyor.
+Eksik kalmış, daha yapılmamış olması "hayir" DEĞİLDİR. Dosya adı, biçim, renk gibi ayrıntı farkı "hayir" DEĞİLDİR.
+Yalnız JSON: {"maddeler": [{"no": 1, "karar": "evet" | "hayir" | "belli_degil", "neden": "bir sade cümle, teknik söz yok"}]}"""
+# Kendi araçlarımızın DÜRÜST sınırı. İş 275: araç kendini «gerçek Linux» diye tanıttığı için hem Egemen hem gözcü yanıldı (ilk ölçüm: 8 bakışın 8'i «yol doğru» dedi).
+SINIR = [
+    (re.compile(r"(?i)tarayici_linux|v86|kok-(?:sade|tam)\.bin|seabios"), "tarayici_linux / v86: yalnız siyah YAZI EKRANI (terminal). Masaüstü, pencere, simge, fareyle açılan program YOKTUR ve eklenemez. Telefonun kendi içinde, çok yavaş ve küçük bir taklit makinede döner."),
+]
 CANLI = {}
+SUREN = {}      # {iş no: Gozcu} — Teftiş (nobet.py) buradan yoklar
+OLU_SN = 15
 
 
 def _yol(a):
@@ -52,22 +62,60 @@ def _j(model, s, u):
     return json_cikar(model.sohbet([{"role": "system", "content": s}, {"role": "user", "content": u}], dusunme="low", butce=768, en_cok=1800, sure=90, json_kip=True, dil_denetimi=False).icerik) or {}
 
 
-def yon(model, metin, l, maddeler=()):
-    """Döner: {"yol", "durum", "neden", "istenen"}; durum yanlis ancak iki bakış da aynıysa ve kullanıcının sözünden bir yer gösterilebiliyorsa."""
-    u = "KULLANICININ SÖZÜ:\n%s\n%s\nYAPTIKLARI (sırayla):\n%s" % (metin[:3500], ("\nİŞ LİSTESİ:\n" + "\n".join("- " + str(x)[:200] for x in maddeler)[:2500] + "\n") if maddeler else "", "\n".join("- " + a[1][:230] for a in (l[:14] + l[-30:] if len(l) > 44 else l)))
-    d = _j(model, YOL, u)
-    r = {"yol": str(d.get("yol") or "")[:240], "durum": d.get("durum") if d.get("durum") in ("dogru", "yanlis", "secmedi") else "secmedi", "neden": str(d.get("neden") or "")[:400], "istenen": str(d.get("istenen") or "").strip(" «»\"'")[:240]}
-    if r["durum"] != "yanlis":
+def _sade(m):
+    return re.sub(r"\W+", " ", str(m).lower().replace("i̇", "i")).strip()
+
+
+def _dayanir(parca, metin):
+    """Gösterdiği yer gerçekten kullanıcının sözünde mi? (kelimelerin çoğu geçmeli)"""
+    m, k = _sade(metin), [w for w in _sade(parca).split() if len(w) > 2]
+    return len(k) >= 1 and sum(w in m for w in k) >= max(1, .7 * len(k))
+
+
+def beklenti(model, metin):
+    """Yalnız kullanıcının sözünden; iş başlarken bir kez. Yardımcının ne yaptığı bilinmeden yazılır ki ona uydurulmasın."""
+    l = []
+    for x in _j(model, BEKLENTI, "KULLANICININ SÖZÜ:\n" + metin[:3500]).get("maddeler") or []:
+        if isinstance(x, dict) and len(str(x.get("gorecek") or "").split()) >= 3 and _dayanir(x.get("soz"), metin):
+            l.append({"soz": str(x["soz"]).strip(" «»\"'")[:200], "gorecek": str(x["gorecek"])[:300], "sayilmaz": str(x.get("sayilmaz") or "")[:200], "oz": x.get("oz") is True})
+    oz = [x for x in l if x["oz"]][:3]
+    return oz + [x for x in l if x not in oz][:4]
+
+
+def sinirlar(l):
+    t = "\n".join(a[1] for a in l)
+    return [s for r, s in SINIR if r.search(t)]
+
+
+def yon(model, metin, l, bek=None, sinir=True):
+    """Döner: {"yol", "durum", "neden", "istenen", "cikacak"}. Beklenen ile çıkacak olan AYRI yazılır, sonra karşılaştırılır; yanlış demek için iki karşılaştırma da aynı ÖZ maddeye «hayır» demelidir."""
+    bek = beklenti(model, metin) if bek is None else bek
+    r = {"yol": "", "durum": "secmedi", "neden": "", "istenen": "", "cikacak": ""}
+    if not any(x["oz"] for x in bek):
+        return dict(r, durum="suphe", neden="isteğin özü çıkarılamadı")
+    si = sinirlar(l) if sinir else []
+    c = _j(model, CIKACAK, "%sADIMLAR (sırayla):\n%s" % (("ARAÇLARIN GERÇEK SINIRLARI:\n" + "\n".join("- " + x for x in si) + "\n\n") if si else "", "\n".join("- " + a[1][:230] for a in (l[:14] + l[-30:] if len(l) > 44 else l))))
+    r.update(yol=str(c.get("yol") or "")[:240], cikacak=str(c.get("gorunen") or "")[:400])
+    if c.get("secti") is not True or not r["cikacak"]:
         return r
-    sade = lambda m: re.sub(r"\W+", " ", str(m).lower().replace("i̇", "i")).strip()      # noqa: E731
-    k = sade(r["istenen"])
-    ortak = [w for w in k.split() if len(w) > 2 and w in sade(metin)]
-    if len(r["neden"].split()) < 3 or len(ortak) < 2 or len(ortak) < .6 * len([w for w in k.split() if len(w) > 2]):
-        r["durum"] = "suphe"
-        return r
-    if _j(model, SAVUN, "KULLANICININ SÖZÜ:\n%s\n\nSEÇİLEN YOL: %s\n\nSON ADIMLARI:\n%s" % (metin[:3500], r["yol"], "\n".join("- " + a[1][:200] for a in l[-14:]))).get("olur") is not False:
-        r["durum"] = "suphe"
-    return r
+    cik = "ÇIKACAK:\nYol: %s\nEkranda: %s\nOlmayacak: %s%s" % (r["yol"], r["cikacak"], str(c.get("olmayan") or "")[:400], ("\nKesin sınır: " + " ".join(si)) if si else "")
+    be = "BEKLENEN:\n" + "\n".join("%d. %s (bunun yerine geçmez: %s)" % (i, x["gorecek"], x["sayilmaz"] or "—") for i, x in enumerate(bek, 1))
+    k = []
+    for u in (be + "\n\n" + cik, cik + "\n\n" + be):
+        d = {}
+        for y in _j(model, KARSILA, u).get("maddeler") or []:
+            try:
+                d[int(y["no"])] = (y.get("karar"), str(y.get("neden") or "")[:300])
+            except (KeyError, TypeError, ValueError):
+                continue
+        k.append(d)
+    hayir = [i for i, x in enumerate(bek, 1) if x["oz"] and k[0].get(i, ("",))[0] == "hayir" and k[1].get(i, ("",))[0] == "hayir"]
+    if hayir:
+        i = hayir[0]
+        return dict(r, durum="yanlis", istenen=bek[i - 1]["soz"], neden=k[0][i][1] or k[1][i][1])
+    if any(d.get(i, ("",))[0] == "hayir" for d in k for i, x in enumerate(bek, 1) if x["oz"]) or not (k[0] and k[1]):
+        return dict(r, durum="suphe", neden=next((d[i][1] for d in k for i, x in enumerate(bek, 1) if x["oz"] and d.get(i, ("",))[0] == "hayir"), "karşılaştırılamadı"))
+    return dict(r, durum="dogru")
 
 
 def uyari(is_metni, r):
@@ -78,17 +126,21 @@ def uyari(is_metni, r):
 
 
 class Gozcu:
+    ayri = False
+
     def __init__(self, b, is_, maddeler, model, dosya, an=time.time):
         self.b, self.is_, self.model, self.dosya, self.an = b, is_, model, Path(dosya), an
-        self.maddeler = [m.get("metin") or m.get("ad") or "" if isinstance(m, dict) else str(m) for m in maddeler or []]
+        self.bek = []
         self.bas, self.son_yon, self.son_say, self.olaylar, self.hak, self.bitti = an(), 0.0, 0, [], 0, False
         self.bas_say = len(adimlar(self.dosya))
         self.yol_bas = 0
+        self.nabiz, self.soruyor, self.canlandi, self.is_parcasi = an(), False, 0, None
         b.gozcu, b.yon_dur = self, None
 
     def bak(self):
         """Bir saniyelik adım."""
         l, s = adimlar(self.dosya), self.an()
+        self.nabiz = s
         simdi = l[-1] if l else None
         n = len(l) - self.bas_say
         CANLI.update(zaman=time.strftime("%H:%M:%S"), **{"is": self.is_.get("id")}, sn=round(s - self.bas), adim=simdi[1][:240] if simdi else "", adim_say=n, hatali=sum(x[2] for x in l[self.bas_say:]), yol=self.olaylar[-1]["yol"] if self.olaylar else "", yon=self.olaylar[-1]["durum"] if self.olaylar else "", uyari=self.hak)
@@ -100,14 +152,24 @@ class Gozcu:
             y.write_text(json.dumps(CANLI, ensure_ascii=False), encoding="utf-8")
         except OSError:
             pass
-        if self.b.yon_dur or self.model is None or n - self.son_say < EN_AZ or s - self.bas < ILK_SN or s - self.son_yon < ARA_SN:
+        if self.b.yon_dur or self.soruyor or self.model is None or n - self.son_say < EN_AZ or s - self.bas < ILK_SN or s - self.son_yon < ARA_SN:
             return
-        self.son_yon, self.son_say = s, n
+        self.son_yon, self.son_say, self.soruyor = s, n, True
+        if self.ayri:      # soru sürerken saniyelik izleme durmasın
+            threading.Thread(target=self._sor, args=(l,), name="gozcu-yon", daemon=True).start()
+        else:
+            self._sor(l)
+
+    def _sor(self, l):
         try:
-            r = yon(self.model, str(self.is_["metin"]), l[self.bas_say:][self.yol_bas:], self.maddeler)
+            if not self.bek:
+                self.bek = beklenti(self.model, str(self.is_["metin"]))
+            r = yon(self.model, str(self.is_["metin"]), l[self.bas_say:][self.yol_bas:], self.bek)
         except Exception as h:      # noqa: BLE001 — bakılamazsa iş sürer
             log.info("yön bakılamadı: %s", h)
             return
+        finally:
+            self.soruyor = False
         if self.bitti:
             return
         r.update(sn=round(self.an() - self.bas), t=time.strftime("%H:%M:%S"))
@@ -155,6 +217,7 @@ class Gozcu:
         if self.bitti:
             return
         self.bitti = True
+        SUREN.pop(self.is_.get("id"), None)
         CANLI.clear()
         try:
             _yol("canli.json").write_text(json.dumps({"zaman": time.strftime("%H:%M:%S"), "is": None}), encoding="utf-8")
@@ -165,7 +228,8 @@ class Gozcu:
             pass
 
     def dongu(self, en_cok=3 * 3600):
-        while not self.bitti and not self.b.iptal and self.an() - self.bas < en_cok:
+        self.nesil = n = getattr(self, "nesil", 0) + 1      # yeniden başlatılırsa eskisi kendiliğinden çekilir
+        while self.nesil == n and not self.bitti and not self.b.iptal and self.an() - self.bas < en_cok:
             try:
                 self.bak()
             except Exception:      # noqa: BLE001
@@ -173,10 +237,38 @@ class Gozcu:
             time.sleep(1)
 
 
+def _calistir(g):
+    g.nabiz = g.an()
+    g.is_parcasi = threading.Thread(target=g.dongu, name="gozcu", daemon=True)
+    g.is_parcasi.start()
+
+
+def yokla(yaz=lambda m: None, suren=None):
+    """Teftiş 5 saniyede bir çağırır: gözcü yaşıyor mu? Durmuşsa yeniden başlatır. Döner: telefonda ve kayıtta görünen kısa durum."""
+    if not ayar.duzenek("gozcu"):
+        return "kapalı"
+    d = "açık, iş yok"
+    for i, g in list(SUREN.items()):
+        if g.bitti or g.b.iptal or suren is not None and i not in suren:
+            g.bitir()
+            SUREN.pop(i, None)
+            continue
+        sus = g.an() - g.nabiz
+        if g.is_parcasi is None or not g.is_parcasi.is_alive() or sus > OLU_SN:
+            g.canlandi += 1
+            yaz("👁 Gözcü durmuştu (iş %s, %d sn ses yok); yeniden başlatıldı (%d. kez)" % (i, sus, g.canlandi))
+            _calistir(g)
+        o = g.olaylar[-1] if g.olaylar else None
+        d = "açık · iş %s · %s%s" % (i, {"dogru": "yol doğru", "yanlis": "YANLIŞ YOL", "secmedi": "yol daha seçilmedi", "suphe": "yoldan emin değil"}[o["durum"]] if o else "ilk bakış bekleniyor", " · %d kez yeniden başladı" % g.canlandi if g.canlandi else "")
+    return d
+
+
 def basla(b, is_, maddeler, model, dosya):
     try:
         g = Gozcu(b, is_, maddeler, model, dosya)
-        threading.Thread(target=g.dongu, name="gozcu", daemon=True).start()
+        g.ayri = True
+        SUREN[is_.get("id")] = g
+        _calistir(g)
         return g
     except Exception:      # noqa: BLE001 — gözcüsüz de iş yapılır
         log.warning("gözcü başlamadı", exc_info=True)
@@ -190,7 +282,7 @@ def olc(isci):
     if not isinstance(d, list):
         return False
     y = iyilestir._json(iyilestir.kl("GOZCU-OLCUM.json"), {"l": []})
-    var = {(x["is"], x["sn"], x["tur"]) for x in y["l"]}
+    var = {(x["is"], x["sn"], x["tur"]) for x in y["l"] if x.get("yontem") == 2}
     k = next((x for x in d if isinstance(x, dict) and x.get("is") and (x["is"], x.get("sn", 180), x.get("tur", 1)) not in var), None)
     if not k or not isci.model_ac():
         return False
@@ -201,7 +293,11 @@ def olc(isci):
         metin = ""
     l = adimlar(p / ("%s.kilit" % k["is"]) / "adimlar.txt")
     l = [x for x in l if x[0] - l[0][0] <= k.get("sn", 180)] if l else []
-    r = yon(isci.model, metin, l) if metin and l else {"durum": "kayıt yok"}
-    y["l"].append(dict(r, **{"is": k["is"], "sn": k.get("sn", 180), "tur": k.get("tur", 1), "adim": len(l), "beklenen": k.get("beklenen")}))
+    if metin and l:
+        bek = beklenti(isci.model, metin)
+        r = dict(yon(isci.model, metin, l, bek, not k.get("sinirsiz")), beklenti=bek)
+    else:
+        r = {"durum": "kayıt yok"}
+    y["l"].append(dict(r, **{"is": k["is"], "sn": k.get("sn", 180), "tur": k.get("tur", 1), "adim": len(l), "beklenen": k.get("beklenen"), "sinirsiz": bool(k.get("sinirsiz")), "yontem": 2}))
     iyilestir._yaz(iyilestir.kl("GOZCU-OLCUM.json"), y)
     return True

@@ -10,9 +10,14 @@ class M:
     def __init__(s, *l): s.l, s.g = list(l), []
     def sohbet(s, m, **k): s.g.append(m[-1]["content"]); return types.SimpleNamespace(icerik=json.dumps(s.l.pop(0) if s.l else {}, ensure_ascii=False))
 SOZ = "Telefondan tek dokunuşla gerçek Linux masaüstüne girebileyim, içinde Python olsun"
-Y = {"yol": "Sayfanın içinde çalışan küçük bir Linux taklidi koyuyor", "durum": "yanlis", "istenen": "gerçek Linux masaüstüne girebileyim", "neden": "Masaüstü açılmaz, yalnız siyah yazı ekranı gelir"}
+BK = {"maddeler": [{"soz": "gerçek Linux masaüstüne", "gorecek": "pencereli simgeli bir masaüstü görür", "sayilmaz": "siyah yazı ekranı", "oz": True}, {"soz": "içinde Python olsun", "gorecek": "Python programı çalıştırır", "sayilmaz": "", "oz": False}]}
+CK = {"secti": True, "yol": "Sayfanın içinde çalışan küçük bir Linux koyuyor", "gorunen": "Siyah bir yazı ekranı", "olmayan": "masaüstü"}
+HY = {"maddeler": [{"no": 1, "karar": "hayir", "neden": "Masaüstü açılmaz, yalnız siyah yazı ekranı gelir"}, {"no": 2, "karar": "evet"}]}; EV = {"maddeler": [{"no": 1, "karar": "evet"}, {"no": 2, "karar": "hayir", "neden": "x"}]}
 L = [(i, "bash a%d" % i, False) for i in range(8)]
-r = G.yon(M(Y, {"olur": False}), SOZ, L); d("iki bakış da olmaz derse yanlış", r["durum"] == "yanlis", r); d("savunulabiliyorsa durdurmaz", G.yon(M(Y, {"olur": True}), SOZ, L)["durum"] == "suphe"); d("sözde olmayan yeri gösterirse durdurmaz", G.yon(M(dict(Y, istenen="mavi renkli düğme koymalıydı")), SOZ, L)["durum"] == "suphe"); d("nedensiz durdurmaz", G.yon(M(dict(Y, neden="yanlış")), SOZ, L)["durum"] == "suphe"); d("bozuk cevap durdurmaz", G.yon(M({}), SOZ, L)["durum"] == "secmedi")
+m = M(BK, CK, HY, HY); r = G.yon(m, SOZ, L); d("iki karşılaştırma da özde «hayır» derse yanlış", r["durum"] == "yanlis" and r["istenen"] == "gerçek Linux masaüstüne", r); d("beklenen yazılırken adımlar, çıkacak yazılırken söz GÖSTERİLMEZ", "bash a1" not in m.g[0] and "Linux masaüstüne" not in m.g[1] and "bash a1" in m.g[1], m.g[1]); d("iki karşılaştırmanın sırası ters", m.g[2].startswith("BEKLENEN") and m.g[3].startswith("ÇIKACAK"))
+d("biri «evet» derse durdurmaz", G.yon(M(BK, CK, HY, EV), SOZ, L)["durum"] == "suphe"); d("özde olmayan madde için durdurmaz", G.yon(M(BK, CK, EV, EV), SOZ, L)["durum"] == "dogru"); d("yol seçilmediyse karar yok", G.yon(M(BK, dict(CK, secti=False)), SOZ, L)["durum"] == "secmedi")
+d("sözde olmayan beklenti uydurulamaz", G.yon(M({"maddeler": [{"soz": "mavi düğme koy", "gorecek": "mavi büyük bir düğme", "oz": True}]}), SOZ, L)["durum"] == "suphe"); d("bozuk cevap durdurmaz", G.yon(M({}), SOZ, L)["durum"] == "suphe" and G.yon(M(BK, CK, {}, {}), SOZ, L)["durum"] == "suphe")
+m = M(BK, CK, HY, HY); G.yon(m, SOZ, L + [(9, "bash python -m bilgin_ekip.uzman.tarayici_linux x", False)]); d("aracın gerçek sınırı söylenir", "Masaüstü, pencere" in m.g[1] and "Kesin sınır" in m.g[2], m.g[1][:400]); d("ilgisiz işe sınır eklenmez", not G.sinirlar(L))
 kl = os.path.join(K, "BilginEkip", "isler", "9.kilit"); os.makedirs(kl); A = os.path.join(kl, "adimlar.txt")
 class B: iptal = False; is_id = 9; l = []
 def olay(m): B.l.append(m)
@@ -20,9 +25,9 @@ b = B(); b.olay = olay; T = [1000.0]
 def yaz(n, bas):
     with open(A, "a", encoding="utf-8") as f:
         for i in range(n): s = bas + i * 5; f.write("10:%02d:%02d bash adım %d%s\n" % (s // 60, s % 60, i, " ✗ hata" if i == 2 else ""))
-m = M({"durum": "secmedi", "yol": "bakıyor"}, Y, {"olur": False}, Y, {"olur": False}); g = G.Gozcu(b, {"id": 9, "metin": SOZ}, [{"metin": "Python açılır"}], m, A, an=lambda: T[0])
-yaz(4, 0); T[0] += 80; g.bak(); d("az adımda sormaz", not m.g); yaz(4, 20); g.bak(); d("ilk bakış ~75. saniyede", len(m.g) == 1 and b.yon_dur is None); c = json.load(open(os.path.join(os.environ["BILGIN_EKIP_KOK"], "gunluk", "canli.json"), encoding="utf-8")); d("canlı kayıt: adım, süre, hata", c["is"] == 9 and c["adim_say"] == 8 and c["hatali"] == 2 and "adim_sn" in c, c)
-T[0] += 60; yaz(6, 60); g.bak(); d("iki dakikadan sık sormaz", len(m.g) == 1); T[0] += 70; g.bak(); d("yanlış yol durdurulur, telefona yazılır", b.yon_dur and b.yon_dur["durum"] == "yanlis" and any("Yanlış yoldayım" in x for x in B.l), B.l)
+m = M(BK, dict(CK, secti=False, yol="bakıyor"), CK, HY, HY, CK, HY, HY); g = G.Gozcu(b, {"id": 9, "metin": SOZ}, [{"metin": "Python açılır"}], m, A, an=lambda: T[0])
+yaz(4, 0); T[0] += 80; g.bak(); d("az adımda sormaz", not m.g); yaz(4, 20); g.bak(); d("ilk bakış ~75. saniyede", len(m.g) == 2 and b.yon_dur is None); c = json.load(open(os.path.join(os.environ["BILGIN_EKIP_KOK"], "gunluk", "canli.json"), encoding="utf-8")); d("canlı kayıt: adım, süre, hata", c["is"] == 9 and c["adim_say"] == 8 and c["hatali"] == 2 and "adim_sn" in c, c)
+T[0] += 60; yaz(6, 60); g.bak(); d("iki dakikadan sık sormaz", len(m.g) == 2); T[0] += 70; g.bak(); d("yanlış yol durdurulur, telefona yazılır", b.yon_dur and b.yon_dur["durum"] == "yanlis" and any("Yanlış yoldayım" in x for x in B.l), B.l)
 mt = motor.Motor.__new__(motor.Motor); mt.sunucu, mt._an, mt._adimlar = None, lambda: T[0], []; mt._degisiklik_kaydet = lambda *a: None; msj = []
 def oc(b_, mesaj, *a, **k):
     msj.append((mesaj, a[1]))
@@ -33,4 +38,13 @@ try: mt._calistir_guvenli(b, "yap", None, "ajan", T[0] + 5000, ky, {"metin": SOZ
 except motor.YanlisYol: bitti = True
 d("aynı sohbete kullanıcı gibi yazılır", len(msj) == 2 and msj[1][1] == "o1" and "Buralarda hata yapıyorsun" in msj[1][0] and "sen ne anladın, ne yaptın, nerede yanıldın" in msj[1][0] and SOZ in msj[1][0], msj); d("ikinci kez yanlışsa iş bırakılır", bitti and len(ky["yanlis_yol"]) == 2, ky)
 g.bitir(); o = open(os.path.join(kl, "gozcu.md"), encoding="utf-8").read(); d("baştan sona döküm", "yanlış yol: 2 kez" in o and "Hatalı adımlar" in o and "iş bırakıldı" in o, o); print(o[:900])
+# Teftiş gözcüyü yoklar
+import time
+os.makedirs(os.path.join(K, "BilginEkip", "isler", "10.kilit")); yz = []; b2 = B(); b2.olay = olay
+d("iş yokken", G.yokla(yz.append, []) == "açık, iş yok"); g2 = G.basla(b2, {"id": 10, "metin": SOZ}, [], None, os.path.join(K, "BilginEkip", "isler", "10.kilit", "adimlar.txt")); time.sleep(1.3)
+d("iş sürerken açık", G.yokla(yz.append, [10]).startswith("açık · iş 10") and not yz, yz); n1 = g2.nabiz; time.sleep(1.2); d("her saniye bakıyor", g2.nabiz > n1)
+def cok(): raise SystemExit
+eski, g2.bak = g2.bak, cok; time.sleep(1.5); d("gözcü çöktü (deneme)", not g2.is_parcasi.is_alive()); g2.bak = eski; r = G.yokla(yz.append, [10]); time.sleep(.3); d("Teftiş yeniden başlatır ve yazar", g2.is_parcasi.is_alive() and len(yz) == 1 and "yeniden başlatıldı" in yz[0] and "1 kez" in r, (yz, r))
+g2.nabiz -= 60; p1 = g2.is_parcasi; g2.bak = lambda: time.sleep(3); time.sleep(1.2); g2.nabiz = time.time() - 60; g2.bak = eski; G.yokla(yz.append, [10]); time.sleep(3.5); d("donan gözcü de değiştirilir, çift çalışmaz", len(yz) == 2 and g2.is_parcasi is not p1 and not p1.is_alive() and g2.is_parcasi.is_alive(), yz)
+d("biten işin gözcüsü kapanır", G.yokla(yz.append, []) == "açık, iş yok" and g2.bitti)
 print("SONUÇ", "HATASIZ" if not h else "HATA %d" % h); os._exit(bool(h))

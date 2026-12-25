@@ -185,10 +185,13 @@ COZULEN, CANLI = [0], [0.0]      # açılıştan beri kendi çözdüğü takılm
 _kilit = threading.Lock()
 
 
+GOZCU = [""]      # gözcünün son durumu
+
+
 def durum():
     """Teftiş: Depo'daki «Teftiş açık» yazısı buradan (nabızla gider)."""
     a = time.time() - CANLI[0] < 30
-    return {"acik": a, "zaman": time.strftime("%H:%M:%S", time.localtime(CANLI[0])) if CANLI[0] else "", "cozulen": COZULEN[0], "ne": " · ".join(x["ne"][:90] for x in list(SIMDI.values()))[:200]}
+    return {"acik": a, "zaman": time.strftime("%H:%M:%S", time.localtime(CANLI[0])) if CANLI[0] else "", "cozulen": COZULEN[0], "gozcu": GOZCU[0], "ne": " · ".join(x["ne"][:90] for x in list(SIMDI.values()))[:200]}
 
 
 def basla(isci, dur):
@@ -322,6 +325,11 @@ def dongu(isci, dur):
                     SIMDI[i] = {"ne": "", "bas": time.time(), "son": time.time()}
                     yaz("▶ iş %s başladı%s" % (i, " (öteki işle aynı anda)" if n else ""))
                 _bak(i, k if not n else k.setdefault("ikinci", {"is": i}), SIMDI[i])
+            try:      # 2.9.39 (işletme sahibi 25.12.2026): Teftiş gözcüyü de hep yoklar
+                from . import gozcu
+                k["gozcu"] = GOZCU[0] = gozcu.yokla(yaz, suren)
+            except Exception:      # noqa: BLE001
+                k["gozcu"] = GOZCU[0] = "bakılamadı"
             y = _yol("nobet.json")
             y.parent.mkdir(parents=True, exist_ok=True)
             y.write_text(json.dumps(k, ensure_ascii=False), encoding="utf-8")

@@ -1,4 +1,5 @@
-"""Tarayıcıda çalışan GERÇEK Linux kalıbı üretir (Alpine; v86 motoru için). Yalnız Python'un kendisi yeter; Linux / Docker / yönetici izni gerekmez.
+"""Tarayıcı sayfasının içinde çalışan küçük bir Linux YAZI EKRANI üretir (Alpine; v86 motoru).
+SINIRI: yalnız terminaldir; masaüstü, pencere, fareyle açılan program yoktur, eklenemez; yavaş ve küçüktür. Komut öğrenmek, küçük denemeler içindir. Kullanıcı «masaüstü» ya da «gerçek bilgisayar gibi» istediyse bu araç o iş DEĞİLDİR. Yalnız Python'un kendisi yeter; Linux / Docker / yönetici izni gerekmez.
 
   python tarayici_linux.py HEDEF_KLASÖR [--takim sade|tam] [--paket git,nano,…] [--dosya usr/local/bin/firin=firin.sh]      (tek başına da çalışır)
 
@@ -371,4 +372,5 @@ if __name__ == "__main__":
     e_ = a[a.index("--paket") + 1].split(",") if "--paket" in a else []
     d_ = [(x.split("=", 1)[0], Path(x.split("=", 1)[1]).read_bytes()) for i_, x in enumerate(a) if i_ and a[i_ - 1] == "--dosya" and "=" in x]
     kur(a[0], t_, e_, yaz=lambda m: print(m, flush=True), dosyalar=d_)
+    print("SINIRI: bu yalnız yazı ekranıdır (terminal); masaüstü ve pencere yoktur. İstenen masaüstüyse bu yol yanlıştır.")
     print("Sınamak için: python -m bilgin_ekip.uzman.html denetle %s" % (Path(a[0]) / "linux.html"))

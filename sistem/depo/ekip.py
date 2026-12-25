@@ -759,7 +759,7 @@ def teftis():
     if not t.get("acik"):
         return {"var": True, "acik": False, "yazi": "Teftiş kapalı görünüyor; kendini yeniden açmayı deniyor."}
     n = int(t.get("cozulen") or 0)
-    return {"var": True, "acik": True, "yazi": "Teftiş açık. Son bakış %s%s." % (str(t.get("zaman") or "")[:8], ", açıldığından beri %d takılmayı kendisi çözdü" % n if n else ", takılan bir şey yok")}
+    return {"var": True, "acik": True, "yazi": "Teftiş açık. Son bakış %s%s." % (str(t.get("zaman") or "")[:8], ", açıldığından beri %d takılmayı kendisi çözdü" % n if n else ", takılan bir şey yok") + (" Gözcü: %s." % str(t["gozcu"])[:120] if t.get("gozcu") else "")}
 
 
 @_ana
