@@ -1,8 +1,8 @@
 {
 "depo": "2.6.45",
-"ekip": "2.9.78",
+"ekip": "2.9.79",
 "yenilikler": [
-"Film işi sohbet notuna bakıp yanlış yere gitmiyor; Egemen kendini tanıyor"
+"Film denemesi gereksiz ses üretimini beklemiyor; dur denince hemen duruyor"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -164,7 +164,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "cbe7ae3889b3ef5faeac76f7d80b01356b14e903f9ee9580b73a328312600070",
+"ekip/program/bilgin_ekip/__init__.py": "f063f2792681c69e5fbc36913604ae50e46fc065a22a6e44cfd38ca3f4bf91c2",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -235,7 +235,7 @@
 "ekip/program/bilgin_ekip/satir.py": "8f488f0e532feff119e246d8f623dc63037ebe95c393c4f4400617bfe42cd5ba",
 "ekip/program/bilgin_ekip/sinav.py": "a8f2cf044aba7ebae22e241994751f508c84f6f052ef8ff155b75bb35b7540a7",
 "ekip/program/bilgin_ekip/sinav_ek.py": "4117d8c321cf5f74b99c353785818d197c209686a9a344fcf7c708e544e2c550",
-"ekip/program/bilgin_ekip/sinema_filmi.py": "fbe4523b05d850ec9c317fb75941bf3d21fa6681173e49382baafd399029e59d",
+"ekip/program/bilgin_ekip/sinema_filmi.py": "8c1fd92432f4096205330026a85660c41742ec5d60769b61a5ae0dbff805344e",
 "ekip/program/bilgin_ekip/site_paketi.py": "5032d0f42e79d1563b4c9f8d6baceec3e2f4fc52a7dad35006dfe5a7d2a5ef8a",
 "ekip/program/bilgin_ekip/soztarih.py": "361a85504fc54c7bec418634502ff34c5cb58f3482000e8e818304759abddb4a",
 "ekip/program/bilgin_ekip/surec.py": "494027358572e6ba1056674fbf6ba8246cda0f65246f685e812775cd6fb257a6",
@@ -281,7 +281,7 @@
 "ekip/program/bilgin_ekip/uzman/kit/yazi/OFL-Poppins.txt": "6be04893d770899a015649c7aa3b582f871b272f8747a92b78b17c3e5c8b2573",
 "ekip/program/bilgin_ekip/uzman/kit/yazi/Poppins-SemiBold.ttf": "d3bf1bdaf0550e83da9ac0b1d1d9fe6db086835a83aa28578e609a394b9a0286",
 "ekip/program/bilgin_ekip/uzman/linux.html": "fc94fcf3f87bc5f6d500a87f92dbd073456112700a56619f06ad138ac2664b2c",
-"ekip/program/bilgin_ekip/uzman/oyuncu.py": "a7b06ad278aba50da9fb4e58691a19906c57e98e0a3ad18e12668d053ca042a0",
+"ekip/program/bilgin_ekip/uzman/oyuncu.py": "446d8889ba365778e59891fc5d2ade75f54913e8bc75d43b7119f4a98e37d3cd",
 "ekip/program/bilgin_ekip/uzman/parca.py": "99cf4d1c98e70106d3ab69e5ffb942765fad2e37af82f21ecc75d78514c98f5e",
 "ekip/program/bilgin_ekip/uzman/pdfd.py": "4b5f596e7caeb6b1e014842be61041a58442aa030197364aec55db6eeea1eb12",
 "ekip/program/bilgin_ekip/uzman/planlayici.py": "21c1441cd4dd9ac64a2a18b8a04e70ba8bc902ce3f0ecb8756adc1b4f904bd7b",

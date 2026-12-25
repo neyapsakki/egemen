@@ -299,22 +299,28 @@ def _wav_uydur(giris, cikti, bas, sn):
     film._ff(["-i", giris, "-af", "adelay=%d:all=1,apad" % round(bas * 1000), "-t", "%.3f" % sn, "-ac", "1", "-ar", "32000", "-c:a", "pcm_s16le", cikti])
 
 
-def sesler(h, d, soyle):
-    """Her oyuncunun sesi bir kez yaratılır; bütün sözleri o sesle söylenir ve geri dinlenip yazısıyla karşılaştırılır."""
+def sesler(h, d, soyle, yalniz=None, iptal=lambda: False):
+    """yalniz: çekim noları (30 saniyelik denemede bütün filmin sesi beklenmez). Her oyuncunun sesi bir kez yaratılır; bütün sözleri o sesle söylenir ve geri dinlenip yazısıyla karşılaştırılır."""
     from . import medya
-    if not oyuncu.ses_hazir():
+    if not (oyuncu.ses_hazir() and oyuncu.goruntu_hazir()):      # yedek görüntü modeli sözü kendisi söyletir; hazır sesi kullanmaz (iş 518: 25 dakika boşa ses üretilecekti)
         return False
     (d / "ses").mkdir(exist_ok=True)
     yol = lambda i: d / "ses" / ("kisi-%d.wav" % i)      # noqa: E731
     k = [{"metin": "Merhaba. Bugün biraz geç kaldım, kusura bakma. Yolda uzun uzun düşündüm, sonunda karar verdim.", "tarif": x["ses"], "cikti": str(yol(i))} for i, x in enumerate(h["kisiler"]) if not yol(i).is_file()]
     if k:
-        oyuncu.seslendir(k)
+        oyuncu.seslendir(k, iptal=iptal)
     no = {x["ad"]: i for i, x in enumerate(h["kisiler"])}
     for tur in range(3):
-        l = [c for c in h["cekimler"] if c["soz"] and not c.get("ses_tamam")]
+        l = [c for c in h["cekimler"] if c["soz"] and not c.get("ses_tamam") and (yalniz is None or c["no"] in yalniz)]
         if not l:
             break
-        s = oyuncu.seslendir([{"metin": c["soz"], "tarif": c.get("duygu") if tur < 2 else "", "ses": str(yol(no[c["konusan"]])), "cikti": str(d / "ses" / ("soz-%03d-%d.wav" % (c["no"], tur)))} for c in l])
+        dos = lambda c: d / "ses" / ("soz-%03d-%d.wav" % (c["no"], tur))      # noqa: B023,E731
+        yeni = [c for c in l if not (dos(c).is_file() and dos(c).stat().st_size > 5000)]      # kesilen işte üretilmiş sesler durur
+        s = {str(dos(c)): medya.sure_sn(dos(c)) for c in l if c not in yeni}
+        if yeni:
+            s.update(oyuncu.seslendir([{"metin": c["soz"], "tarif": c.get("duygu") if tur < 2 else "", "ses": str(yol(no[c["konusan"]])), "cikti": str(dos(c))} for c in yeni], iptal=iptal))
+        if iptal():
+            return False
         for c in l:
             y = str(d / "ses" / ("soz-%03d-%d.wav" % (c["no"], tur)))
             if y not in s:
@@ -323,7 +329,8 @@ def sesler(h, d, soyle):
             if b > c.get("ses_puan", 0):
                 c.update(ses_puan=round(b, 2), ses=y, ses_sn=s[y])
             c["ses_tamam"] = c.get("ses_puan", 0) >= .88 or tur == 2
-        soyle("🎙️ Konuşmalar seslendirildi: %d sözün %d'i birebir anlaşılıyor." % (len([c for c in h["cekimler"] if c["soz"]]), sum(c.get("ses_puan", 0) >= .88 for c in h["cekimler"])))
+        q = [c for c in h["cekimler"] if c["soz"] and (yalniz is None or c["no"] in yalniz)]
+        soyle("🎙️ Konuşmalar seslendirildi: %d sözün %d'i birebir anlaşılıyor." % (len(q), sum(c.get("ses_puan", 0) >= .88 for c in q)))
     return True
 
 
@@ -524,8 +531,6 @@ def calistir(isci, is_, b):
         kaydet = lambda d=d, h=h: _yaz(d / "senaryo.json", h)      # noqa: E731
         if b.iptal:
             break
-        sesler(h, d, b.olay)
-        kaydet()
         kapi = _oku(k / "deneme.json")
         if i == 1 and once and not (kapi or {}).get("gecti"):
             l, t = [], 0
@@ -535,6 +540,8 @@ def calistir(isci, is_, b):
                 if t >= 30 and sum(bool(x["soz"]) for x in l) >= 3:
                     break
             b.olay("🔥 Önce 30 saniyelik deneme: %d çekim." % len(l))
+            sesler(h, d, b.olay, {c["no"] for c in l}, lambda: b.iptal)      # noqa: B023
+            kaydet()
             _uret(isci, h, l, d, b, tohum, kaydet)
             if b.iptal:
                 break
@@ -552,6 +559,8 @@ def calistir(isci, is_, b):
             if not gecti:
                 return bitir("danisma", soz + " Bu hâliyle filmi çekmedim, çünkü sonuç istediğiniz gibi olmazdı.\n\nOlmayanlar:\n" + "\n".join("- " + x for x in o["nedenler"]), False)
         c_ = Path(b.calisma) / ("%d-%s.mp4" % (i, re.sub(r"[^\w-]+", "-", f["ad"]).strip("-")[:40]))
+        sesler(h, d, b.olay, None, lambda: b.iptal)
+        kaydet()
         _uret(isci, h, h["cekimler"], d, b, tohum, kaydet)
         if b.iptal:
             break

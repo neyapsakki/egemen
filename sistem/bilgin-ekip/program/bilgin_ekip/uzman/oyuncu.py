@@ -86,14 +86,26 @@ def kur(yaz=print, dur=lambda: False):
         canli.kur(yaz, dur, GORUNTU)
 
 
-def seslendir(isler, sure=3600):
+def seslendir(isler, sure=3600, iptal=lambda: False):
     """isler: [{"metin", "tarif", "ses", "cikti"}]. Döner: {çıktı: saniye}; olmayanlar listede yoktur."""
     if not ses_hazir():
         raise Hata("Oyuncu sesi daha inmedi.")
     g = json.dumps({"model": str(canli.KLASOR / "oyuncu-ses"), "isler": isler}, ensure_ascii=False)
-    r = subprocess.run([str(_py()), str(Path(__file__).with_name("_oyuncu_ses.py"))], input=g, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=sure, creationflags=resim.PENCERESIZ, env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
+    ayar.GUNLUK.mkdir(parents=True, exist_ok=True)
+    gi, ci, t0 = ayar.GUNLUK / "oyuncu-ses.json", ayar.GUNLUK / "oyuncu-ses.log", time.time()
+    gi.write_text(g, "utf-8")
+    with open(gi, "rb") as a, open(ci, "wb") as c, open(str(ci) + ".hata", "wb") as e:      # 2.9.79: «dur» denince yarım saat beklemesin
+        p = subprocess.Popen([str(_py()), str(Path(__file__).with_name("_oyuncu_ses.py"))], stdin=a, stdout=c, stderr=e, creationflags=resim.PENCERESIZ, env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
+        try:
+            while p.poll() is None and not iptal() and time.time() - t0 < sure:
+                time.sleep(.3)
+        finally:
+            if p.poll() is None:
+                p.kill()
+            p.wait(30)
+    cikti, hata = ci.read_text("utf-8", "replace"), Path(str(ci) + ".hata").read_text("utf-8", "replace")
     d, h = {}, []
-    for s in r.stdout.splitlines():
+    for s in cikti.splitlines():
         try:
             j = json.loads(s)
         except ValueError:
@@ -102,8 +114,8 @@ def seslendir(isler, sure=3600):
             d[j["cikti"]] = j["sn"]
         else:
             h.append(str(j.get("hata")))
-    if not d:
-        raise Hata("Ses üretilemedi: %s" % ("; ".join(h) or r.stderr[-300:]))
+    if not d and not iptal():
+        raise Hata("Ses üretilemedi: %s" % ("; ".join(h) or hata[-300:]))
     return d
 
 
