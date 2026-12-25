@@ -8,6 +8,7 @@ button.a{background:var(--ana);color:var(--anay);border-color:transparent}button
 main{padding:12px 12px 40px;max-width:760px;margin:auto}.k{background:var(--kart);border:1px solid var(--cizgi);border-radius:12px;padding:12px;margin-bottom:10px}
 textarea{width:100%;min-height:76px;border:1px solid var(--cizgi);background:var(--zemin);border-radius:10px;padding:10px;resize:vertical;display:block}
 .s{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.b{flex:1}.y{color:var(--soluk);font-size:14px}h2{font-size:18px;margin:18px 2px 8px}
+.lx{display:block;width:100%;text-align:left;min-height:52px}
 .c{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px}.c button{flex:none;border-radius:999px;min-height:40px}.c .se{background:var(--ana);color:var(--anay)}
 .i{display:flex;gap:12px;width:100%;text-align:left;align-items:stretch}.r{flex:none;width:96px;min-height:96px;border:0;padding:0;border-radius:10px;overflow:hidden;background:#20262d;color:#cfd8e1;font-size:13px}
 .r img,.r video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}.i>div{flex:1;overflow-wrap:anywhere}.i b{font-weight:600}
@@ -61,6 +62,7 @@ textarea{width:100%;min-height:76px;border:1px solid var(--cizgi);background:var
     m.replaceChildren(); var k = el('div', 'k'), t = el('textarea'), s = el('div', 's'); t.placeholder = 'Ne yapsın? Örnek: Telefonda oynanan bir araba oyunu yap.'; t.value = taslak; t.setAttribute('aria-label', 'Yeni iş'); t.oninput = function () { taslak = t.value; };
     var g = dug('Yap', function () { if (!t.value.trim()) return soyle('Ne yapılacağını yaz.'); g.disabled = true; api('is', { metin: t.value.trim() }).then(function (j) { taslak = ''; location.hash = 'is/' + j.id; }).catch(function (h) { soyle(h.message); g.disabled = false; }); }, 'a');
     s.appendChild(el('span', 'y b', J.acik ? 'Bilgisayar açık' : 'Bilgisayar kapalı; iş verince uyandırılır')); s.appendChild(g); k.appendChild(t); k.appendChild(s); m.appendChild(k);
+    m.appendChild(dug('🖥 Linux masaüstü', function () { location.href = 'linux/'; }, 'k lx'));
     var su = J.isler.filter(function (x) { return SUREN.indexOf(x.durum) >= 0; }); if (su.length) { m.appendChild(el('h2', '', 'Şu an')); su.forEach(function (x) { m.appendChild(satir(x)); }); }
     m.appendChild(el('h2', '', 'Yaptıkları')); var v = {}, c = el('div', 'c'); J.yapilan.forEach(function (x) { v[x.tur] = 1; }); if (!v[TUR]) TUR = 'hepsi';
     Object.keys(TA).forEach(function (a) { if (a !== 'hepsi' && !v[a]) return; c.appendChild(dug(TA[a], function () { TUR = a; var y = scrollY; ana(); scrollTo(0, y); }, a === TUR ? 'se' : '')); }); m.appendChild(c);

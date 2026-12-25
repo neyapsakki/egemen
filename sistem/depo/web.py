@@ -19,7 +19,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, kanun as KN, guncelle as GU, kesin as KE, ogren as OG, olcer as OL, telefon as TE, telefon_yap as TY, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, kanun as KN, guncelle as GU, kesin as KE, ogren as OG, olcer as OL, telefon as TE, telefon_yap as TY, linux_masa as LM, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -2427,7 +2427,7 @@ def uygulama():
         Route("/api/jarvis/durum", api_jarvis_durum), Route("/api/jarvis/sor", api_jarvis_sor, methods=["POST"]),
         Route("/api/jarvis/onay/{oid:int}", api_jarvis_onay, methods=["POST"]), Route("/api/jarvis/ayar", api_jarvis_ayar, methods=["GET", "POST"]),
         Route("/api/jarvis/defter", api_jarvis_defter), Route("/api/egemen/cihaz", api_egemen_cihaz, methods=["GET", "POST"]),
-        *TY.YOLLAR,
+        *TY.YOLLAR, *LM.YOLLAR,
         Route("/v1/models", v1_models), Route("/v1/egemen/{ne}", v1_egemen, methods=["GET", "POST"]), Route("/v1/chat/completions", v1_sohbet, methods=["POST"]),
         Mount("/statik", StaticFiles(directory=STATIK), name="statik"),
     ]

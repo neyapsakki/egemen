@@ -140,6 +140,12 @@ def _yolla(isci, x):
     return True
 
 
+def suruyor():
+    """2.9.48: kullanıcının gerçek sözüyle yapılan bir iş sürüyor mu (kendi süre sınırı içinde)?"""
+    d = iyilestir._json(_yer(), {"sonuclar": []})
+    return any(y.get("durum") == "suruyor" and time.time() - (y.get("basla") or 0) < 5 * 3600 for y in d["sonuclar"])
+
+
 def durdur_istendi():
     """Listede «dur» denen deneme şu an sürüyor mu? İş sürerken adim() çalışmaz; gözcü 10 saniyede bir sorar (iş 279'da «dur» beklemede kalmıştı)."""
     x = next((y for y in iyilestir._json(_yer(), {"sonuclar": []})["sonuclar"] if y.get("durum") == "suruyor"), None)

@@ -289,6 +289,12 @@ class Isci:
                     d_ = getattr(self, "_deneme", None)
                     if d_ is not None and self.calisan:      # 2.7.6 (iş 151): güncelleme, kendi deneme işimizin bitmesini 35 dakika bekledi; deneme bırakılır, kullanıcının işi ise beklenir
                         def birak_(d_=d_, no=self.calisan):      # 2.8.10: yarıda kesilen denemeler «kaldı» yazılıyordu; bitmesi için 10 dakika tanınır
+                            from . import ham
+                            if self._deneme is d_ and not d_.iptal and ham.suruyor():      # 2.9.48 (iş 286): kullanıcının gerçek sözüyle yapılan iş 18. dakikada güncelleme için kesildi; o söz bitene kadar güncelleme bekler
+                                z = threading.Timer(GUNCELLEME_BEKLER, birak_)
+                                z.daemon = True
+                                z.start()
+                                return
                             if self._deneme is d_ and not d_.iptal and guncelle.suruyor():
                                 d_.iptal = True
                                 log.info("güncelleme için deneme işi bırakılıyor: %s", no)
@@ -808,6 +814,7 @@ class Isci:
         nobet.basla(self, self._dur)      # Teftiş: hep açık
         threading.Thread(target=self._canli_indir, daemon=True).start()
         threading.Thread(target=self._esp_indir, daemon=True).start()
+        threading.Thread(target=self._linux, daemon=True).start()
         threading.Thread(target=self._eski_sayfalar, daemon=True).start()
         from . import telegram, zamanli
         kanal = telegram.Kanal(self.depo, lambda: "Asıl bilgisayar çalışıyor. Model: %s. Çalışan iş: %s" % (self.model_durum, self.calisan or "yok"))
@@ -1030,6 +1037,23 @@ class Isci:
                 log.warning("hareketli video modeli: %s", str(h)[:200])
                 if self._dur.wait(1800):
                     return
+
+    def _linux(self):
+        """2.9.48: Egemen'in içinden açılan gerçek Linux masaüstü. Bir kez kendiliğinden kurulur; köprü sürekli açıktır, telefon istemeden Linux'a dokunmaz."""
+        if not ayar.WINDOWS:
+            return
+        from . import linux_kopru
+        from .uzman import linux_kur
+        threading.Thread(target=linux_kopru.Kopru(self.depo, linux_kur.durum, linux_kur.ac).dongu, args=(self._dur,), daemon=True).start()
+        bekle = 20
+        while not self._dur.wait(bekle):
+            if linux_kur.kur():
+                try:
+                    linux_kur.ac()      # açık programlar dursun, ilk dokunuşta bekletmesin
+                except Exception:      # noqa: BLE001
+                    log.warning("linux açılamadı", exc_info=True)
+                return
+            bekle = min(3600, max(120, bekle * 2))
 
     def _anayasa(self):
         """2.3: açılışta dokuz temel kabiliyet denenir; eksik varsa günlüğe ve telefondaki bilgisayar durumuna yazılır. Eski çıktı kayıtları temizlenir."""

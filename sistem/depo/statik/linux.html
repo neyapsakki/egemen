@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Linux</title><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,interactive-widget=resizes-content">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0f1419;color:#e8edf2;font:16px/1.45 system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column}#e{flex:1;min-height:0;position:relative;touch-action:none}#e>div{position:absolute;inset:0}
+#b{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:24px;background:#0f1419;z-index:3}#b[hidden]{display:none}
+#b p{margin:0;max-width:30em}#b progress{width:min(280px,80%);height:8px;accent-color:#2f7de1}
+button{font:600 15px system-ui,sans-serif;color:#e8edf2;background:#1f2730;border:1px solid #35414d;border-radius:8px;min-height:44px;min-width:48px;padding:0 12px}button.s{background:#2f7de1;border-color:#2f7de1;color:#fff}
+#c{display:flex;gap:6px;padding:6px;background:#161c22;overflow-x:auto;flex:none}#c[hidden]{display:none}#c button{flex:none}
+#a{position:absolute;right:8px;bottom:8px;z-index:2;opacity:.75;padding:0;width:48px}#y{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px}
+</style></head><body>
+<div id="e"><div id="g"></div><div id="b"><p id="t" role="status">Linux açılıyor…</p><progress id="p"></progress><button id="d" hidden>Yeniden dene</button></div><button id="a" aria-label="Tuşlar" aria-expanded="false">⌨</button><textarea id="y" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" tabindex="-1" aria-label="Klavye"></textarea></div>
+<div id="c" hidden><button data-i="klavye">Klavye</button><button data-t="65307">Esc</button><button data-t="65289">Tab</button><button data-m="65507">Ctrl</button><button data-m="65513">Alt</button><button data-i="sag">Sağ tık</button><button data-t="65362" aria-label="Yukarı">↑</button><button data-t="65364" aria-label="Aşağı">↓</button><button data-t="65361" aria-label="Sol">←</button><button data-t="65363" aria-label="Sağ">→</button><button data-i="tam">Tam ekran</button></div>
+<script type="module">
+import RFB from '/statik/novnc/core/rfb.js?v=1';
+import KS from '/statik/novnc/core/input/keysymdef.js?v=1';
+const q = i => document.getElementById(i), g = q('g'), y = q('y'), BOS = '\u00a0\u00a0\u00a0';
+let r = null, sag = false, deneme = 0, z = 0;
+const tutulan = new Map();
+function yaz(m, yuzde, dugme) { q('t').textContent = m; q('b').hidden = false; q('d').hidden = !dugme; const p = q('p'); p.hidden = !!dugme; if (yuzde == null) p.removeAttribute('value'); else { p.max = 100; p.value = yuzde; } }
+// Telefon ekranında yazılar okunsun: Linux ekranı telefonun biçiminde, en az 1100 genişlikte açılır, sonra sığdırılır.
+function boy() { const w = g.clientWidth || 800, h = g.clientHeight || 400, o = Math.max(1, (w > h ? 1100 : 800) / w, 480 / h); return { w: Math.round(w * o / 2) * 2, h: Math.round(h * o / 2) * 2 }; }
+async function bak() {
+  clearTimeout(z);
+  try {
+    const c = await fetch('durum', { cache: 'no-store' }), j = await c.json();
+    if (j.bilet) { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage('bilet'); return yaz('Sayfa yenileniyor…'); }
+    if (j.hazir) return bagla();
+    yaz(j.metin || 'Linux hazırlanıyor…', j.yuzde);
+  } catch (h) { yaz('Bağlantı yok. Yeniden deneniyor…'); }
+  z = setTimeout(bak, 3000);
+}
+function bagla() {
+  yaz('Linux açılıyor…'); g.replaceChildren();
+  r = new RFB(g, new URL('ws', location.href).href.replace(/^http/, 'ws'), { wsProtocols: ['binary'], shared: true });
+  const asil = r._requestRemoteResize, ekran = r._screenSize;
+  r._requestRemoteResize = function () { r._screenSize = boy; try { asil.call(r); } finally { r._screenSize = ekran; } };
+  r.scaleViewport = true; r.resizeSession = true; r.qualityLevel = 7; r.compressionLevel = 3; r.background = '#0f1419'; r.focusOnClick = true;
+  r.addEventListener('connect', () => { deneme = 0; q('b').hidden = true; r.focus({ preventScroll: true }); });
+  r.addEventListener('disconnect', () => { r = null; birak(); if (deneme++ < 4) { yaz('Bağlantı koptu. Yeniden bağlanıyor… Açık programlar duruyor.'); z = setTimeout(bak, 1500 * deneme); } else yaz('Linux\'a şu an ulaşılamıyor.', null, true); });
+  r.addEventListener('clipboard', o => { if (navigator.clipboard) navigator.clipboard.writeText(o.detail.text).catch(() => {}); });
+}
+q('d').onclick = () => { deneme = 0; bak(); };
+function tus(k) { if (r) { r.sendKey(k, null); birak(); } }
+function birak() { tutulan.forEach((b, k) => { if (r) r.sendKey(k, null, false); b.classList.remove('s'); }); tutulan.clear(); }
+// Ekran klavyesi: yazılan her harf tek tek gider, silinen silinir.
+function sifirla() { y.value = BOS; y.setSelectionRange(3, 3); }
+let once = BOS;
+y.addEventListener('input', () => {
+  const v = y.value; let i = 0; while (i < once.length && i < v.length && once[i] === v[i]) i++;
+  for (let n = once.length - i; n > 0; n--) tus(0xff08);
+  for (const h of v.slice(i)) tus(h === '\n' ? 0xff0d : KS.lookup(h.codePointAt(0)));
+  once = v; if (v.length > 60 || v.length < 2) { sifirla(); once = BOS; }
+});
+y.addEventListener('keydown', o => { const k = { Escape: 0xff1b, Tab: 0xff09, ArrowUp: 0xff52, ArrowDown: 0xff54, ArrowLeft: 0xff51, ArrowRight: 0xff53, Delete: 0xffff }[o.key]; if (k) { o.preventDefault(); tus(k); } else if ((o.ctrlKey || o.altKey) && o.key.length === 1 && r) { o.preventDefault(); r.focus(); } });
+q('a').onclick = () => { const c = q('c'); c.hidden = !c.hidden; q('a').setAttribute('aria-expanded', String(!c.hidden)); };
+q('c').addEventListener('pointerdown', o => o.preventDefault());
+q('c').addEventListener('click', o => {
+  const b = o.target.closest('button'); if (!b || !r) return;
+  if (b.dataset.t) return tus(+b.dataset.t);
+  if (b.dataset.m) { const k = +b.dataset.m; if (tutulan.has(k)) { r.sendKey(k, null, false); tutulan.delete(k); b.classList.remove('s'); } else { r.sendKey(k, null, true); tutulan.set(k, b); b.classList.add('s'); } return; }
+  if (b.dataset.i === 'klavye') { if (document.activeElement === y) { y.blur(); r.focus(); } else { sifirla(); once = BOS; y.focus({ preventScroll: true }); } }
+  if (b.dataset.i === 'sag') { sag = !sag; b.classList.toggle('s', sag); }
+  if (b.dataset.i === 'tam') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+});
+// «Sağ tık» açıkken sonraki dokunuş sağ tık olur. İki parmakla dokunmak ve uzun basmak da sağ tıktır.
+g.addEventListener('pointerdown', o => {
+  if (!sag || !r) return; o.preventDefault(); o.stopPropagation(); const c = g.querySelector('canvas'), k = c.getBoundingClientRect(), a = { clientX: o.clientX, clientY: o.clientY, bubbles: true, button: 2 };
+  if (o.clientX < k.left || o.clientX > k.right) return; ['mousemove', 'mousedown', 'mouseup'].forEach(t => c.dispatchEvent(new MouseEvent(t, { ...a, buttons: t === 'mousedown' ? 2 : 0 })));
+  sag = false; q('c').querySelector('[data-i=sag]').classList.remove('s'); yut = Date.now();
+}, true);
+let yut = 0; ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click'].forEach(t => g.addEventListener(t, o => { if (o.isTrusted && Date.now() - yut < 700) { o.preventDefault(); o.stopPropagation(); } }, { capture: true, passive: false }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !r) { deneme = 0; bak(); } });
+window.__linux = () => r;
+bak();
+</script></body></html>
