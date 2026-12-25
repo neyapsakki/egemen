@@ -331,3 +331,13 @@ async def acilis():
         except Exception:      # noqa: BLE001
             pass
         await asyncio.sleep(10)
+
+
+def telefon_kullanimi(yol: str = ""):
+    """Telefon uygulamasının kullanımı «son kullanım» sayacına eklenir.
+
+    web.py çağırır: cihaz anahtarıyla gelen /v1 yolları (v1_models, v1_sohbet, v1_egemen)
+    ve ses bağlantısı ws_ses. Böylece telefon konuşurken kendiliğinden güncelleme
+    (oto_tur, 900 sn = 15 dk bekletme) Depo'yu kapatıp açmaz; söz yolcusu kesilmez.
+    """
+    SON_KULLANIM[0] = time.time()
