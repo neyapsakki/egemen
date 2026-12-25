@@ -174,15 +174,13 @@ def _tek_calistir(y, kok, klasor=None):
     return None
 
 
-# 2.9.22 (işletme sahibi 25.12.2026): «Afterburner'a dokunmasın. Bilgisayara zarar verebilir. Hiç dokunmasın.» Okumak da gerekmez: kartın sağlığını kart.py nvidia-smi ile yalnız okur.
-_ASIRTMA = re.compile(r"(?i)after\s*burner|\brtss\b|rivatuner|precision\s?x|gpu\s?tweak|nvidia\s?(?:profile\s?)?inspector|thundermaster|\bnvoc\b|\bnvapi\w*|nvml\w*set\w*|"
-                      r"\bnvidia-smi(?:\.exe)?\b[^\n;|&]*\s(?:-(?:pl|lgc|rgc|lmc|rmc|ac|rac|r|e|c|p|am|caa|dm|fdm|gom|mig|cc|gtt)\b|--(?:power-limit|lock-|reset-|gpu-reset|applications-clocks|compute-mode|driver-model|ecc-config|clear-))")
-ASIRTMA_NEDEN = ("Ekran kartının hız, güç ve gerilim ayarına ve MSI Afterburner'a (klasörüne, ayar dosyasına, penceresine) dokunmak KESİN YASAK: kullanıcı «hiç dokunmasın» dedi, bilgisayara zarar verebilir. "
-                 "Başka yol arama; işi buna dokunmadan bitir. Kartın durumu gerekiyorsa yalnız oku: nvidia-smi --query-gpu=…")
+# 2.9.22 (işletme sahibi 25.12.2026): «Sadece Afterburner'a dokunmasın.» Yalnız o; ekran kartıyla ilgili başka işler serbest.
+_ASIRTMA = re.compile(r"(?i)after\s*burner")
+ASIRTMA_NEDEN = "MSI Afterburner'a dokunma (programı, klasörü, ayar dosyası, penceresi): kullanıcı istemiyor. İşin geri kalanını ona dokunmadan sürdür. Kartın durumu gerekiyorsa nvidia-smi ile bakabilirsin."
 
 
 def asirtma_mi(ad, arg):
-    """Araç çağrısı hız aşırtma programına / kart ayarına dokunuyor mu?"""
+    """Araç çağrısı MSI Afterburner'a dokunuyor mu?"""
     metin = " ".join(str(v) for v in arg.values())
     if ad in ("write", "edit") and not re.search(r"(?i)\.(?:py|ps1|cs|cmd|bat|vbs|cpp|c|js|ahk|cfg|ini)$", str(arg.get("filePath") or "")):
         metin = str(arg.get("filePath") or "")      # yazıda adı geçebilir (rapor, not); çalışan dosyada geçemez
