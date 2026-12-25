@@ -51,6 +51,7 @@ class YazMikrofonu(
     private var kutu: LinearLayout? = null; private var yaziY: TextView? = null; private var dugme: ImageView? = null
     internal var is_: Dinleme? = null; private set
     val acik get() = kutu != null
+    val gorunum: View? get() = kutu
     val durum get() = yaziY?.text?.toString() ?: ""
 
     /** Klavye açıldı / kapandı / alan değişti. */

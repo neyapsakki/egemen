@@ -34,7 +34,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import ayar, basari, beceri, bilgin_mcp, cikti, danisma, dersler, dis_akil, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol, oncelik, tekrar
+from . import ayar, basari, beceri, bilgin_mcp, cikti, danisma, dersler, dis_akil, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol, makbuz, niyet, oncelik, tekrar
 from . import denetci as D
 from .ajan import beklenen_ciktilar, cikti_var_mi
 from .govde import adim as adim_butce
@@ -977,6 +977,9 @@ class Motor:
                     ekle("moleküller", not bz, "kurulamayan SMILES: " + ", ".join(bz) if bz else "%d molekül geçerli" % len(sm))
             if ok != "":
                 ekle("makale kaynakları", ok is not False, "; ".join(sr or bl) if ok is not None else "denenemedi: " + "; ".join(bl))
+        ky = makbuz.kayitsiz(son_cevap, getattr(self, "_adimlar", None)) if ayar.duzenek("makbuz") else []      # 2.9.25: kaydı olmayan «yaptım» sözü geçmez
+        if ky:
+            ekle("söylediğin iş kaydıyla uyuşmalı", False, makbuz.eksik_yazi(ky))
         # kabul maddeleri: kontrolü olanlar kesin karara bağlanır
         maddeler = maddeler if maddeler is not None else []
         imza = _ozet(_anlik(kok)) if kok else ""
@@ -1308,6 +1311,10 @@ class Motor:
         kayit = {"kademe": 0, "denemeler": [], "durma_nedeni": "", "test_sonucu": "yok", "profil": profil, "tikanma": [], "dis_etki": [],
                  "vekil": {"istek": 0, "uretim": 0, "en_buyuk_istem": 0, "bozuk_arguman": 0, "hata": 0, "ayar_hatasi": 0, "baslik_supheli": 0},
                  "rekor_kullanildi": False, "denetci": None, "devir": 0, "model": ayar.oku()["model"].get("ad")}
+        self._metin_modeli(profil, kayit)
+        nt = niyet.is_icin(is_, b, self._model()) if niyet.gerekli(is_) else None      # 2.9.25: önce anla, sonra yap
+        if nt:
+            kayit["niyet"] = nt
         once = {"_kok": str(b.calisma), "_ozet": _anlik(b.calisma), "_icerik": {}, "_testler": _test_ozeti(b.calisma), "_profil": profil, "_kaynak": _kaynak_klasorleri(is_.get("metin"), b.calisma)}
         for p in list(once["_ozet"])[:200]:
             if _metin_mi(p) and os.path.getsize(p) < 300_000:
@@ -1315,12 +1322,17 @@ class Motor:
                     once["_icerik"][p] = Path(p).read_text(encoding="utf-8", errors="replace")
                 except OSError:
                     pass
-        self._metin_modeli(profil, kayit)
         b.is_metni = is_["metin"] + " " + str(is_.get("talimat") or "")
         if self.sunucu is not None:
             b.kart = self._kart
         istek = is_["metin"] + (("\n\nKULLANICININ GETİRDİĞİ TALİMAT (buna uy):\n" + is_["talimat"]) if is_.get("talimat") else "")
         ekler = "".join("\n- ek dosya: %s" % p for p in is_.get("ek_yollari") or [])
+        if nt and nt["sorular"]:      # cevap gelmeden iş yapılmaz; ekran kartını da tutmaz
+            kayit["durma_nedeni"] = "soru"
+            return self._son(b, is_, self._ozetle({"gecti": True, "test_var": False, "gecen": 0, "toplam": 0, "kanit": [], "destek": [], "eksikler": [], "maddeler": []}),
+                             niyet.soru_yazisi(nt), t0, kayit, once, durum="cevap", olcer=olcer)
+        if nt:
+            ekler += "\n\nİŞE BAŞLAMADAN NE ANLADIĞIN (kullanıcının kendi sözüyle çelişirse onun sözü geçerlidir):\n" + niyet.yazi(nt)
         gecmis = ""
         try:
             h = hafiza.bul(is_["metin"], n=3)
@@ -1467,6 +1479,8 @@ class Motor:
             son_cevap = self._sade_cevap(is_, b, kayit, k_, son_cevap, once)
             if kayit.get("profil") != "arastirma":
                 son_cevap = duz_yazi(son_cevap)
+            if ayar.duzenek("makbuz"):
+                son_cevap = makbuz.uyari(son_cevap, self._adimlar)
             return self._son(b, is_, k_, son_cevap, t0, kayit, once, olcer=olcer)
         except Iptal:
             kayit["durma_nedeni"] = "iptal"
@@ -1998,6 +2012,8 @@ class Motor:
                 (b.calisma / "DANISMA.md").write_text(md, encoding="utf-8")
         except OSError:
             pass
+        if kayit["durma_nedeni"] == "soru":
+            ek = alt = ""
         dosyalar = []
         for d in b.degisiklik:
             if d.startswith(("yazıldı: ", "değiştirildi: ")):
@@ -2008,7 +2024,8 @@ class Motor:
             if os.path.isfile(p) and os.path.getsize(p) <= 15 * 1024 * 1024 and p not in dosyalar and not p.endswith("kayit.json"):
                 dosyalar.append(p)
         try:
-            hafiza.kaydet(is_, is_.get("tur", ""), durum, cevap[:2000], [os.path.basename(x) for x in dosyalar])
+            if kayit["durma_nedeni"] != "soru":
+                hafiza.kaydet(is_, is_.get("tur", ""), durum, cevap[:2000], [os.path.basename(x) for x in dosyalar])
         except Exception:      # noqa: BLE001
             pass
         motor = {"kademe": kayit["kademe"], "durma_nedeni": kayit["durma_nedeni"], "test_sonucu": kayit["test_sonucu"],
@@ -2016,7 +2033,7 @@ class Motor:
                  "maddeler": [{"no": x["no"], "metin": x["metin"][:300], "durum": x["durum"], "kanit": (x.get("kanit") or "")[:300]} for x in mad],
                  "profil": kayit.get("profil"), "model": kayit.get("model"), "sure_sn": round(sure), "vekil": kayit.get("vekil"),
                  "tikanma": kayit.get("tikanma")[:10], "dis_etki": dis[:20], "rekor_kullanildi": kayit.get("rekor_kullanildi"),
-                 "denetci": kayit.get("denetci"), "devir": kayit.get("devir"), "beceriler": kayit.get("beceriler") or [],
+                 "denetci": kayit.get("denetci"), "niyet": kayit.get("niyet"), "devir": kayit.get("devir"), "beceriler": kayit.get("beceriler") or [],
                  "yeni_ders": kayit.get("yeni_ders") or [], "yontem": kayit.get("yontem"), "yeni_beceri": kayit.get("yeni_beceri"), "test_degisti": [os.path.basename(p) for p in k_.get("test_degisti") or []]}
         motor.update(enerji)
         return {"durum": durum, "sonuc": (cevap or "(cevap yok)") + ek + alt, "dogrulama": dogrulama,

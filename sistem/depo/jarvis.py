@@ -916,6 +916,21 @@ def is_cikar(cevap, soru):
 _GONDERME = re.compile(r"\b(bunu|şunu|onu|bunlar\w*|onlar\w*|buna|ona|bundan|ondan|bunun|onun|yukarıda\w*|dediğin\w*|dediğim\w*|söylediğ\w*|aynısı\w*|aynı\w*|evet|tamam|olur|hadi|tekrar|yeniden|bir daha|öteki\w*|diğer\w*|önceki\w*|az önce\w*|şöyle|böyle)\b")
 
 
+_VAAT = re.compile(r"(?i)\b(?:açtım|başlattım|kapattım|kurdum|ayarladım|kaydettim|gönderdim|ilettim|sildim|indirdim|yükledim|oluşturdum|hazırladım|aradım|not(?:a)? (?:aldım|ekledim|yazdım)|hatırlatacağım|haber vereceğim|arıyorum|açıyorum|hazırlıyorum|başlıyorum)(?!\w)")
+
+
+def bos_vaat(cevap, soru, oturum):
+    """2.6.5: sohbet eden yapay zekânın eli kolu yoktur; «açtım, kurdum, hatırlatacağım» diyorsa yapılmamıştır. Döner: (iş olacak söz | None, cevap).
+    Bu konuşmada az önce gerçekten bir iş bittiyse karışmaz (ondan söz ediyor olabilir)."""
+    y = re.sub(r"«[^»]*»|\"[^\"]*\"|“[^”]*”", " ", str(cevap or ""))
+    if not _VAAT.search(y) or is_bitti_mi(oturum):
+        return None, cevap
+    if soru and _EYLEM.search(kucuk(soru)):
+        defter("jarvis", "bos_vaat", str(cevap)[:200])
+        return str(soru)[:3000], cevap
+    return None, "%s\n\n(Dikkat: Bunu gerçekten yapmadım, yalnız söyledim. Yapmamı istiyorsanız ne yapacağımı bir cümleyle yazın.)" % str(cevap).rstrip()
+
+
 def _is_dayanakli(metin, kim):
     """Dilekçe, ihtarname, itiraz, sözleşme gibi işlerde ilgili kanun maddeleri işe ek dosya olarak konur: ekip ezberden madde yazmasın."""
     from . import ekip as EP
@@ -936,16 +951,22 @@ def _is_dayanakli(metin, kim):
     return iid
 
 
-def _is_ver(is_metin, soru, kim):
+def _is_ver(is_metin, soru, kim, oturum=None):
     """Döner: (iş no, kullanıcıya söylenecek). 2.4.8: cümle kendi başına anlaşılıyorsa iş KULLANICININ sözüyle açılır; model açıklamaya istenmeyen
     ayrıntı ekliyordu (sütun adları, klasör, renk). «Bunu yap» gibi öncekine dayanan sözlerde modelin açıklaması kullanılır."""
     from . import ekip as EP
-    if soru and len(str(soru).split()) >= 4 and len(is_metin) > len(str(soru)) and not _GONDERME.search(kucuk(soru)):
-        is_metin = str(soru).strip()[:3000]
-    ek = "" if not soru or kucuk(soru) in kucuk(is_metin) else "\n\n(Kullanıcının kendi sözü: %s)" % str(soru)[:1500]
+    # 2.6.5 (işletme sahibi 25.12.2026: «benim konuştuğum şekilde olacak»): işin metni HER ZAMAN kendi sözüyle başlar; sohbet eden modelin özeti onun yerine geçmez.
+    soz_, ek, anlasilan = str(soru or "").strip()[:3000], "", is_metin
+    if soz_ and kucuk(soz_) not in kucuk(is_metin):
+        if len(soz_.split()) < 4 or _GONDERME.search(kucuk(soz_)):      # «onu demiyorum», «bunu yap», «evet»: neyi kastettiği önceki konuşmada
+            o_ = [m["content"] for m in gecmis_mesajlar(oturum, 8) if m["role"] == "user" and m["content"].strip() != soz_][-3:] if oturum else []
+            ek = (("\n\n(Az önce söyledikleri: %s)" % " / ".join(x[:400] for x in o_)) if o_ else "") + "\n\n(Sohbette anlaşılan, yanlış olabilir: %s)" % is_metin[:1500]
+        else:
+            anlasilan = soz_
+        is_metin = soz_
     iid = _is_dayanakli(is_metin + ek, kim)
     p = _pc_durum()
-    return iid, "🛠 İşe koyuldum: %s\n%s" % (is_metin[:300], "Bitince sonucu buraya yazacağım (iş %d)." % iid if p["cevrimici"] else
+    return iid, "🛠 İşe koyuldum: %s\n%s" % (anlasilan[:300], "Bitince sonucu buraya yazacağım (iş %d)." % iid if p["cevrimici"] else
                                               "Asıl bilgisayar kapalı; açılınca başlayacak (iş %d). «Bilgisayarı uyandır» diyebilirsiniz." % iid)
 
 
@@ -991,6 +1012,22 @@ def mesaj_is_bagla(mid, metin, iid):
 def mesajlar(oturum, sinir=60):
     l = vt.oku("SELECT id, zaman, rol, metin, beyin, is_id FROM jarvis_mesaj WHERE oturum = ? ORDER BY id DESC LIMIT ?", oturum, int(sinir))
     return list(reversed(l))
+
+
+@_ana
+def son_cevabim(oturum):
+    return vt.tek("SELECT id, metin, beyin, is_id, zaman FROM jarvis_mesaj WHERE oturum = ? AND rol = 'jarvis' ORDER BY id DESC LIMIT 1", oturum)
+
+
+@_ana
+def is_bitti_mi(oturum):
+    return bool(vt.tek("SELECT 1 AS v FROM jarvis_mesaj m JOIN ekip_is i ON i.id = m.is_id WHERE m.oturum = ? AND i.tur != 'sohbet' LIMIT 1", oturum))
+
+
+@_ana
+def kullanici_konusuyor(sn=600):
+    """Son sn saniyede kullanıcı (deneme değil) bir şey söyledi mi?"""
+    return bool(vt.tek("SELECT 1 AS v FROM jarvis_mesaj WHERE rol = 'kullanici' AND oturum NOT LIKE ? AND zaman > ? LIMIT 1", "deneme-%", time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - sn))))
 
 
 @_ana
@@ -1241,15 +1278,40 @@ def yap(n, oturum, kim, sesli=False):
             vt.ayar_yaz(c, "jarvis_son_satir", None)
         return _cevap(oturum, "Son eklenen not satırı çöp kutusuna taşındı (30 gün içinde geri alınabilir).", "komut", sesli)
     if t == "is":
-        iid = EP.is_ekle(n["metin"], "otomatik", "Egemen · " + kim)
+        iid = EP.is_ekle(n["metin"], "otomatik", _kimden(kim))
         p = _pc_durum()
         ek = "" if p["cevrimici"] else " Asıl bilgisayar kapalı; açılınca başlayacak. «Bilgisayarı uyandır» diyebilirsiniz."
         return _cevap(oturum, "İş Asıl bilgisayara verildi (iş %d).%s Sonucu Asistan sayfasında görürsünüz." % (iid, ek), "komut", sesli, is_id=iid)
     raise Hata("Bilinmeyen komut.")
 
 
-def isle(metin, oturum, kim, sesli=False, beyin_iste=None):
-    """Kullanıcının cümlesi → cevap (komut, onay kartı ya da soru cevabı)."""
+def _niyet_cevabi(metin, oturum, kim, sesli):
+    """2.6.5: Asıl bilgisayar işe başlamadan soru sorduysa kullanıcının sıradaki sözü onun cevabıdır; ilk söz + cevap yeniden işe gider. Döner: cevap ya da None (karışmaz)."""
+    from . import ekip as EP
+    m = son_cevabim(oturum)
+    if not m or m["beyin"] != "niyet" or not m["is_id"]:
+        return None
+    k = kucuk(metin).strip()
+    if metin.rstrip().endswith("?") or niyet(metin)["tur"] != "soru":      # başka bir şey sordu / komut verdi
+        return None
+    x = EP.is_al(m["is_id"])
+    mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
+    if re.fullmatch(r"(?:vazgeç\w*|boş ver|boşver|iptal|gerek yok|istemiyorum|hayır|yok)(?: \w+)?[ .!]*", k) and len(json.loads(x.get("motor") or "{}").get("niyet", {}).get("sorular") or []) != 1 or re.match(r"(?:vazgeç|boş ?ver|iptal)", k):
+        return _cevap(oturum, "Tamam, o işi bıraktım.", "komut", sesli)
+    sorular = json.loads(x.get("motor") or "{}").get("niyet", {}).get("sorular") or []
+    iid = EP.is_ekle("%s\n\nBaşlamadan önce bana sorduğun: %s\nCevabım: %s" % (x["metin"], " ".join(sorular), metin), x["tur"], x["kim"])
+    soz = "Tamam, anladım. Başladım; bitince sonucu buraya yazacağım (iş %d)." % iid
+    mid = mesaj_yaz(oturum, "jarvis", soz, "bekliyor", is_id=iid, sesli=sesli)
+    return {"cevap": soz, "beyin": "bekliyor", "mesaj_id": mid, "is_id": iid, "pc_cevrimici": _pc_durum()["cevrimici"], "is_verildi": True}
+
+
+def kuru_yazi(n):
+    """Deneme kipi: komut yapılmaz, ne yapılacağı yazılır."""
+    return "[deneme] Yapacağım: %s" % json.dumps({a: b for a, b in n.items() if a not in ("degistirir",) and b not in (None, "")}, ensure_ascii=False)[:900]
+
+
+def isle(metin, oturum, kim, sesli=False, beyin_iste=None, kuru=False):
+    """Kullanıcının cümlesi → cevap (komut, onay kartı ya da soru cevabı). kuru: gerçek sözlerle deneme; not, hatırlatma, arama, mesaj gerçekten yapılmaz."""
     t0 = time.time()
     metin = " ".join(str(metin or "").split())[:4000]
     oturum = re.sub(r"[^\w-]", "", str(oturum or "varsayilan"))[:40] or "varsayilan"
@@ -1257,8 +1319,11 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None):
         raise Hata("Bir şey söyleyin ya da yazın.")
     if kilit_istegi(metin):
         metin = sir_gizle(metin)
+    y = _niyet_cevabi(metin, oturum, kim, sesli)
+    if y:
+        return y
     k = konusma_istegi(metin)
-    if k:
+    if k and not kuru:
         g = gecmis_mesajlar(oturum, 200)
         mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
         return _cevap(oturum, konusma_yaz(g, k, kim)[0], "komut", sesli)
@@ -1270,6 +1335,8 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None):
         if soru_ and n is None:
             n = {"tur": "anlamadi"}
             sonuc = _cevap(oturum, soru_, "komut", sesli)
+        elif kuru and (soru_ or n["tur"] != "soru"):
+            sonuc = _cevap(oturum, ((soru_ + "\n") if soru_ else "") + kuru_yazi(n), "komut", sesli)
         elif soru_:
             oid, b = onay_olustur(n, oturum)
             mid = mesaj_yaz(oturum, "jarvis", soru_, "onay")
@@ -1374,8 +1441,11 @@ def soru_sor(metin, oturum, kim, sesli=False, beyin_iste=None):
         try:
             c, model = bulut_sor(gecmis_mesajlar(oturum), **({"en_cok": 1400, "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + kd[1]} if kd[1] else {}))
             g = is_cikar(c, metin) if pc["var"] and not kd[0] else None
+            if not g and not kd[0]:
+                g, c = bos_vaat(c, metin, oturum)
+                g = g if pc["var"] else None
             if g:
-                iid, soz = _is_ver(g, metin, "Egemen · " + kim)
+                iid, soz = _is_ver(g, metin, _kimden(kim), oturum)
                 mid = mesaj_yaz(oturum, "jarvis", soz, "bekliyor", is_id=iid, sesli=sesli)
                 return {"cevap": soz, "beyin": "bekliyor", "mesaj_id": mid, "is_id": iid, "pc_cevrimici": pc["cevrimici"], "is_verildi": True}
             return _cevap(oturum, _kanun_denetle(hitapsiz(c, metin), kd[0]), "bulut", sesli, model=model)
@@ -1385,15 +1455,19 @@ def soru_sor(metin, oturum, kim, sesli=False, beyin_iste=None):
     return _pc_ye_gonder(metin, oturum, kim, sesli, neden, pc, kd)
 
 
+def _kimden(kim):
+    return "Gece denemesi · Egemen" if str(kim).startswith("Gece denemesi") else "Egemen · " + kim
+
+
 def _pc_ye_gonder(metin, oturum, kim, sesli, neden, pc, kd=((), "")):
     from . import ekip as EP
     if not pc["var"]:
         return _cevap(oturum, "Şu an cevap verecek beyin yok: ücretsiz bulut kurulu değil ve Asıl bilgisayar bağlı değil. "
                       "Ayarlar → Egemen bölümünden bulutu ayarlayabilirsiniz.", "yok", sesli)
     if neden == "notlarınız / dosyalarınız" and not kd[0]:      # notlara / dosyalara bakmak araç ister: tam ekip işi (not uzmanı)
-        iid = EP.is_ekle(metin, "not", "Egemen · " + kim)
+        iid = EP.is_ekle(metin, "not", _kimden(kim))
     else:
-        iid = _sohbet_isi(metin, gecmis_mesajlar(oturum), "Egemen · " + kim, kd)
+        iid = _sohbet_isi(metin, gecmis_mesajlar(oturum), _kimden(kim), kd)
     if pc["cevrimici"]:
         bekle = "Asıl bilgisayar düşünüyor…" + (" (Kişisel bilgi içerdiği için yalnız Asıl bilgisayarda işleniyor.)" if neden else "")
     else:
@@ -1424,8 +1498,10 @@ def cevaplari_topla(oturum):
                 except (ValueError, AttributeError):
                     soru = ""
                 g = is_cikar(c, soru) if not kd else None
+                if not g and not kd:
+                    g, c = bos_vaat(c, soru, oturum)
                 if g:
-                    iid, soz = _is_ver(g, soru, x.get("kim") or "Egemen")
+                    iid, soz = _is_ver(g, soru, x.get("kim") or "Egemen", oturum)
                     mesaj_is_bagla(m["id"], soz, iid)
                     l.append({"mesaj_id": m["id"], "cevap": soz, "beyin": "bekliyor", "is_id": iid})
                     defter("jarvis", "is_verildi", g[:200], {"is_id": iid})
@@ -1435,7 +1511,11 @@ def cevaplari_topla(oturum):
                 if kd:
                     from . import kanun
                     c = _kanun_denetle(c, kanun.bul(kd))
-            mesaj_guncelle(m["id"], c, "pc")
+            try:
+                sordu = bool(((json.loads(x.get("motor") or "{}") or {}).get("niyet") or {}).get("sorular"))
+            except (ValueError, AttributeError):
+                sordu = False
+            mesaj_guncelle(m["id"], c, "niyet" if sordu else "pc")
             l.append({"mesaj_id": m["id"], "cevap": c, "beyin": "pc"})
             defter("jarvis", "pc_cevap", c[:200], {"is_id": m["is_id"], "durum": x["durum"]})
     return l

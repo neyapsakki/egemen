@@ -95,7 +95,10 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     }
     private fun ekraniDinle() {
         if (ekranDinle != null) return
-        ekranDinle = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: Intent) { ana.removeCallbacks(otoci); if (i.action == Intent.ACTION_SCREEN_OFF) ana.postDelayed(otoci, 60000) else surumeBak() } }
+        ekranDinle = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: Intent) { ana.removeCallbacks(otoci); if (i.action == Intent.ACTION_SCREEN_OFF) {
+            // 1.0.18: telefon uyuyunca bekleme sayacı da duruyordu; sırası geldiyse 75 saniye uyanık tutulur
+            if (Guncelleyici.oto(c) && System.currentTimeMillis() - c.getSharedPreferences("guncelle", 0).getLong("oto_t", 0) > OtoKural.ARA) try { (c.getSystemService(POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "egemen:oto").acquire(75000) } catch (_: Exception) {}
+            ana.postDelayed(otoci, 60000) } else surumeBak() } }
         registerReceiver(ekranDinle, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) })
     }
     override fun onUnbind(i: Intent?): Boolean { BU = null; ana.removeCallbacks(bakici); ana.removeCallbacks(otoci); try { ekranDinle?.let { unregisterReceiver(it) } } catch (_: Exception) {}; ekranDinle = null; hepsiniKapat(); at(halka); halka = null; okuyucu?.kapat(); try { a.birak(this) } catch (_: Exception) {}; return super.onUnbind(i) }
@@ -561,7 +564,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
 
     /** Deneme için: açık olan kendi pencerelerimizdeki yazılar ve yerleri. */
     fun dokum(): String { val a_ = JSONArray(); fun g(v: View) { if (!v.isShown) return; val m = (v.contentDescription ?: (v as? TextView)?.text ?: "").toString(); if (m.isNotEmpty()) { val o = IntArray(2); v.getLocationOnScreen(o); a_.put(JSONObject().put("m", m).put("t", (v as? TextView)?.text?.toString() ?: "").put("x", o[0] + v.width / 2).put("y", o[1] + v.height / 2)) }; if (v is ViewGroup) for (i in 0 until v.childCount) g(v.getChildAt(i)) }
-        listOfNotNull(halka, menu, cip, sec, secCubuk, kalem, kalemCubuk, panel?.kok, buyuk).forEach { g(it) }; return a_.toString() }
+        listOfNotNull(halka, menu, cip, sec, secCubuk, kalem, kalemCubuk, panel?.kok, buyuk, yazMik?.gorunum).forEach { g(it) }; return a_.toString() }
 
     companion object { @Volatile var BU: EkranServisi? = null; private set
         fun acik(c: Context): Boolean = BU != null || (android.provider.Settings.Secure.getString(c.contentResolver, "enabled_accessibility_services") ?: "").contains(c.packageName + "/" + EkranServisi::class.java.name)

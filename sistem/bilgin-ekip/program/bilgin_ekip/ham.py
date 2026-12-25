@@ -1,0 +1,90 @@
+"""2.9.25 — Ham söz sınavı: kullanıcının GERÇEK sözleri, telefondaki sohbetin geçtiği yoldan, normal bir kullanıcı gibi gönderilir; ekranda ne göreceği kaydedilir.
+
+Sözler programla gelmez (kişiseldir): `<EgemenAI-kaynak>/ham-soz/sozler.json` → [{"ad": …, "sozler": ["ilk söz", "devamı"]}]. Sonuç: iyilestirme/HAM-SOZ.json. Not verilmez; cevabın doğru olup olmadığına
+inceleyen bakar (beklenen cevap burada YAZMAZ, sistem kopya çekemez). Gerçek not / hatırlatma / mesaj oluşmaz (Depo deneme kipi). Döngüyü tutmaz: her turda bir adım."""
+import logging
+import time
+from pathlib import Path
+
+from . import SURUM, ayar, iyilestir
+
+log = logging.getLogger("ekip.ham")
+YER = [Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz" / "sozler.json"]
+SINIR = 40 * 60
+_S = {"bak": 0.0, "dur": 0.0}
+
+
+def _yer():
+    return iyilestir.kl("HAM-SOZ.json")
+
+
+def sozler():
+    for p in YER:
+        l = iyilestir._json(p, None)
+        if isinstance(l, list):
+            return [x for x in l if isinstance(x, dict) and x.get("ad") and x.get("sozler")]
+    return []
+
+
+def adim(isci):
+    """Döner: deneme sürüyor mu (sürerken kendi başka çalışması başlamaz)."""
+    s = time.time()
+    if s - _S["bak"] < 4:
+        return bool(_S.get("suren"))
+    _S["bak"] = s
+    d = iyilestir._json(_yer(), {"sonuclar": []})
+    x = next((y for y in d["sonuclar"] if y.get("durum") == "suruyor"), None)
+    _S["suren"] = bool(x)
+    try:
+        if x:
+            return _surdur(isci, d, x, s)
+        if s < _S["dur"] or not ayar.telefon("kendini_gelistir"):
+            return False
+        var = {(y["ad"], y["surum"]) for y in d["sonuclar"]}
+        y = next((z for z in sozler() if (z["ad"], z.get("surum") or SURUM) not in var), None)
+        if not y:
+            return False
+        x = {"ad": y["ad"], "surum": y.get("surum") or SURUM, "sozler": list(y["sozler"]), "oturum": "deneme-%d" % s, "sira": 0, "konusma": [], "basla": s, "durum": "suruyor"}
+        if not _yolla(isci, x):
+            _S["dur"] = s + 120
+            return False
+        d["sonuclar"].append(x)
+        iyilestir._yaz(_yer(), d)
+        _S["suren"] = True
+        return True
+    except Exception as h:      # noqa: BLE001
+        log.warning("ham söz: %s", h)
+        _S["dur"] = s + 300
+        if x:
+            x.update(durum="yarida", neden=str(h)[:200])
+            iyilestir._yaz(_yer(), d)
+        _S["suren"] = False
+        return False
+
+
+def _yolla(isci, x):
+    m = x["sozler"][x["sira"]]
+    c = isci.depo.istek("POST", "/api/ekip/isci/konus", {"metin": m, "oturum": x["oturum"]}, sure=90)
+    if c.get("mesgul"):      # kullanıcı az önce konuştu: deneme onun sözüne karışmaz
+        return False
+    x["konusma"].append({"ben": m, "t": time.strftime("%H:%M:%S")})
+    x["sira"] += 1
+    return True
+
+
+def _surdur(isci, d, x, s):
+    c = isci.depo.istek("GET", "/api/ekip/isci/konus?oturum=" + x["oturum"])
+    l = [y for y in c.get("mesajlar") or [] if y["rol"] == "jarvis"]
+    x["cevaplar"] = [{"cevap": y["metin"][:1500], "beyin": y["beyin"], "is": y.get("is_id"), "t": str(y["zaman"])[-8:]} for y in l]
+    if any(y["beyin"] == "bekliyor" for y in l) and s - x["basla"] < SINIR:
+        iyilestir._yaz(_yer(), d)
+        return True
+    if x["sira"] < len(x["sozler"]) and s - x["basla"] < SINIR:
+        _yolla(isci, x)
+        iyilestir._yaz(_yer(), d)
+        return True
+    x.update(durum="bitti", sn=round(s - x["basla"]))
+    iyilestir._yaz(_yer(), d)
+    log.info("ham söz «%s» bitti (%d sn)", x["ad"], x["sn"])
+    _S["suren"] = False
+    return False

@@ -1855,6 +1855,22 @@ _ISCI_IS_SAY = {}
 
 
 @isci_gerekli
+async def api_isci_konus(r):
+    """2.6.5: gerçek sözlerle deneme: söz, kullanıcının telefonda yazdığı sohbetin geçtiği yoldan geçer (J.isle); yalnız «deneme-» konuşmasında ve kuru kipte (not, hatırlatma, arama, mesaj yapılmaz)."""
+    from . import jarvis as J
+    if r.method == "GET":
+        o = "deneme-" + re.sub(r"\D", "", r.query_params.get("oturum") or "")[:12]
+        await asyncio.to_thread(J.cevaplari_topla, o)
+        return JSONResponse({"ok": True, "mesajlar": await asyncio.to_thread(J.mesajlar, o)})
+    g = await govde(r)
+    o = "deneme-" + re.sub(r"\D", "", str(g.get("oturum") or ""))[:12]
+    if await asyncio.to_thread(J.kullanici_konusuyor):
+        return JSONResponse({"ok": True, "mesgul": True})
+    d = await asyncio.to_thread(J.isle, str(g.get("metin") or "")[:4000], o, "Gece denemesi", False, None, True)
+    return JSONResponse({"ok": True, "cevap": d.get("cevap"), "beyin": d.get("beyin")})
+
+
+@isci_gerekli
 async def api_isci_is_ekle(r):
     """1.9.1: Asıl bilgisayar kendisi iş açar — Telegram'dan gelen mesaj ya da zamanlanmış görev (ör. sabah bülteni). Saatte en çok 30."""
     g = await govde(r)
@@ -2350,6 +2366,7 @@ def uygulama():
         Route("/api/olcer", api_olcer, methods=["GET", "POST"]), Route("/api/asildisk", api_asildisk, methods=["GET", "POST"]), Route("/v1/olcum", v1_olcum, methods=["POST"]),
         Route("/api/ogren", api_ogren, methods=["GET", "POST"]), Route("/api/kisi", api_kisi, methods=["GET", "POST"]), Route("/api/telefon", api_telefon, methods=["GET", "POST"]), Route("/api/guncelle", api_guncelle, methods=["GET", "POST"]),
         Route("/api/ekip/isci/nota-ekle", api_isci_nota_ekle, methods=["POST"]),
+        Route("/api/ekip/isci/konus", api_isci_konus, methods=["GET", "POST"]),
         Route("/api/ekip/isci/is-ekle", api_isci_is_ekle, methods=["POST"]),
         Route("/api/not/{nid:int}", api_not, methods=["GET", "PATCH", "DELETE"]),
         Route("/api/not/{nid:int}/satir", api_satir_ekle, methods=["POST"]),
