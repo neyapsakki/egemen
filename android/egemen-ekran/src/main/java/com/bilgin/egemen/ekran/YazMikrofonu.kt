@@ -54,17 +54,23 @@ class YazMikrofonu(
     val gorunum: View? get() = kutu
     val durum get() = yaziY?.text?.toString() ?: ""
 
-    /** Klavye açıldı / kapandı / alan değişti. */
-    fun denetle(klavyeAcik: Boolean) {
-        val d = is_
-        if (d != null && d.suruyor) {      // dinlerken: alan duruyorsa sürer, gittiyse yazmayı bırakır
-            if (!klavyeAcik || !d.alan.tazele()) { d.birak(); is_ = null; kapat() }
-            return
-        }
-        if (klavyeAcik && bul() != null) ac() else kapat()
+    private var kayip = 0
+    /** Alan ya da klavye bir an görünmedi; kısa süre sonra yeniden bakılmalı. */
+    val bekliyor get() = kayip > 0
+
+    /**
+     * Klavye açıldı / kapandı / alan değişti.
+     * 1.0.19: yazı yazılırken Android odağı ya da klavyeyi bir an «yok» gösterebiliyor. Düğme o an kapanıp yeniden açılınca basış boşa gidiyordu
+     * (sanal telefonda bir kez görüldü). [kesin] değilse üst üste üç kez görünmeyince kapanır; şifre kutusunda hemen kapanır.
+     */
+    fun denetle(klavyeAcik: Boolean, kesin: Boolean = true) {
+        val d = is_; val dinliyor = d != null && d.suruyor
+        if (klavyeAcik && (if (dinliyor) d!!.alan.tazele() else bul() != null)) { kayip = 0; if (!dinliyor) ac(); return }
+        if (acik && !kesin && ++kayip < 3) return
+        kapat()
     }
 
-    fun kapat() { is_?.birak(); is_ = null; kutu?.let(at); kutu = null; yaziY = null; dugme = null }
+    fun kapat() { kayip = 0; is_?.birak(); is_ = null; kutu?.let(at); kutu = null; yaziY = null; dugme = null }
 
     private fun ac() {
         if (kutu != null) return
@@ -88,7 +94,7 @@ class YazMikrofonu(
         private var yazabilir = true; private var bitiriliyor = false; private var uyari = ""; private var yazilamadi = false
         private val alici = object : Oturum.Alan {
             override fun oku(): Pair<String, Int> = if (yazabilir && alan.tazele()) alan.metin to alan.imlec else "" to 0
-            override fun yaz(yazi: String, imlec: Int) { if (!yazabilir) return; if (!alan.tazele() || !alan.yaz(yazi, imlec)) yazilamadi = true }
+            override fun yaz(yazi: String, imlec: Int) { if (!yazabilir) return; if (!alan.tazele() || !alan.yaz(yazi, imlec)) yazilamadi = true else yazilamadi = false }
         }
         private val geri: DepoBaglansi.GeriCagri = object : DepoBaglansi.GeriCagri {
             override fun hazir() { ana.post { oturum.hazir(); goster() } }

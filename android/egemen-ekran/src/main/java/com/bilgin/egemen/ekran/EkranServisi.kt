@@ -96,7 +96,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     private fun ekraniDinle() {
         if (ekranDinle != null) return
         ekranDinle = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: Intent) { ana.removeCallbacks(otoci); if (i.action == Intent.ACTION_SCREEN_OFF) {
-            // 1.0.18: telefon uyuyunca bekleme sayacı da duruyordu; sırası geldiyse 75 saniye uyanık tutulur
+            // 1.0.18: telefon uyuyunca bekleme sayacı da duruyordu (kendiliğinden güncelleme gecikirdi); sırası geldiyse 75 saniye uyanık tutulur
             if (Guncelleyici.oto(c) && System.currentTimeMillis() - c.getSharedPreferences("guncelle", 0).getLong("oto_t", 0) > OtoKural.ARA) try { (c.getSystemService(POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "egemen:oto").acquire(75000) } catch (_: Exception) {}
             ana.postDelayed(otoci, 60000) } else surumeBak() } }
         registerReceiver(ekranDinle, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) })
@@ -233,8 +233,11 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             { p -> val k = com.bilgin.yaz.MikrofonYakalayici(p); k.basla(); { k.durdur() } },
             { if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) true else { startActivity(Intent(this, AyarActivity::class.java).putExtra("mikrofon", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); false } },
             { kopyala(it) }).also { yazMik = it }
-        m.denetle(ust != null)
-        if (m.acik) yazSor(700)      // düğme görünürken klavyenin kapanması izlenir
+        val n = try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT) } catch (e: Exception) { null }
+        val uygunsuz = n != null && (!n.isEditable || YazMikrofonu.sifreMi(n.isPassword, n.inputType) || YAZMA_PAKET.containsMatchIn(n.packageName?.toString()?.lowercase() ?: ""))
+        m.denetle(ust != null, kesin = uygunsuz || !a.yazMik || !a.bagli || panel != null || sec != null || kalem != null)
+        if (m.acik && ust != null) m.gorunum?.let { v -> val p = v.layoutParams as? LP; val yy = maxOf(0, ust - cz.dp(54)); if (p != null && p.y != yy) { p.y = yy; try { wm.updateViewLayout(v, p) } catch (_: Exception) {} } }      // klavye büyüyüp küçülünce yanında kalır
+        if (m.acik) yazSor(if (m.bekliyor) 250 else 700)      // düğme görünürken klavyenin kapanması izlenir
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
