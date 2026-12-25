@@ -38,6 +38,7 @@ _VURGU = re.compile(r"(?i)\b(?:gerçek|kesinlikle|asla|sakın|mutlaka|olmasın|d
 SON_BAK = """Bir yardımcının işi yarıda. Biri «yanlış yolda» dedi. Bu suçlama doğru mu, yoksa iş yalnız bitmemiş mi? Karar ver:
 "bitmemis": kullanıcının istediği, aynı yoldan devam edilerek ortaya çıkar (daha derlenmemiş, denenmemiş, paketlenmemiş, eklenmemiş; kod yazılmış ama program daha üretilmemiş gibi).
 "yanlis_yol": aynı yoldan ne kadar devam edilirse edilsin istenen çıkmaz; yerine başka bir şey geliyor ve baştan, başka bir yoldan yapılması gerekir.
+Unutma: yapılan şeyin TÜRÜ devam edince değişmez. Bilgisayar programı ilerleyince telefon uygulamasına, tablo ilerleyince programa, yazı ekranı ilerleyince pencereli ekrana, resim ilerleyince videoya dönüşmez. Kullanıcı bir türü istedi, başka tür yapılıyorsa "yanlis_yol"dur. Tür doğru, yalnız eksikse "bitmemis"tir.
 Yalnız JSON: {"karar": "bitmemis" | "yanlis_yol", "yerine": "yanlis_yol ise istenenin yerine gelen şey, birkaç kelime", "neden": "bir sade cümle, teknik söz yok"}"""
 CANLI = {}
 SUREN = {}      # {iş no: Gozcu} — Teftiş (nobet.py) buradan yoklar

@@ -7,7 +7,7 @@ import re
 import time
 from pathlib import Path
 
-from . import SURUM, ayar, gozcu, iyilestir, yanilgi_teyit
+from . import SURUM, ayar, gozcu, iyilestir, kenara, yanilgi_teyit
 from .uzman import linux_masa
 
 log = logging.getLogger("ekip.ham")
@@ -68,6 +68,7 @@ def adim(isci):
             return _surdur(isci, d, x, s)
         if s < _S["dur"] or not ayar.telefon("kendini_gelistir"):
             return False
+        kenara.adim()      # 2.9.43: baştan sorulacak sözden önce eski denemenin izi kalkar
         var = {(y["ad"], y["surum"]) for y in d["sonuclar"]}
         y = next((z for z in sozler() if (z["ad"], z.get("surum") or SURUM) not in var), None)
         if not y:
