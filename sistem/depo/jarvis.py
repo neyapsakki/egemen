@@ -1402,7 +1402,7 @@ def _yanilgi_sozu(metin, oturum, kim, sesli):
     x = son_gercek_is(oturum) if Y.kendine_mi(t) and not Y.duzeltme_mi(t) else None
     if x and x["durum"] in EP.BITMIS and _pc_durum()["var"]:
         mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
-        iid = _sohbet_isi(metin, gecmis_mesajlar(oturum), _kimden(kim), ek=Y.is_kaydi(EP.is_al(x["id"])))
+        iid = _sohbet_isi(metin, gecmis_mesajlar(oturum), _kimden(kim), ek=Y.is_kaydi([EP.is_al(i) for i in _is_nolari(oturum) if EP.ilk_gercek([i])][:2]))
         c = "Kayıtlarıma bakıyorum…"
         mid = mesaj_yaz(oturum, "jarvis", c, "bekliyor", is_id=iid, sesli=sesli)
         return {"cevap": c, "beyin": "bekliyor", "mesaj_id": mid, "is_id": iid, "pc_cevrimici": _pc_durum()["cevrimici"]}

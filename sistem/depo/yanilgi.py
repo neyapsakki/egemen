@@ -171,17 +171,19 @@ def kendine_mi(t):
     return len(t.split()) <= 30 and bool(_KENDINE.search(t))
 
 
-def is_kaydi(x):
-    """Son işin gerçek kaydı: söz, ne anladığı, ne yaptığı, kontrolde ne kaldığı. Yapay zekâ yaptığını uyduramasın."""
-    try:
-        m = x.get("motor") or "{}"
-        n = ((json.loads(m) if isinstance(m, str) else m) or {}).get("niyet") or {}
-    except ValueError:
-        n = {}
-    s = str(x.get("sonuc") or "").split("⚠", 1)
+def is_kaydi(l):
+    """Konuşmadaki son iki işin gerçek kaydı: söz, ne anladığı, ne yaptığı, kontrolde ne kaldığı. Yapay zekâ yaptığını uyduramasın."""
+    k = []
+    for x in reversed(l):
+        try:
+            m = x.get("motor") or "{}"
+            n = ((json.loads(m) if isinstance(m, str) else m) or {}).get("niyet") or {}
+        except ValueError:
+            n = {}
+        s = str(x.get("sonuc") or "").split("⚠", 1)
+        k.append("- Söylediği: «%s»\n- O zaman anladığın: %s\n- Verdiğin sonuç: «%s»\n- Kontrolde kalanlar: %s" % (str(x.get("metin") or "")[:1200], str(n.get("istenen") or "kayıt yok")[:600], s[0].strip()[:900], (s[1] if len(s) > 1 else "yok")[:1800]))
     return ("\nBU KONUŞMADAKİ SON İŞİNİN KAYDI (kesin bilgi; ne anladığını, ne yaptığını, nerede yanıldığını YALNIZ buradan söyle. Savunma yapma, «sorunsuz» deme; denemediğini «denemedim» diye söyle. Hatanın nedenini bilmiyorsan «bilmiyorum» de):\n"
-            "- Söylediği: «%s»\n- O zaman anladığın: %s\n- Verdiğin sonuç: «%s»\n- Kontrolde kalanlar: %s\nSırayla kısa yaz: ne anlamıştım · ne yaptım · nerede yanıldım ya da eksik bıraktım · baştan yapsam neyi farklı yaparım.") % (
-        str(x.get("metin") or "")[:1200], str(n.get("istenen") or "kayıt yok")[:600], s[0].strip()[:900], (s[1] if len(s) > 1 else "yok")[:1800])
+            "%s\nSırayla kısa yaz: ne anlamıştım · ne yaptım · nerede yanıldım ya da eksik bıraktım · baştan yapsam neyi farklı yaparım.") % "\n\n".join(k)
 
 
 def teyit_yaz(no, sonuc, cevap=""):

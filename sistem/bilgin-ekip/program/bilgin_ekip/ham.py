@@ -3,6 +3,7 @@
 Sözler programla gelmez (kişiseldir): `<EgemenAI-kaynak>/ham-soz/sozler.json` → [{"ad": …, "sozler": ["ilk söz", "devamı"]}]. Sonuç: iyilestirme/HAM-SOZ.json. Not verilmez; cevabın doğru olup olmadığına
 inceleyen bakar (beklenen cevap burada YAZMAZ, sistem kopya çekemez). Gerçek not / hatırlatma / mesaj oluşmaz (Depo deneme kipi). Döngüyü tutmaz: her turda bir adım."""
 import logging
+import re
 import time
 from pathlib import Path
 
@@ -71,7 +72,7 @@ def adim(isci):
         if not y:
             _S["suren"] = yanilgi_teyit.adim(isci) or dil(isci) or anlama(isci)
             return _S["suren"]
-        x = {"ad": y["ad"], "surum": y.get("surum") or SURUM, "sozler": list(y["sozler"]), "oturum": "deneme-%d" % s, "sira": 0, "konusma": [], "basla": s, "durum": "suruyor"}
+        x = {"ad": y["ad"], "surum": y.get("surum") or SURUM, "sozler": list(y["sozler"]), "oturum": "deneme-%s" % (re.sub(r"\D", "", str(y.get("oturum") or "")) or "%d" % s), "sira": 0, "konusma": [], "basla": s, "durum": "suruyor"}
         if not _yolla(isci, x):
             _S["dur"] = s + 120
             return False
