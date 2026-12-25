@@ -35,6 +35,7 @@ class YazMikrofonuTest {
         y.denetle(true); val ilk = ekran; val k = alan; alan = null; y.denetle(true, false); assertSame("aynı düğme durur", ilk, ekran); assertTrue(y.bekliyor); y.denetle(false, false); assertSame(ilk, ekran); alan = k; y.denetle(true, false); assertSame(ilk, ekran); assertFalse(y.bekliyor)
         bas(); depo[0].g.hazir(); isle(); k!!.var_ = false; y.denetle(true, false); isle(); assertNotNull("dinleme sürer", mik); k.var_ = true; y.denetle(true, false); depo[0].g.canli("un", ""); isle(); assertEquals("un", k.m)
     }
+    @Test fun basildigi_an_kutu_gorunmezse_az_sonra_baslar() { y.denetle(true); val k = alan; alan = null; bas(); assertNull(mik); alan = k; shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200)); assertNotNull(mik); assertEquals(1, depo.size) }
     @Test fun gercekten_gidince_kapanir() { y.denetle(true); repeat(3) { y.denetle(false, false) }; assertNull(ekran); y.denetle(true); alan = null; y.denetle(true, true); assertNull("şifre kutusunda hemen", ekran) }
     @Test fun izin_yoksa_dinlemez() { hazir = false; y.denetle(true); bas(); assertNull(mik); assertEquals(0, depo.size) }
     @Test fun yazilamayan_yerde_kopyalar() { alan!!.yazilir = false; y.denetle(true); bas(); val d = depo[0]; d.g.hazir(); isle(); d.g.canli("ekmek", ""); isle(); bas(); d.g.son("ekmek hazır"); isle(); d.g.iyi("Ekmek hazır."); isle(); d.g.kapandi(); isle(); assertEquals("Ekmek hazır.", pano) }

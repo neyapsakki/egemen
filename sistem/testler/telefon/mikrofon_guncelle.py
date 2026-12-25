@@ -67,7 +67,8 @@ try:
     sh("am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % OR); time.sleep(3); d("klavye yokken mikrofon yok", not bul("Konuşarak yaz", 2))
     x = gorunen("Ara", 45)
     if not x: gor("ara-yok"); print("not: örnek ekran okunamadı, yeniden açılıyor", ek_()[:300]); sh("am force-stop %s; am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % (OR, OR)); time.sleep(5); x = gorunen("Ara", 60)
-    sh("input tap %d %d" % x[1:]); m = bul("Konuşarak yaz", 15); gor("klavye-mikrofon"); d("klavye açılınca mikrofon çıkar", m, dokum())
+    sh("input tap %d %d" % x[1:]); m = bul("Konuşarak yaz", 15); time.sleep(3); gor("klavye-mikrofon")      # listede görünmesi çizildiği demek değil: yavaş sanal telefonda ilk çizim 1 sn sürüyor, basış altına düşüyordu (25.12)
+    d("klavye açılınca mikrofon çıkar", m, dokum())
     if m:
         sh("input text selam"); time.sleep(1); sh("input tap %d %d" % (m["x"], m["y"])); d("dinliyor yazar", bul("Dinliyorum", 10), dokum()); time.sleep(2); gor("dinliyor"); d("söz anlık yazıldı", "selam yarın un" in yazi(), yazi()[:300])
         q = bul("Bitir", 5); sh("input tap %d %d" % (q["x"], q["y"])) if q else None; time.sleep(3); gor("bitti"); d("düzeltilmiş hâli yazıldı, önceki yazı durdu", "selam Yarın un gelecek." in yazi(), yazi()[:300]); d("ses gerçekten gitti, bir kez bitirildi, kimlikle", WS["bayt"] > 6000 and WS["bitir"] == 1 and WS["bas"].startswith("Bearer egm_") and "/ws/ses" in WS["bas"], WS)
@@ -92,7 +93,11 @@ try:
         if x: sordu = True; gor("telefon-sordu"); sh("input tap %d %d" % x[1:])
         time.sleep(2)
     d("1 → 2 güncellendi (telefon sordu: %s)" % sordu, srm() == "2.0", ek_()[:900]); time.sleep(8)
-    YAYIN["n"] = 3; sh("dumpsys deviceidle force-idle; dumpsys deviceidle unforce"); sh("input keyevent HOME"); time.sleep(2); sh("input keyevent 223"); t0 = time.time()
+    sh("svc wifi enable")
+    for _ in range(20):      # kural Wi-Fi ister; sanal telefon kimi zaman mobil ağda kalıyor (25.12: 3G iken haklı olarak güncellemedi)
+        if re.search(r"NOT_METERED", sh("dumpsys connectivity | grep -i 'WIFI' | head -5")): break
+        time.sleep(3)
+    print("not: ağ", sh("dumpsys connectivity | grep -m1 -A3 'Active default network'")[:300]); YAYIN["n"] = 3; sh("dumpsys deviceidle force-idle; dumpsys deviceidle unforce"); sh("input keyevent HOME"); time.sleep(2); sh("input keyevent 223"); t0 = time.time()
     while time.time() - t0 < 200 and srm() != "3.0": time.sleep(5)
     d("2 → 3 ekran kapalıyken HİÇ dokunmadan (%d sn)" % (time.time() - t0), srm() == "3.0", sh("run-as %s cat shared_prefs/guncelle.xml" % PK) + sh("dumpsys power | grep -m2 -i wakefulness"))
     sh("input keyevent 224; wm dismiss-keyguard; input keyevent 82"); time.sleep(6); gor("sonra"); d("güncelleme sonrası bağlantı ve yardımcı duruyor", "10.0.2.2" in sh("run-as %s cat shared_prefs/egemen_ekran.xml" % PK) and bul("Egemen", 25, True)); d("ekranda pencere açılmadı", not gorunen("Update|Install", 2))

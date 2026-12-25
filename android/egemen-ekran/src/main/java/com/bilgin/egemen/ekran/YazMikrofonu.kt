@@ -82,10 +82,10 @@ class YazMikrofonu(
 
     private fun yaz(m: String, renk: Int) { yaziY?.apply { text = m; visibility = if (m.isEmpty()) View.GONE else View.VISIBLE }; dugme?.setColorFilter(renk); dugme?.contentDescription = if (m.startsWith("Dinliyorum") || m.startsWith("Bağlan")) "Bitir" else "Konuşarak yaz" }
 
-    private fun basildi() {
+    private fun basildi(deneme: Int = 0) {
         val d = is_
         if (d != null && d.suruyor) { d.bas(); return }
-        val al = bul() ?: run { kapat(); return }
+        val al = bul() ?: run { if (deneme < 5 && acik) ana.postDelayed({ basildi(deneme + 1) }, 150) else kapat(); return }      // kutu bir an görünmediyse basış boşa gitmez, yeniden bakılır
         if (!hazirMi()) return
         is_ = Dinleme(al).also { it.bas() }
     }
