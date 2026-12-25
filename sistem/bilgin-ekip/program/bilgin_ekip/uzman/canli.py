@@ -453,7 +453,7 @@ def basamak(yeni=None, alan="basamak", en_cok=3):
     return min(len(_kalkanlar()) - 1 if alan == "kalkan3" else en_cok, max(0, int(d.get(alan) or 0)))
 
 
-def _cokme_yaz(e, boy, kalkan, kod):
+def _cokme_yaz(e, boy, kalkan, kod):      # ekran kartının kendi hâli: kart.py (gunluk/kart.json)
     """Motor her çalışmada günlüğü baştan yazar; çökmenin hangi aşamada olduğu kaybolmasın."""
     try:
         l = [x.strip()[:200] for x in re.split(r"[\r\n]+", e) if x.strip() and not re.search(r"tensors|memory-mapped|####|it/s", x)][-14:]

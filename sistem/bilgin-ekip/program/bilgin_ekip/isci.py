@@ -304,6 +304,17 @@ class Isci:
             log.info("telefondaki özellik ayarları alındı: %s", ", ".join(k for k, v in a.items() if not v) or "hepsi açık")
         uyku.uygula(a.get("uyku_dk", 0) if a.get("uyku", True) else 0)
 
+    def _kart_bak(self):
+        """2.9.17: açılıştan 2 dakika sonra ve günde bir kez ekran kartının sağlığına bakılır (yalnız okur)."""
+        from . import kart
+        while not self._dur.wait(120):
+            try:
+                kart.bak()
+            except Exception:      # noqa: BLE001
+                log.warning("kart sağlığı", exc_info=True)
+            if self._dur.wait(86400):
+                return
+
     def _nabiz_dongusu(self):
         while not self._dur.is_set():
             self.nabiz()
@@ -507,7 +518,7 @@ class Isci:
 
     def _hemen(self, is_):
         """2.5.9: yapay zekâ gerektirmeyen iki istek: «X programını aç» (birkaç saniye) ve «kilidi aç» (yapılamaz; dürüstçe söylenir). Uymuyorsa None: iş her zamanki yoldan yürür."""
-        from . import guvenlik, masa
+        from . import guvenlik, kart, masa
         t0 = time.time()
         if is_.get("tur") == "toplanti" or is_.get("ekler") or is_.get("talimat") or len(is_["metin"]) > 160:
             return None
@@ -516,6 +527,8 @@ class Isci:
                 g, soz = False, guvenlik.KILIT_SOZ
             else:
                 r = masa.hemen(is_["metin"]) if oturumda_mi() else None
+                if not r and kart.soru_mu(is_["metin"]):
+                    r = True, " ".join(kart.bak()["soz"]) or "Ekran kartı ölçülemedi."
                 if not r:
                     return None
                 g, soz = r
@@ -746,6 +759,7 @@ class Isci:
             threading.Thread(target=self.model_bekcisi, daemon=True).start()
         threading.Thread(target=self.sohbet_dongusu, daemon=True).start()
         threading.Thread(target=self._nabiz_dongusu, daemon=True).start()
+        threading.Thread(target=self._kart_bak, daemon=True).start()
         threading.Thread(target=self.ikinci_kol, daemon=True).start()
         threading.Thread(target=self._anayasa, daemon=True).start()
         threading.Thread(target=self._saglam, daemon=True).start()
