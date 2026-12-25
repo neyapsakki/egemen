@@ -69,11 +69,15 @@ def al(ad, isler, beceriler=(), dosyalar=()):
 ESKI = ['c61b92895893', '08a90a7a8570', '0b8d548e4053', '4b7c33f41a11', '0b51368c911d']
 
 
+def _eski_mi(ad):
+    return hashlib.sha1(re.sub(r"\.cpython-\d+\.pyc$", ".py", ad).encode()).hexdigest()[:12] in ESKI
+
+
 def eski_parcalar():
     """Güncelleme, sürümden çıkarılan dosyayı silmiyor; artık kullanılmayanlar (ad özetiyle tanınır) kenara taşınır."""
     k, h = Path(__file__).parent, Path(str(ayar.COP)) / "kenar-program"
     for p in list(k.rglob("*")):
-        if p.is_file() and hashlib.sha1(re.sub(r"\.cpython-\d+\.pyc$", ".py", p.name).encode()).hexdigest()[:12] in ESKI:
+        if p.is_file() and _eski_mi(p.name):
             try:
                 h.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(p), str(h / ("%s-%s" % (p.parent.name, p.name))))
@@ -81,8 +85,51 @@ def eski_parcalar():
                 log.warning("eski parça: %s", e)
 
 
+def yok_et():
+    """Kullanıcı 25.12.2026 22:18: «Yedeği de sil. Garanti olsun. Bütün kalıntıları sil.» Yalnız adı istek listesinde yazan kenar klasörleri KALICI silinir; içlerindeki kurulum paketi önce Windows'tan kaldırılır.
+    Eski program yedeklerindeki aynı parçalar da silinir. Başka hiçbir yere dokunmaz."""
+    import os
+    import stat
+    import subprocess
+    c, s = Path(str(ayar.COP)).resolve(), iyilestir.kl("YOK-ET.json")
+    d = iyilestir._json(s, {})
+    l = [str(a) for a in iyilestir._json(Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz" / "yok-et.json", []) or []]
+    l = [a for a in l if re.fullmatch(r"kenar-[\w-]+", a) and (c / a).is_dir() and not (c / a).is_symlink() and (c / a).resolve().parent == c]
+    if not l:
+        return
+
+    def zor(f, y, _):      # salt okunur dosya
+        os.chmod(y, stat.S_IWRITE)
+        f(y)
+    for a in l:
+        p = c / a
+        for m in p.rglob("wsl.*.x64.msi"):
+            try:
+                k = subprocess.run(["msiexec.exe", "/x", str(m), "/qn", "/norestart"], capture_output=True, timeout=900, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
+            except (OSError, subprocess.SubprocessError) as e:
+                k = str(e)[:120]
+            d["windows parcasi"] = {"kod": k}      # 0 kaldırıldı · 3010 kaldırıldı, tamamlanması yeniden başlatma ister · 1605 zaten yok
+            log.info("windows parçası kaldırma: %s", k)
+        b = sum(x.stat().st_size for x in p.rglob("*") if x.is_file())
+        shutil.rmtree(p, onexc=zor)
+        d[a] = {"mb": round(b / 1e6), "silindi": not p.exists()}
+        iyilestir._yaz(s, d)
+        log.info("kalıcı silindi: %s (%d MB)", a, b / 1e6)
+    n = 0
+    for y in Path(str(ayar.KOK)).glob("program-yedek-*"):
+        for p in list(y.rglob("*")):
+            if p.is_file() and _eski_mi(p.name):
+                os.chmod(p, stat.S_IWRITE)
+                p.unlink()
+                n += 1
+    d["eski program yedeklerinden silinen"] = n
+    iyilestir._yaz(s, d)
+    log.info("eski yedeklerden silinen parça: %d", n)
+
+
 def adim():
     """Boştayken bir istek. Döner: yapıldı mı."""
+    yok_et()
     y = iyilestir.kl("KENARA.json")
     d = iyilestir._json(y, {})
     for x in iyilestir._json(Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz" / "kenara.json", []) or []:
