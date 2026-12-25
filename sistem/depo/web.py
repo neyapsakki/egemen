@@ -1883,6 +1883,11 @@ async def api_isci_konus(r):
         return JSONResponse({"ok": True, "mesajlar": await asyncio.to_thread(J.mesajlar, o)})
     g = await govde(r)
     o = "deneme-" + re.sub(r"\D", "", str(g.get("oturum") or ""))[:12]
+    if g.get("iptal"):      # 2.6.15: boşa giden deneme durdurulur (yalnız deneme konuşmasının işi)
+        x = await asyncio.to_thread(J.son_gercek_is, o)
+        if x and x["durum"] not in EP.BITMIS:
+            await asyncio.to_thread(EP.iptal, x["id"], "Gece denemesi")
+        return JSONResponse({"ok": True})
     if await asyncio.to_thread(J.kullanici_konusuyor):
         return JSONResponse({"ok": True, "mesgul": True})
     d = await asyncio.to_thread(J.isle, str(g.get("metin") or "")[:4000], o, "Gece denemesi", False, None, True)

@@ -138,12 +138,21 @@ def _yolla(isci, x):
     return True
 
 
+def kaldi(isci, l):
+    """Bu konuşmada açılan son iş kontrolden kaldı mı?"""
+    i = next((y["is_id"] for y in reversed(l) if y.get("is_id") and y["beyin"] == "pc"), None)
+    return bool(i) and (isci.depo.is_durumu(i) or {}).get("durum") in ("danisma", "basarisiz")
+
+
 def _surdur(isci, d, x, s):
     c = isci.depo.istek("GET", "/api/ekip/isci/konus?oturum=" + x["oturum"])
     l = [y for y in c.get("mesajlar") or [] if y["rol"] == "jarvis"]
     x["cevaplar"] = [{"cevap": y["metin"][:1500], "beyin": y["beyin"], "is": y.get("is_id"), "t": str(y["zaman"])[-8:]} for y in l]
     z = next((q for q in sozler() if q["ad"] == x["ad"] and (q.get("surum") or SURUM) == x["surum"]), {})
     sinir = min(8 * 3600, max(SINIR, int(z.get("sinir_dk") or 0) * 60))      # 2.9.32: büyük görevler saatler sürebilir
+    if z.get("dur") and not x.get("durduruldu"):      # 2.9.37: boşa giden deneme listeden durdurulabilir
+        isci.depo.istek("POST", "/api/ekip/isci/konus", {"iptal": True, "oturum": x["oturum"]})
+        x.update(durduruldu=True, sozler=x["sozler"][:x["sira"]])
     if any(y["beyin"] == "bekliyor" for y in l) and s - x["basla"] < sinir:
         iyilestir._yaz(_yer(), d)
         return True
@@ -158,6 +167,9 @@ def _surdur(isci, d, x, s):
                 x.pop("soru", None)
         iyilestir._yaz(_yer(), d)
         return True
+    if x["sira"] < len(x["sozler"]) and kaldi(isci, l):      # 2.9.37 (iş 276): ilk iş kaldıysa «şunu da ekle» sözü yanlış işin üstüne gitmez; 25 dakika boşa çalışılmıştı
+        x.update(kesildi="ilk iş kontrolden geçmedi; sonraki söz gönderilmedi")
+        x["sozler"] = x["sozler"][:x["sira"]]
     if x["sira"] < len(x["sozler"]) and s - x["basla"] < sinir:
         _yolla(isci, x)
         iyilestir._yaz(_yer(), d)
