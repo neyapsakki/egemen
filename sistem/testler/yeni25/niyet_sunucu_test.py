@@ -54,7 +54,7 @@ for p in vtp:
     try:
         b = sqlite3.connect(p, timeout=20); b.execute("UPDATE jarvis_mesaj SET zaman = '2020-01-01 00:00:00' WHERE oturum NOT LIKE 'deneme-%'"); b.commit(); b.close()
     except sqlite3.Error: pass
-import pathlib; H.YER[0] = pathlib.Path(os.environ["BILGIN_EKIP_KOK"]) / "s.json"; H.YER[0].write_text(json.dumps([{"ad": "a", "sozler": ["ya bana bir un takibi yapsana", "iki çeşit"]}], ensure_ascii=False), encoding="utf-8")
+import pathlib; H.YER[0] = pathlib.Path(os.environ["BILGIN_EKIP_KOK"]) / "s.json"; H.YER[0].write_text(json.dumps([{"ad": "a", "sozler": ["ya bana bir un takibi yapsana"], "cevaplar": ["iki çeşit"]}], ensure_ascii=False), encoding="utf-8")
 class I: depo = dp
 def dondur(n=40):
     for _ in range(n):
