@@ -779,8 +779,17 @@ def oz_bilgi(telefon=None):
             ("Bunun kartı bilgisayara takılı." if o.get("kopru") else "Bunun için bilgisayara küçük bir ESP32 kartı takılması gerekiyor; şu an takılı değil, bu yüzden henüz yapamazsın. «Ahmet'i ara» derse yalnız aramayı başlatırsın.")
     with vt.ana():
         dene(kopru)
+    def surumler():      # 2.6.8 (gerçek sözle denemede: «otomatik güncellemiyor muydu» → «hangi programdan söz ediyorsunuz»)
+        i_ = (EP.durum().get("isciler") or [{}])[0]
+        return "Güncellemen: sunucudaki parçan %s, bilgisayardaki parçan %s; ikisi de yeni sürümü kendiliğinden kurar, kullanıcı bir şey yapmaz. Telefon uygulaması 1.0.17'den sonra ekran kapalıyken, Wi-Fi'de kendiliğinden güncellenir; daha eskisi son kez dokunuş ister. Telefondaki sürümü buradan göremezsin." % (ayar.SURUM, i_.get("surum") or "bilinmiyor")
+    dene(surumler)
     l.append("Yapmadıkların: şifre ve banka ekranına dokunmazsın, para harcamazsın, gönderme ve silmeden önce sorarsın; bilgisayar kapalıyken bu işleri yapamazsın. Yaptığın dosyalar Depo → Asistan'da işin altında durur; «yaptığın X'i aç», «dün gece neler yaptın», «dur», «devam et» denebilir.")
-    return "\nKENDİ DURUMUN (kesin ve güncel bilgidir; kendinle, işlerinle, saatle ilgili soruyu buradan cevapla, «bilgim yok» deme; sorulmadan sayıp dökme; burada olmayanı uydurma):\n- " + "\n- ".join(l)
+    from . import tercih as TR
+    try:
+        kalici = TR.istem()
+    except Exception:      # noqa: BLE001
+        kalici = ""
+    return ("\n" + kalici if kalici else "") + "\nKENDİ DURUMUN (kesin ve güncel bilgidir; kendinle, işlerinle, saatle ilgili soruyu buradan cevapla, «bilgim yok» deme; sorulmadan sayıp dökme; burada olmayanı uydurma):\n- " + "\n- ".join(l)
 
 
 def _surum_en_az(*v):
@@ -1378,6 +1387,34 @@ def _yonlendir(metin, oturum, kim, sesli):
     return _isi_degistir(x, surer, metin, oturum, kim, sesli)
 
 
+def _kalici_soz(metin, oturum, kuru, sesli):
+    """2.6.8: «bundan sonra…» saklanır; içinde ayrıca iş varsa iş de sürer (None)."""
+    from . import tercih as TR
+    t = duz(metin)
+    c = None if kuru else TR.komut(t)
+    if not c:
+        if not TR.kalici_mi(t):
+            return None
+        is_var = niyet(metin)["tur"] != "soru" or any(len(p.split()) >= 3 and _EYLEM.search(p) and not TR.kalici_mi(duz(p)) and re.search(r"\bşimdi\b|\bbana\b", p) for p in re.split(r"[.,;!]\s+", kucuk(metin)))
+        if not kuru:
+            TR.ekle(metin)
+        if is_var:
+            return None
+        c = ("[deneme] " if kuru else "") + "Tamam, aklımda: «%s». Bundan sonra buna uyacağım. Kaldırmak için «sonuncuyu unut» deyin." % metin[:300]
+    mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
+    return _cevap(oturum, c, "komut", sesli)
+
+
+def soz_tut(cevap, soru, oturum):
+    """Yapay zekâ «bundan sonra öyle yaparım» dediyse söz havada kalmasın: kullanıcının sözü saklanır ve saklandığı söylenir."""
+    from . import tercih as TR
+    if not soru or not TR.soz_verdi_mi(cevap) or len(str(soru).split()) < 4 or re.search(r"\?\s*$", str(soru)) and not TR.kalici_mi(duz(soru)) and len(str(soru).split()) < 12:
+        return cevap
+    if not str(oturum).startswith("deneme-"):
+        TR.ekle(soru)
+    return str(cevap).rstrip() + "\n\n(Sözünüzü aklıma yazdım. Kaldırmak için «sonuncuyu unut» deyin.)"
+
+
 def _isi_degistir(x, surer, soz, oturum, kim, sesli):
     from . import ekip as EP
     from . import soz_yonu as SY
@@ -1407,6 +1444,9 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None, kuru=False):
     if y:
         return y
     y = _yonlendir(metin, oturum, kim, sesli)
+    if y:
+        return y
+    y = _kalici_soz(metin, oturum, kuru, sesli)
     if y:
         return y
     k = konusma_istegi(metin)
@@ -1535,7 +1575,7 @@ def soru_sor(metin, oturum, kim, sesli=False, beyin_iste=None):
                 iid, soz = _is_ver(g, metin, _kimden(kim), oturum)
                 mid = mesaj_yaz(oturum, "jarvis", soz, "bekliyor", is_id=iid, sesli=sesli)
                 return {"cevap": soz, "beyin": "bekliyor", "mesaj_id": mid, "is_id": iid, "pc_cevrimici": pc["cevrimici"], "is_verildi": True}
-            return _cevap(oturum, _kanun_denetle(hitapsiz(c, metin), kd[0]), "bulut", sesli, model=model)
+            return _cevap(oturum, _kanun_denetle(hitapsiz(c, metin), kd[0]) if kd[0] else soz_tut(hitapsiz(c, metin), metin, oturum), "bulut", sesli, model=model)
         except Exception as h:      # noqa: BLE001  kota / ağ hatası: Asıl bilgisayara geç
             defter("jarvis", "bulut_hata", str(h)[:300])
             _BULUT_DURUM.update(zaman=time.time(), acik=False, hata=str(h)[:200])
@@ -1597,6 +1637,8 @@ def cevaplari_topla(oturum):
                     continue
             if x["tur"] == "sohbet":
                 c = hitapsiz(c, soru)
+                if not kd and x["durum"] == "cevap":
+                    c = soz_tut(c, soru, oturum)
                 if kd:
                     from . import kanun
                     c = _kanun_denetle(c, kanun.bul(kd))
