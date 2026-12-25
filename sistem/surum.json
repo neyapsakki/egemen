@@ -1,9 +1,8 @@
 {
 "depo": "2.6.31",
-"ekip": "2.9.60",
+"ekip": "2.9.61",
 "yenilikler": [
-"Cevaplarda bozuk Türkçe söz azaltıldı",
-"Kazan sorusunda doğrulanmış bilgi"
+"Uydurma ve bozuk sözler cevap size gelmeden düzeltilir"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -167,7 +166,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "56d4ef5e92b39a2e065f0a0b38a853da8174749081780a973cb6892a7a7a8da6",
+"ekip/program/bilgin_ekip/__init__.py": "2e88f6365184f033681d4eaf3696184b48aad0b31e45c2fd80b20af477a0c6f3",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -179,6 +178,7 @@
 "ekip/program/bilgin_ekip/basari.py": "e524026e6a5777576d7261dc0001a18c91588b0359c6450a108b7aaddf585ced",
 "ekip/program/bilgin_ekip/beceri.py": "e6de1b1ed3589a0618bd6fabed09ff09c2a74edd55285a7d78984efbc8249be5",
 "ekip/program/bilgin_ekip/bilgin_mcp.py": "2c7c661d3a0cc387fa778346802a88b0364d04388cc6e23a1fb7a9ddd154978f",
+"ekip/program/bilgin_ekip/bozuk_soz.py": "d496df5d133cf74a90952ce9ad10991a3ed65560521cc9d38e787c079dc72d85",
 "ekip/program/bilgin_ekip/bulut.py": "a558bb2a0ec0f2adad18bf9c951332888b71ab089d263d7d9d53fbadecebd8e4",
 "ekip/program/bilgin_ekip/canlandir.py": "56bdeab55039ca7626c5d6305e36efa76c1aab663bd1ca419a932d1d96d3664b",
 "ekip/program/bilgin_ekip/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -203,7 +203,7 @@
 "ekip/program/bilgin_ekip/ham.py": "e96fb6bacfb5c512bd04fdb8e62a899475e11ce81ad97efd1b73406a3f4232c8",
 "ekip/program/bilgin_ekip/hedef.py": "df9ccf890921e776b3fc737414dbf05a4e6326911537011efe7fddc8a09dd5a6",
 "ekip/program/bilgin_ekip/ilk_gun.py": "37506bca03c15c39567043f9b6b86a85973c1f9aa2ce3d133a47a389ff0397ac",
-"ekip/program/bilgin_ekip/isci.py": "06d7e574d999b2d496c223d92d7ff48af26b676dbb262b52c4a8ad0dd73a9a98",
+"ekip/program/bilgin_ekip/isci.py": "7a5d42f65419e2dd7ed21e64ccbdeb67847de19650ad305a13c828d9a340fbc1",
 "ekip/program/bilgin_ekip/isnesnesi.py": "a88fec49455782529a276d9686c240b0150a6a9521e777614d490df545b8156c",
 "ekip/program/bilgin_ekip/istemler.py": "351b2f64514fb9d045925d644224edf772e7e14aaaec00e7f05ee424cbb93281",
 "ekip/program/bilgin_ekip/iyilestir.py": "6db4a3cfcf25dc625ade3984fa1400da4b1bb3e819a1157179a54484eb1d8ca3",
@@ -300,6 +300,7 @@
 "ekip/program/bilgin_ekip/veri/hedef-soz.json": "d53c6ee07c8849fe2fedc23dbbbbf77364e2ebca2a6ae91b82181225affdae22",
 "ekip/program/bilgin_ekip/veri/hedef.json": "b9abedabed94ced9a2bf949f394c397186c9a0e640f625591491959099034fe8",
 "ekip/program/bilgin_ekip/veri/kopru.bin": "40a9921d7e76621c4f232f3edaef76f74097b2dda1421ed51b5fc9d5595aa8bf",
+"ekip/program/bilgin_ekip/veri/tr-onek.txt.gz": "229d16d1774ffbccd66ea71e9118706722d0681c2f4d49cb0c1de43748329dff",
 "ekip/program/bilgin_ekip/yanilgi_teyit.py": "2fb6f366c0f9da51a12d6539588b1a9be9e80ff5b818fbb15a19315d7be96e86",
 "ekip/program/bilgin_ekip/yapilanlar.py": "51f618e7413f52115bbb3e99dd0c076243c272a930ac623935472a027a224e4a",
 "ekip/program/bilgin_ekip/yetenekler/android-uygulamasi/SKILL.md": "16fd779ac4231bc1775265c1ce8dcf226532f301d1acbf8699734c0de775b792",

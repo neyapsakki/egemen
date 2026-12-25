@@ -467,6 +467,14 @@ class Isci:
                             cevap = d
                         if len(cevap.split()) <= KISA_SOZ:
                             break
+                if "[[IS]]" not in cevap:
+                    try:
+                        from . import bozuk_soz
+                        cevap, dz = bozuk_soz.duzelt(self.model, cevap, y.get("soru"))
+                        if dz:
+                            log.info("bozuk söz düzeltildi: %s", dz)
+                    except Exception as h:      # noqa: BLE001 — düzeltilemezse cevap olduğu gibi gider
+                        log.info("bozuk söz: %s", str(h)[:120])
                 if site and durum == "cevap" and "[[IS]]" not in cevap:
                     cevap += "\n\n(Baktığım yerler: %s)" % ", ".join(site)
             except Exception as h:      # noqa: BLE001
