@@ -7,6 +7,7 @@ from . import ayar, vt
 
 _YAP = r"(?:yaptig|hazirladig|olusturdug|yazdig|cizdig|kodladig|urettig|verdig)in"
 _KUR = [      # sıra önemli; hepsi harfsiz (duz) yazıda aranır
+    ("linux_haber", re.compile(r"\blin[ui](?:x|ks|s|k)\w*\b.{0,40}\b(?:acil|hazir ol|hazirlan|kurul|bit|gel)\w*(?:inca|ince|unca|dig\w*)\b.{0,30}\b(?:haber|soyle|bildir|uyar|yaz)\w*")),
     ("haber", re.compile(r"\b(?:bit|tamamla|hazir ol)\w*(?:ince|inca|unca|dig\w* (?:zaman|an))\b.{0,40}\b(?:haber|soyle|bildir|yaz|uyar)\w*|^(?:is )?bitince (?:haber|soyle)\w*")),
     ("hatirlatmalar", re.compile(r"\bhatirlatma(?:lar\w*|m|yi|si)?\b.{0,30}\b(?:ne|neler|var mi|goster|soyle|listele|say|oku|hangi|kac)\w*\b|\b(?:hangi|kac|ne) hatirlatma\w*")),
     ("dur", re.compile(r"^(?:tamam |hemen |artik |simdi |sunu |onu |isi |yaptigin isi |su isi |calisan isi )*(?:dur|durdur|durun|birak|vazgec|vazgectim|iptal|iptal et|yeter|yapma|kes)(?: (?:onu|isi|sunu|su isi|yapma|artik|tamam|yeter|hemen|dur|lutfen))*$")),
@@ -228,6 +229,11 @@ def devam(kim):
     return "Zaten sürüyor: «%s», %d dakikadır." % (_kisa(d["metin"], 80), d["dk"]) if d and not d["deneme"] else None
 
 
+def _lx():
+    from . import linux_masa
+    return linux_masa
+
+
 def haber():
     from . import ekip as EP
     d = EP.simdi_ne()
@@ -255,4 +261,4 @@ def hatirlatmalar(t, simdi=None):
 
 def cevapla(ne, metin, kim, duz):
     t = duz(metin)
-    return {"konustuk": lambda: konustuk(t), "neler": lambda: neler(t), "fayda": lambda: fayda(t), "dosya": lambda: dosya(t, duz), "dur": lambda: dur(kim), "devam": lambda: devam(kim), "haber": haber, "hatirlatmalar": lambda: hatirlatmalar(t)}[ne]()
+    return {"linux_haber": lambda: _lx().haber_iste(), "konustuk": lambda: konustuk(t), "neler": lambda: neler(t), "fayda": lambda: fayda(t), "dosya": lambda: dosya(t, duz), "dur": lambda: dur(kim), "devam": lambda: devam(kim), "haber": haber, "hatirlatmalar": lambda: hatirlatmalar(t)}[ne]()

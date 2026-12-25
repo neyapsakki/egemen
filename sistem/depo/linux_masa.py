@@ -12,7 +12,7 @@ from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocketDisconnect, WebSocketState
 
-from . import ayar, ekip as EP, telefon_yap as TY
+from . import ayar, ekip as EP, telefon_yap as TY, vt
 
 ACILIS = 75      # bilgisayar uykudan yeni kalkmış Linux'u bu kadar saniyede açar
 EN_BUYUK = 4 * 1024 * 1024
@@ -25,6 +25,33 @@ def durum():
     acik = _K["ws"] is not None
     d = _K["durum"] if acik else {}
     return {"acik": acik, "hazir": bool(acik and d.get("hazir")), "metin": str(d.get("metin") or ("" if acik else "Bilgisayar kapalı ya da Depo'ya bağlı değil."))[:200], "yuzde": d.get("yuzde")}
+
+
+HABER = "linux_haber"      # ayar: "" | "bekliyor" | "verildi"
+
+
+def haber_iste():
+    """2.6.35 (yeni söz L04): «Linux açılınca bana haber et». Döner: söylenecek söz."""
+    d = durum()
+    if d["hazir"]:
+        return "Linux hazır, şimdi açabilirsiniz: Yapılanlar → «Linux masaüstü»."
+    with vt.ana():
+        with vt.Islem() as c:
+            vt.ayar_yaz(c, HABER, "bekliyor")
+    return "Tamam. Linux açılmaya hazır olunca telefonunuza bildirim göndereceğim. Şu anki durum: %s" % (d["metin"] or "hazırlanıyor.")
+
+
+def _hazir_oldu(simdi=None):
+    """Linux ilk kez hazır olunca telefon çalar (hatırlatma yolundan; telefon listeyi beş dakikada bir alır). Bir kez."""
+    from datetime import datetime, timedelta
+    from . import bildirim as BL
+    with vt.ana():
+        if vt.ayar_oku(HABER) == "verildi":
+            return False
+        with vt.Islem() as c:
+            vt.ayar_yaz(c, HABER, "verildi")
+        BL.kur("Linux hazır. Egemen → Yapılanlar → «Linux masaüstü»", ((simdi or datetime.now()) + timedelta(minutes=7)).strftime("%Y-%m-%d %H:%M"), "Egemen")
+    return True
 
 
 async def _kapat(ws, kod=1000):
@@ -56,6 +83,11 @@ async def ws_kumanda(ws):
             m = json.loads(await ws.receive_text())
             if isinstance(m.get("durum"), dict):
                 _K["durum"], _K["zaman"] = m["durum"], time.time()
+                if m["durum"].get("hazir"):
+                    try:
+                        await asyncio.to_thread(_hazir_oldu)
+                    except Exception as h:      # noqa: BLE001 — bildirim kurulamazsa bağlantı kopmasın
+                        print("linux haber:", str(h)[:200])
             if m.get("olmadi") in _BEKLEYEN:
                 f = _BEKLEYEN[m["olmadi"]]
                 if not f.done():
