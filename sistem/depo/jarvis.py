@@ -742,7 +742,7 @@ def oz_bilgi(telefon=None):
         y = ["Şu an yaptığın iş: " + ("«%s» — %d dakikadır, %s%s." % (d["is"]["metin"], d["is"]["dk"], d["is"]["adim"], " (kendi denemen; kullanıcı iş verirse bırakırsın)" if d["is"]["deneme"] else "") if d["is"] else "yok, boşsun."),
              "Sıradaki işler: " + (", ".join("«%s»" % x for x in d["sira"][:3]) + (" ve %d iş daha" % (len(d["sira"]) - 3) if len(d["sira"]) > 3 else "") + "." if d["sira"] else "yok.")]
         ad = {"dogrulandi": "bitti, denendi", "teslim": "bitti", "cevap": "bitti", "kabul": "bitti", "dogrulanamadi": "bitti, bakılmalı", "basarisiz": "OLMADI", "danisma": "tam olmadı", "iptal": "durduruldu"}
-        r = vt.oku("SELECT id, metin, durum, guncelleme FROM ekip_is WHERE tur != 'sohbet' AND durum IN ('dogrulandi', 'teslim', 'cevap', 'kabul', 'dogrulanamadi', 'basarisiz', 'danisma') ORDER BY guncelleme DESC LIMIT 5")
+        r = vt.oku("SELECT id, metin, durum, guncelleme FROM ekip_is WHERE tur != 'sohbet' AND durum IN ('dogrulandi', 'teslim', 'cevap', 'kabul', 'dogrulanamadi', 'basarisiz', 'danisma') AND COALESCE(kim, '') NOT LIKE ? ORDER BY guncelleme DESC LIMIT 5", "Gece denemesi%")      # 2.6.17: deneme işi kullanıcıya «yaptım» diye anlatılmaz
         b = []
         for x in r:
             f = [q["ad"] for q in EP.dosyalar(x["id"])][:4]
@@ -1523,7 +1523,7 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None, kuru=False):
         if soru_ and n is None:
             n = {"tur": "anlamadi"}
             sonuc = _cevap(oturum, soru_, "komut", sesli)
-        elif kuru and (soru_ or not (n["tur"] == "soru" or n["tur"] == "pc_is" and not site_bul(metin) and not _AC_KISA.search(kucuk(metin)))):
+        elif kuru and (soru_ or not (n["tur"] == "soru" or n["tur"] == "pc_is" and not oturum.startswith(TEYIT) and not site_bul(metin) and not _AC_KISA.search(kucuk(metin)))):      # 2.6.17: sınav sözü gerçek iş açmaz
             sonuc = _cevap(oturum, ((soru_ + "\n") if soru_ else "") + kuru_yazi(n), "komut", sesli)
         elif soru_:
             oid, b = onay_olustur(n, oturum)
