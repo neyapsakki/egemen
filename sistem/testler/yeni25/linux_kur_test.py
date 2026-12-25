@@ -9,7 +9,7 @@ from bilgin_ekip.uzman import linux_kur as K
 hata = 0
 def d(ad, k, e=""):
     global hata; hata += not k; print("SNC", "✔" if k else "✘", ad, "" if k else str(e)[:500], flush=True)
-MSI, UB = b"msi" * 1000, b"ubuntu" * 1000; OZ = {"imza": "Valid\nCN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond", "msi": hashlib.sha256(MSI).hexdigest(), "kutu": "0\nSON", "dene": "PIP TAMAM\nMASAUSTU TAMAM", "kur": 0}
+MSI, UB = b"msi" * 1000, b"ubuntu" * 1000; OZ = {"imza": "Valid\nCN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond", "msi": hashlib.sha256(MSI).hexdigest(), "kutu": "DISK 0\nKAYIT 0\nPE 127\nKAPI yok\nSON", "dene": "PIP TAMAM\nMASAUSTU TAMAM", "kur": 0}
 class R(io.BytesIO):
     status = 200; headers = {}
     def __init__(s, b): super().__init__(b); s.headers = {"Content-Length": str(len(b))}
@@ -31,6 +31,7 @@ def kos(k, girdi=None, sure=120, satir=None):
     if k[1:3] == ["-l", "-q"]: return 0, K.AD if D["dagitim"] else ""
     if "--import" in k: D["dagitim"] = True; return 0, ""
     if "hazirla.sh" in s: [satir(x) for x in ("ADIM 45 Paket listesi alınıyor", "bir şey", "ADIM 95 Deneniyor")]; return 0, ""
+    time.sleep = lambda *_: None
     if "/proc/mounts" in s: return 0, OZ["kutu"]
     if "egemen-masa" in s: return 0, "HAZIR"
     if "pgrep -fx" in s: return 0, "VAR"
@@ -41,7 +42,7 @@ def temizle(): K._D.clear(); D.update(wsl=False, dagitim=False); KOM.clear(); IS
 d("başta kurulu değil", not K.durum()["hazir"] and "kurulmadı" in K.durum()["metin"])
 OZ["msi"] = "0" * 64; d("özeti tutmayan paket kurulmaz", K.kur() is False and not any(k[0] == "msiexec.exe" for k, _ in KOM), KOM); OZ["msi"] = hashlib.sha256(MSI).hexdigest()
 temizle(); i_, OZ["imza"] = OZ["imza"], "NotSigned\n"; d("imzasız paket kurulmaz", K.kur() is False and not any(k[0] == "msiexec.exe" for k, _ in KOM)); OZ["imza"] = "Valid\nCN=Baska, O=Baska Sirket"; d("başka şirketin imzası kabul edilmez", K.kur() is False and not any(k[0] == "msiexec.exe" for k, _ in KOM)); OZ["imza"] = i_
-temizle(); OZ["kutu"] = "1\nUsers\nSON"; d("Windows diski görünürse sürmez", K.kur() is False and not any("hazirla.sh" in " ".join(k) for k, _ in KOM) and "ayrılamadı" in K._D["hata"], K._D); OZ["kutu"] = "0\nenabled\nSON"; d("Windows programı çalışabiliyorsa sürmez", K.kur() is False and "ayrılamadı" in K._D["hata"]); OZ["kutu"] = "0\nSON"
+temizle(); OZ["kutu"] = "DISK 1\nKAYIT 0\nPE 127\nSON"; d("Windows diski görünürse sürmez", K.kur() is False and not any("hazirla.sh" in " ".join(k) for k, _ in KOM) and "ayrılamadı" in K._D["hata"], K._D); OZ["kutu"] = "DISK 0\nKAYIT 1\nPE 0\nSON"; d("Windows programı çalışabiliyorsa sürmez", K.kur() is False and "ayrılamadı" in K._D["hata"]); OZ["kutu"] = "DISK 0\nKAYIT 0\nPE 127\nKAPI yok\nSON"
 n = len([u for u in ISTEK if u.endswith(K.UBUNTU_AD)]); OZ["dene"] = "olmadı"; d("deneme geçmezse «hazır» denmez", K.kur() is False and not K.durum()["hazir"]); OZ["dene"] = "PIP TAMAM\nMASAUSTU TAMAM"
 d("kaldığı yerden sürer, yeniden indirmez", K.kur() is True and len([u for u in ISTEK if u.endswith(K.UBUNTU_AD)]) == n == 1, (n, ISTEK))
 d("hazır yazıldı", K.durum() == {"hazir": True, "metin": "", "yuzde": 100}, K.durum()); K._D.clear(); d("yeniden açılınca hatırlar", K.durum()["hazir"] and K.kur() is True)

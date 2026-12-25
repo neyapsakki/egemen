@@ -26,7 +26,7 @@ AD = "EgemenLinux"
 WSL_SURUM = "https://api.github.com/repos/microsoft/WSL/releases/latest"
 UBUNTU = "https://cloud-images.ubuntu.com/wsl/releases/24.04/current/"
 UBUNTU_AD = "ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz"
-KUTU = "[automount]\nenabled=false\nmountFsTab=false\n[interop]\nenabled=false\nappendWindowsPath=false\n[user]\ndefault=egemen\n[boot]\nsystemd=false\n"
+KUTU = "[automount]\nenabled=false\nmountFsTab=false\n[interop]\nenabled=false\nappendWindowsPath=false\n[user]\ndefault=egemen\n[boot]\nsystemd=false\ncommand=/bin/bash /etc/egemen-kapat\n"
 _kilit, _D, SURUYOR = threading.Lock(), {}, [False]
 
 
@@ -181,13 +181,35 @@ def _ubuntu_kur():
         raise RuntimeError("Linux yerleşmedi: " + re.sub(r"\s+", " ", s)[-300:])
 
 
+# WSL'in kendi yardımcı parçası «Windows programı çalıştır» kaydını bütün Linux'lar için ORTAK açar; bu Linux'ta interop kapalı olsa da kayıt «enabled» görünür
+# (25.12.2026 21:25, gerçek bilgisayar: kurulum burada durdu). Kayıt her açılışta kapatılır; kapandığı ve gerçekten çalıştırmadığı görülmeden sürülmez.
+KAPAT = """#!/bin/bash
+kapat() { for w in /proc/sys/fs/binfmt_misc/WSLInterop*; do [ -e "$w" ] && echo 0 > "$w"; done; }
+kapat
+[ "$1" = bir ] || (for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; kapat; done) >/dev/null 2>&1 &
+exit 0
+"""
+KUTU_BAK = r"""bash /etc/egemen-kapat bir
+echo "DISK $(grep -c -E ' /mnt/[a-z] |aname=drvfs' /proc/mounts)"
+echo "KAYIT $(cat /proc/sys/fs/binfmt_misc/WSLInterop* 2>/dev/null | grep -c '^enabled')"
+printf 'MZ' > /tmp/pe.exe; chmod +x /tmp/pe.exe; timeout 15 /tmp/pe.exe >/dev/null 2>&1; echo "PE $?"
+echo "KAPI ${WSL_INTEROP:-yok} $(ls /run/WSL 2>/dev/null | tr '\n' ' ')"
+echo SON"""
+
+
 def _kutula():
     """Windows'a kapı kalmasın: diskler ve Windows programları Linux'a kapalı. Kapalı olduğu görülmeden sürmez."""
     ic("cat > /etc/wsl.conf", "root", KUTU.encode(), 60)
+    ic("cat > /etc/egemen-kapat && chmod 755 /etc/egemen-kapat", "root", KAPAT.encode(), 60)
     _kos([_wsl(), "--terminate", AD], sure=60)
-    k, s = ic("grep -c ' /mnt/[a-z] ' /proc/mounts; ls /mnt/c 2>/dev/null | head -2; test -e /proc/sys/fs/binfmt_misc/WSLInterop && cat /proc/sys/fs/binfmt_misc/WSLInterop | head -1; echo SON", "root", sure=90)
-    if not s.startswith("0") or "enabled" in s or "SON" not in s:
-        raise RuntimeError("Linux, Windows'tan ayrılamadı: " + s[:150])
+    for d in range(3):
+        k, s = ic(KUTU_BAK, "root", sure=90)
+        _D["kutu"] = s[-600:]
+        b = dict(re.findall(r"^(DISK|KAYIT|PE) (\d+)", s, re.M))
+        if "SON" in s and b.get("DISK") == "0" and b.get("KAYIT") == "0" and b.get("PE") not in (None, "0"):
+            return
+        time.sleep(3)
+    raise RuntimeError("Linux, Windows'tan ayrılamadı: " + s[-300:])
 
 
 def _hazirla():
