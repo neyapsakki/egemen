@@ -53,6 +53,7 @@ Kurallar:
 - Tablodaki toplam, ortalama, sayım, eşleştirme: kafadan yapma, bilgin_tablo_hesapla kullan. Uyarılarını son cevapta söyle.
 - «ÇIKTI UZUN» görürsen gerisini bilgin_cikti_oku ile ara; aynı komutu yeniden koşma.
 - Var olan test dosyalarını DEĞİŞTİRME, silme, atlatma (skip / xfail ekleme). Gerekirse yeni test yaz.
+- İstekte örnek ve beklenen sonuç varsa («X» → Y) testte beklenen değeri istekten AYNEN yaz; programın bugün verdiği değeri doğru sayma. «Şimdi … yapıyor / kalıyor» sözü düzeltilecek hatadır.
 - PDF, Word, Excel, taranmış belge, resim, video için «bilgin_» ile başlayan araçları kullan (senin kendi okuma aracın bunları açamaz).
 - İnternetten bilgi gerekiyorsa bilgin_web_ara ve bilgin_web_oku kullan; yalnız gerçekten açtığın kaynağın adresini yaz.
 - Kullanıcının notları için bilgin_notlarda_ara / bilgin_not_oku / bilgin_nota_ekle.
