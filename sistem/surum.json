@@ -1,9 +1,9 @@
 {
 "depo": "2.6.2",
-"ekip": "2.9.20",
+"ekip": "2.9.21",
 "yenilikler": [
-"ESP32 derleyicisi arkada, kaldığı yerden sürerek iner; iş onu kesmez",
-"Süren indirme «takıldı» sayılmaz, ne kadarının indiği söylenir"
+"Bırakılan iş hemen durur; güncelleme ve sıradaki iş boş yere beklemez",
+"Telefona kurulmayan izinler artık kullanılmaz (Egemen Yaz dersi)"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -114,7 +114,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "6d801ba0e5415a31af9609489ac2e75e0408e4505761750bb8ee9df7ee076774",
+"ekip/program/bilgin_ekip/__init__.py": "867a048300e19d11cb0d67f213c9e68a66f3efee2815b994e2f02e936a2839f2",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -162,7 +162,7 @@
 "ekip/program/bilgin_ekip/medya.py": "f8103601b06407f788103e42676ab665026576e8e447113189e6dea1ce90e79b",
 "ekip/program/bilgin_ekip/model.py": "a43dbccf39fb134cc7d5cbd6c978d41f92481617855a401bdfe5bad056e32f5b",
 "ekip/program/bilgin_ekip/model_gec.py": "b52fb632d30b0fa30064ebe265483b9e2b3d3502b31a4801268d3fc62a0e6749",
-"ekip/program/bilgin_ekip/motor.py": "4aa3657ee9690e8f91cea336b425a556d42917dd7098decc68620551816a56f6",
+"ekip/program/bilgin_ekip/motor.py": "8385706f15bbe9d62bcbe7c3da710345357e03897100a3b2194f5e068045eba4",
 "ekip/program/bilgin_ekip/nobet.py": "3e4544352a8583ce796ef65ee1b07121409f1103f0cea1d5ec5a85e4ac0130e1",
 "ekip/program/bilgin_ekip/okunus.py": "7db00ec5391749bac012778b59146d9b461762c6e5d45ee81e167c9626c7af21",
 "ekip/program/bilgin_ekip/olc.py": "c35ff66c8571caecef2fb42c1938addd021cda1b25323b52cd20cca33234c553",
@@ -182,7 +182,7 @@
 "ekip/program/bilgin_ekip/telegram.py": "7399c98a1925ce0d98b116fa6110b38ee163ea384ebb4e88a2466492cf502a22",
 "ekip/program/bilgin_ekip/toplanti.py": "0b682a83ec137fabc80bb3dfb01edc2838fe33527b82e909a94944c330534337",
 "ekip/program/bilgin_ekip/uyku.py": "17bbec0f02ef954df0ecfe957558fdf2ae91bd3359fd9a318336c0a979810419",
-"ekip/program/bilgin_ekip/uzman/__init__.py": "4cc08ad79a59e42bc1d174b3ee01f8462cde979b31be3a0ad9fe4225010536c2",
+"ekip/program/bilgin_ekip/uzman/__init__.py": "be140efad2c417ec94d367d6d4b891951cad25d3ef6ad8a9c47e6aa35a5fe057",
 "ekip/program/bilgin_ekip/uzman/_foto3b.py": "f78d97d3c59211231817d2d867ae6e35c8f194e405e73d882695efdfae947494",
 "ekip/program/bilgin_ekip/uzman/_lo.py": "02ea76e205bd84c46269ead3cf205c0615ef4b1fb31f55cc32a493e4c6bc2546",
 "ekip/program/bilgin_ekip/uzman/alinti.py": "37970c17675e23f3696c0eb397f04fedc13eca4142cc0e404e3c04bedc4628cb",
@@ -235,7 +235,7 @@
 "ekip/program/bilgin_ekip/veri/hedef.json": "b9abedabed94ced9a2bf949f394c397186c9a0e640f625591491959099034fe8",
 "ekip/program/bilgin_ekip/veri/kopru.bin": "40a9921d7e76621c4f232f3edaef76f74097b2dda1421ed51b5fc9d5595aa8bf",
 "ekip/program/bilgin_ekip/yapilanlar.py": "51f618e7413f52115bbb3e99dd0c076243c272a930ac623935472a027a224e4a",
-"ekip/program/bilgin_ekip/yetenekler/android-uygulamasi/SKILL.md": "899814aeafc901107d0d5df5fbf4003df858386d70c4f01a906e9e7d8a02fd23",
+"ekip/program/bilgin_ekip/yetenekler/android-uygulamasi/SKILL.md": "16fd779ac4231bc1775265c1ce8dcf226532f301d1acbf8699734c0de775b792",
 "ekip/program/bilgin_ekip/yetenekler/bilgisayar-kullanma/SKILL.md": "7f31e9cf61c03eaa6d5ba0ce050e83f2c9c9eda496a9f9eee8be807f4e5b4cc3",
 "ekip/program/bilgin_ekip/yetenekler/bilim-hesabi/SKILL.md": "e6381ce6cfbaf21c6a6a095e52f2f9236a913313ffab498b1b6b7c5127b926cb",
 "ekip/program/bilgin_ekip/yetenekler/buyuk-tablo/SKILL.md": "263731096166d1b1f986e803d96eb1cecca09436030c9eb3b810771ef82280d3",
