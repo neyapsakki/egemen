@@ -410,6 +410,9 @@ def _derleme_ortami(env):
         if d:
             env.update(studyo.dotnet_ortam())
             env["PATH"] = os.pathsep.join([str(d.parent), env["PATH"]])
+        w = studyo.klasor("masaustu") / "w64devkit" / "bin"      # 2.9.18 (iş 228): ajan kurulu C/C++ derleyicisini göremeyip internetten yenisini kurdu. En SONA eklenir: Windows'un kendi komutlarını gölgelemesin
+        if (w / "g++.exe").is_file():
+            env["PATH"] = env["PATH"] + os.pathsep + str(w)
     except Exception:      # noqa: BLE001 — paket kurulu değilse eskisi gibi
         pass
 

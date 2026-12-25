@@ -14,3 +14,7 @@ jobs:
         run: python sistem/testler/yeni25/canlandir_test.py
       - if: always()
         run: python sistem/testler/yeni25/film_test.py
+      - if: always()
+        run: python sistem/testler/yeni25/hedef_test.py
+      - if: always()
+        run: python sistem/testler/yeni25/nobet_test.py
