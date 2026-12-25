@@ -95,14 +95,16 @@ def yok_et():
     d = iyilestir._json(s, {})
     l = [str(a) for a in iyilestir._json(Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz" / "yok-et.json", []) or []]
     l = [a for a in l if re.fullmatch(r"kenar-[\w-]+", a) and (c / a).is_dir() and not (c / a).is_symlink() and (c / a).resolve().parent == c]
-    if not l:
+    hs = (Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz").resolve()
+    ks = [hs / a for a in ("k1", "k2", "k3") if (hs / "yok-et.json").is_file() and (hs / a).is_dir() and not (hs / a).is_symlink()]      # k1–k3: Egemen'in kaldırılmış ilk denemelerinin dosyaları
+    if not l and not ks:
         return
 
     def zor(f, y, _):      # salt okunur dosya
         os.chmod(y, stat.S_IWRITE)
         f(y)
-    for a in l:
-        p = c / a
+    for p in [c / a for a in l] + ks:
+        a = p.name
         for m in p.rglob("wsl.*.x64.msi"):
             try:
                 k = subprocess.run(["msiexec.exe", "/x", str(m), "/qn", "/norestart"], capture_output=True, timeout=900, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
