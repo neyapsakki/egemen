@@ -1,5 +1,5 @@
 {
-"depo": "2.6.33",
+"depo": "2.6.34",
 "ekip": "2.9.63",
 "yenilikler": [
 "«Beğenmedim, baştan yap» deyince hangi iş olduğunu sorar",
@@ -14,7 +14,7 @@
 "depo/anla.py": "2c36d69ae17d8b74833c1fd18558a8b0d96da93eca94fee8f24d071e69a3db2c",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "b952369a55facc7df347181e424d5cdf78dd07bee54219bd5b01b0e780916472",
+"depo/ayar.py": "af443551f15e5e866948f7fbcb7611b4fa8438199c7150c068a1b574514bffe2",
 "depo/bildirim.py": "468504782f0daf980861d332b0c51c46c742cb54408cc79eda26dc5288570cf0",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -30,7 +30,7 @@
 "depo/gizli.py": "56c3c19e79c9a2cacc85736fe47b4d662be7307839dcd6dcff049d6026894ac5",
 "depo/guncelle.py": "83b91a8630b05fd6ec0454571c0d443eada45c839aafdfebc083989080127449",
 "depo/guvenli_adres.py": "612e2067e45b1e1b600672ce2cf57bb8d443062490445ebc56a1909f8f6eb0c1",
-"depo/jarvis.py": "8bc6541553088a41778f5c6843d33939b0bfdad957cff89b0e23b7524258e23e",
+"depo/jarvis.py": "53dfcbd33006f7562d16afadc423bbad234aaeec25ec95a30fabc476123d0d67",
 "depo/kanun.py": "b8985fb983d5e68f6d550101088aaad901a18c8010ebb7ceb4e6891907bb6f58",
 "depo/kesin.py": "87a732a56bff4619946763704295b639fbee273a54e711fe9daff150f6b64e7b",
 "depo/kimlik.py": "d53607d3d5cc1e8f52fa499aeecb1103dec586e18a8043e3586d78552bd6f32f",

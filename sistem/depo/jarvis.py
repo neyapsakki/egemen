@@ -1967,6 +1967,8 @@ def cevaplari_topla(oturum):
                     g, c = bos_vaat(c, soru, oturum)
                 if g and re.match(r"(?:\S+\s+){0,3}hatirlatma\w*\s+(?:kur|olustur|ekle|ayarla|koy)", duz(g)) and not _YAPIM.search(kucuk(g)):      # 2.6.26 (B08): hatırlatma bilgisayar işi değildir; iş açılırsa telefon hiç çalmaz
                     g, c = None, "Hatırlatmayı daha kurmadım, emin olmak istedim. Neyi, hangi gün, saat kaçta hatırlatayım? Örnek: «salı 16'da dişçiyi hatırlat»."
+                if g and soru and konusuz(soru):      # 2.6.34 (yeni söz K08): «olmadı, baştan yap» — hangi iş olduğu belli değil, uydurma iş açılmaz
+                    g, c = None, konusuz_cevap(soru, oturum)
                 if g and str(oturum).startswith(TEYIT):      # öğrendi mi diye yeniden soruluyor: iş açılmaz, ne yapacağı yazılır
                     g, c = None, "[deneme] Şu işi başlatırdım: " + ("«%s» (anladığım: %s)" % (soru[:600], g) if soru else g)
                 if g:
@@ -2211,6 +2213,8 @@ def _telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
                 beyin = "pc"
                 c = (x.get("sonuc") or "").strip() or "Asıl bilgisayar cevap üretemedi."
                 g = is_cikar(c, metin) if x["tur"] == "sohbet" and not kd[0] and x["durum"] not in ("basarisiz", "iptal") else None
+                if g and konusuz(metin):
+                    return konusuz_cevap(metin, ""), beyin
                 if g:
                     iid, soz = _is_ver(g, metin, kim)
                     continue
