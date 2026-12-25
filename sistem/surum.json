@@ -1,9 +1,9 @@
 {
-"depo": "2.6.43",
+"depo": "2.6.44",
 "ekip": "2.9.66",
 "yenilikler": [
-"Yazıyla söylenen bütün süre ve saatler tek tek denendi",
-"«Altıya çeyrek kala», «yediyi on geçe», «on dokuz otuzda» anlaşılıyor"
+"«Geç kalmayayım», «kaçırmayayım», «kaldır beni» denince hatırlatma kuruluyor",
+"«Sekizde değil dokuzda» denince dokuza kuruluyor"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -13,7 +13,7 @@
 "depo/anla.py": "c120100af301b593fc918da466c26a2326f23a123c8146f35288537bd0e7bc35",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "f010c955da5b8d5125183d3aea070c48dc3d6ac882b217eea3cbc1bfb6724d68",
+"depo/ayar.py": "988088c249c2c4a497898dd5135108f39ac4fbea481cc16adf5c6ea841f1cced",
 "depo/bildirim.py": "468504782f0daf980861d332b0c51c46c742cb54408cc79eda26dc5288570cf0",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -29,7 +29,7 @@
 "depo/gizli.py": "56c3c19e79c9a2cacc85736fe47b4d662be7307839dcd6dcff049d6026894ac5",
 "depo/guncelle.py": "f3d7f08d9e7de5dd8f43d3670c3323871ba6d4a7f902ce1a9c912c4d548c85dd",
 "depo/guvenli_adres.py": "612e2067e45b1e1b600672ce2cf57bb8d443062490445ebc56a1909f8f6eb0c1",
-"depo/jarvis.py": "241c5d985a9c8415f0bbdf91f7fbe582ab07912372aaeb83831ef653aa13779b",
+"depo/jarvis.py": "3a749979898bb0fb35988de2afdcfe454ca1ec9ff98adc1546191d66975e3556",
 "depo/kanun.py": "b8985fb983d5e68f6d550101088aaad901a18c8010ebb7ceb4e6891907bb6f58",
 "depo/kesin.py": "87a732a56bff4619946763704295b639fbee273a54e711fe9daff150f6b64e7b",
 "depo/kimlik.py": "d53607d3d5cc1e8f52fa499aeecb1103dec586e18a8043e3586d78552bd6f32f",

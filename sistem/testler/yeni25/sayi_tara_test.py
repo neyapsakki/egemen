@@ -33,7 +33,8 @@ for g, a, t in ((3, "ocakta", "2027-01-03"), (31, "aralıkta", "2026-12-31"), (1
 # 2.6.43'e kadar anlama sınavında «sormalı» sayılan dördü artık kesin bilinir (oradan buraya taşındı) + «yarın üçe çeyrek kala» gece sayılmaz
 S7 = datetime(2026, 12, 25, 7, 10)
 for soz, bek in (("8'e 5 kala çıkmayı hatırlat", "2026-12-25 07:55"), ("10'u 10 geçe otobüsü hatırlat", "2026-12-25 10:10"), ("saat 9'a çeyrek kala çıkmayı hatırlat", "2026-12-25 08:45"), ("9'u 20 geçe treni hatırlat", "2026-12-25 09:20"),
-                 ("yarın üçe çeyrek kala randevuyu hatırlat", "2026-12-26 14:45"), ("cumartesi dördü on geçe maçı hatırlat", "2026-12-26 16:10"), ("yarın gece ikiye on kala fırını hatırlat", "2026-12-26 01:50"), ("yarın 03:30'da hatırlat ilacı", "2026-12-26 03:30")):
+                 ("yarın üçe çeyrek kala randevuyu hatırlat", "2026-12-26 14:45"), ("cumartesi dördü on geçe maçı hatırlat", "2026-12-26 16:10"), ("yarın gece ikiye on kala fırını hatırlat", "2026-12-26 01:50"), ("yarın 03:30'da hatırlat ilacı", "2026-12-26 03:30"), ("Yarın sekizde değil dokuzda uyandır, sekiz erken.", "2026-12-26 09:00"), ("Yarın sabah altıya çeyrek kala kaldır beni, yola çıkacağım.", "2026-12-26 05:45"), ("Yarın üçte dişçim var, geç kalmayayım.", "2026-12-26 15:00"),
+                 ("Salı sabahı yola çıkacağım, altıda ayakta olmam lazım.", "2026-12-29 06:00"), ("Yarın işe geç kalmayayım diye ne yapayım?", None), ("Kaçırmayayım diye notu aç", None)):
     z = J.niyet(soz, S7).get("zaman")
     if z != bek: hatali.append(("YANLIŞ KURAR", soz, z, bek))
 y = [x for x in hatali if x[0] == "YANLIŞ KURAR"]; s = [x for x in hatali if x[0] == "sorar"]
