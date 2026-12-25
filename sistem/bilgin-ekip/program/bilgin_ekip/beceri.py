@@ -155,9 +155,20 @@ def sec(metin, n=2, k=None):
     return secili
 
 
+_ORNEK = re.compile(r"«[^«»]{1,400}»")
+
+
+def ornek_disi(metin):
+    """2.9.24: «kasada 1200 eksik var» gibi tırnak içindeki ÖRNEK söz işin konusu değildir (iş 244: not işine «işletme hesabı» uzmanlığı ve dersleri geliyordu).
+    Tırnak dışında işi anlatacak kadar yazı kalıyorsa örnekler konu seçiminde sayılmaz."""
+    k = _ORNEK.sub(" ", metin or "")
+    return k if len(k.split()) >= 40 else metin
+
+
 def is_istemi(metin, sinir=9000):
     """Seçilen becerilerin gövdesi + geri kalanların kısa listesi. Döner: (yazı, seçilen adlar)."""
     k = katalog()
+    metin = ornek_disi(metin)
     secili = sec(metin, k=k)
     parca = []
     for ad in secili:

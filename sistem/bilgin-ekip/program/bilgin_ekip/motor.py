@@ -45,6 +45,15 @@ FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 1500, "
         "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 4, "baglam_orani": 0.82, "komut_sn": 300,
         "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5, "gorus_sn": 240, "kesim": 5, "takilma_sn": 170}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
+_TAVAN = re.compile(r"(?i)\ben çok (\d{1,2}) ?(?:dk|dakika) (?:uğraş|harca|çalış|sürsün)")
+
+
+def sure_tavani(metin):
+    """2.9.24: «en çok 10 dakika uğraş» → 600 sn. Süreyi yapay zekâ değil program tutar (iş 244: 10 dakikalık iş 23,8 dakika sürdü)."""
+    m = _TAVAN.search(metin or "")
+    return max(120, min(int(m.group(1)) * 60, 4200)) if m else None
+
+
 TALIMAT = """Sen kullanıcının kişisel bilgisayarında çalışan yardımcısın. Her zaman Türkçe yaz. İşi gerçekten yap; soru sorma, onay bekleme.
 Kurallar:
 - İsteği satır satır oku; «yalnız», «tam olarak», «her biri», sayı, biçim ve dosya adı gibi ayrıntıları kaçırma.
@@ -1293,7 +1302,7 @@ class Motor:
         guvenlik.calisti_sifirla(b.calisma, bool(BIR_DAHA.search(is_["metin"])))
         kritik = bool(is_.get("kritik"))
         self._b = b
-        bitis = self._an() + FREN["kritik_is_sn" if kritik else "is_sn"]
+        bitis = self._an() + (sure_tavani(is_["metin"]) or FREN["kritik_is_sn" if kritik else "is_sn"])
         profil = profil_sec(is_)
         self._is_yaz(is_, b)
         kayit = {"kademe": 0, "denemeler": [], "durma_nedeni": "", "test_sonucu": "yok", "profil": profil, "tikanma": [], "dis_etki": [],
@@ -1329,7 +1338,7 @@ class Motor:
                 if secilen:
                     b.olay("📘 Uzmanlık: %s" % ", ".join(secilen))
             if ayar.duzenek("ders_defteri") and not is_.get("_sinav"):
-                dl = dersler.bul(istek, is_.get("tur") or "")
+                dl = dersler.bul(beceri.ornek_disi(istek), is_.get("tur") or "")
                 if dl:
                     kayit["dersler"] = [i for i, _ in dl]
                     ek_bilgi += "\n\nÖNCEKİ HATALARDAN DERSLER (kesin kontrolden çıktı):\n" + "\n".join("- " + m for _, m in dl)
