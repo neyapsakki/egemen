@@ -1,8 +1,9 @@
 {
-"depo": "2.6.41",
+"depo": "2.6.42",
 "ekip": "2.9.66",
 "yenilikler": [
-"«Altıda kalkmam lazım», «haftaya bugün», «haberin olsun» da hatırlatma sayılır"
+"«On beş dakika sonra» artık 5 değil 15 dakika sayılıyor",
+"«Toplantı koy», «ses ver», «uyandır» da hatırlatma"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -12,7 +13,7 @@
 "depo/anla.py": "8bf42b58c32bcbad629e5ff215de60ba2af3661d200e116bf7635f3f8526c633",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "d44f9c84bf80bc4ee6e96075e6fec0c222394dd02c09c2f75fde172933ab96e9",
+"depo/ayar.py": "8d2a7fed80f94d74c6fe729ce7e8a33130d14816662012987e69f38ce35750cb",
 "depo/bildirim.py": "468504782f0daf980861d332b0c51c46c742cb54408cc79eda26dc5288570cf0",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -28,7 +29,7 @@
 "depo/gizli.py": "56c3c19e79c9a2cacc85736fe47b4d662be7307839dcd6dcff049d6026894ac5",
 "depo/guncelle.py": "f3d7f08d9e7de5dd8f43d3670c3323871ba6d4a7f902ce1a9c912c4d548c85dd",
 "depo/guvenli_adres.py": "612e2067e45b1e1b600672ce2cf57bb8d443062490445ebc56a1909f8f6eb0c1",
-"depo/jarvis.py": "9130275323a8446f829a18fd79d6c1eada2d1aec1917675217e3296901d16499",
+"depo/jarvis.py": "939b01db310c4cd8abca42f829501f22cce292a56a721282ba6c0305af55119b",
 "depo/kanun.py": "b8985fb983d5e68f6d550101088aaad901a18c8010ebb7ceb4e6891907bb6f58",
 "depo/kesin.py": "87a732a56bff4619946763704295b639fbee273a54e711fe9daff150f6b64e7b",
 "depo/kimlik.py": "d53607d3d5cc1e8f52fa499aeecb1103dec586e18a8043e3586d78552bd6f32f",

@@ -111,7 +111,13 @@ def kucuk(t):
     return str(t or "").replace("I", "ı").replace("İ", "i").lower()
 
 
+_ONLAR = {"on": 10, "yirmi": 20, "otuz": 30, "kırk": 40, "elli": 50}
+_BIRLER = {"bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8, "dokuz": 9}
+
+
 def _sayi_degistir(t):
+    # 2.6.42: «on beş dakika sonra» 5 dakika sayılıyordu («on» atılıyordu). Önce iki sözlü sayılar.
+    t = re.sub(r"\b(on|yirmi|otuz|kırk|elli)\s+(bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz)\b(?= (?:dakika|dk|saat|gün|ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık))", lambda m: str(_ONLAR[m[1]] + _BIRLER[m[2]]), t)
     for k in sorted(SAYI_EK, key=len, reverse=True):
         t = re.sub(r"\b%s\b" % k, "%d'de" % SAYI_EK[k], t)
     for k in sorted(SAYI, key=len, reverse=True):
@@ -534,7 +540,7 @@ def sir_gizle(metin):
     return re.sub(r"(?i)(%s(?:\s+kodu\w*)?\s*[:=]\s*)\S+" % _SIR, r"\1••••", m)
 
 
-_UNUTTURMA = re.compile(r"\b(?:sakın\s+)?(?:bana\s+)?(?:unutturma(?:yın|yasın)?|unutmayayım|unutmayalım|unutmıyım|aklıma getir|aklımda olsun|haber et|haberin olsun|(?:beni )?dürt(?: beni)?)\b")
+_UNUTTURMA = re.compile(r"\b(?:sakın\s+)?(?:bana\s+)?(?:unutturma(?:yın|yasın)?|unutmayayım|unutmayalım|unutmıyım|aklıma getir|aklımda olsun|haber et|haberin olsun|(?:beni )?dürt(?: beni)?|ses ver|seslen|unutup duruyorum|hep unutuyorum|uyandır|(?:toplantı|randevu)(?:yı|yu|m)? (?:koy|ekle|yaz|ayarla))\b")
 _KALKMA = re.compile(r"\b(?:kalkmam|uyanmam) (?:lazım|gerek\w*|şart)\b|\b(?:kalkmalıyım|uyanmalıyım|beni kaldır(?:ır mısın)?)\b")
 _ZAMANLI = re.compile(r"\b(?:pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar|yarın|bugün|akşam|sabah|öğlen|öğleden|gece|öbür gün|haftaya|saat\w*|dakika\w*|ayın|ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|\d{1,2})\b")
 _GUN_SOZ = re.compile(r"\b(?:pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar|yarın|bugün|öbür gün|haftaya)\b(?:\s+günü)?")
@@ -547,9 +553,15 @@ def _hatirlat_sozu(ham):
     m = _KALKMA.search(t)
     if m and not _HATIRLAT.search(t) and len(t) == len(ham) and re.search(r"\d|\bsaat\b", _sayi_degistir(t)) and len(t.split()) <= 25:      # 2.6.41 (yeni söz Q07): «yarın altı buçukta kalkmam lazım»
         return ham[:m.start()] + "beni uyandır" + ham[m.end():]
+    if re.search(r"\b(?:bilgisayar|pc|sunucu|ekran)\w*", t) and re.search(r"\buyandır\b", t):
+        return ham
     if _HATIRLAT.search(t) or not _UNUTTURMA.search(t) or not _ZAMANLI.search(_sayi_degistir(t)) or len(t.split()) > 40:
         return ham
     m = _UNUTTURMA.search(t)
+    if re.match(r"toplantı|randevu", m.group(0)):      # «çarşamba üç buçukta toplantı koy»: konu kalır
+        return ham[:m.start()] + ham[m.start():m.end()].split()[0] + " hatırlat" + ham[m.end():] if len(t) == len(ham) else t
+    if m.group(0) == "uyandır" and len(t) == len(ham):
+        return ham[:m.start()] + "beni uyandır" + ham[m.end():]
     return (ham[:m.start()] + "hatırlat" + ham[m.end():]) if len(t) == len(ham) else re.sub(_UNUTTURMA, "hatırlat", t)
 
 
@@ -582,6 +594,8 @@ def coklu_hatirlat(ham, simdi=None):
 def niyet(metin, simdi=None):
     """Döner: {"tur": hatirlat|not|uyandir|uyut|hatirlatma_sil|not_sil|is|soru, ..., "degistirir": bool}"""
     ham = _hatirlat_sozu(" ".join(str(metin or "").split()))
+    if _HATIRLAT.search(kucuk(ham)):      # «on beş dakikaya», «yarım saate kadar» = o kadar sonra
+        ham = re.sub(r"(?i)\b((?:yarım|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|\d+)(?:\s+(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz))?)\s+(dakika|saat)(?:ya|a|e)(?:\s+kadar)?\b", r"\1 \2 sonra", ham)
     t = kucuk(ham).strip(" .!?")
     if not t:
         return {"tur": "bos"}
