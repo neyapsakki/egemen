@@ -51,7 +51,11 @@ srm = lambda: re.search(r"versionName=(\S+)", sh("dumpsys package " + PK))[1]; e
 def gorunen(m, sn=20):
     b = time.time()
     while time.time() - b < sn:
-        x = re.search(r'text="([^"]*%s[^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % m, ek_())
+        e_ = ek_(); x = re.search(r'text="([^"]*%s[^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % m, e_)
+        if not x and "responding" in e_:      # sanal telefonun KENDİ ana ekranı takılınca çıkan pencere (Egemen'le ilgisi yok) kapatılır
+            k_ = re.search(r'text="Close app"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', e_); print("not: takılan pencere kapatıldı:", re.findall(r'text="([^"]*responding[^"]*)"', e_)[:1])
+            if k_: sh("input tap %d %d" % ((int(k_[1]) + int(k_[3])) // 2, (int(k_[2]) + int(k_[4])) // 2)); time.sleep(2)
+            continue
         if x: return x[1], (int(x[2]) + int(x[4])) // 2, (int(x[3]) + int(x[5])) // 2
         time.sleep(1)
 yazi = lambda: dokum(True).get("yazi", "")
