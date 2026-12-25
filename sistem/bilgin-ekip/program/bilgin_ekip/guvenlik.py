@@ -199,7 +199,7 @@ def asirtma_mi(ad, arg):
     return False
 
 
-_SINAV_YERI = re.compile(r"(?i)ham-soz|[\\/]kenar-\w|ANLAMA-SINAVI|GOZCU-OLCUM|HAM-SOZ\.json")
+_SINAV_YERI = re.compile(r"(?i)ham-soz|EgemenAI-kaynak[\\/]+HAFIZA|\bHAFIZA\.md\b|(?<![\w-])(?-i:HAFIZA)[\\/]|[\\/]kenar-\w|ANLAMA-SINAVI|GOZCU-OLCUM|HAM-SOZ\.json")
 
 
 def arac_yasagi(ad, arg, kok=None):

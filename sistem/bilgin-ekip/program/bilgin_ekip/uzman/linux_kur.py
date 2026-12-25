@@ -318,6 +318,34 @@ def ekran(dosya):
     return dosya
 
 
+def kabul():
+    """Gerçekten kullanılıyor mu? Fare ve klavyeyle dener, kapatıp açar, dosya duruyor mu bakar. Sonuç: gunluk/linux-kabul.json + resimler."""
+    yer_ = Path(ayar.KOK) / "gunluk" / "linux-kabul"
+    yer_.mkdir(parents=True, exist_ok=True)
+    ac()
+    b = Path(__file__).with_name("linux_kabul.sh").read_bytes().replace(b"\r\n", b"\n")
+    ic("cat > /tmp/kabul.sh", girdi=b)
+    k, s = ic(ORTAM + "bash /tmp/kabul.sh 2>/dev/null", sure=400)
+    for r in ("1-masaustu", "2-ucbirim", "3-sagtik", "4-dosyalar", "5-surukle"):
+        try:
+            al(".kabul/%s.png" % r, yer_ / (r + ".png"))
+        except (RuntimeError, OSError, subprocess.SubprocessError):
+            pass
+    _kos([_wsl(), "--terminate", AD], sure=60)
+    ac()
+    k, t = ic("cat ~/Belgeler/kabul/kalici.txt; python3 -c 'import cowsay; print(1)'", sure=60)
+    s += "\n%s kapatıp açınca dosya ve kurulan program duruyor" % ("OLDU" if "kapaninca" in t and t.strip().endswith("1") else "OLMADI")
+    try:
+        ekran(yer_ / "6-yeniden.png")
+    except (RuntimeError, OSError, subprocess.SubprocessError):
+        pass
+    l = [x for x in s.splitlines() if x.startswith(("OLDU", "OLMADI"))]
+    j = {"t": time.strftime("%d.%m %H:%M:%S"), "olan": sum(x.startswith("OLDU ") for x in l), "toplam": len(l), "satirlar": l}
+    (yer_.parent / "linux-kabul.json").write_text(json.dumps(j, ensure_ascii=False, indent=1), "utf-8")
+    log.info("linux kabul: %s/%s · %s", j["olan"], j["toplam"], "; ".join(x for x in l if x.startswith("OLMADI")))
+    return j
+
+
 def _ana(a):
     b = a[0] if a else ""
     if b == "kur":
@@ -336,6 +364,8 @@ def _ana(a):
         except (RuntimeError, OSError, TypeError) as h:
             print("OLMADI: %s" % h)
             return 1
+    elif b == "kabul":
+        print(json.dumps(kabul(), ensure_ascii=False, indent=1))
     elif b == "dene":
         print(dene())
     print(json.dumps(dict(durum(), hata=_D.get("hata"), dene=_D.get("dene")), ensure_ascii=False, indent=1))

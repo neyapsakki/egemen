@@ -868,6 +868,9 @@ class Isci:
         threading.Thread(target=self._saglam, daemon=True).start()
         from . import nobet
         nobet.basla(self, self._dur)      # Teftiş: hep açık
+        if ayar.WINDOWS:
+            from . import defter
+            threading.Thread(target=defter.surdur, args=(self._dur,), daemon=True).start()      # 2.9.68: HAFIZA, laboratuvar defteri
         threading.Thread(target=self._canli_indir, daemon=True).start()
         threading.Thread(target=self._esp_indir, daemon=True).start()
         threading.Thread(target=self._linux, daemon=True).start()
@@ -1106,6 +1109,8 @@ class Isci:
             if linux_kur.kur():
                 try:
                     linux_kur.ac()      # açık programlar dursun, ilk dokunuşta bekletmesin
+                    if not (ayar.KOK / "gunluk" / "linux-kabul.json").exists():
+                        linux_kur.kabul()
                 except Exception:      # noqa: BLE001
                     log.warning("linux açılamadı", exc_info=True)
                 return

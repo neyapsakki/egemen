@@ -3,10 +3,19 @@
 set -e
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 adim() { echo "ADIM $1 $2"; }
+adim 43 "Linux'un internet bağlantısı deneniyor"
+ag() { timeout 20 curl -4 -fsS -o /dev/null http://archive.ubuntu.com/ubuntu/dists/noble/InRelease 2>/tmp/ag.txt; }
+if ! ag; then      # Windows'un ad çözücüsü Linux'a cevap vermeyebilir (Windows 10, VPN): genel ad çözücü + küçük paket
+  grep -q generateResolvConf /etc/wsl.conf || printf '[network]\ngenerateResolvConf=false\n' >> /etc/wsl.conf
+  rm -f /etc/resolv.conf; printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\noptions timeout:3\n' > /etc/resolv.conf
+  ag || { ip link set eth0 mtu 1280 2>/dev/null; ag; } || {
+    echo "internet yok: $(tail -1 /tmp/ag.txt) · yol: $(ip -4 route 2>/dev/null | head -2 | tr '\n' ' ') · doğrudan: $(timeout 6 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443' 2>/dev/null && echo var || echo yok) · geçit: $(timeout 4 ping -c1 -W2 $(ip -4 route | awk '/default/{print $3}') >/dev/null 2>&1 && echo var || echo yok)"; exit 3; }
+fi
+A="-o Acquire::ForceIPv4=true -o Acquire::http::Timeout=25 -o Acquire::Retries=3"
 adim 45 "Paket listesi alınıyor"
-apt-get -o Acquire::Retries=5 update -qq
+timeout 400 apt-get $A -o APT::Update::Error-Mode=any update -qq
 adim 50 "Masaüstü ve programlar iniyor"
-apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends --download-only xfce4 xfce4-terminal xfce4-taskmanager thunar-archive-plugin mousepad geany ristretto tigervnc-standalone-server tigervnc-common dbus-x11 x11-utils x11-xserver-utils xdotool socat scrot locales \
+apt-get $A install -y -qq --no-install-recommends --download-only xfce4 xfce4-terminal xfce4-taskmanager thunar-archive-plugin mousepad geany ristretto tigervnc-standalone-server tigervnc-common dbus-x11 x11-utils x11-xserver-utils xdotool socat scrot locales \
   language-pack-tr language-pack-gnome-tr adwaita-icon-theme-full fonts-noto-core fonts-dejavu-core fonts-noto-color-emoji python3 python3-pip python3-venv python3-tk idle3 git nano vim-tiny curl wget unzip zip file build-essential sudo htop bash-completion man-db ca-certificates tzdata >/dev/null
 adim 70 "Programlar kuruluyor"
 apt-get install -y -qq --no-install-recommends xfce4 xfce4-terminal xfce4-taskmanager thunar-archive-plugin mousepad geany ristretto tigervnc-standalone-server tigervnc-common dbus-x11 x11-utils x11-xserver-utils xdotool socat scrot locales \
