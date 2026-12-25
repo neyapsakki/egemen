@@ -864,8 +864,9 @@ def pc_isi(metin, oturum, kim, sesli=False):
         x = EP.hizli({"soru": metin, "hizli": "program", "istek": str(metin)[:160]}, kim)
         if x and (x["durum"] == "cevap" or not (x.get("sonuc") or "").startswith("Bunu tanımıyorum")):
             return _cevap(oturum, (x.get("sonuc") or "Yapılamadı.").strip(), "pc", sesli)
-    iid, soz = _is_ver(metin, metin, kim)
-    return _cevap(oturum, soz, "komut", sesli, is_id=iid)
+    iid, soz = _is_ver(metin, metin, _kimden(kim), oturum)      # 2.6.7: iş bu konuşmaya bağlanır. Eskiden «sonucu buraya yazacağım» deyip yazmıyordu; soru da soramıyor, «olmadı bu» sözü de işi bulamıyordu
+    mid = mesaj_yaz(oturum, "jarvis", soz, "bekliyor", is_id=iid, sesli=sesli)
+    return {"cevap": soz, "beyin": "bekliyor", "mesaj_id": mid, "is_id": iid, "pc_cevrimici": bool(i.get("cevrimici")), "is_verildi": True}
 
 
 def site_bul(metin):
@@ -1364,7 +1365,7 @@ def _yonlendir(metin, oturum, kim, sesli):
             mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
             return _isi_degistir(x, surer, b["metin"], oturum, kim, sesli)
     y = SY.yon(t, surer, bitti)
-    if not y or niyet(metin)["tur"] not in ("soru", "farkinda"):      # hatırlatma, not, ışık, arama… kendi yoluna
+    if not y or niyet(metin)["tur"] not in (("soru", "farkinda", "pc_durum") if y == "durum" else ("soru", "farkinda", "pc_durum", "pc_is", "is")):      # hatırlatma, not, ışık, arama… kendi yoluna
         return None
     mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
     if y == "durum":
@@ -1421,7 +1422,7 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None, kuru=False):
         if soru_ and n is None:
             n = {"tur": "anlamadi"}
             sonuc = _cevap(oturum, soru_, "komut", sesli)
-        elif kuru and (soru_ or n["tur"] != "soru"):
+        elif kuru and (soru_ or not (n["tur"] == "soru" or n["tur"] == "pc_is" and not site_bul(metin) and not _AC_KISA.search(kucuk(metin)))):
             sonuc = _cevap(oturum, ((soru_ + "\n") if soru_ else "") + kuru_yazi(n), "komut", sesli)
         elif soru_:
             oid, b = onay_olustur(n, oturum)
@@ -1575,7 +1576,9 @@ def cevaplari_topla(oturum):
         if x["durum"] in EP.BITMIS:
             c = (x.get("sonuc") or "").strip() or "Asıl bilgisayar cevap üretemedi."
             soru, kd = "", None
-            if x["durum"] in ("basarisiz", "iptal"):
+            if x["durum"] == "iptal" and x["tur"] != "sohbet":
+                c = "Bu işi durdurdum."
+            elif x["durum"] in ("basarisiz", "iptal"):
                 c = "Asıl bilgisayar bu soruyu cevaplayamadı: " + c[:500]
             elif x["tur"] == "sohbet":      # cevap aslında bir işse: iş açılır, aynı mesaj onun sonucunu bekler
                 try:

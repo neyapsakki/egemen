@@ -39,6 +39,10 @@ j = J("bir de yarınki ekmek siparişini yaz", "s1"); d("belli değilse tek soru
 dp.bitir(y["id"], "teslim", "Tablo hazır.", "", False, None); bosalt(); durum("s1"); 
 J("bana stok tablosu hazırla kardeşim", "s2"); yap("[[IS]] stok", tur="sohbet"); durum("s2"); z_ = yap("Hazır.", None, "is"); durum("s2"); j = J("olmadı bu toplamı yanlış", "s2"); w = dp.al("is"); d("bitmiş iş de konuşarak düzelir", j.get("is_verildi") and w and w["metin"].startswith("bana stok") and "olmadı bu toplamı yanlış" in w["metin"] and "Yaptıkların isler" in w["metin"], (j, w)); w and dp.bitir(w["id"], "cevap", "Tamam.", "", False, None); durum("s2")
 j = J("hayır teşekkürler", "s2"); d("«hayır teşekkürler» iş açmaz", not j.get("is_verildi"), j); bosalt()
+# ---- 2.6.7: «bana … hazırla» doğrudan iş olur; sonucu sohbete gelir, konuşarak düzelir
+j = J("Bana haftalık un takibi için bir Excel dosyası hazırla", "p1"); d("doğrudan iş: bu konuşmaya bağlı", j.get("is_verildi") and j["beyin"] == "bekliyor", j); x = dp.al("is"); d("iş kendi sözüyle, soru sorabilir", x["metin"].startswith("Bana haftalık un") and "Egemen" in x["kim"], x)
+j = J("yok öyle değil bana günlük hazırla", "p1"); d("içinde «hazırla» geçen düzeltme de düzeltmedir", "düzeltiyorum" in j["cevap"], j); dp.bitir(x["id"], "iptal", "", "", False, None); x = dp.al("is"); dp.bitir(x["id"], "teslim", "Excel hazır.", "", False, None); y = durum("p1"); d("sonuç sohbete geldi", y and "Excel hazır." in y[-1]["cevap"] and y[0]["cevap"] == "Bu işi durdurdum.", y)
+r = K("bana youtube'u aç", "deneme-77") if not dp.istek("POST", "/api/ekip/isci/konus", {"metin": "x", "oturum": "deneme-78"}).get("mesgul") else {"cevap": "[deneme]"}; d("denemede bilgisayarda pencere açılmaz", "[deneme]" in str(r.get("cevap")) or "http" in str(r.get("cevap")), r)
 # ---- kullanıcı az önce konuştu: deneme karışmaz
 d("kullanıcı konuşurken deneme başlamaz", K("merhaba nasılsın").get("mesgul"), "")
 # ---- ham.py: baştan sona

@@ -86,5 +86,6 @@ def _surdur(isci, d, x, s):
     x.update(durum="bitti", sn=round(s - x["basla"]))
     iyilestir._yaz(_yer(), d)
     log.info("ham söz «%s» bitti (%d sn)", x["ad"], x["sn"])
-    _S["suren"] = False
-    return False
+    var = {(y["ad"], y["surum"]) for y in d["sonuclar"]}      # 2.9.27: sırada söz varken araya 25 dakikalık deneme girmesin (25.12: H1'den sonra 12 dakika boşa beklendi)
+    _S["suren"] = any((z["ad"], z.get("surum") or SURUM) not in var for z in sozler())
+    return _S["suren"]
