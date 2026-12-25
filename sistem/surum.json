@@ -1,6 +1,6 @@
 {
 "depo": "2.6.31",
-"ekip": "2.9.61",
+"ekip": "2.9.62",
 "yenilikler": [
 "Uydurma ve bozuk sözler cevap size gelmeden düzeltilir"
 ],
@@ -166,7 +166,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "2e88f6365184f033681d4eaf3696184b48aad0b31e45c2fd80b20af477a0c6f3",
+"ekip/program/bilgin_ekip/__init__.py": "9307907b4376140c0cb03842882ebba5be2ae900e961fc5eecfe8797a0a38aaf",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -178,7 +178,7 @@
 "ekip/program/bilgin_ekip/basari.py": "e524026e6a5777576d7261dc0001a18c91588b0359c6450a108b7aaddf585ced",
 "ekip/program/bilgin_ekip/beceri.py": "e6de1b1ed3589a0618bd6fabed09ff09c2a74edd55285a7d78984efbc8249be5",
 "ekip/program/bilgin_ekip/bilgin_mcp.py": "2c7c661d3a0cc387fa778346802a88b0364d04388cc6e23a1fb7a9ddd154978f",
-"ekip/program/bilgin_ekip/bozuk_soz.py": "d496df5d133cf74a90952ce9ad10991a3ed65560521cc9d38e787c079dc72d85",
+"ekip/program/bilgin_ekip/bozuk_soz.py": "76627369661ef8feaa390b192a19274c432f3abc365dcbc8ede10783f84df0cb",
 "ekip/program/bilgin_ekip/bulut.py": "a558bb2a0ec0f2adad18bf9c951332888b71ab089d263d7d9d53fbadecebd8e4",
 "ekip/program/bilgin_ekip/canlandir.py": "56bdeab55039ca7626c5d6305e36efa76c1aab663bd1ca419a932d1d96d3664b",
 "ekip/program/bilgin_ekip/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",

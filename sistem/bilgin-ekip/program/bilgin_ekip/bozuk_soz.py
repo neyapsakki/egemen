@@ -47,7 +47,7 @@ def duzelt(model, metin, soru=""):
     y = {}
     for a, b in (j.items() if isinstance(j, dict) else ()):
         b = " ".join(str(b or "").split())
-        if a not in l or not b or b == a or len(b.split()) > 3 or len(b) > 2.2 * len(a) + 6 or not re.fullmatch(r"[a-zçğıöşüâîû' ]+", b) or bul(b):
+        if a not in l or not b or b == a or len(b.split()) > 3 or len(b) > 2.2 * len(a) + 6 or not re.fullmatch(r"[a-zçğıöşüâîû' ]+", b) or any(x[:4] not in {q[:4] for q in _on()} for x in bul(b)):
             continue
         y[a] = b
     for a, b in y.items():

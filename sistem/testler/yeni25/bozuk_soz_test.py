@@ -13,7 +13,7 @@ d("kullanıcının sözü sayılmaz", K.bul("Jelleşip durmuş, zımbırtıcık 
 class M:
     def __init__(self, y): self.y = y
     def sohbet(self, *a, **k): return type("C", (), {"icerik": self.y})
-m, y = K.duzelt(M(json.dumps({"sigreyi": "sigortayı", "hırültır": "hırıldar", "elafbende": "elafbende", "değiştir": "BOZ"}, ensure_ascii=False)), T)
-d("yalnız bozuklar değişir", "o sigortayı değiştir" in m and "servo hırıldar." in m and "elafbende" in m and "BOZ" not in m, m)
+m, y = K.duzelt(M(json.dumps({"sigreyi": "sigortayı", "hırültır": "titriyor", "elafbende": "elafbende", "değiştir": "BOZ"}, ensure_ascii=False)), T)
+d("yalnız bozuklar değişir", "o sigortayı değiştir" in m and "servo titriyor." in m and "elafbende" in m and "BOZ" not in m, m)
 d("cevap bozuksa metin aynen", K.duzelt(M("olmadı"), T) == (T, {})); d("uzun açıklama kabul edilmez", K.duzelt(M('{"sigreyi": "burada sigorta denmek istenmiş olmalı"}'), T)[0] == T)
 print("SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))
