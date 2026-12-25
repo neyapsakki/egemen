@@ -42,7 +42,8 @@ def _bag(iid=None):
 
 
 def _kisa(m, n=70):
-    m = re.sub(r"\s+", " ", str(m or "")).strip()
+    from .gizli import sir_ort
+    m = sir_ort(re.sub(r"\s+", " ", str(m or "")).strip())
     return m[:n].rstrip() + ("…" if len(m) > n else "")
 
 

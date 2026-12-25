@@ -27,6 +27,15 @@ def temizle(s):
     return re.sub("\ue000(\\d+)\ue001", lambda m: kor[int(m[1])] if int(m[1]) < len(kor) else m[0], s), g if len(g) >= 3 else ""
 
 
+_SIR = (re.compile(r"(?i)((?:\b|_)(?:pin|şifre|sifre|parola|onay kodu|doğrulama kodu|dogrulama kodu)\w*(?:\W+\w{1,12}){0,2}?\W{0,4})(\d{3,12})\b"), re.compile(r"(?i)\b(\d{3,12})(?=\W{0,3}(?:pin|şifre|sifre|parola)\w*)"))
+
+
+def sir_ort(m):
+    """25.12.2026: «dün ne yaptık» cevabında, eski bir sözün içindeki PIN ekrana yazıldı. İş adı listelenirken şifre / PIN rakamları örtülür."""
+    m = str(m or "")
+    return _SIR[1].sub("••••", _SIR[0].sub(lambda x: x[1] + "••••", m))
+
+
 def govde(j):
     """OpenAI gövdesindeki bütün mesajları (araç çıktıları dâhil) yerinde temizler. Döner: bulunan gizli yazılar."""
     l = []

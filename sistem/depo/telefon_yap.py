@@ -78,6 +78,8 @@ async def sayfa(r):
 @biletli
 async def liste(r):
     y, i, c = await asyncio.gather(asyncio.to_thread(EP.yapilanlar), asyncio.to_thread(EP.isler, 40), asyncio.to_thread(EP.durum))
+    from .gizli import sir_ort
+    y, i = [dict(x, metin=sir_ort(x.get("metin"))) for x in y], [dict(x, metin=sir_ort(x.get("metin"))) for x in i]      # eski sözlerdeki şifre / PIN rakamları listede görünmesin
     return JSONResponse({"ok": True, "yapilan": y, "isler": [{k: x.get(k) for k in ("id", "metin", "durum", "guncelleme")} for x in i], "acik": any(x.get("cevrimici") for x in (c if isinstance(c, list) else c.get("isciler") or []))}, headers=_J0)
 
 

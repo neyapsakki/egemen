@@ -746,7 +746,7 @@ def oz_bilgi(telefon=None):
         b = []
         for x in r:
             f = [q["ad"] for q in EP.dosyalar(x["id"])][:4]
-            b.append("%s «%s» %s%s" % (str(x["guncelleme"])[5:16], re.sub(r"\s+", " ", x["metin"])[:70], ad.get(x["durum"], x["durum"]), " (dosyalar: %s)" % ", ".join(f) if f else ""))
+            b.append("%s «%s» %s%s" % (str(x["guncelleme"])[5:16], gizli.sir_ort(re.sub(r"\s+", " ", x["metin"]))[:70], ad.get(x["durum"], x["durum"]), " (dosyalar: %s)" % ", ".join(f) if f else ""))
         return y + (["Son bitirdiğin işler: " + "; ".join(b) + "."] if b else [])
 
     def yer():
@@ -785,6 +785,10 @@ def oz_bilgi(telefon=None):
             "Kullanıcı telefonda kendisi güncellemek isterse yolu: ekranın kenarındaki yuvarlak Egemen düğmesi → Ayarlar → «Uygulama sürümü» → Güncelle (düğme yoksa «Yeni sürüm var mı, bak»); 1.0.19'dan sonra Egemen → Ayarlar'ın en üstünde de «Güncelle» var. Başka yer söyleme. "
             "Klavyede konuşarak yazma: klavye açılınca üstünde küçük mikrofon çıkar, basıp konuşulur, yeniden basınca biter; hazır ve kullanıcının telefonunda çalıştı (25.12.2026). Dinleme ve yazıya dökme kodunun çoğunu sen yazdın, düğmesini ve uygulamaya yerleştirmesini Claude yaptı; tek başına yaptığını söyleme.") % (ayar.SURUM, i_.get("surum") or "bilinmiyor")
     dene(surumler)
+    def video():      # 2.6.22 (ham söz A30): «video modeli bende kurulu değil» dedi; kuruluydu
+        o = ((EP.durum().get("isciler") or [{}])[0].get("bilgi") or {}).get("ozellik") or {}
+        return "Video: gerçek hareketli video modeli bilgisayarda " + ("KURULU; yürüyen, konuşan insanlı, Türkçe sesli kısa filmi internete ve ücretli hizmete gerek kalmadan yaparsın. «Bende yok» deme; istenirse işe başla." if o.get("film") else "daha kurulu değil.")
+    dene(video)
     def linux():      # 2.6.19: kaldırılmış eski denemeyi «çalışıyor» diye anlatıyordu
         from . import linux_masa as LM
         d = LM.durum()

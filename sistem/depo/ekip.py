@@ -16,6 +16,7 @@ import secrets
 import socket
 import time
 
+from .gizli import sir_ort as _sir_ort
 from . import ayar, vt, site_kutu
 
 SEMA = """
@@ -765,7 +766,7 @@ def teftis():
 @_ana
 def simdi_ne():
     """{"is": {id, metin, dk, adim, deneme}|None, "sira": [metin…], "son": {metin, durum, dk}|None}"""
-    kisa = lambda m: re.sub(r"\s+", " ", str(m or "")).strip()[:90] + ("…" if len(str(m or "").strip()) > 90 else "")      # noqa: E731
+    kisa = lambda m: _sir_ort(re.sub(r"\s+", " ", str(m or "")).strip())[:90] + ("…" if len(str(m or "").strip()) > 90 else "")      # noqa: E731
     x = vt.tek("SELECT id, metin, kim, guncelleme FROM ekip_is WHERE durum IN ('calisiyor', 'onay') AND tur != 'sohbet' ORDER BY id DESC LIMIT 1")
     d = {"is": None, "sira": [kisa(r["metin"]) for r in vt.oku("SELECT metin FROM ekip_is WHERE durum = 'bekliyor' AND tur != 'sohbet' AND (zaman IS NULL OR zaman <= ?) ORDER BY id LIMIT 20", vt.simdi())], "son": None}
     if x:
