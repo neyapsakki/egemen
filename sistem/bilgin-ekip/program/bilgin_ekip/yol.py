@@ -184,15 +184,18 @@ def duzenle(d, bek, gor):
             continue
         sayi = lambda a: {int(k) for k in x.get(a) or [] if str(k).isdigit()}      # noqa: E731
         esle[i] = len(y)
-        y.append({"ad": str(x.get("ad") or "")[:100], "nasil": str(x["nasil"])[:700], "gorunen": str(x.get("gorunen") or "")[:300], "tam": oz <= sayi("karsilar") - sayi("karsilamaz"), "gerekli": str(x.get("gerekli") or "")[:300], "kaynak": ka})
+        y.append({"ad": str(x.get("ad") or "")[:100], "nasil": str(x["nasil"])[:700], "gorunen": str(x.get("gorunen") or "")[:300], "tam": oz <= sayi("karsilar") - sayi("karsilamaz"), "eksik": sorted(oz - (sayi("karsilar") - sayi("karsilamaz"))), "gerekli": str(x.get("gerekli") or "")[:300], "kaynak": ka})
     if not y:
         return None
     s = esle.get(int(d["secilen"])) if str(d.get("secilen")).isdigit() else None
     if s is None or not y[s]["tam"]:
         s = next((i for i, x in enumerate(y) if x["tam"]), None)
-    if s is None:
-        return None
-    return {"yollar": y, "secilen": s, "neden": str(d.get("neden") or "")[:300], "ilk_deneme": str(d.get("ilk_deneme") or "")[:400]}
+    if s is None:      # 2.9.46 (iş 286): özün hepsini veren yol yoksa hiç yol verilmiyordu; artık en çok karşılayan, eksiği açıkça yazılarak verilir. Özün hiçbirini karşılamayan yol verilmez.
+        i = min(range(len(y)), key=lambda k: len(y[k]["eksik"]))
+        if oz and len(y[i]["eksik"]) >= len(oz):
+            return None
+        s = i
+    return {"yollar": y, "secilen": s, "neden": str(d.get("neden") or "")[:300], "ilk_deneme": str(d.get("ilk_deneme") or "")[:400], "eksik": [bek[k - 1]["gorecek"] for k in y[s]["eksik"]]}
 
 
 def istem(d):
@@ -200,8 +203,8 @@ def istem(d):
         return ""
     y = d["yollar"][d["secilen"]]
     return ("\n\nBAŞLAMADAN ARAŞTIRDIN, ŞU YOLU SEÇTİN: %s\nNasıl: %s\nKullanıcı ekranda ne görecek: %s\nGerekli: %s\nKaynaklar (takılınca bilgin_web_oku ile aç): %s\nÖNCE ŞUNU GERÇEKTEN ÇALIŞTIR (olmadan görünüme, menüye geçme): %s\n"
-            "Seçmediklerin: %s\nBu yol gerçekten tıkanırsa taklidine kayma; yeniden ara, olmuyorsa neyin eksik olduğunu yaz.") % (
-        y["ad"], y["nasil"], y["gorunen"], y["gerekli"] or "—", " · ".join(y["kaynak"]), d["ilk_deneme"] or "işin özünü gösteren en küçük deneme", "; ".join(x["ad"] for i, x in enumerate(d["yollar"]) if i != d["secilen"]) or "—")
+            "%sSeçmediklerin: %s\nBu yol gerçekten tıkanırsa taklidine kayma; yeniden ara, olmuyorsa neyin eksik olduğunu yaz.") % (
+        y["ad"], y["nasil"], y["gorunen"], y["gerekli"] or "—", " · ".join(y["kaynak"]), d["ilk_deneme"] or "işin özünü gösteren en küçük deneme", ("BU YOLUN DAHA VERMEDİĞİ, senin çözmen gereken: %s\n" % " · ".join(d["eksik"])) if d.get("eksik") else "", "; ".join(x["ad"] for i, x in enumerate(d["yollar"]) if i != d["secilen"]) or "—")
 
 
 def yazi(d):

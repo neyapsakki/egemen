@@ -1,6 +1,6 @@
 {
 "depo": "2.6.17",
-"ekip": "2.9.45",
+"ekip": "2.9.46",
 "yenilikler": [
 "Egemen büyük işe başlamadan internette araştırır, resmî kaynaklara bakar, istediğinize uyan yolu seçer",
 "Takılınca ya da yanlış yola girince yeniden araştırır"
@@ -120,7 +120,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "17c7773815902bd756394f2c52f78f4c613977eea135a7dfa8fb05a7be573e71",
+"ekip/program/bilgin_ekip/__init__.py": "c0e54905b928c4b2b65ed10fc3c7528a9e4e1a8055cfd90751c482db5a9b2a8b",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -310,7 +310,7 @@
 "ekip/program/bilgin_ekip/yetenekler/uretim-tahmini/SKILL.md": "7bc0d97810cda010781f6599fb9df8f4df40f4da79fdf2042bafe9424c1ffd1b",
 "ekip/program/bilgin_ekip/yetenekler/video-kurgu/SKILL.md": "cb4596339199029ed93f32a35f9069ccf9c4cc40329a341664a277bef83adf7d",
 "ekip/program/bilgin_ekip/yetenekler/windows-programi/SKILL.md": "56e850e502aaf1b2407e9d3c1b4dacea8ef2589e3ddb9dfe3fda49f8d45b613a",
-"ekip/program/bilgin_ekip/yol.py": "b4a6646ecc868480e21bf571883a6814b5b774e165bf4babfe10af914346bea9",
+"ekip/program/bilgin_ekip/yol.py": "85b317824b5b0e5493138f79e058fd7bc9476f02eb4e9897df74d78984a38ac0",
 "ekip/program/bilgin_ekip/yontem.py": "1e88d6dd7af2538ff1a66a62c895548c8432b2794eb647ea834e68e9395bef76",
 "ekip/program/bilgin_ekip/zamanli.py": "e2f05a2afc3cf9f444a0eeebb2141b814af92c73325435ec09058180f136da5a",
 "ekip/program/calis.cmd": "9f57b1a3f714e41aa3ded5b16d4865d828cb491e1ad66b728b08868a106d31c6",
