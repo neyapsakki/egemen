@@ -31,9 +31,14 @@ def _kucuk(m):
     return re.sub(r"\s+", " ", str(m or "").replace("İ", "i").replace("I", "ı").lower())
 
 
+def asil(metin):
+    """Kullanıcının kendi sözü: sohbetin eklediği «anladığım» notu ve soru–cevap dışarıda. İş 516: nottaki «birleştirerek» sözü film işini genel ajana göndermişti."""
+    return re.split(r"\n\s*\(Sohbette anlaşılan|\n\s*Başlamadan önce bana sorduğun:", str(metin or ""), maxsplit=1)[0].strip()
+
+
 def istenen(is_):
     """Döner: (kaç film, kaç dakika, önce deneme istiyor mu) ya da None."""
-    m = _kucuk(is_.get("metin"))
+    m = _kucuk(asil(is_.get("metin")))
     if (is_.get("tur") or "otomatik") not in ("otomatik", "medya", "video") or is_.get("talimat") or is_.get("_sinav") or not _FILM.search(m) or not film._YAP.search(m) or _BASKA.search(m):
         return None
     d = [_SAYI.get(x) or int(x) for x in _DAK.findall(m)]
@@ -496,7 +501,7 @@ def olcu(l):
 def calistir(isci, is_, b):
     from . import medya
     n, dk, once = istenen(is_)
-    t0, istek = time.time(), guvenlik.sir_ort(re.sub(r"[ \t]+", " ", is_["metin"]).strip())
+    t0, istek = time.time(), guvenlik.sir_ort(re.sub(r"[ \t]+", " ", asil(is_["metin"])).strip())
     k = ayar.KOK / "filmler" / hashlib.sha1(re.sub(r"\W+", "", _kucuk(istek)).encode()).hexdigest()[:10]      # aynı istek yeniden gelirse kaldığı yerden sürer
     k.mkdir(parents=True, exist_ok=True)
     b.olay("🎬 %d film, her biri en az %d dakika. Önce başrol ve hikâyeler yazılıyor…" % (n, dk))

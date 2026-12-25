@@ -56,6 +56,7 @@ def gerekli(is_):
 
 
 _ARACSIZ = re.compile(r"(?i)\b(?:araç|program|sistem|yer)\w*\b.{0,40}\b(?:bağlı değil|yok|bulunmuyor|değil)\b|başka (?:bir )?(?:yer|araç|program)\w*|yalnız yazı|sadece yazı|yazı olarak mı")
+_KENDI = re.compile(r"(?i)egemen\W*(?:uygulama\w*\W*)?(?:nedir|ne demek|nerede|hangi)|(?:nereye|hangi (?:klasör|yer)\w*|nasıl)\s+(?:\w+\s+){0,2}(?:koy|yükle|kaydet|gönder|aktar|sun)\w*")
 
 
 def elimdekiler():
@@ -68,7 +69,7 @@ def elimdekiler():
     l = [a for a, v in ((
         "oyuncuların Türkçe konuştuğu, gerçek hareketli film ve video (her uzunlukta, sahne sahne)", o.get("film")), ("gerçekçi resim ve çizim", o.get("resim")), ("Türkçe seslendirme", o.get("seslendirme")), ("resme ve videoya bakıp anlama", o.get("goz")),
         ("ses ve videoyu yazıya dökme", o.get("ses")), ("program, sayfa, telefon uygulaması ve oyun yazıp çalıştırma", o.get("kod_ajani")), ("internette arama ve sayfa okuma", True), ("Excel, Word, PDF, sunum", True)) if v]
-    return "BU BİLGİSAYARDA SENDE HAZIR OLANLAR (bunları kendin yaparsın; «araç yok», «başka yerde mi yapılacak», «yalnız yazı mı hazırlayayım» deme): " + "; ".join(l) + "."
+    return "BU BİLGİSAYARDA SENDE HAZIR OLANLAR (bunları kendin yaparsın; «araç yok», «başka yerde mi yapılacak», «yalnız yazı mı hazırlayayım» deme): " + "; ".join(l) + ".\nSEN KİMSİN: Kullanıcının «Egemen» dediği sensin; bu sözü sana telefonundaki Egemen uygulamasından söylüyor. Bitirdiğin dosya, film, uygulama o uygulamada kendiliğinden görünür; «Egemen nedir», «nereye koyayım», «nasıl göndereyim» diye sorma."
 
 
 def ara(metin, depo=None):
@@ -151,6 +152,8 @@ def anla(metin, model, bulunan=(), sorabilir=True):
         soru = re.sub(r"\s+", " ", str(k.get("soru") or "")).strip()
         if k.get("sor") is True and _ARACSIZ.search(soru) and elimdekiler():
             continue      # elinde olan işi «başka yerde mi» diye sormaz
+        if k.get("sor") is True and _KENDI.search(soru):
+            continue      # iş 515: «Egemen uygulaması nedir, videoları nereye koyayım» diye sormuştu
         if k.get("sor") is True and soru and not TEKNIK.search(soru) and len(soru) < 220:
             (r["sorular"] if sorabilir else r["sectigim"]).append(soru if sorabilir else "sorulacaktı: " + soru)
         elif k.get("sectigim"):

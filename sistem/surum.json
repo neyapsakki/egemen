@@ -1,8 +1,8 @@
 {
 "depo": "2.6.45",
-"ekip": "2.9.77",
+"ekip": "2.9.78",
 "yenilikler": [
-"Film senaryosu tek ad yanlışında düşmüyor; olmayan parçanın üstüne iş kurulmuyor"
+"Film işi sohbet notuna bakıp yanlış yere gitmiyor; Egemen kendini tanıyor"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -164,7 +164,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "671f813d9783972146cc905496bd39f91dc1ab309223668489632bfc3bb4cb81",
+"ekip/program/bilgin_ekip/__init__.py": "cbe7ae3889b3ef5faeac76f7d80b01356b14e903f9ee9580b73a328312600070",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -220,7 +220,7 @@
 "ekip/program/bilgin_ekip/model.py": "a43dbccf39fb134cc7d5cbd6c978d41f92481617855a401bdfe5bad056e32f5b",
 "ekip/program/bilgin_ekip/model_gec.py": "b52fb632d30b0fa30064ebe265483b9e2b3d3502b31a4801268d3fc62a0e6749",
 "ekip/program/bilgin_ekip/motor.py": "94d18a99c7dcf68a17b18c81fb033b5654c8838174e0e47911045da317d29b04",
-"ekip/program/bilgin_ekip/niyet.py": "3b5c72ae777507d7920c6fd089454e37154a44f6fb401773af4a1d0d313ce98d",
+"ekip/program/bilgin_ekip/niyet.py": "86e9a16e7843a5ce4203ec091f189b05bc3e908af8a1b8341d2792c658ae35fb",
 "ekip/program/bilgin_ekip/nobet.py": "83ad7c369ccd6b26554d8de71ed5d976a3f646c3ac2e317baa40960ede8637bd",
 "ekip/program/bilgin_ekip/okunus.py": "7db00ec5391749bac012778b59146d9b461762c6e5d45ee81e167c9626c7af21",
 "ekip/program/bilgin_ekip/olc.py": "c35ff66c8571caecef2fb42c1938addd021cda1b25323b52cd20cca33234c553",
@@ -235,7 +235,7 @@
 "ekip/program/bilgin_ekip/satir.py": "8f488f0e532feff119e246d8f623dc63037ebe95c393c4f4400617bfe42cd5ba",
 "ekip/program/bilgin_ekip/sinav.py": "a8f2cf044aba7ebae22e241994751f508c84f6f052ef8ff155b75bb35b7540a7",
 "ekip/program/bilgin_ekip/sinav_ek.py": "4117d8c321cf5f74b99c353785818d197c209686a9a344fcf7c708e544e2c550",
-"ekip/program/bilgin_ekip/sinema_filmi.py": "fc2ef823ec10b64ceeb847041f425a6c0d91932131dab0631f5cc3c78806113e",
+"ekip/program/bilgin_ekip/sinema_filmi.py": "fbe4523b05d850ec9c317fb75941bf3d21fa6681173e49382baafd399029e59d",
 "ekip/program/bilgin_ekip/site_paketi.py": "5032d0f42e79d1563b4c9f8d6baceec3e2f4fc52a7dad35006dfe5a7d2a5ef8a",
 "ekip/program/bilgin_ekip/soztarih.py": "361a85504fc54c7bec418634502ff34c5cb58f3482000e8e818304759abddb4a",
 "ekip/program/bilgin_ekip/surec.py": "494027358572e6ba1056674fbf6ba8246cda0f65246f685e812775cd6fb257a6",

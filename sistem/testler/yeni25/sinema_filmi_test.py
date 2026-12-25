@@ -36,6 +36,16 @@ class Q:
     def sohbet(s, msj, **k):
         t = msj[0]["content"]; return N(icerik=json.dumps({"sor": True, "soru": "Burada video üretecek bir araç bağlı değil; başka bir yerde mi üreteceksin?"} if "sormadan önce karar" in t else {"istenen": "beş film", "bilinmeyen": ["nerede üretilecek"]}, ensure_ascii=False))
 d("«araç yok, başka yerde mi» diye sormaz", niyet.anla(SOZ, Q(), ["x"])["sorular"] == [])
+EK = SOZ + "\n\n(Sohbette anlaşılan, yanlış olabilir: 5 filmi sahne sahne üretip birleştirerek her biri en az 5 dakika sürsün.)\n\nBaşlamadan önce bana sorduğun: Nereye koyayım?\nCevabım: Telefonuma indir."
+d("sohbetin eklediği not işi başka yere göndermez (iş 516)", i(EK) == (5, 5, True) and S.asil(EK) == SOZ, i(EK))
+class Q2(Q):
+    def sohbet(s, msj, **k):
+        t = msj[0]["content"]; return N(icerik=json.dumps({"sor": True, "soru": '"Egemen" uygulaması nedir ve videoları izleyebilmem için tam olarak nereye koymam gerekiyor?'} if "sormadan önce karar" in t else {"istenen": "beş film", "bilinmeyen": ["nereye konacak"]}, ensure_ascii=False))
+d("«Egemen nedir, nereye koyayım» diye sormaz (iş 515)", niyet.anla(SOZ, Q2(), ["x"])["sorular"] == [])
+class Q3(Q):
+    def sohbet(s, msj, **k):
+        t = msj[0]["content"]; return N(icerik=json.dumps({"sor": True, "soru": "Raporu her gün mü istersin, haftada bir mi?"} if "sormadan önce karar" in t else {"istenen": "rapor", "bilinmeyen": ["sıklık"]}, ensure_ascii=False))
+d("gerçek soru yine sorulur", len(niyet.anla("bana rapor hazırla düzenli", Q3(), ["x"])["sorular"]) == 1)
 # --- 2.9.77 (iş 513): tek yanlış ad bütün filmi düşürmez
 A = ["Kerem Aydın", "Elif Sönmez"]; G = "Close-up of the captain in the left seat, his eyes move to the gauge, his hand reaches the lever; static camera"
 d("ad kısaltması ve ünvan tanınır", [S.kisi_bul(x, A) for x in ("Kerem", "KEREM AYDIN", "Elif:", "Kule", "Kaptan Kerem", "")] == [A[0], A[0], A[1], "", A[0], ""], [S.kisi_bul(x, A) for x in ("Kerem", "KEREM AYDIN", "Elif:", "Kule", "Kaptan Kerem", "")])
