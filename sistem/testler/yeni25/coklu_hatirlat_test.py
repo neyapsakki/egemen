@@ -19,4 +19,9 @@ c = httpx.Client(base_url="http://127.0.0.1:5800", timeout=60); X = {"X-Depo": "
 s = c.post("/api/jarvis/sor", json={"metin": "Salı öğleden sonra dörtte dişçi var unutturma, bir de perşembe arabayı yıkatacağım.", "oturum": "h1"}, headers=X).json()["cevap"]
 d("sohbette ikisi de kurulur, saat seçildiği söylenir", "2 hatırlatma" in s and "16:00" in s and "09:00 seçtim" in s, s)
 l = c.get("/api/hatirlatma").json()["hatirlatmalar"]; d("listede iki kayıt", len(l) == 2 and {x["zaman"][11:16] for x in l} == {"16:00", "09:00"}, l)
+for m, b in (("Masaüstündeki dosyaları düzenle, bir de yarın 9'da ilacı hatırlat", ("İlacı", "Masaüstündeki dosyaları düzenle")), ("Birincisi şu ekranı biraz büyüt, ikincisi yarın onda beni ara.", ("Beni ara demiştiniz", "şu ekranı biraz büyüt")), ("Bana robot kol çiz, yarın sabah 8'de de anneme uğramayı hatırlat", ("Anneme uğramayı", "Bana robot kol çiz")),
+             ("Yarın doktora gideceğim, saat 9'da hatırlat", None), ("Yarın 10'da hatırlat: teklifi yaz, Ahmet'e gönder", None), ("Bana yarın 9'da hatırlat, faturayı yazıp göndereceğim", None), ("Sunumu hazırla, bitince haber ver", None), ("her sabah 6'da beni uyandır", None), ("Yarın 9'da toplantıyı hatırlat, unutma sakın", None)):
+    x = J.iki_istek(m); d("iki istek: " + m[:50], (x and (x[0]["metin"], x[1])) == b, x)
+r = c.post("/api/jarvis/sor", json={"metin": "hatırlatmalarım neler söyle, bir de yarın 9'da ilacı hatırlat", "oturum": "h2"}, headers=X).json()["cevap"]; d("ikisi de cevaplanır", "09:00" in r and "İlacı" in r and "\n\n" in r, r)
+l = c.get("/api/hatirlatma").json()["hatirlatmalar"]; d("yalnız bir yeni kayıt", len(l) == 3, [x["metin"] for x in l])
 print("SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))

@@ -74,6 +74,8 @@ def adim(isci):
         if (len(l) < i["n"] or l[-1]["beyin"] == "bekliyor") and s - i["t"] < 240:
             return True
         cevap = l[-1]["metin"] if l and l[-1]["beyin"] != "bekliyor" else ""
+        if cevap and len(x["sozler"]) == 1 and len(l) > 1:      # 2.9.58: bir sözde iki istek → iki cevap; hakem ikisini de görsün
+            cevap = "\n\n".join(y["metin"] for y in l)
         if i["n"] < len(x["sozler"]):
             i["bekle"] = False
             return True

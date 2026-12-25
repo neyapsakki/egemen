@@ -1626,6 +1626,13 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None, kuru=False):
             soz_havuzu.gordu(duz(metin), metin, [{"rol": "kullanici" if x["role"] == "user" else "jarvis", "metin": x["content"]} for x in gecmis_mesajlar(oturum, 6)])
         except Exception:      # noqa: BLE001 — söz saklanamazsa cevap yine verilir
             pass
+    ik = iki_istek(metin)
+    if ik:
+        mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
+        c1 = _iki_ilk(ik, oturum, kim, sesli, kuru)
+        d = isle(ik[1], oturum, kim, sesli, beyin_iste, kuru)
+        d["cevap"] = c1 + "\n\n" + str(d.get("cevap") or "")
+        return d
     y = _niyet_cevabi(metin, oturum, kim, sesli) or _yanilgi_sozu(metin, oturum, kim, sesli) or _yonlendir(metin, oturum, kim, sesli)
     if y:
         return y
@@ -1735,6 +1742,57 @@ def sirali_istek(metin):
         return ""
     p = [x.strip(" ,.;:") for x in m.groups() if x and x.strip(" ,.;:")]
     return "\nBU SÖZDE %d AYRI İSTEK VAR; her birini tek tek ele al, birini ötekine karıştırma, cevapta ikisine de değin (hatırlatılacak şey için saatini geri oku; «beni ara» sana denirse sen arayamazsın, o saatte çalan hatırlatma öner):\n%s" % (len(p), "\n".join("%d. %s" % (i + 1, x) for i, x in enumerate(p)))
+
+
+_IKI_AYIR = re.compile(r"(?:[.;!?]\s+|,?\s+(?:bir de|bi de|ayrıca|bunun yanında|öbür yandan)\s+|,\s+)")
+_EMIR = re.compile(r"\b(?:yap|yaz|çiz|aç|kapat|bul|araştır|hazırla|oluştur|büyüt|küçült|düzenle|gönder|indir|listele|göster|anlat|söyle|topla|düzelt|değiştir|sil|taşı|kopyala|kur|bak|hesapla|karşılaştır|özetle|çevir|oynat|kaydet|ekle|çıkar|başlat|durdur)(?:ver|ıver|iver|sana|sene|ar mısın|er misin|ır mısın|ir misin)?\b|\?")
+_BENI_ARA = re.compile(r"\bbeni (?:ara|çaldır|haberdar et)\w*\b")
+
+
+def iki_istek(metin):
+    """Bir sözde hem hatırlatma hem başka bir iş varsa → (hatırlatma sözü, kalan söz); yoksa None.
+    2.6.29: «masaüstünü düzenle, bir de yarın 9'da ilacı hatırlat» sözünden tek hatırlatma çıkıyor, iş kayboluyordu; «birincisi … ikincisi …»de hatırlatma düşüyordu."""
+    from . import anla
+    ham = " ".join(str(metin or "").split())
+    if len(ham) > 500 or re.search(r"\b(?:nota|notlarıma|not al|not et)\b", kucuk(ham)):
+        return None
+    m = _SIRALI.search(kucuk(ham))
+    p = [x for x in m.groups() if x] if m else _IKI_AYIR.split(ham)
+    p = [re.sub(r"^(?:de|da|ve|sonra)\s+", "", x.strip(" ,.;:"), flags=re.I) for x in p if x and x.strip(" ,.;:!?")]
+    if not 2 <= len(p) <= 5:
+        return None
+    h = [i for i, x in enumerate(p) if (_HATIRLAT.search(kucuk(x)) or _UNUTTURMA.search(kucuk(x)) or _BENI_ARA.search(kucuk(x))) and _ZAMANLI.search(_sayi_degistir(kucuk(x)))]
+    if len(h) != 1 or h[0] == 0 and not m and not re.search(r"\b(?:bir de|bi de|ayrıca|bunun yanında)\b", kucuk(ham)):      # «yarın 10'da hatırlat: teklifi yaz, Ahmet'e gönder» tek istektir
+        return None
+    a, k = p[h[0]], [x for i, x in enumerate(p) if i != h[0]]
+    b = [x for x in k if _EMIR.search(kucuk(x))]
+    if not b or any(_ZAMANLI.search(_sayi_degistir(kucuk(x))) for x in k):      # «yarın doktora gideceğim, 9'da hatırlat»: tek istek
+        return None
+    ara = bool(_BENI_ARA.search(kucuk(a)))
+    if ara:
+        a = re.sub(_BENI_ARA, "hatırlat", kucuk(a))
+    n = niyet(a)
+    if n.get("tur") != "hatirlat" or not n.get("zaman") or anla.supheli(n, a) not in ("", "cümlenin tamamı"):
+        return None
+    m_ = re.sub(r"^(?:de|da)\s+", "", n["metin"], flags=re.I)
+    n["metin"] = {"i": "İ", "ı": "I"}.get(m_[:1], m_[:1].upper()) + m_[1:]
+    if n["metin"] == "Hatırlatma":
+        if not ara:
+            return None
+        n["metin"] = "Beni ara demiştiniz"
+    return n, ", ".join(k), ara
+
+
+def _iki_ilk(x, oturum, kim, sesli, kuru):
+    """Hatırlatma bölümünü yapar; söylenecek sözü döner."""
+    n, _, ara = x
+    if kuru:
+        z = datetime.strptime(n["zaman"], "%Y-%m-%d %H:%M")
+        c = "[deneme] Hatırlatma kurardım: %s «%s»." % (z.strftime("%d.%m saat %H:%M"), n["metin"])
+        _cevap(oturum, c, "komut", sesli)
+    else:
+        c = yap(n, oturum, kim, sesli)["cevap"]
+    return c + (" (Sizi arayamam; o saatte telefonunuz hatırlatma olarak çalar.)" if ara else "")
 
 
 def _usta(metin):
@@ -2007,7 +2065,10 @@ def cevap_bekliyor(oturum, metin):
 
 
 def telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
-    c, b = _telefon_cevap(cihaz, mesajlar, bekle_sn, durdur)
+    ik = iki_istek(_metin_al(mesajlar[-1].get("content"))) if mesajlar and mesajlar[-1].get("role") == "user" else None
+    c1 = _iki_ilk(ik, "cihaz-%d" % cihaz["id"], "Egemen telefon (%s)" % cihaz["ad"], True, False) if ik else ""
+    c, b = _telefon_cevap(cihaz, mesajlar[:-1] + [{"role": "user", "content": ik[1]}] if ik else mesajlar, bekle_sn, durdur)
+    c = c1 + "\n\n" + c if ik else c
     if b in ("pc", "bulut") and mesajlar:
         c = hitapsiz(c, _metin_al(mesajlar[-1].get("content")))
     if mesajlar and b not in ("iptal", "yok"):
