@@ -162,7 +162,7 @@ def zaman_coz(metin, simdi=None, gunsuz=False):
     if m:
         saat, dakika = int(m.group(1)), int(m.group(2))
     else:
-        m = re.search(r"(?:saat\s*)?\b(\d{1,2})\s*(buçu[kğ]a?|yarım)?\s*(?:'?(?:de|da|te|ta|ye|ya|ğa|ga)|'e|'a)\b", t) or re.search(r"\bsaat\s*(\d{1,2})\s*(buçu[kğ]a?|yarım)?\b", t) or re.search(r"\b(\d{1,2})\s*(buçu[kğ]a?|yarım)\b", t)
+        m = re.search(r"(?:saat\s*)?\b(\d{1,2})\s*(buçu[kğ]a?|yarım)?\s*(?:'?(?:de|da|te|ta|ye|ya|ğa|ga)|'e|'a)\b", t) or re.search(r"\bsaat\s*(\d{1,2})\s*(buçu[kğ]a?|yarım)?\b", t) or re.search(r"\b(\d{1,2})\s*(buçu[kğ]a?|yarım)\b", t) or re.search(r"\b(\d{1,2})\s*(buçu[kğ]a?|yarım)?\s*gibi\b", t)      # «10 gibi» da saat sözüdür
         if m:
             saat, dakika = int(m.group(1)), (30 if m.group(2) else 0)
     if m:
@@ -324,7 +324,7 @@ _IS = re.compile(r"^(?:asıl\s+)?bilgisayar(?:a|ım)?\s+(?:iş ver|şunu yapsın
 
 
 def _temiz_metin(t):
-    t = re.sub(r"\b(bana|beni|lütfen|için|diye|bir|kur|kurar mısın|hatırlat\w*|alarm\w*|haber ver\w*|saat)\b", " ", t)
+    t = re.sub(r"\b(bana|beni|lütfen|için|diye|bir|kur|kurar mısın|hatırlat\w*|alarm\w*|haber ver\w*|saat|haftaya)\b", " ", t)
     t = re.sub(r"[\s,.;:!?]+", " ", t).strip(" -'")
     return t
 
@@ -332,7 +332,7 @@ def _temiz_metin(t):
 # 2.5.2 (25.12.2026: «7 gibi, hatta 8'e, tam 8'e» denince son sözülen saat alınır; «7'de kalkıp 8'de» iki ayrı saatir)
 _VAZGEC = r"(?:hatta|yok|dur|daha\s+doğrusu|doğrusu|tam|en\s+iyisi|olmaz|hayır|yanlış|değil|gibi|doğru|civarı|falan|filan|yaklaşık|yahut|veya)"
 _SUF_T = r"(?:'?(?:de|da|te|ta|ye|ya|ğa|ga)|'e|'a)"
-_SUF = _SUF_T + "?"
+_SUF = _SUF_T + "?" + r"\b"      # «6 değil» denince «de» değil «değil» sözüdür; ek yalnız sözcük sınırına kadar
 _BELIRSIZ = r"(?:gibi|doğru|civarı|yaklaşık|falan|filan)"      # çıplak sayı yalnız ek ya da bunlarla saat adayı olur («7 gibi», «8'e»; «3 kasa» değil)
 _Saat_R = re.compile(
     r"(?:\bsaat\s+)?"

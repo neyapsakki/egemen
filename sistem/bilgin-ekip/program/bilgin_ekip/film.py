@@ -437,6 +437,101 @@ def metni_duzelt(model, istek, p):
     return True
 
 
+# ------------------------------------------------------------------ «2. sahnede ekmek daha çok tütsün»: yalnız o sahne yeniden yapılır
+_SAHNE_NO = re.compile(r"(?i)\b(\d{1,3}|ilk|birinci|ikinci|üçüncü|dördüncü|beşinci|altıncı|son)\s*(?:\.|'?(?:inci|ıncı|uncu|üncü|nci|ncı))?\s*sahne")
+_SAYI = {"ilk": 1, "birinci": 1, "ikinci": 2, "üçüncü": 3, "dördüncü": 4, "beşinci": 5, "altıncı": 6, "son": -1}
+_DUZEN = """Sen film yönetmenisin. Bitmiş filmin planı: {plan}
+Şu an {no}. sahne: {sahne}
+İşletme sahibi bu film için şunu istiyor: {istek}
+Yalnız {no}. sahneyle ilgili isteği uygula; istemediği hiçbir şeyi değiştirme. Kurallar: kare ve hareket ENGLISH (karakter yalnız adıyla), kare 30-60 words, hareket 30-70 words, tek kesintisiz çekim, sakin ve gerçekçi; anlatici ve yazi Türkçe, anlatici saniyede en çok 2 sözcük.
+Yalnız JSON: sahnenin TAMAMI, aynı alanlarla: {{"no":{no},"kare":"...","hareket":"...","sure":{sure},"anlatici":"...","konusan":"...","konusma":"...","yazi":"..."}}"""
+
+
+def son_film(gun=14):
+    """Bitmiş son filmin iş klasörü ya da None."""
+    l = []
+    for p in ayar.ISLER.glob("*/film/senaryo.json"):
+        k = p.parent
+        if p.parent.parent.name.isdigit() and time.time() - p.stat().st_mtime < gun * 86400 and any(k.glob("sahne-??.mp4")):
+            l.append((int(k.parent.name), k.parent))
+    return max(l)[1] if l else None
+
+
+def duzeltme_mi(is_):
+    """Döner: (filmin klasörü, [sahne numaraları]) ya da None."""
+    m = str(is_.get("metin") or "")
+    if is_.get("ekler") or not 8 <= len(m) <= 1200 or not _SAHNE_NO.search(m) or _DEGIL.search(m.lower()) or re.search(r"(?i)\b(?:tiyatro|piyes|oyunun|roman|kitap|öykü|hikâye|hikaye|skeç)\w*", m):
+        return None
+    x = re.search(r"(?i)\b(\d+)\s*(?:numaralı|nolu|no'?lu)\s*(?:iş|film|video)", m)
+    k = ayar.ISLER / x[1] if x else son_film(14 if re.search(r"(?i)\b(?:film|video|reklam)", m) else 2)
+    if not k or not (k / "film" / "senaryo.json").is_file() or str(k.name) == str(is_.get("id")):
+        return None
+    try:
+        n = len(json.loads((k / "film" / "senaryo.json").read_text(encoding="utf-8"))["sahneler"])
+    except (OSError, ValueError, KeyError):
+        return None
+    l = []
+    for y in _SAHNE_NO.findall(m):
+        v = _SAYI.get(y.lower()) or int(y)
+        v = n if v == -1 else v
+        if 1 <= v <= n and v not in l:
+            l.append(v)
+    return (k, l) if l else None
+
+
+def duzelt(isci, is_, b, kaynak, nolar):
+    """Eski filmin sahnelerini bu işe alır; yalnız istenen sahnenin değişen parçasını yeniden yaptırır. Asıl film yerinde durur."""
+    d, e = Path(b.calisma) / "film", kaynak / "film"
+    istek = guvenlik.sir_ort(str(is_["metin"]).strip())
+    if not (d / "senaryo.json").is_file():
+        d.mkdir(parents=True, exist_ok=True)
+        p = json.loads((e / "senaryo.json").read_text(encoding="utf-8"))
+        for x in e.iterdir():
+            if re.fullmatch(r"(?:kare-\d+\.png|sahne-\d+\.mp4|ses-\d+\.mp3|karakter-\d+\.png)", x.name):
+                shutil.copyfile(x, d / x.name)
+        plan = json.dumps({k: p.get(k) for k in ("ad", "stil", "karakterler", "mekan")}, ensure_ascii=False)
+        for i, y in enumerate(p["sahneler"]):
+            if y["no"] not in nolar:
+                y["klip_bakildi"] = True      # istenmeyen sahne ne yeniden denetlenir ne yeniden üretilir
+                y.pop("klip_eksik", None)
+                y.pop("eksik", None)
+                y["bakildi"] = True
+                continue
+            alan = ("no", "kare", "hareket", "sure", "anlatici", "konusan", "konusma", "yazi")
+
+            def sart(j, y=y):
+                if len(str(j.get("kare"))) < 40 or len(str(j.get("hareket"))) < 40:
+                    return "kare ve hareket dolu olmalı."
+                if not _ing(str(j["kare"])) or not _ing(re.sub(r"[\"'«“].*?[\"'»”]", "", str(j["hareket"]))):
+                    return "kare ve hareket İngilizce olmalı."
+                if all(str(j.get(k) or "").strip() == str(y.get(k) or "").strip() for k in ("kare", "hareket", "anlatici", "konusma", "yazi")):
+                    return "Hiçbir şey değişmemiş; isteği uygula."
+                return "Uygunsuz içerik var; çıkar." if resim.uygun_mu(str(j["kare"]) + " " + str(j["hareket"])) else ""
+            j = _iste(isci.model, "İstenen JSON dışında bir şey yazma.", _DUZEN.format(plan=plan, no=y["no"], sahne=json.dumps({k: y.get(k) for k in alan}, ensure_ascii=False), istek=istek, sure=y["sure"]), sart, 2500)
+            ay = lambda k: str(j.get(k) or "").strip() == str(y.get(k) or "").strip()      # noqa: E731
+            yeni = {k: j.get(k) if k in j else y.get(k) for k in alan}
+            yeni.update(no=y["no"], sure=y["sure"])
+            sil = []
+            if not ay("anlatici") or not ay("konusma"):
+                sil.append("ses-%02d.mp3")
+            if not ay("kare"):
+                sil += ["kare-%02d.png", "sahne-%02d.mp4"]
+            elif not ay("hareket") or not ay("konusma"):
+                sil.append("sahne-%02d.mp4")
+            for x in ("bakildi",) if "kare-%02d.png" not in sil else ():
+                if x in y:
+                    yeni[x] = y[x]
+            if "sahne-%02d.mp4" not in sil and y.get("klip_bakildi"):
+                yeni["klip_bakildi"] = True
+            for x in sil:
+                (d / (x % y["no"])).unlink(missing_ok=True)
+            p["sahneler"][i] = yeni
+            b.olay("✏️ %d. sahne değişiyor (%s); öteki sahneler olduğu gibi kalıyor." % (y["no"], ", ".join(a for a, v in (("görüntü", "kare-%02d.png" in sil), ("hareket", "sahne-%02d.mp4" in sil), ("dış ses", "ses-%02d.mp3" in sil), ("yazı", not ay("yazi"))) if v)))
+        p.pop("ozet", None)
+        (d / "senaryo.json").write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
+    return calistir(isci, is_, b)
+
+
 # ------------------------------------------------------------------ iş
 def calistir(isci, is_, b):
     """Döner: sonuç sözlüğü ya da None (ajan yapsın)."""

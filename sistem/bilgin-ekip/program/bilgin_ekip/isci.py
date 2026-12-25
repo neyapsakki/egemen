@@ -654,6 +654,13 @@ class Isci:
                                 sonuc = {"durum": "basarisiz", "sonuc": "Fotoğraf canlandırılamadı: %s" % str(h)[:300], "dogrulama": "", "dogrulama_gecti": False, "danisma": None, "dosyalar": []}
                         if not sonuc and film.film_mi(is_) and not film.canli.kurulu():
                             b.olay("🎬 Gerçek hareketli video modeli arkada iniyor (%% %d). Bitince bu işi yeniden isteyin; şimdilik çizilmiş sahneyle yapıyorum." % film.canli.yuzde())
+                        fd_ = film.duzeltme_mi(is_) if not sonuc and film.canli.kurulu() else None
+                        if fd_:      # 2.9.17: «2. sahnede ekmek daha çok tütsün»
+                            try:
+                                sonuc = film.duzelt(self, is_, b, *fd_)
+                            except Exception as h:      # noqa: BLE001
+                                log.warning("film düzeltme", exc_info=True)
+                                sonuc = {"durum": "basarisiz", "sonuc": "Sahne değiştirilemedi: %s\n\nÖnceki film olduğu gibi duruyor." % str(h)[:300], "dogrulama": "", "dogrulama_gecti": False, "danisma": None, "dosyalar": []}
                         if not sonuc and film.film_mi(is_) and film.canli.kurulu():      # 2.8: gerçek hareketli film, sabit düzenekle; olmazsa ajan
                             try:
                                 sonuc = film.calistir(self, is_, b)

@@ -140,6 +140,14 @@ class MT:
     def __init__(s, c): s.c = c
     def sohbet(s, m, **k): return N(icerik=json.dumps({"cumleler": s.c}, ensure_ascii=False))
 _q = lambda: {"sahneler": [dict(SAH(1), anlatici="Eller bilir, göz izlemez."), dict(SAH(2), anlatici=""), dict(SAH(1), no=3, anlatici="Topraktan sofraya.")]}
+# 2.9.17: «2. sahnede …»: yalnız o sahne değişir
+YS = dict(SAH(1), kare="Close-up of the baker's hands holding a matte brown loaf, thick steam rising above it, dark bakery behind"); eski = (ayar.ISLER / "13/film/sahne-02.mp4").read_bytes(); kj = (ayar.ISLER / "13/film/sahne-01.mp4").read_bytes()
+fd = F.duzeltme_mi({"id": 14, "metin": "1. sahnede ekmek daha çok tütsün"}); d("hangi film, hangi sahne", fd and fd[0].name == "13" and fd[1] == [1], fd)
+d("sahne sözleri", F.duzeltme_mi({"id": 14, "metin": "filmin ikinci sahnesi daha yavaş olsun, son sahne de"})[1] == [2] and F.duzeltme_mi({"id": 14, "metin": "13 numaralı filmde son sahnede yazı Korgun Fırın olsun"})[1] == [2])
+for m_ in ("Tiyatro oyununun 2. sahnesini yaz", "Bana 10 sayfalık rapor yaz", "Videonun 2. sahnesini kes", "9. sahne kırmızı olsun"): d("karışmaz: " + m_, F.duzeltme_mi({"id": 14, "metin": m_}) is None)
+HR.clear(); n_ = SAY["kare"]; i.model = GM([OK], YS); r = F.duzelt(i, {"id": 14, "metin": "1. sahnede ekmek daha çok tütsün"}, Baglam(14, ayar.ISLER / "14", olay=lambda m, t="adim": OL.append(m)), *fd)
+d("yalnız istenen sahne yeniden yapılır, eski film durur", r["durum"] == "teslim" and len(HR) == 1 and SAY["kare"] == n_ + 1 and (ayar.ISLER / "14/film/sahne-02.mp4").read_bytes() == eski and (ayar.ISLER / "13/film/sahne-01.mp4").read_bytes() == kj and any("1. sahne değişiyor (görüntü, hareket)" in x for x in OL), (r, len(HR), OL[-6:]))
+HR.clear(); n_ = SAY["kare"]; i.model = GM([], dict(YS, anlatici="Sıcacık ekmek sofranızda.")); r = F.duzelt(i, {"id": 15, "metin": "ilk sahnede sıcacık desin"}, Baglam(15, ayar.ISLER / "15", olay=lambda *a: None), ayar.ISLER / "14", [1]); d("yalnız söz değişince görüntü yeniden çizilmez", r["durum"] == "teslim" and not HR and SAY["kare"] == n_ and "Sıcacık" in (ayar.ISLER / "15/film/alt.ass").read_text("utf-8-sig"), (r, len(HR)))
 C.yap = ey; q = _q(); d("dış ses ayrı gözle düzeltilir", F.metni_duzelt(MT(["Ustamız ekmeği taş fırından çıkarıyor.", "Korgun Ekmek, sofranızın sıcaklığı."]), "x", q) and [y["anlatici"] for y in q["sahneler"]] == ["Ustamız ekmeği taş fırından çıkarıyor.", "", "Korgun Ekmek, sofranızın sıcaklığı."])
 q = _q(); d("eksik ya da uzun cevapta eskisi kalır", not F.metni_duzelt(MT(["bir cümle"]), "x", q) and not F.metni_duzelt(MT(["sözcük " * 40, "iki söz"]), "x", q) and q["sahneler"][0]["anlatici"].startswith("Eller"))
 medya.goz_var = eg; R._bir = sbir
