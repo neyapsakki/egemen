@@ -33,4 +33,18 @@ Mo._calistir_guvenli = lambda b, m, ot, ad, bi, ka, is_, pr="", kb="", durum=Non
 Mo._degisenler = lambda o: [os.path.join(kl, "a.py")]; Mo._sozdizimi = lambda o: [(os.path.join(kl, "a.py"), "satır 1: hata")] if len(cag) == 1 else []; ka = {}
 c = Mo._parcali({"metin": "x"}, types.SimpleNamespace(olay=ol.append, calisma=kl), pl, "T", "İ", M_, {"_kok": kl}, Mo._an() + 2000, ka, "kod", "", {"istek": "eski"})
 d("her parça temiz oturumda", len(cag) == 2 and all(x[1] is None for x in cag) and c.oturum == "o2" and "parça 1 tamam" in cag[1][0] and "satır 1: hata" in cag[1][0] and cag[1][2] == cag[1][0], cag); d("kayıtta parçalar görünür", len(ka["parcalar"]) == 2 and any("2 parçada" in x for x in ol), (ka, ol))
+import shutil, subprocess
+if shutil.which("git"):
+    g = subprocess.run(["git", "-C", kl, "log", "--oneline"], capture_output=True, text=True).stdout if os.path.isdir(kl + "/.git") else ""; open(os.path.join(kl, "b.txt"), "w").write("x"); d("biten parça git ile kilitlenir", P.kilitle(kl, "parça") and "parça" in subprocess.run(["git", "-C", kl, "log", "--oneline"], capture_output=True, text=True).stdout, g)
+# --- ham: soru sorunca sıradaki söz cevap yerine geçmez
+from bilgin_ekip import ham as H, iyilestir
+class Dp:
+    def __init__(s): s.g = []; s.m = []
+    def istek(s, y, yol, g=None, sure=0):
+        if y == "POST": s.g.append(g["metin"]); return {"ok": True}
+        return {"mesajlar": s.m}
+I = types.SimpleNamespace(depo=Dp()); iyilestir._yaz = lambda *a: None; Q = [{"ad": "G1", "sozler": ["yap", "değiştir"], "surum": "v", "sinir_dk": 200}]; H.sozler = lambda: Q
+x = {"ad": "G1", "surum": "v", "sozler": ["yap", "değiştir"], "oturum": "deneme-1", "sira": 1, "konusma": [], "basla": 1000, "durum": "suruyor"}; sn_ = {"sonuclar": [x]}; ms = lambda b, t="soru?": [{"rol": "jarvis", "metin": t, "beyin": b, "zaman": "2026-12-25 12:00:00"}]
+I.depo.m = ms("niyet"); H._surdur(I, sn_, x, 1100); d("soru varken değişiklik sözü gitmez, soru yazılır", not I.depo.g and x["soru"] == "soru?", (I.depo.g, x)); Q[0]["cevaplar"] = ["bilgisayarda olsun"]; H._surdur(I, sn_, x, 1200); d("cevap yazılınca gider", I.depo.g == ["bilgisayarda olsun"] and "soru" not in x, I.depo.g)
+I.depo.m = ms("bekliyor"); d("uzun görev 40 dakikada kesilmez", H._surdur(I, sn_, x, 1000 + 3600 * 2) and x["durum"] == "suruyor"); I.depo.m = ms("pc", "bitti"); H._surdur(I, sn_, x, 9000); d("iş bitince değişiklik sözü gider", I.depo.g[-1] == "değiştir" and x["sira"] == 2, I.depo.g)
 print("SONUÇ", "HATASIZ" if not h else "HATA %d" % h); sys.exit(bool(h))

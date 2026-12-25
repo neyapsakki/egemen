@@ -41,7 +41,7 @@ from .govde import adim as adim_butce
 
 log = logging.getLogger("ekip.motor")
 
-FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 1500, "kritik_is_sn": 4200, "parcali_sn": 2700, "duzeltme": 3, "dusunme_deneme": 2,
+FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 1500, "kritik_is_sn": 4200, "parcali_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
         "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 4, "baglam_orani": 0.82, "komut_sn": 300,
         "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5, "gorus_sn": 240, "kesim": 5, "takilma_sn": 170}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
@@ -1591,6 +1591,7 @@ class Motor:
             c = self._calistir_guvenli(b, m, None, "ajan", min(bitis, t + parca.PARCA_SN), kayit, is_, profil, kilit_blok, durum=dict(durum, istek=m))
             kayit["parcalar"].append({"ne": p["ne"], "sn": round(self._an() - t), "durma": c.durma})
             biten.append((p["ne"][:160], parca.ozet(c.yazi())))
+            parca.kilitle(b.calisma, "%d/%d %s" % (i + 1, len(pl), p["ne"]))
             if self._sure_bitti(bitis):
                 break
         return c

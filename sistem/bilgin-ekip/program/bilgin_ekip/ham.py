@@ -141,10 +141,23 @@ def _surdur(isci, d, x, s):
     c = isci.depo.istek("GET", "/api/ekip/isci/konus?oturum=" + x["oturum"])
     l = [y for y in c.get("mesajlar") or [] if y["rol"] == "jarvis"]
     x["cevaplar"] = [{"cevap": y["metin"][:1500], "beyin": y["beyin"], "is": y.get("is_id"), "t": str(y["zaman"])[-8:]} for y in l]
-    if any(y["beyin"] == "bekliyor" for y in l) and s - x["basla"] < SINIR:
+    z = next((q for q in sozler() if q["ad"] == x["ad"] and (q.get("surum") or SURUM) == x["surum"]), {})
+    sinir = min(8 * 3600, max(SINIR, int(z.get("sinir_dk") or 0) * 60))      # 2.9.32: büyük görevler saatler sürebilir
+    if any(y["beyin"] == "bekliyor" for y in l) and s - x["basla"] < sinir:
         iyilestir._yaz(_yer(), d)
         return True
-    if x["sira"] < len(x["sozler"]) and s - x["basla"] < SINIR:
+    if l and l[-1]["beyin"] == "niyet" and s - x["basla"] < sinir:      # 2.9.32: Egemen soru sorduysa sıradaki söz CEVAP yerine geçmez; cevap yazılana kadar beklenir
+        cv = list(z.get("cevaplar") or [])
+        x["soru"] = l[-1]["metin"][-700:]
+        if x.get("cev", 0) < len(cv):
+            m = cv[x.get("cev", 0)]
+            if not isci.depo.istek("POST", "/api/ekip/isci/konus", {"metin": m, "oturum": x["oturum"]}, sure=90).get("mesgul"):
+                x["konusma"].append({"ben": m, "t": time.strftime("%H:%M:%S")})
+                x["cev"] = x.get("cev", 0) + 1
+                x.pop("soru", None)
+        iyilestir._yaz(_yer(), d)
+        return True
+    if x["sira"] < len(x["sozler"]) and s - x["basla"] < sinir:
         _yolla(isci, x)
         iyilestir._yaz(_yer(), d)
         return True

@@ -23,7 +23,8 @@ def gizli_mi(m):
 
 
 def liste():
-    l = vt.ayar_oku(AD)
+    with vt.ana():
+        l = vt.ayar_oku(AD)
     return [x for x in l if isinstance(x, dict) and x.get("soz")] if isinstance(l, list) else []
 
 
@@ -38,6 +39,7 @@ def gordu(t, metin, onceki):
     k = {"soz": _ort(s["metin"])[:1500], "cevap": _ort(c["metin"])[:700], "duzeltme": _ort(metin)[:800], "t": time.strftime("%d.%m.%Y %H:%M")}
     k["gizli"] = gizli_mi(k["soz"])
     l = [x for x in liste() if (x["soz"], x["duzeltme"]) != (k["soz"], k["duzeltme"])]
-    with vt.Islem() as i:
-        vt.ayar_yaz(i, AD, (l + [k])[-EN_COK:])
+    with vt.ana():
+        with vt.Islem() as i:
+            vt.ayar_yaz(i, AD, (l + [k])[-EN_COK:])
     return True

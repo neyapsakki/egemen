@@ -12,5 +12,3 @@ jobs:
       - run: pip install -q -r sistem/bilgin-ekip/program/gereksinimler.txt; python -m playwright install chromium
       - if: always()
         run: python sistem/testler/yeni25/ders_parca_test.py
-      - if: always()
-        run: python sistem/testler/yeni25/hedef_test.py

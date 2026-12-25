@@ -11,8 +11,8 @@ import re
 from .llm import json_cikar
 
 log = logging.getLogger("ekip.parca")
-EN_AZ, EN_COK, PARCA_SN = 2, 5, 600
-SISTEM = """Bir işi, sırayla yapılacak 2-5 parçaya böl. Her parça tek şey yapar, kendi başına denenebilir ve öncekinin üstüne kurulur.
+EN_AZ, EN_COK, PARCA_SN = 2, 6, 600
+SISTEM = """Bir işi, sırayla yapılacak 2-6 parçaya böl. Her parça tek şey yapar, kendi başına denenebilir ve öncekinin üstüne kurulur.
 İlk parça en küçük çalışan hâldir. Son parça hepsini birlikte dener. «Araştır», «planla» gibi çıktısı olmayan parça yazma.
 Yalnız şu JSON: {"parcalar": [{"ne": "bu parçada yapılacak tek şey", "maddeler": ["M1"], "deneme": "bittiği nasıl denenir"}]}"""
 
@@ -72,6 +72,22 @@ def mesaj(talimat, istek, maddeler, parcalar, i, biten, dosyalar, bozuk, kok):
         s.append("SONRA GELECEKLER (şimdi yapma): " + "; ".join(x["ne"][:120] for x in parcalar[i + 1:]))
     s.append("İŞİN TAMAMI (bilgi için):\n%s\n\nÇalışma klasörü: %s\nBitince iki cümleyle yaz: ne yaptın, nasıl denedin." % (istek[:4000], kok))
     return "\n\n".join(s)
+
+
+def kilitle(kok, ne):
+    """Biten parça git kaydıyla kilitlenir (yalnız işin kendi klasöründe). Döner: kaydedildi mi."""
+    import os
+    import shutil
+    import subprocess
+    if not shutil.which("git"):
+        return False
+    k = lambda *a: subprocess.run(["git", "-C", str(kok), "-c", "user.name=Egemen", "-c", "user.email=egemen@yerel", *a], capture_output=True, timeout=90, creationflags=0x08000000 if os.name == "nt" else 0).returncode
+    try:
+        if not os.path.isdir(os.path.join(str(kok), ".git")) and k("init", "-q"):
+            return False
+        return k("add", "-A") == 0 and k("commit", "-q", "-m", str(ne)[:120]) == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def ozet(yazi):
