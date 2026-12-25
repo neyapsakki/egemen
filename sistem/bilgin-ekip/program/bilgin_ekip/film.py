@@ -8,6 +8,7 @@ import logging
 import math
 import os
 import re
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -201,12 +202,12 @@ def _ass(p, w, h, l):
     b = round(min(w, h) * .062)
     s = ["[Script Info]", "ScriptType: v4.00+", "PlayResX: %d" % w, "PlayResY: %d" % h, "WrapStyle: 0", "", "[V4+ Styles]",
          "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-         "Style: Alt,Arial,%d,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,%d,1,2,%d,%d,%d,162" % (b, max(2, b // 14), w // 12, w // 12, round(h * .17)),
-         "Style: Buyuk,Arial,%d,&H0048C8FF,&H00FFFFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,%d,2,8,%d,%d,%d,162" % (round(b * 1.55), max(3, b // 11), w // 14, w // 14, round(h * .14)),
+         "Style: Alt,Poppins SemiBold,%d,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,0,0,0,0,100,100,0,0,1,%d,1,2,%d,%d,%d,162" % (round(b * 1.4), max(2, b // 18), w // 12, w // 12, round(h * .17)),
+         "Style: Buyuk,DM Serif Display,%d,&H00B4E6FF,&H00FFFFFF,&H00141E28,&H80000000,0,0,0,0,100,100,0,0,1,%d,2,8,%d,%d,%d,162" % (round(b * 2.7), max(2, b // 18), w // 14, w // 14, round(h * .14)),
          "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     z = lambda t: "%d:%02d:%05.2f" % (t // 3600, t % 3600 // 60, t % 60)      # noqa: E731
     for bas, son, st, y in l:
-        s.append("Dialogue: 0,%s,%s,%s,,0,0,0,,{\\fad(80,80)}%s" % (z(bas), z(son), st, re.sub(r"[{}\\\n]", " ", y)))
+        s.append("Dialogue: 0,%s,%s,%s,,0,0,0,,{%s}%s" % (z(bas), z(son), st, r"\fad(80,80)" if st == "Alt" else r"\fad(500,250)\blur1.2\fscx94\fscy94\t(0,%d,\fscx100\fscy100)" % round((son - bas) * 1000), re.sub(r"[{}\\\n]", " ", y)))
     Path(p).write_text("\n".join(s) + "\n", encoding="utf-8-sig")
 
 
@@ -229,34 +230,55 @@ def _benzer(a, b):
     return difflib.SequenceMatcher(None, n(a), n(b)).ratio()
 
 
+GECIS = .35      # sahneler birbirine yumuşak geçer (saniye)
+
+
 def kurgu(p, d, b, cikti):
-    """Sahneleri, dış sesi, altyazıyı birleştirir."""
+    """Sahneleri yumuşak geçişle, dış sesi ve altyazıyı tam yerinde birleştirir; açılış aydınlanır, kapanış kararır."""
     from . import medya
     w, h = canli.SON[p["boyut"]]
-    alt, par, t = [], [], 0.0
-    for y in p["sahneler"]:
+    alt, par, t, n = [], [], 0.0, len(p["sahneler"])
+    gec = GECIS if 1 < n <= 24 and all(medya.sure_sn(d / ("sahne-%02d.mp4" % y["no"])) > 2 for y in p["sahneler"]) else 0
+    for i, y in enumerate(p["sahneler"]):
         f = d / ("sahne-%02d.mp4" % y["no"])
         s = medya.sure_sn(f)
         o = d / ("kurgu-%02d.mp4" % y["no"])
         ses = d / ("ses-%02d.mp3" % y["no"])
         soz = str(y.get("anlatici") or y.get("konusma") or "").strip()
+        bas = .25 if not i or not gec else gec + .1      # söz, önceki sahne görüntüden çıkınca başlar
         if ses.is_file():
             ks = min(medya.sure_sn(ses), s)
+            bas = max(.1, min(bas, s - ks - gec))
             # dış ses varken ortam sesi kısılır; karakterin kendi sesi anlaşılmadıysa tamamen susturulup seslendirme konur
-            _ff(["-i", f, "-i", ses, "-filter_complex", "[0:a]volume=%s[o];[1:a]adelay=250|250,volume=1.4[k];[o][k]amix=2:duration=first:normalize=0,alimiter=limit=.95[a]" % ("0.25" if y.get("anlatici") else "0.05"),
+            _ff(["-i", f, "-i", ses, "-filter_complex", "[0:a]volume=%s[o];[1:a]adelay=%d|%d,volume=1.4[k];[o][k]amix=2:duration=first:normalize=0,alimiter=limit=.95[a]" % ("0.25" if y.get("anlatici") else "0.05", bas * 1000, bas * 1000),
                  "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", "%.3f" % s, o])
-            alt += _parcala(soz, t + .25, ks)
+            alt += _parcala(soz, t + bas, ks)
         else:
             _ff(["-i", f, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", "%.3f" % s, o])
-            alt += _parcala(soz, t + .3, max(1, s - .8)) if soz else []
+            alt += _parcala(soz, t + bas, max(1, s - .8)) if soz else []
+        son_mu = i == n - 1
         if y.get("yazi"):
-            alt.append((t + .3, t + s - .1, "Buyuk", str(y["yazi"]).strip()[:60]))
-        par.append(o)
-        t += s
-    (d / "liste.txt").write_text("".join("file '%s'\n" % x.name for x in par), encoding="utf-8")
+            alt.append((t + (.3 if not gec else gec), t + s - (.1 if son_mu or not gec else gec), "Buyuk", str(y["yazi"]).strip()[:60]))
+        par.append((o, s))
+        t += s - (0 if son_mu else gec)
     _ass(d / "alt.ass", w, h, alt)
-    _ff(["-f", "concat", "-safe", "0", "-i", "liste.txt", "-vf", "ass=alt.ass", "-af", "loudnorm=I=-15:TP=-1.5:LRA=11", "-c:v", "libx264", "-crf", "19", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
-         "-movflags", "+faststart", Path(cikti).resolve()], cwd=str(d))
+    for x in (Path(__file__).parent / "uzman" / "kit" / "yazi").glob("*.ttf"):      # yazı tipleri (SIL OFL) işin yanında durur: her bilgisayarda aynı görünür
+        shutil.copyfile(x, d / x.name)
+    cik = ["-c:v", "libx264", "-crf", "19", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", Path(cikti).resolve()]
+    son = "ass=alt.ass:fontsdir=.,fade=t=in:st=0:d=0.35,fade=t=out:st=%.3f:d=0.5" % max(0, t - .5), "loudnorm=I=-15:TP=-1.5:LRA=11,afade=t=out:st=%.3f:d=0.5" % max(0, t - .5)
+    if not gec:
+        (d / "liste.txt").write_text("".join("file '%s'\n" % x.name for x, _ in par), encoding="utf-8")
+        _ff(["-f", "concat", "-safe", "0", "-i", "liste.txt", "-vf", son[0], "-af", son[1], *cik], cwd=str(d))
+        return t
+    g, z = [], par[0][1]
+    for i, _ in enumerate(par):
+        g.append("[%d:v]fps=%d,settb=AVTB,setsar=1,format=yuv420p[v%d];[%d:a]aresample=48000,aformat=channel_layouts=stereo[a%d]" % (i, canli.KARE_SN, i, i, i))
+    vo, ao = "v0", "a0"
+    for i in range(1, n):
+        g.append("[%s][v%d]xfade=transition=fade:duration=%.3f:offset=%.3f[x%d];[%s][a%d]acrossfade=d=%.3f:c1=tri:c2=tri[y%d]" % (vo, i, gec, z - gec, i, ao, i, gec, i))
+        vo, ao, z = "x%d" % i, "y%d" % i, z + par[i][1] - gec
+    g.append("[%s]%s[vs];[%s]%s[as]" % (vo, son[0], ao, son[1]))
+    _ff([a for x, _ in par for a in ("-i", x.name)] + ["-filter_complex", ";".join(g), "-map", "[vs]", "-map", "[as]", *cik], cwd=str(d))
     return t
 
 
@@ -323,7 +345,7 @@ def kareleri_denetle(isci, p, d, b):
             continue
         kotu.append(y["no"])
         y["eksik"], y["duzelt"] = eksik, duz
-        b.olay("👁 %d. kare olmamış: %s Yeniden çiziliyor." % (y["no"], eksik.rstrip(".") + "."))
+        b.olay("👁 %d. kare olmamış: %s" % (y["no"], eksik.rstrip(".") + "."))
     return kotu
 
 
@@ -419,7 +441,7 @@ def calistir(isci, is_, b):
     for y in p["sahneler"]:
         if y.get("anlatici") and not (d / ("ses-%02d.mp3" % y["no"])).is_file():
             _seslendir(b, d, y["no"], y["anlatici"])
-            y["sure"] = round(min(10, max(y["sure"], medya.sure_sn(d / ("ses-%02d.mp3" % y["no"])) + .6)), 1)
+            y["sure"] = round(min(10, max(y["sure"], medya.sure_sn(d / ("ses-%02d.mp3" % y["no"])) + 1.0)), 1)
     s = isci.sunucu if isci.model_yonet else None
     hangi = (s.hangisi or "ana") if s else "ana"
     if s:
