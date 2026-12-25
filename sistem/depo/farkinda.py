@@ -12,8 +12,10 @@ _KUR = [      # sıra önemli; hepsi harfsiz (duz) yazıda aranır
     ("dur", re.compile(r"^(?:tamam |hemen |artik |simdi |sunu |onu |isi |yaptigin isi |su isi |calisan isi )*(?:dur|durdur|durun|birak|vazgec|vazgectim|iptal|iptal et|yeter|yapma|kes)(?: (?:onu|isi|sunu|su isi|yapma|artik|tamam|yeter|hemen|dur|lutfen))*$")),
     ("devam", re.compile(r"^(?:tamam |hadi |isine |ise |sen )*devam(?: et| etsene| edebilirsin)?(?: (?:kaldigin yerden|ise|isine|o ise|lutfen))*$|^kaldigin yerden devam et$")),
     ("dosya", re.compile(r"\b" + _YAP + r"\w*\b.*\b(?:goster|ac|gonder|at|ver|nerede|nerde|goreyim|bakayim|koydun)\w*\b|\b(?:nereye|nerede|nerde)\b.*\b(?:koydun|kaydettin|yaptin|sakladin|duruyor)\b|\b(?:uygulama|program|dosya|sayfa|excel|rapor|sunum|oyun)\w*\s+(?:nereye koydun|nerede|nerde)\b")),
-    ("neler", re.compile(r"\b(?:ne|neler|hangi isleri)\s+(?:yaptin|yapmissin|bitirdin|yaptiniz|basardin)\b|\b(?:yaptiklarin|bitirdiklerin|yaptigin (?:isler|seyler))\w*\b.{0,20}(?:goster|listele|soyle|anlat|say|ne|neler)?|\bgece (?:denemeler\w*|sonuc\w*)\b")),
+    ("fayda", re.compile(r"\bkalici\b.{0,20}\b(?:fayda|is|sey|sonuc)\w*\b.{0,30}\b(?:mi|var|kaldi|sagla\w*|birak\w*|ne)\w*|\b(?:ise yarar|elle tutulur|faydali)\b.{0,30}\b(?:ne|mi|bir sey)\b.{0,20}\b(?:yaptin|yapti|cikti|kaldi|var)\w*|\bbosa (?:kurek|calis|ugras|zaman)\w*\b.{0,40}\b(?:mi|mu|misin|musun)\b")),
+    ("neler", re.compile(r"\b(?:ne|neler|hangi isleri)\s+(?:yaptin|yapmissin|bitirdin|yaptiniz|basardin)\b|\b(?:dun|gecen|gece|onceki|bugun|sabah)\w*\b.{0,25}\b(?:ne|neler|hangi isleri)\s+(?:yap|bitir|konus|et|hallet)(?:ti|tiy|mis|misti|tiydi|tuy|tu|mus|mustu|tuydu)\w*|\b(?:yaptiklarin|bitirdiklerin|yaptigin (?:isler|seyler))\w*\b.{0,20}(?:goster|listele|soyle|anlat|say|ne|neler)?|\bgece (?:denemeler\w*|sonuc\w*)\b")),
 ]
+_KUR_FAYDA = re.compile(r"\bbosa (?:kurek |calis|ugras|zaman )\w*.{0,30}\b(?:cekiyo\w*|calisiyo\w*|ugrasiyo\w*|harciyo\w*|gidiyo\w*) (?:mu|mi|musun|misin)\b|\bkalici (?:bir )?fayda\b.{0,30}\b(?:mi|var|sagla\w*)\b")
 _BOS = set("yaptigin yaptiginiz hazirladigin olusturdugun yazdigin cizdigin kodladigin urettigin verdigin goster ac gonder at ver nerede nerde goreyim bakayim koydun nereye kaydettin yaptin sakladin duruyor "
            "bana bir bu su o sen az once demin son en dun bugun gece aksam sabah benim icin lutfen hani o seyi sey dosya dosyayi dosyasini dosyalari uygulama uygulamayi uygulamasini uygulamasi program programi programini "
            "sayfa sayfayi sayfasini is isi isleri bilgisayarda bilgisayar telefonda telefona ve ile de da hemen simdi".split())
@@ -23,6 +25,8 @@ _AD = {"dogrulandi": "bitti, denendi", "teslim": "bitti", "cevap": "bitti", "kab
 def ne_soruyor(duz_metin):
     """Harfsiz (duz) cümle → tür ya da None. Uzun cümlede karışmaz: o bir iş ya da sohbettir."""
     t = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", duz_metin)).strip()
+    if t and 14 < len(t.split()) <= 60 and _KUR_FAYDA.search(t) and re.search(r"\b(?:ne yapiyo\w*|bak bakalim|soyle|mi|mu)\b", t):      # uzun ve dağınık sorulur
+        return "fayda"
     if not t or len(t.split()) > 14 or re.search(r"\b(?:demis|dedi|diyor|nota|notlara|notlarima|not al)\b", t):
         return None
     for ad, rx in _KUR:
@@ -84,6 +88,39 @@ def neler(t, simdi=None):
         iyi = sum(x["durum"] in ("dogrulandi", "teslim", "cevap", "kabul") for x in deneme)
         y.append("%s %d deneme yaptım, %d tanesi tam oldu. Örnek: %s." % ("Ayrıca kendimi geliştirmek için" if sizin else ad + " kendimi geliştirmek için", len(deneme), iyi, "; ".join("«%s»" % _kisa(x["metin"], 45) for x in deneme[:3])))
     return "\n".join(y) + ek + "\nHepsini açıp denemek için dokunun:\n" + _bag()
+
+
+def fayda(t, simdi=None):
+    """«Kalıcı bir fayda sağladın mı», «boşa kürek mi çekiyorsun»: övünmeden, kayıttan. Elde kalan, olmayan, boşa giden dakika, şu an ne yapıyor."""
+    from . import ekip as EP
+    simdi = simdi or datetime.now()
+    ad, b, s = _aralik(t, simdi)
+    if ad == "Son bir günde" and not re.search(r"\bdun\b", t):
+        ad, b = "Bugün", simdi.replace(hour=0, minute=0, second=0, microsecond=0)
+    l = [x for x in _isler(b, s) if not str(x["kim"] or "").startswith(EP.DENEME)]
+    def dk(x):
+        try:
+            z = vt.tek("SELECT MIN(zaman) AS a, MAX(zaman) AS b FROM ekip_olay WHERE is_id = ?", x["id"])
+            f = "%Y-%m-%d %H:%M:%S"
+            return max(0, round((datetime.strptime(str(z["b"])[:19], f) - datetime.strptime(str(z["a"])[:19], f)).total_seconds() / 60)) if z and z["a"] else 0
+        except Exception:      # noqa: BLE001 — süre okunamazsa yazılmaz
+            return 0
+    oldu = [x for x in l if x["durum"] in ("dogrulandi", "teslim", "cevap", "kabul")]
+    yarim, yok = [x for x in l if x["durum"] == "dogrulanamadi"], [x for x in l if x["durum"] in ("basarisiz", "danisma", "iptal")]
+    y = []
+    if not l:
+        y.append("%s sizin için bitirdiğim bir iş yok; elinizde kalan yeni bir şey de yok." % ad)
+    else:
+        y.append("%s sizin %d işinizle uğraştım; %d tanesi oldu, %d tanesi olmadı%s." % (ad, len(l), len(oldu), len(yok), ", %d tanesinden emin değilim" % len(yarim) if yarim else ""))
+        d = [(x, [q["ad"] for q in EP.dosyalar(x["id"])]) for x in oldu]
+        d = [(x, f) for x, f in d if f]
+        y.append("Elinizde kalan: " + ("; ".join("%s (%s)" % (_kisa(x["metin"], 45), ", ".join(f[:2])) for x, f in d[:4]) if d else "açıp kullanacağınız yeni bir dosya yok") + ".")
+        bos = sum(dk(x) for x in yok)
+        if yok:
+            y.append("Olmayan: " + "; ".join("«%s»" % _kisa(x["metin"], 45) for x in yok[:3]) + (". Bunlara giden %d dakika boşa gitti." % bos if bos else "."))
+    su = EP.simdi_ne()["is"]
+    y.append(("Şu an «%s» üzerindeyim, %d dakikadır." % (_kisa(su["metin"], 60), su["dk"])) if su and not su["deneme"] else "Şu an kendimi deniyorum, sizin işiniz sırada değil." if su else "Şu an iş yapmıyorum, boşum.")
+    return "\n".join(y)
 
 
 def dosya(t, duz):
@@ -165,4 +202,4 @@ def hatirlatmalar(t, simdi=None):
 
 def cevapla(ne, metin, kim, duz):
     t = duz(metin)
-    return {"neler": lambda: neler(t), "dosya": lambda: dosya(t, duz), "dur": lambda: dur(kim), "devam": lambda: devam(kim), "haber": haber, "hatirlatmalar": lambda: hatirlatmalar(t)}[ne]()
+    return {"neler": lambda: neler(t), "fayda": lambda: fayda(t), "dosya": lambda: dosya(t, duz), "dur": lambda: dur(kim), "devam": lambda: devam(kim), "haber": haber, "hatirlatmalar": lambda: hatirlatmalar(t)}[ne]()

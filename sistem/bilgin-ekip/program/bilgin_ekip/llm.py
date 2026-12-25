@@ -13,6 +13,17 @@ from . import ayar, gizli, govde as G
 ORNEKLEME = G.ORNEKLEME      # eski adla erişen yerler için
 
 
+def bozuk_yazi(m):
+    """Aynı işaretin ya da aynı kısa parçanın durmadan yinelenmesi: model kilitlenmiştir, bu bir cevap değildir."""
+    m = str(m or "")
+    if len(m) < 60:
+        return False
+    if re.search(r"([^\s\-=_*#.·─—|])\1{39,}", m) or re.search(r"([/\\?!,;:<>~^@&%$+])(?:\s*\1){39,}", m):
+        return True
+    n = re.search(r"(.{2,40}?)\1{14,}", m, re.S)
+    return bool(n and n[1].strip(" \n-=_*#.·─—|") and len(n[0]) > .5 * len(m))
+
+
 class ModelHata(Exception):
     pass
 
@@ -139,6 +150,14 @@ class Model:
             alt = {"xhigh": "high", "high": "low", "low": "off"}.get(dusunme, "off")
             notlar.append("boş+kesik cevap → %s ile yeniden" % alt)
             c = self._bir_kez(mesajlar, araclar, alt, en_cok, sure, json_kip, (butce or 0) // 2 or None, aile, tohum, ornek)
+        if bozuk_yazi(c.icerik):      # 2.9.50 (ham söz A30): cevap yerine yüzlerce «/» geldi ve öyle gösterildi
+            notlar.append("bozuk cevap → yeniden")
+            for t_ in (17, 29):
+                c = self._bir_kez(mesajlar, araclar, dusunme, en_cok, sure, json_kip, butce, aile, (tohum or 0) + t_, ornek)
+                if not bozuk_yazi(c.icerik):
+                    break
+            else:
+                c.icerik = ""
         if dil_denetimi and ayar.duzenek("yabanci_yazi") and c.icerik and G.yabanci_harf(c.icerik) and \
                 not G.yabanci_serbest(json.dumps(mesajlar, ensure_ascii=False)):
             notlar.append("yabancı harf (%s) → bir kez yeniden" % G.yabanci_harf(c.icerik)[:6])

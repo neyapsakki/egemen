@@ -140,7 +140,8 @@ TUR = [
     ("Windows programı (.exe; yalnız bilgisayarda açılır)", re.compile(r"(?i)\.csproj\b|\.exe\b(?<!python\.exe)(?<!adb\.exe)(?<!cmd\.exe)(?<!powershell\.exe)(?<!wsl\.exe)|\.cs\b|\bcsc\b")),
     ("3 boyutlu model dosyası", re.compile(r"(?i)\.(?:stl|glb|step|3mf)\b")), ("video", re.compile(r"(?i)\.(?:mp4|webm|mkv)\b")), ("ses", re.compile(r"(?i)\.(?:mp3|wav|ogg)\b")),
     ("Excel tablosu", re.compile(r"(?i)\.xls[xm]\b|xlsxwriter|openpyxl")), ("Word belgesi", re.compile(r"(?i)\.docx\b|python-docx")), ("PDF", re.compile(r"(?i)\.pdf\b|reportlab")), ("sunum", re.compile(r"(?i)\.pptx\b")),
-    ("web sayfası (tarayıcıda açılır)", re.compile(r"(?i)\.html?\b")), ("resim", re.compile(r"(?i)\.(?:png|jpe?g|svg|webp)\b")), ("Python betiği", re.compile(r"(?i)\.py\b")),
+    ("web sayfası (tarayıcıda açılır)", re.compile(r"(?i)\.html?\b")), ("resim", re.compile(r"(?i)\.(?:png|jpe?g|svg|webp)\b")), ("bir uygulamanın kaynak kodu (TypeScript / JavaScript)", re.compile(r"(?i)\.[tj]sx?\b")),
+    ("Python betiği", re.compile(r"(?i)\.py\b")),
 ]
 PENCERE = re.compile(r"(?i)UseWindowsForms|System\.Windows\.Forms|UseWPF|<OutputType>WinExe|tkinter|PyQt|PySide|customtkinter|ComposeView|setContentView|setContent\s*\{")
 SIYAH = re.compile(r"(?i)Console\.(?:Write|Read)|<OutputType>Exe\b|argparse|\binput\(")
@@ -194,6 +195,8 @@ def taahhut(l, klasor=None, bas=0.0):
     asil = [x for x in dos if not _DENEME_AD.search(x)] + [x[1] for x in var if not _DENEME_AD.search(x[1])]
     t = "\n".join(asil)
     tur = [ad for ad, r in TUR if r.search(t)]
+    if len(tur) > 1 and "resim" in tur:      # uygulamanın içindeki simge ve ekran resimleri asıl ürün değildir
+        tur.remove("resim")
     if len(tur) > 1 and "Python betiği" in tur:      # betik çoğu kez yalnız asıl dosyayı üretmek içindir
         tur.remove("Python betiği")
     kod = "\n".join(_oku(x[1]) for x in var[:14] if re.search(r"(?i)\.(?:cs|csproj|py|kt|java|xaml)$", x[1]))
@@ -213,7 +216,7 @@ def taahhut(l, klasor=None, bas=0.0):
         s.append("Açtığı kapılar: " + ", ".join(kapi[:5]))
     if hatali:
         s.append("Son hataları: " + " | ".join(x.split(" ✗ ", 1)[-1][:110] for x in hatali[-3:]))
-    return {"tur": tur, "yazi": "\n".join("- " + x for x in s), "var": var}
+    return {"tur": tur, "yazi": "\n".join("- " + x for x in s), "var": var, "yazdi": len([x for x in dos if not _DENEME_AD.search(x)])}
 
 
 def kanit(t):
@@ -244,10 +247,10 @@ def yon(model, metin, l, bek=None, sinir=True, iz=None, ek="", plan="", ikinci=N
     if plan:      # iş başlamadan: ortada adım yok, yardımcının kendi planı var
         govde = "YARDIMCININ PLANI (daha başlamadı; plana göre söyle, bir yol yazdıysa \"secti\": true):\n" + plan[:3500]
     else:
-        govde = "ADIMLAR (sırayla):\n" + "\n".join("- " + a[1][:230] for a in (l[:8] + l[-14:] if kesin and len(l) > 22 else l[:14] + l[-30:] if len(l) > 44 else l))
+        govde = "ADIMLAR (sırayla):\n" + "\n".join("- " + a[1][:230] for a in (l[:14] + l[-30:] if len(l) > 44 else l))
     c = _j(model, CIKACAK, "%s%s%s%s" % (("ARAÇLARIN GERÇEK SINIRLARI:\n" + "\n".join("- " + x for x in si) + "\n\n") if si else "", kesin, govde, ("\n\nDOSYANIN İÇİ (kanıt):\n" + ek) if ek else ""), ("yol", "gorunen"))
     r.update(yol=str(c.get("yol") or "")[:240], cikacak=str(c.get("gorunen") or "")[:400])
-    if c.get("secti") is not True or not r["cikacak"]:
+    if not r["cikacak"] or c.get("secti") is not True and not (iz and iz["tur"] and iz.get("yazdi", 0) >= 2):      # dosya yazmaya başladıysa yolu seçmiştir; model «seçmedi» dese de bakılır
         return r
     cik = "ÇIKACAK:\nYol: %s\nEkranda: %s\nOlmayacak: %s%s" % (r["yol"], r["cikacak"], str(c.get("olmayan") or "")[:400], (("\nKesin sınır: " + " ".join(si)) if si else "") + (("\nDosyaların kesin türü: " + " · ".join(iz["tur"])) if iz and iz["tur"] else ""))
     be = "BEKLENEN:\n" + "\n".join("%d. %s (bunun yerine geçmez: %s)" % (i, x["gorecek"], x["sayilmaz"] or "—") for i, x in enumerate(bek, 1))

@@ -9,6 +9,7 @@ from . import vt
 AD, EN_COK = "egemen_tercih", 20
 _KALICI = re.compile(r"\b(?:bundan sonra|bundan boyle|bundan sonraki|hep boyle|her seferinde|artik hep|artik boyle)\b")
 _BUYUR = re.compile(r"\b(?:bir daha|her zaman|hep|asla|hicbir zaman|sakin)\b.{0,80}\b\w{2,}(?:ma|me)\b|\b(?:her zaman|hep)\b.{0,80}\b(?:yap|yaz|soyle|sor|ver|kullan|konus|goster|anlat|bak|oku|ilerle|davran)\b")
+_BIR_KEZLIK = re.compile(r"\b(?:su|bu|o) (?:is|isi|isleri|dosya\w*|seyi|program\w*|sayfa\w*)\b.{0,60}\b(?:yap|hallet|bitir|duzelt|hazirla|topla|tasi)\w*\b")      # «şu işi yap da sakın bir şeyi silme»: kural değil, işin şartı
 _DEGIL = re.compile(r"\b(?:hatirlat\w*|not al|nota|deftere|alarm)\b|\b(?:mi|mu|misin|musun|miyim|miyiz)\b\W*$")
 _NELER = re.compile(r"\b(?:neleri?|ne)\b.{0,20}\b(?:aklinda tutuyorsun|aklinda|unutmayacaksin)\b|\baklinda (?:tuttuklarin|ne var|neler var)|\bkalici sozler\w*\b")
 _UNUT = re.compile(r"^(?:tamam |sunu |onu |bunu |o )*(?:(son|sonuncu)(?:yu|sunu|dedigimi)?|(\d{1,2})\W?(?:i|u|yi|yu|uncu\w*|inci\w*|nci\w*)?|hepsini)? ?(?:sozu |dedigimi )?unut$")
@@ -35,7 +36,7 @@ def ekle(metin):
 def kalici_mi(t):
     """t: harfsiz söz"""
     t = re.sub(r"\s+", " ", t).strip()
-    return 3 <= len(t.split()) <= 70 and not _DEGIL.search(t) and bool(_KALICI.search(t) or _BUYUR.search(t))
+    return 3 <= len(t.split()) <= 70 and not _DEGIL.search(t) and bool(_KALICI.search(t) or _BUYUR.search(t) and not _BIR_KEZLIK.search(t))
 
 
 def komut(t):

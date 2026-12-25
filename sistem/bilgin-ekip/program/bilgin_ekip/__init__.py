@@ -2,4 +2,4 @@
 
 İşleri telefondaki Bilgin Depo'nun «Asistan» sayfasından alır, bu bilgisayarda yapar, kanıtıyla sonucu geri yazar.
 Model yereldir (llama.cpp); kullanım başına ücretli bir hizmete bağlı değildir."""
-SURUM = "2.9.49"
+SURUM = "2.9.50"

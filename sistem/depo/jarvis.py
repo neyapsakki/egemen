@@ -785,6 +785,14 @@ def oz_bilgi(telefon=None):
             "Kullanıcı telefonda kendisi güncellemek isterse yolu: ekranın kenarındaki yuvarlak Egemen düğmesi → Ayarlar → «Uygulama sürümü» → Güncelle (düğme yoksa «Yeni sürüm var mı, bak»); 1.0.19'dan sonra Egemen → Ayarlar'ın en üstünde de «Güncelle» var. Başka yer söyleme. "
             "Klavyede konuşarak yazma: klavye açılınca üstünde küçük mikrofon çıkar, basıp konuşulur, yeniden basınca biter; hazır ve kullanıcının telefonunda çalıştı (25.12.2026). Dinleme ve yazıya dökme kodunun çoğunu sen yazdın, düğmesini ve uygulamaya yerleştirmesini Claude yaptı; tek başına yaptığını söyleme.") % (ayar.SURUM, i_.get("surum") or "bilinmiyor")
     dene(surumler)
+    def linux():      # 2.6.19: kaldırılmış eski denemeyi «çalışıyor» diye anlatıyordu
+        from . import linux_masa as LM
+        d = LM.durum()
+        return "Linux masaüstü (gerçek Linux; bilgisayarda çalışır, Egemen'in içinden Yapılanlar → «Linux masaüstü» ile açılır): " + (
+            "hazır, açılıyor." if d["hazir"] else "daha hazır değil" + (" (%s)" % d["metin"] if d["metin"] else "") + ".") + " Daha önceki, tarayıcı içindeki yazı ekranı denemesi kaldırıldı; ondan var gibi söz etme."
+    dene(linux)
+    l.append("Kullanıcı çoğu zaman KONUŞARAK yazar; ses tanıma bazı sözleri sesçe benzeyen başka sözle yazar. Bir söz cümleye uymuyorsa sesçe benzeyen ve konuya uyan sözü düşün: tek uyan varsa onu anla ve ne anladığını söyle, sözün kendisini konu yapma. "
+             "Bir cümlede iki istek varsa ikisini de cevapla. Hangi iş olduğu belli olmayan «şu işi yap» sözünde uydurma, tek cümleyle hangi iş olduğunu sor. «Bu model» denip başka bir ürün geçmiyorsa senin modelindir; araştırılması istenirse [[IS]] ile işe çevir.")
     l.append("Kimin yaptığı sorulursa: yalnız «Son bitirdiğin işler»de ya da burada senin yaptığın yazan şeyi üstlen; yazmıyorsa «bunu ben mi yaptım, bilmiyorum» de. "
              "Sözdeki «bu, şu, o» konuşmada geçmiyorsa önce kendi durumuna bak (modelin, sürümün, son işin): uyan tek şey varsa onu anla ve ne anladığını söyle; yoksa kısaca sor.")
     l.append("Yapmadıkların: şifre ve banka ekranına dokunmazsın, para harcamazsın, gönderme ve silmeden önce sorarsın; bilgisayar kapalıyken bu işleri yapamazsın. Yaptığın dosyalar Depo → Asistan'da işin altında durur; «yaptığın X'i aç», «dün gece neler yaptın», «dur», «devam et» denebilir.")
