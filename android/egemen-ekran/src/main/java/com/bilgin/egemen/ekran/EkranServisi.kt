@@ -64,7 +64,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     private var okuyucu: Okuyucu? = null
 
     override fun onServiceConnected() {
-        a = Ayar(this); ag = DepoAg(a); cz = Cizer(this); wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        a = Ayar(this); ag = DepoAg(a); var sonBag = 0L; ag.baglaniyor = { m -> val t = System.currentTimeMillis(); if (t - sonBag > 15000) { sonBag = t; bildir(m) } }; cz = Cizer(this); wm = getSystemService(WINDOW_SERVICE) as WindowManager
         a.izle(this); BU = this; halkaKur(); ana.postDelayed({ surumeBak() }, 60000)
     }
     /** Günde bir kez yeni sürüme bakar; varsa bir kez haber verir. İndirme ve kurma yalnız dokununca. */
