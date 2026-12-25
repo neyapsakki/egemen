@@ -454,6 +454,8 @@ def konusma_istegi(metin):
     t = kucuk(metin).strip(" .!?")
     if len(t) > 160 or not _K_NOT.search(t) or re.match(r"^(not al|not et|nota ekle|nota yaz)\s*[:,]", t):
         return None
+    if re.search(r"\b(?:söylediğimi|dediğimi)\b", t) and not re.search(r"\bkonuş|sohbet", t):
+        return None      # 2.6.4: tek söz → _not_kapisi (bütün konuşma değil)
     if _K_SON.search(t) and not re.search(r"\bkonuş|sohbet", t):
         return "son"
     return "hepsi" if _K_NE.search(t) else None
@@ -1079,6 +1081,39 @@ def saat_de(sa):
     return sa + "'" + ({1: "de", 2: "de", 3: "te", 4: "te", 5: "te", 6: "da", 7: "de", 8: "de", 9: "da"}[n % 10] if n % 10 else {0: "da", 10: "da", 20: "de", 30: "da", 40: "ta", 50: "de"}[n])
 
 
+_NOT_SAHIS = re.compile(r"\b(?:bunu|şunu|söyledi[ğk]im\w*|dedi[ğk]im\w*)\b")
+
+
+def _not_kapisi(n, metin, oturum):
+    """2.6.4: «az önce söylediğimi not et», «aklında tut…», «not al» → ne yazılacağı belliyse yazar, değilse sorar.
+    Döner: (niyet, None) | (None, soru) | None (karışmaz)."""
+    from . import not_anla
+    simdi, y, son = time.time(), vt.ayar_oku("jarvis_not_bekler"), vt.ayar_oku("jarvis_son_soz")
+    bekler = isinstance(y, dict) and y.get("oturum") == oturum and simdi - float(y.get("t") or 0) < 120
+    onceki = son if isinstance(son, dict) and son.get("oturum") == oturum and simdi - float(son.get("t") or 0) < 300 else {}
+    k = kucuk(metin)
+    r = not_anla.coz(metin, (onceki.get("metin") or "") if _NOT_SAHIS.search(k) else "") if n["tur"] in ("not", "soru") else {"ne": "baska"}
+    with vt.Islem() as c:
+        if y:
+            vt.ayar_yaz(c, "jarvis_not_bekler", None)
+        if r["ne"] == "baska":
+            vt.ayar_yaz(c, "jarvis_son_soz", {"oturum": oturum, "metin": metin[:2000], "t": simdi, "tur": n["tur"]})
+    if bekler and re.fullmatch(r"(?:vazgeç\w*|boş ver|boşver|iptal|gerek yok|istemiyorum|hayır|yok)(?: \w+)?[ .!]*", k.strip()):
+        return None, "Tamam, not almadım."
+    if r["ne"] == "yaz":
+        if r["metin"] == (onceki.get("metin") or "").strip(" ,:;.-") and onceki.get("tur") == "soru" and re.search(r"[?]|\bm[iıuü]\w*\b|\b(?:ne|kaç|nasıl|neden|nerede|kim|hangi)\b", kucuk(onceki["metin"])) and not re.search(r"söyledi|dedi", k):
+            return None, "Neyi yazayım? Kendi sözünüz için «az önce söylediğimi not et», benim cevabım için «son cevabı nota ekle» deyin."
+        return {"tur": "not", "metin": r["metin"], "degistirir": False}, None
+    if r["ne"] == "sor":
+        with vt.Islem() as c:
+            vt.ayar_yaz(c, "jarvis_not_bekler", {"oturum": oturum, "t": simdi})
+        return None, r["soru"]
+    if bekler and n["tur"] == "soru":      # «Ne yazayım?» sorusunun cevabı
+        if not k.rstrip().endswith("?"):
+            return {"tur": "not", "metin": metin, "degistirir": False}, None
+    return ({"tur": "soru", "metin": metin, "degistirir": False}, None) if n["tur"] == "not" else None
+
+
 def anlama_kapisi(metin, oturum, kim, n=None):
     """2.6.3: hatırlatmada anladığından emin olmadan yapmaz. Döner: (niyet, None) → yap · (niyet, soru) → onay iste · (None, soru) → sor · (n, None)."""
     from . import anla
@@ -1096,7 +1131,7 @@ def anlama_kapisi(metin, oturum, kim, n=None):
     b = duzeltme or anla.yarim_al(oturum, metin)
     n = n or niyet(metin)
     if b is None and n["tur"] != "hatirlat":
-        return n, None
+        return _not_kapisi(n, metin, oturum) or (n, None)
     r = anla.hatirlat(n if b is None else None, b or metin, kim)
     if r[0] == "yap":
         return r[1], None
