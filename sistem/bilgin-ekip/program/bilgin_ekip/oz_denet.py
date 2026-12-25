@@ -5,12 +5,16 @@ denet-2: «her kabloyu tek tek izle» sözüyle bilinen 8 yanlışın 6'sı. Dü
 Yalnız teknik cevapta çalışır (günlük sohbet yavaşlamaz)."""
 import json
 import re
+import time
 
 from . import once_bak
 
 SISTEM = ("Sen elektrik, makine ve inşaat işlerinde çok deneyimli, titiz bir ustasın. Sana bir soru ve bir yardımcının verdiği cevap gösterilecek. Cevaptaki TEKNİK YANLIŞLARI bul: ters ya da eksik tarif edilen bağlantı (her kablonun nereden nereye gittiğini tek tek izle), yanlış neden, yanlış sayı, can yakacak öğüt, sorulandan başka bir şeyi (sorulan motorken araba tekerleği gibi) anlatan bölüm. "
           "Her iddiayı temel bilgiden kendin yeniden çıkar, cevaba inanma. «Daha iyisi şöyle olurdu» türünden öneri, üslup, eksik ayrıntı ve yazım yanlışı sayılmaz; yalnız gerçekten YANLIŞ olanı yaz. "
           "Yalnız tek JSON ver: {\"yanlis\": [{\"cumle\": \"cevaptaki yanlış cümle, aynen\", \"dogrusu\": \"tek cümle\"}]}. Yanlış yoksa {\"yanlis\": []}.")
+
+
+SURE = 18
 
 
 def gerek(soru, cevap):
@@ -49,7 +53,10 @@ def denetle(model, soru, cevap, sistem="", tur=2):
     if not gerek(soru, cevap):
         return cevap, []
     kart, hepsi = _kart(sistem), []
-    for _ in range(tur):
+    t0 = time.time()
+    for i in range(tur):
+        if i and time.time() - t0 > SURE:      # kullanıcı bekliyor: ikinci okuma uzarsa yapılmaz (P04: 56 sn)
+            break
         l = _bul(model, soru, cevap, kart)
         if not l:
             break

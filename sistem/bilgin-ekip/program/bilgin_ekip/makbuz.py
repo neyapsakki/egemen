@@ -15,6 +15,9 @@ KURAL = [
     ("sildiğin", re.compile(r"(?i)\bsildim" + _SON), None, re.compile(r"(?i)remove-item|\brm\b|\bdel\b|\berase\b|unlink|rmtree|sil|edit|write|duzenle|patch")),
     ("denediğin", re.compile(r"(?i)\b(?:denedim|test ettim|çalıştırdım|çalıştırıp (?:baktım|gördüm)|derledim)" + _SON), None,
      re.compile(r"(?i)^(?:bash|komut|shell|powershell|bilgin_|masaustu_|tarayici|browser|kod_ajani|studyo)|masa\s|python|node")),
+    ("çalıştığını gördüğün", re.compile(r"(?i)\b(?:sorunsuz|düzgün|hatasız|eksiksiz|kusursuz|tamamen|gayet iyi)\s+(?:bir şekilde\s+)?çalış(?:ıyor|tı|makta)" + _SON + r"|\b(?:test edildi|denendi|çalışır durumda(?:dır)?)" + _SON), None,      # 2.9.66 (KS-04): Linux denemesinde hiç denemediği şeye «sorunsuz çalışıyor» yazmıştı
+     re.compile(r"(?i)^(?:bash|komut|shell|powershell|bilgin_|masaustu_|tarayici|browser|kod_ajani|studyo)|masa\s|python|node")),
+    ("telefonda denediğin", re.compile(r"(?i)\btelefon(?:un|unuz|umuz)?da\b[^.\n]{0,60}\b(?:çalışıyor|açılıyor|denendi|denedim|test edildi)" + _SON), None, re.compile(r"(?i)\badb\b|emulator|emülatör|avd|telefon_dene|canli|tarayici|browser|playwright|studyo|chrom|\b(?:360|390|393|412)\b")),
     ("indirdiğin / kurduğun", re.compile(r"(?i)\b(?:indirdim|yükledim)" + _SON), None, re.compile(r"(?i)install|download|indir|curl|wget|invoke-webrequest|\biwr\b|pip|npm|winget|studyo|clone|urlretrieve|requests|hazirla")),
     ("internette baktığın", re.compile(r"(?i)\b(?:araştırdım|internet(?:te|ten) (?:aradım|baktım|araştırdım))" + _SON), None, re.compile(r"(?i)web|arastir|tarayici|browser|curl|invoke-webrequest|http|fetch|ara\b")),
 ]

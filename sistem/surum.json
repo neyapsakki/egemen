@@ -1,8 +1,9 @@
 {
-"depo": "2.6.38",
-"ekip": "2.9.65",
+"depo": "2.6.39",
+"ekip": "2.9.66",
 "yenilikler": [
-"Teknik cevap denetimi sıkılaştı: kablo kablo izler, düzeltmeyi de yeniden okur"
+"Denemediği şeye «sorunsuz çalışıyor» diyemez",
+"Teknik cevaplarda bekleme kısaldı"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -12,7 +13,7 @@
 "depo/anla.py": "2c36d69ae17d8b74833c1fd18558a8b0d96da93eca94fee8f24d071e69a3db2c",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "f4de88553f7f63b42e5f8a082e09162b39dedfa7681755af76c0865e4ea497dc",
+"depo/ayar.py": "7289c46f1aa005bbb6f7bd69c9c5730da41bbeea06d3f48fe951805c90b7bfbb",
 "depo/bildirim.py": "468504782f0daf980861d332b0c51c46c742cb54408cc79eda26dc5288570cf0",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -137,7 +138,7 @@
 "depo/telefon_yap.py": "9636e486c51ea17a663664bd87be293fe1b9637078d1bca7f3e2ff7a84783205",
 "depo/tercih.py": "57fbb70369f9cbedb9f86d9964da64fca5650859e650758aad54007cbbbd2d9f",
 "depo/ucuncu/pypdf-6.21.4-py3-none-any.whl": "33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c",
-"depo/usta_bilgi.py": "b2fb5ef59e2b3f8e83a8d70538e8b8188417dae3725e2e2efc1a78eda0a3e963",
+"depo/usta_bilgi.py": "79396e928f0d5818bc03f1649ed1fe9f1e978dddf218e4ea1376a1c43bc01053",
 "depo/uygulamacik.py": "7e32cf275240f57d5c21934913ca91f6bf746c016832ecc5fd50e68fabc76222",
 "depo/video.py": "a667d956bacb300f1a1add5b2fe8c10b32efb73f55971c827b015962e0c58b98",
 "depo/vt.py": "7753f91e3302c4cac20b58ea9630843f9f42a7b15f4abbc6246cf559f7d99092",
@@ -166,7 +167,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "92fa28629661606b5f8c1fa327d109aeb67154e96d29ddf29bcf35fd97be7c0c",
+"ekip/program/bilgin_ekip/__init__.py": "222fde2f52cf5c0f941e8d07d7768aa49f60bfa2136565fae79c5b3d1fbd8f96",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -215,7 +216,7 @@
 "ekip/program/bilgin_ekip/kontrol.py": "a3ffc0003421086658d44dc306c7942d9a038f64d1fc1f399841f0961be65f58",
 "ekip/program/bilgin_ekip/linux_kopru.py": "7f66091d57bee0d799cb3519038eb0ed624793e5049472a40e935a8884763f29",
 "ekip/program/bilgin_ekip/llm.py": "7ffd9700fbf5b8dc0256c4f72b435abd48b7459bf248a71ca488d8a9c0a98746",
-"ekip/program/bilgin_ekip/makbuz.py": "170494245529d9c4c26da3579fa0db19fd7fb4994ca73030ca6cb97d81b9c4bd",
+"ekip/program/bilgin_ekip/makbuz.py": "28c1f8ff8edd5ae864d99482ed6913cd50a105b484ef7e2d7fd0adf19a03bb41",
 "ekip/program/bilgin_ekip/masa.py": "e8f5e99a17b77c94ddaad96b8c07ce6d4fe327ea165ce33d585acc743cc417b2",
 "ekip/program/bilgin_ekip/mcp_kopru.py": "d58ec49bc1ea063b10177b25dc438041066a0bfae183bf724ecf0d7123087eec",
 "ekip/program/bilgin_ekip/medya.py": "f8103601b06407f788103e42676ab665026576e8e447113189e6dea1ce90e79b",
@@ -229,7 +230,7 @@
 "ekip/program/bilgin_ekip/onar.py": "2d7d64155ec5f57b0d6ec9917028d0b6519b540165c19f67c56cde48a705bdbc",
 "ekip/program/bilgin_ekip/once_bak.py": "468bea3ed319fe76243cccbd5a0506d88190b2ee93e2c4160d1ed034a82fe6d6",
 "ekip/program/bilgin_ekip/oncelik.py": "877cc3ca61bb6b5c14ebf7baa8f2447cd4d4971c8d98c25153987d136c99a812",
-"ekip/program/bilgin_ekip/oz_denet.py": "dfb06fa2c1081aacc125612a29ece30a689754a6cf8fc7920cb907bddaa9f41b",
+"ekip/program/bilgin_ekip/oz_denet.py": "3f4e61b3303876ebfd13c87f65651f12c072f164f7e6629fb8e8afe5ae43ef2c",
 "ekip/program/bilgin_ekip/ozet.py": "5c7e46afcf4d268af4c67f917a5920a075857df2a25fb4fb2c1783dca6e230d4",
 "ekip/program/bilgin_ekip/parca.py": "cd59ecb229bb4765096e5b75dfbf87cb150a4b384fc73a65375f303f8b27d642",
 "ekip/program/bilgin_ekip/pazar.py": "49cb07cee693a98564d687ee5768c4df9fcd955ab1b6eddf6d30dcfb93a8928a",
