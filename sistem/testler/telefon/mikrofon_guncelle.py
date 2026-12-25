@@ -65,7 +65,7 @@ try:
     if not x: gor("ara-yok"); print("not: örnek ekran okunamadı, yeniden açılıyor", ek_()[:300]); sh("am force-stop %s; am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % (OR, OR)); time.sleep(5); x = gorunen("Ara", 60)
     sh("input tap %d %d" % x[1:]); m = bul("Konuşarak yaz", 15); gor("klavye-mikrofon"); d("klavye açılınca mikrofon çıkar", m, dokum())
     if m:
-        sh("input text selam"); time.sleep(1); sh("input tap %d %d" % (m["x"], m["y"])); d("dinliyor yazar", bul("Dinliyorum", 10), dokum()); time.sleep(2); gor("dinliyor"); d("söz anlık yazıldı", "selam yarın un" in yazi(), yazi()[:300])
+        sh("input text selam"); time.sleep(3); e = m; m = bul("Konuşarak yaz", 10) or m; print("not: düğme", (e["x"], e["y"]), "->", (m["x"], m["y"])); sh("input tap %d %d" % (m["x"], m["y"])); d("dinliyor yazar", bul("Dinliyorum", 10), dokum()); time.sleep(2); gor("dinliyor"); d("söz anlık yazıldı", "selam yarın un" in yazi(), yazi()[:300])
         q = bul("Bitir", 5); sh("input tap %d %d" % (q["x"], q["y"])) if q else None; time.sleep(3); gor("bitti"); d("düzeltilmiş hâli yazıldı, önceki yazı durdu", "selam Yarın un gelecek." in yazi(), yazi()[:300]); d("ses gerçekten gitti, bir kez bitirildi, kimlikle", WS["bayt"] > 6000 and WS["bitir"] == 1 and WS["bas"].startswith("Bearer egm_") and "/ws/ses" in WS["bas"], WS)
         x = gorunen("•+") or gorunen("Parola", 3); sh("input tap %d %d" % x[1:]) if x else None; time.sleep(3); gor("parola"); d("şifre kutusunda çıkmaz", x and not bul("Konuşarak yaz", 2), dokum())
         sh("input keyevent BACK"); time.sleep(2); d("klavye kapanınca gider", not bul("Konuşarak yaz", 2), dokum())
