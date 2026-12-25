@@ -48,5 +48,7 @@ for cal in (False, True):
     d("hesap yapan sessiz komut kesilmedi (%.0f sn)" % g if cal else "uyuyan komut kapatıldı (%.0f sn)" % g, (g > 23 and not b.l) if cal else (g < 25 and any("hiçbir şey yapmadan" in x for x in b.l)), str(b.l))
 for x, y in (("is/egemen-yaz/build/reports/problems/problems-report.html", True), ("is/app/build/outputs/apk/debug/app-debug.apk", False), ("is/site/build/index.html", False), ("is/.gradle/x.txt", True)): d("derleme artığı: " + x, motor._atla(Path(x)) == y)
 z = threading.Event(); nobet.basla(i, z); time.sleep(6); q = nobet.durum(); z.set(); d('teftiş açık', q['acik'] and q['cozulen'] >= 4 and 'Teftiş açık' in (ayar.GUNLUK / 'nobet.md').read_text('utf-8'), str(q))
+kl_ = ayar.KOK / "studyo/gomulu/pio/.cache/downloads"; kl_.mkdir(parents=True); (kl_ / "t1").write_bytes(b"0" * 2_000_000); _d = {"bas": time.time() - 400, "son": time.time() - 400, "ne": "write main.cpp"}; _k = {}; nobet._bak("91", _k, _d); _i1 = _k["sessiz_sn"]
+(kl_ / "t1").write_bytes(b"0" * 5_000_000); nobet._bak("91", _k, _d); d("büyüyen indirme ilerlemedir", _i1 >= 399 and _k["sessiz_sn"] < 40 and "iniyor: 5 MB" in _k["ne"], (_i1, _k)); _d["son"] -= 300; nobet._bak("91", _k, _d); d("duran indirme ilerleme sayılmaz", _k["sessiz_sn"] > 300, _k)
 e = araclar.komut_ortami(); d("derleme hizmetleri kapalı", e["MSBUILDDISABLENODEREUSE"] == "1" and e["UseSharedCompilation"] == "false")
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))
