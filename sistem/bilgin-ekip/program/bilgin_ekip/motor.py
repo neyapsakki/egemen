@@ -34,7 +34,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import ayar, basari, beceri, bilgin_mcp, cikti, danisma, dersler, dis_akil, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol, makbuz, niyet, oncelik, parca, tekrar, yontem
+from . import ayar, basari, beceri, bilgin_mcp, cikti, danisma, dersler, dis_akil, gozcu, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol, makbuz, niyet, oncelik, parca, tekrar, yontem
 from . import denetci as D
 from .ajan import beklenen_ciktilar, cikti_var_mi
 from .govde import adim as adim_butce
@@ -94,6 +94,10 @@ TEKRAR_ISTENDI = re.compile(r"(?i)\b\d+\s*(kez|kere|defa|kopya|satır|satir)\b.{
 
 class Iptal(Exception):
     pass
+
+
+class YanlisYol(Exception):
+    """Gözcü iki kez yanlış yol gördü; iş bırakılır."""
 
 
 # ------------------------------------------------------------------ yardımcılar
@@ -645,6 +649,9 @@ def _izle(b, p, c, sure, vekil=None):
         while p.poll() is None and not durdur["neden"] and not durdur.get("bitti"):
             if b.iptal:
                 kes("iptal")
+                return
+            if getattr(b, "yon_dur", None):      # 2.9.38: gözcü yanlış yolu gördü
+                kes("yanlis_yol")
                 return
             if oncelik.an(b) - bas_an > max(30, int(sure)):      # yol verdiği süre sayılmaz
                 kes("sure_siniri")
@@ -1395,6 +1402,8 @@ class Motor:
                 log.warning("kabul listesi onayı alınamadı", exc_info=True)
         ilk_mesaj = "%s\n\nİŞ:\n%s%s%s\n\nKABUL LİSTESİ (iş bunlara göre denetlenecek):\n%s\n\nÇalışma klasörü: %s" % (
             talimat, istek, ekler, gecmis, kabul.liste_metni(maddeler), b.calisma)
+        if ayar.duzenek("gozcu") and not is_.get("_sinav") and not is_.get("gelisim"):
+            gozcu.basla(b, is_, maddeler, self._model(), kilit_yol.parent / "adimlar.txt")
         rekor = EnIyi(b)
         durum = {"gezilen": set(), "son_bitis": "", "talimat": talimat, "istek": istek + ekler, "maddeler": maddeler, "once": once}
         ilk_kapi = None
@@ -1495,6 +1504,14 @@ class Motor:
             if ayar.duzenek("makbuz"):
                 son_cevap = makbuz.uyari(son_cevap, self._adimlar)
             return self._son(b, is_, k_, son_cevap, t0, kayit, once, olcer=olcer)
+        except YanlisYol:      # 2.9.38: boşa uğraşılmaz; yapılmış gibi de gösterilmez
+            y_ = [x for x in kayit.get("yanlis_yol") or [] if x]
+            kayit["durma_nedeni"] = "yanlis_yol"
+            return self._son(b, is_, self._ozetle({"gecti": False, "test_var": False, "gecen": 0, "toplam": 0, "kanit": [], "destek": [],
+                                                   "eksikler": ["%s — %s" % (x["yol"], x["neden"]) for x in y_], "maddeler": maddeler}),
+                             "Bu işi yapamadım; boşa uğraşmamak için durdum.\n\nNe istediniz: %s\nNerede yanıldım:\n%s\n\nDoğru yolu kendim bulamadım, yardım gerekiyor." % (
+                                 (kayit.get("niyet") or {}).get("istenen") or is_["metin"][:300], "\n".join("%d. %s Neden olmaz: %s" % (i, x["yol"], x["neden"]) for i, x in enumerate(y_, 1))),
+                             t0, kayit, once, durum="danisma", olcer=olcer)
         except Iptal:
             kayit["durma_nedeni"] = "iptal"
             return self._son(b, is_, self._ozetle({"gecti": False, "test_var": False, "gecen": 0, "toplam": 0, "kanit": [], "destek": [],
@@ -1876,6 +1893,15 @@ class Motor:
                          "KALAN kısmını farklı bir yolla ve kısa yazarak bitir." % c.vekil.get("tekrar_parca", "")[:160].strip())
                 oturum = c.oturum
                 continue
+            if c.durma == "yanlis_yol" or getattr(b, "yon_dur", None):      # 2.9.38: aynı sohbete, kullanıcı gibi: «burada hata yapıyorsun»; ikinci kez olursa iş bırakılır
+                g_ = getattr(b, "gozcu", None)
+                r_, birak = g_.al() if g_ else (None, True)
+                kayit.setdefault("yanlis_yol", []).append(r_)
+                if birak or self._sure_bitti(bitis):
+                    raise YanlisYol()
+                b.olay("💬 Kendime sordum: ne anladım, ne yaptım, nerede yanıldım. Doğru yoldan baştan başlıyorum.")
+                mesaj, oturum = gozcu.uyari(is_["metin"], r_), c.oturum
+                continue
             if c.durma == "zorlanma" and c.oturum and not self._sure_bitti(bitis):
                 mesaj = ("Dakikalardır farklı hatalar alıyorsun; bu yol tutmuyor, onu bırak. Son hatalar: %s\nŞimdi önce iki cümleyle yaz: asıl istenen dosya / sonuç ne, onu en az parçayla veren EN BASİT yol hangisi? "
                          "Sana verilen beceride hazır bir çağrı varsa onu kullan; yeni paket kurma, dış kütüphane arama. Sonra yalnız o yolu uygula, bir kez dene ve bitir. Gerçekten yapılamıyorsa nedenini tek cümleyle söyle ve dur."
@@ -2013,6 +2039,8 @@ class Motor:
             return False      # silinmiş ya da okunamıyor: uyarı kalır
 
     def _son(self, b, is_, k_, cevap, t0, kayit, once, durum=None, olcer=None):
+        if getattr(b, "gozcu", None):
+            b.gozcu.bitir()
         sure = time.time() - t0
         degisen = self._degisenler(once)
         mad = k_.get("maddeler") or []

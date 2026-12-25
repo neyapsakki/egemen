@@ -1,0 +1,207 @@
+"""2.9.38 — Gözcü: iş SÜRERKEN bakar; yanlış yolu görünce makineyi durdurur, sohbet yoluyla uyarır, yine yanlışsa işi bırakır.
+
+İşletme sahibi 25.12.2026: «Saniye saniyesinde ne yaptığını görebilecek bir şey yap… hata yapmaya devam ediyorsa durdur makineyi, buralarda hata yapıyorsun diye sohbet yoluyla yaz. Böyle olursa 14 dakika boşa gitmez.»
+Teftiş (nobet.py) yalnız TAKILMAYI görür. İş 275'te yanlış yol 1. dakikada seçilmişti, ama ancak 12. dakikada, iş bitince denetçi söyledi.
+  * Her saniye: gunluk/canli.json — hangi iş, hangi adım, adım kaç saniyedir sürüyor, kaç adım, kaçı hatalı, seçilen yol.
+  * Yön denetimi: ilki ~75. saniyede, sonra yeni adım oldukça iki dakikada bir. Soru «bitti mi» değil: «bu yol kusursuz bitse bile istenen olur mu?» İki ayrı bakış da «olmaz» derse yanlıştır.
+  * Birinci kez: ajan durdurulur, AYNI sohbete kullanıcı gibi yazılır (ne istenmişti, nerede yanlış); ne anladığını söyleyip doğru yoldan başlar. İkinci kez: iş bırakılır, nedeni yazılır.
+  * Sonunda isler/<no>.kilit/gozcu.md: başından sonuna ne yaptı, nerede hata yaptı, kaç dakika boşa gitti."""
+import json
+import logging
+import re
+import threading
+import time
+from pathlib import Path
+
+from . import ayar
+from .llm import json_cikar
+
+log = logging.getLogger("ekip.gozcu")
+ILK_SN, ARA_SN, EN_AZ, HAK = 75, 120, 5, 2
+YOL = """Bir yardımcı, kullanıcının işini yapıyor; iş daha sürüyor. Yaptığı adımlara bakıp SEÇTİĞİ YOLU değerlendir.
+Tek soru: Bu yol kusursuz bitirilse bile kullanıcının istediği şey ortaya çıkar mı?
+- İş yarım, dosya eksik, deneme yapılmamış, adım hatalı olması yanlış yol DEĞİLDİR.
+- Yanlış yol: istenen şeyin yerine başka, daha küçük ya da taklit bir şey koymak; kullanıcının «olmasın» dediği biçimde yapmak; istenmeyen başka bir işi yapmak.
+- Araştırıyor, dosyalara bakıyor ve daha yol seçmediyse "secmedi" yaz.
+Yalnız JSON: {"yol": "seçtiği yol, tek kısa cümle", "durum": "dogru" | "yanlis" | "secmedi", "istenen": "kullanıcının sözünden, uymayan yer AYNEN", "neden": "neden istenen olmaz; bir iki sade cümle, teknik söz yok"}"""
+SAVUN = """Kullanıcı bir iş istedi, yardımcı bir yol seçti. Bu yolu SAVUNMAYA çalış: kusursuz biterse kullanıcı açıp baktığında «evet, istediğim buydu» der mi? Dürüst ol; savunulamıyorsa hayır de.
+Yalnız JSON: {"olur": true ya da false, "neden": "tek cümle"}"""
+CANLI = {}
+
+
+def _yol(a):
+    return Path(str(ayar.KOK)) / "gunluk" / a
+
+
+def adimlar(p):
+    """[(saniye, metin, hatalı mı)]"""
+    l = []
+    try:
+        for s in Path(p).read_text(encoding="utf-8", errors="replace").splitlines():
+            m = re.match(r"(\d\d):(\d\d):(\d\d) (.+)", s)
+            if m:
+                l.append((int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]), m[4], " ✗ " in m[4]))
+    except OSError:
+        pass
+    if l and l[-1][0] < l[0][0]:      # gece yarısı
+        l = [(a + 86400 if a < l[0][0] else a, b, c) for a, b, c in l]
+    return l
+
+
+def _j(model, s, u):
+    return json_cikar(model.sohbet([{"role": "system", "content": s}, {"role": "user", "content": u}], dusunme="low", butce=768, en_cok=1800, sure=90, json_kip=True, dil_denetimi=False).icerik) or {}
+
+
+def yon(model, metin, l, maddeler=()):
+    """Döner: {"yol", "durum", "neden", "istenen"}; durum yanlis ancak iki bakış da aynıysa ve kullanıcının sözünden bir yer gösterilebiliyorsa."""
+    u = "KULLANICININ SÖZÜ:\n%s\n%s\nYAPTIKLARI (sırayla):\n%s" % (metin[:3500], ("\nİŞ LİSTESİ:\n" + "\n".join("- " + str(x)[:200] for x in maddeler)[:2500] + "\n") if maddeler else "", "\n".join("- " + a[1][:230] for a in (l[:14] + l[-30:] if len(l) > 44 else l)))
+    d = _j(model, YOL, u)
+    r = {"yol": str(d.get("yol") or "")[:240], "durum": d.get("durum") if d.get("durum") in ("dogru", "yanlis", "secmedi") else "secmedi", "neden": str(d.get("neden") or "")[:400], "istenen": str(d.get("istenen") or "").strip(" «»\"'")[:240]}
+    if r["durum"] != "yanlis":
+        return r
+    sade = lambda m: re.sub(r"\W+", " ", str(m).lower().replace("i̇", "i")).strip()      # noqa: E731
+    k = sade(r["istenen"])
+    ortak = [w for w in k.split() if len(w) > 2 and w in sade(metin)]
+    if len(r["neden"].split()) < 3 or len(ortak) < 2 or len(ortak) < .6 * len([w for w in k.split() if len(w) > 2]):
+        r["durum"] = "suphe"
+        return r
+    if _j(model, SAVUN, "KULLANICININ SÖZÜ:\n%s\n\nSEÇİLEN YOL: %s\n\nSON ADIMLARI:\n%s" % (metin[:3500], r["yol"], "\n".join("- " + a[1][:200] for a in l[-14:]))).get("olur") is not False:
+        r["durum"] = "suphe"
+    return r
+
+
+def uyari(is_metni, r):
+    """Ajanın kendi sohbetine, kullanıcının ağzıyla."""
+    return ("Dur bir dakika. Buralarda hata yapıyorsun, boşa uğraşma.\nBen «%s» dedim. Senin yaptığın: %s Bununla istediğim olmaz: %s\n\nÖnce kısaca söyle: sen ne anladın, ne yaptın, nerede yanıldın?\n"
+            "Sonra bu yolu bırak. Bunun için koyduğun dosyaları iş klasöründe «birakilan» diye bir yere taşı, başka hiçbir şeyi silme. İstediğimi gerçekten verecek yolu bul, baştan o yoldan yap. "
+            "Gerçekten yapılamıyorsa taklidini yapma; neyin eksik olduğunu söyle ve dur.\n\nİstediğim şuydu:\n%s") % (r["istenen"] or is_metni[:160], (r["yol"].rstrip(".") + ".") if r["yol"] else "başka bir şey.", r["neden"], is_metni[:3000])
+
+
+class Gozcu:
+    def __init__(self, b, is_, maddeler, model, dosya, an=time.time):
+        self.b, self.is_, self.model, self.dosya, self.an = b, is_, model, Path(dosya), an
+        self.maddeler = [m.get("metin") or m.get("ad") or "" if isinstance(m, dict) else str(m) for m in maddeler or []]
+        self.bas, self.son_yon, self.son_say, self.olaylar, self.hak, self.bitti = an(), 0.0, 0, [], 0, False
+        self.bas_say = len(adimlar(self.dosya))
+        self.yol_bas = 0
+        b.gozcu, b.yon_dur = self, None
+
+    def bak(self):
+        """Bir saniyelik adım."""
+        l, s = adimlar(self.dosya), self.an()
+        simdi = l[-1] if l else None
+        n = len(l) - self.bas_say
+        CANLI.update(zaman=time.strftime("%H:%M:%S"), **{"is": self.is_.get("id")}, sn=round(s - self.bas), adim=simdi[1][:240] if simdi else "", adim_say=n, hatali=sum(x[2] for x in l[self.bas_say:]), yol=self.olaylar[-1]["yol"] if self.olaylar else "", yon=self.olaylar[-1]["durum"] if self.olaylar else "", uyari=self.hak)
+        if len(l) != getattr(self, "_son_n", -1):
+            self._son_n, self._son_t = len(l), s
+        CANLI["adim_sn"] = round(s - self._son_t)
+        try:
+            y = _yol("canli.json")
+            y.write_text(json.dumps(CANLI, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+        if self.b.yon_dur or self.model is None or n - self.son_say < EN_AZ or s - self.bas < ILK_SN or s - self.son_yon < ARA_SN:
+            return
+        self.son_yon, self.son_say = s, n
+        try:
+            r = yon(self.model, str(self.is_["metin"]), l[self.bas_say:][self.yol_bas:], self.maddeler)
+        except Exception as h:      # noqa: BLE001 — bakılamazsa iş sürer
+            log.info("yön bakılamadı: %s", h)
+            return
+        if self.bitti:
+            return
+        r.update(sn=round(self.an() - self.bas), t=time.strftime("%H:%M:%S"))
+        ilk = not any(o["durum"] == "dogru" for o in self.olaylar)
+        self.olaylar.append(r)
+        self._yaz(r)
+        if r["durum"] == "yanlis":
+            self.hak += 1
+            self.b.olay("👁 Yanlış yoldayım, durduruldum (%d. saniye): %s Neden olmaz: %s" % (r["sn"], r["yol"], r["neden"]))
+            self.b.yon_dur = r
+        elif r["durum"] == "dogru" and ilk:
+            self.b.olay("👁 Yol istenene uyuyor: %s" % r["yol"])
+
+    def _yaz(self, r):
+        try:
+            with open(_yol("gozcu.jsonl"), "a", encoding="utf-8") as f:
+                f.write(json.dumps(dict(r, **{"is": self.is_.get("id"), "gun": time.strftime("%Y-%m-%d")}), ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+
+    def al(self):
+        """Motor durdurulmayı işledi. Döner: (yön, bırakılsın mı)"""
+        r, self.b.yon_dur = self.b.yon_dur, None
+        self.yol_bas = len(adimlar(self.dosya)) - self.bas_say      # yeni yol eski adımlarla yargılanmaz
+        self.son_yon, self.son_say = self.an() - ARA_SN + ILK_SN, self.yol_bas
+        return r, self.hak >= HAK
+
+    def ozet(self):
+        l = adimlar(self.dosya)[self.bas_say:]
+        if not l:
+            return ""
+        t0, sn = l[0][0], round(self.an() - self.bas)
+        y = [o for o in self.olaylar if o["durum"] == "yanlis"]
+        s = ["# İş %s: başından sonuna" % self.is_.get("id"), "", "Süre: %d dk %d sn · adım: %d · hatalı adım: %d · yanlış yol: %d kez" % (sn // 60, sn % 60, len(l), sum(x[2] for x in l), len(y))]
+        if self.hak >= HAK:
+            s.append("İki kez yanlış yola girdi; iş bırakıldı.")
+        s += ["", "## Yön denetimi", ""] + (["- %d. sn · %s · %s%s" % (o["sn"], {"dogru": "doğru", "yanlis": "YANLIŞ", "secmedi": "daha seçmedi", "suphe": "emin olunamadı"}[o["durum"]], o["yol"], " · " + o["neden"] if o["durum"] in ("yanlis", "suphe") else "") for o in self.olaylar] or ["- bakılmadı (iş kısa sürdü)"])
+        h = [x for x in l if x[2]]
+        s += ["", "## Hatalı adımlar", ""] + (["- %d. sn · %s" % (x[0] - t0, x[1][:260]) for x in h[:30]] or ["- yok"])
+        uz = sorted(((l[i + 1][0] - l[i][0], l[i + 1]) for i in range(len(l) - 1)), key=lambda x: -x[0])[:6]
+        s += ["", "## En çok zaman alan adımlar", ""] + ["- %d sn · %s" % (a, x[1][:200]) for a, x in uz if a >= 5]
+        return "\n".join(s) + "\n"
+
+    def bitir(self):
+        if self.bitti:
+            return
+        self.bitti = True
+        CANLI.clear()
+        try:
+            _yol("canli.json").write_text(json.dumps({"zaman": time.strftime("%H:%M:%S"), "is": None}), encoding="utf-8")
+            o = self.ozet()
+            if o:
+                (self.dosya.parent / "gozcu.md").write_text(o, encoding="utf-8")
+        except OSError:
+            pass
+
+    def dongu(self, en_cok=3 * 3600):
+        while not self.bitti and not self.b.iptal and self.an() - self.bas < en_cok:
+            try:
+                self.bak()
+            except Exception:      # noqa: BLE001
+                log.warning("gözcü", exc_info=True)
+            time.sleep(1)
+
+
+def basla(b, is_, maddeler, model, dosya):
+    try:
+        g = Gozcu(b, is_, maddeler, model, dosya)
+        threading.Thread(target=g.dongu, name="gozcu", daemon=True).start()
+        return g
+    except Exception:      # noqa: BLE001 — gözcüsüz de iş yapılır
+        log.warning("gözcü başlamadı", exc_info=True)
+        return None
+
+
+def olc(isci):
+    """Geçmiş işlerle ölçüm (<EgemenAI-kaynak>/ham-soz/gozcu-olc.json: [{"is": 275, "sn": 180, "metin": …}]): iş yapılmaz, yalnız o saniyeye kadarki adımlara bakılır. Döner: sürüyor mu."""
+    from . import iyilestir
+    d = iyilestir._json(Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz" / "gozcu-olc.json", None)
+    if not isinstance(d, list):
+        return False
+    y = iyilestir._json(iyilestir.kl("GOZCU-OLCUM.json"), {"l": []})
+    var = {(x["is"], x["sn"], x["tur"]) for x in y["l"]}
+    k = next((x for x in d if isinstance(x, dict) and x.get("is") and (x["is"], x.get("sn", 180), x.get("tur", 1)) not in var), None)
+    if not k or not isci.model_ac():
+        return False
+    p = Path(str(ayar.KOK)) / "isler"
+    try:
+        metin = k.get("metin") or json.loads((p / str(k["is"]) / "kayit.json").read_text(encoding="utf-8"))["metin"]
+    except (OSError, ValueError, KeyError):
+        metin = ""
+    l = adimlar(p / ("%s.kilit" % k["is"]) / "adimlar.txt")
+    l = [x for x in l if x[0] - l[0][0] <= k.get("sn", 180)] if l else []
+    r = yon(isci.model, metin, l) if metin and l else {"durum": "kayıt yok"}
+    y["l"].append(dict(r, **{"is": k["is"], "sn": k.get("sn", 180), "tur": k.get("tur", 1), "adim": len(l), "beklenen": k.get("beklenen")}))
+    iyilestir._yaz(iyilestir.kl("GOZCU-OLCUM.json"), y)
+    return True
