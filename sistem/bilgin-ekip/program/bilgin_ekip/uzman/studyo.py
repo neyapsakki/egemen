@@ -750,7 +750,7 @@ def _platformio_istendi(d):
 
 
 # ------------------------------------------------------------------ ESP32 derleyicisi (2.9.20, iş 234)
-# Araçlar ~0,5 GB ve ilk derlemede iniyordu; iş süresi dolunca indirme kesiliyor, her seferinde baştan başlıyordu (üç kez 100-280 MB boşa indi).
+# Araçlar ~1,4 GB ve ilk derlemede iniyordu; iş süresi dolunca indirme kesiliyor, her seferinde baştan başlıyordu (üç kez 100-280 MB boşa indi). pio_surdur.py: indirme kaldığı yerden sürer.
 ESP_BEKLE = 1500
 _ESP_KILIT = threading.Lock()
 
@@ -765,9 +765,10 @@ def esp_hazir():
 
 def esp_durum():
     try:
-        l = [os.stat(x.path) for x in os.scandir(_pio() / ".cache" / "downloads") if x.is_file() and x.name.startswith("tmp")]
-        return "inen parça: %.0f MB" % (max(l, key=lambda z: z.st_mtime).st_size / 1e6) if l else "başlıyor"
-    except OSError:
+        l = max((x.path[:-6] + ".parca" for x in os.scandir(_pio() / ".cache" / "downloads") if x.name.endswith(".yarim")), key=os.path.getmtime)
+        k = json.loads(Path(l).read_text(encoding="utf-8"))
+        return "%.0f / %.0f MB" % (min(k["boy"], len(k["bitti"]) * (8 << 20)) / 1e6, k["boy"] / 1e6)
+    except (OSError, ValueError, KeyError):
         return "başlıyor"
 
 
@@ -783,7 +784,7 @@ def esp_kur(sure=3 * 3600):
         (t / "platformio.ini").write_text("[env:esp32dev]\nplatform = espressif32\nboard = esp32dev\nframework = arduino\n", encoding="utf-8")
         (t / "src" / "main.cpp").write_text("#include <Arduino.h>\n#include <WiFi.h>\nvoid setup() { Serial.begin(115200); WiFi.mode(WIFI_STA); }\nvoid loop() { delay(1000); }\n", encoding="utf-8")
         for _ in range(3):
-            kd, o = kos([py("gomulu"), "-m", "platformio", "run", "-d", t], sure=sure, env={"PLATFORMIO_CORE_DIR": str(_pio()), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
+            kd, o = kos([py("gomulu"), KIT / "pio_surdur.py", "run", "-d", t], sure=sure, env={"PLATFORMIO_CORE_DIR": str(_pio()), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
             if kd == 0:
                 (_pio() / "esp32-hazir.json").write_text(json.dumps({"tarih": time.strftime("%Y-%m-%d %H:%M")}), encoding="utf-8")
                 shutil.rmtree(t / ".pio", ignore_errors=True)
@@ -883,7 +884,7 @@ def denetle(d):
             if not esp_hazir():
                 return None, "⏳ ESP32 derleyicisi bu bilgisayara ilk kez iniyor (%s). Kodu tamamla; derlemenin inme bitince yapılacağını söyle, derlendi deme." % esp_durum()
         y = _sade(d.parent, "gomulu", ".pio")
-        kd, o = kos([py("gomulu"), "-m", "platformio", "run", "-d", y], sure=400 if "atmelavr" in d.read_text("utf-8", "replace") else 2400, env={"PLATFORMIO_CORE_DIR": str(klasor("gomulu") / "pio"), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
+        kd, o = kos([py("gomulu"), KIT / "pio_surdur.py", "run", "-d", y], sure=400 if "atmelavr" in d.read_text("utf-8", "replace") else 2400, env={"PLATFORMIO_CORE_DIR": str(klasor("gomulu") / "pio"), "PLATFORMIO_SETTING_ENABLE_TELEMETRY": "no"})
         m = re.findall(r"(?m)^(?:RAM|Flash):.*$", o)
         if kd == 0 and y != d.parent:
             m.append(_geri(d.parent, [x for x in y.glob(".pio/build/*/firmware.*") if x.suffix in (".bin", ".hex", ".elf")]))

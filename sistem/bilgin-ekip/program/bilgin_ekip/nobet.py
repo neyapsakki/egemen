@@ -276,9 +276,11 @@ def _inen(d):
             for x in os.scandir(kl):
                 if x.is_file():
                     z = os.stat(x.path)      # Windows'ta scandir'in boyu açık dosyada eski kalır
-                    if z.st_size > 1_000_000 and (en is None or z.st_mtime > en[2]):
+                    if x.name.endswith(".parca"):      # parçalı indirme: biten parça sayısı ilerlemedir
+                        en = (x.path, len(json.loads(open(x.path, encoding="utf-8").read())["bitti"]) * (8 << 20), z.st_mtime + 1e9)
+                    elif z.st_size > 1_000_000 and not x.name.endswith(".yarim") and (en is None or z.st_mtime > en[2]):
                         en = (x.path, z.st_size, z.st_mtime)
-        except OSError:
+        except (OSError, ValueError, KeyError):
             continue
     o, d["inen"] = d.get("inen"), (en[0], en[1], time.time()) if en else None
     if not en or not o or o[0] != en[0] or en[1] <= o[1]:
