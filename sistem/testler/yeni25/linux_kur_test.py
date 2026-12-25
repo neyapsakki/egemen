@@ -25,7 +25,7 @@ K.urllib.request.urlopen = ac
 D = {"wsl": False, "dagitim": False}; KOM = []
 def kos(k, girdi=None, sure=120, satir=None):
     KOM.append((k, girdi)); s = " ".join(k)
-    if k[1:2] == ["--version"]: return (0, "WSL sürümü: 2.9.1.0") if D["wsl"] else (1, "Usage: wsl.exe")
+    if k[1:2] == ["--version"]: return (0, "WSL sürümü: 3.0.5.0") if D["wsl"] else (1, "Usage: wsl.exe")
     if k[0] == "powershell": return 0, OZ["imza"]
     if k[0] == "msiexec.exe": D["wsl"] = OZ["kur"] in (0, 3010); return OZ["kur"], ""
     if k[1:3] == ["-l", "-q"]: return 0, K.AD if D["dagitim"] else ""

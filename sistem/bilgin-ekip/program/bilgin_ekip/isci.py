@@ -196,6 +196,15 @@ class Kilit:
             return False
 
 
+def _linux_kuruluyor():
+    """2.9.49: Windows'a parça kurulurken güncelleme programı kapatmaz."""
+    try:
+        from .uzman import linux_kur
+        return linux_kur.SURUYOR[0]
+    except Exception:      # noqa: BLE001
+        return False
+
+
 def _esp_iniyor():
     from .uzman import studyo
     return studyo._ESP_KILIT.locked()      # yarım gigabaytlık indirme güncelleme yüzünden baştan başlamasın
@@ -284,7 +293,7 @@ class Isci:
                 self.komut_isle(j["komut"])
             if isinstance(j.get("guncelle"), dict):      # 2.5.9: telefondaki «Güncelle» (yalnız yönetici, iki dokunuş)
                 from . import guncelle
-                if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.ikinci or self.sohbette or self._gelisimde() or _esp_iniyor())):
+                if guncelle.iste(j["guncelle"], lambda: bool(self.calisan or self.ikinci or self.sohbette or self._gelisimde() or _esp_iniyor() or _linux_kuruluyor())):
                     log.info("telefondan güncelleme istendi: %s", j["guncelle"].get("surum"))
                     d_ = getattr(self, "_deneme", None)
                     if d_ is not None and self.calisan:      # 2.7.6 (iş 151): güncelleme, kendi deneme işimizin bitmesini 35 dakika bekledi; deneme bırakılır, kullanıcının işi ise beklenir

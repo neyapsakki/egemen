@@ -18,7 +18,8 @@ from . import SURUM, ayar
 from .llm import json_cikar
 
 log = logging.getLogger("ekip.gozcu")
-ILK_SN, ARA_SN, EN_AZ, HAK = 75, 120, 5, 2
+ILK_SN, ARA_SN, EN_AZ, HAK = 45, 100, 4, 2
+TIKANMA_SN = 420      # bu kadar süre ne yeni dosya, ne yeni adım varsa «yerinde sayıyor»
 BEKLENTI = """Bir kullanıcının isteğini okuyacaksın. İş bitince kullanıcının ELİNDE ne olacağını, ekranda ne göreceğini ve ne yapabileceğini yaz. İşin nasıl yapılacağını yazma, yorum katma; yalnız onun söylediğini aç.
 Her madde kullanıcının sözünden bir yere dayanmalı. "oz": o olmadan kullanıcı «ben bunu istemedim» diyecekse true; süs, ayrıntı, sonradan eklenebilecek şeyse false. En çok 7 madde, en çok 3 tanesi "oz".
 Yalnız JSON: {"maddeler": [{"soz": "sözünden AYNEN alınan parça", "gorecek": "ekranda tam olarak ne görür, ne yapar; sade ve somut", "sayilmaz": "buna benzeyip yerine geçmeyecek şey", "oz": true}]}"""
@@ -81,6 +82,35 @@ def _j(model, s, u, gerek=()):
     return d if isinstance(d, dict) else {}
 
 
+class IkinciGoz:
+    """Başka aileden yapay zekâ (Gemma, işlemcide). Aynı model kendi ailesinin yanlışını zor görür; bu, ana işi yavaşlatmadan aynı soruya ayrı bakar."""
+
+    def __init__(self, m):
+        self.m = m
+
+    def sohbet(self, mesajlar, **k):
+        return self.m.sohbet(mesajlar, dusunme="off", en_cok=900, sure=150, json_kip=True, aile="gemma", tohum=11, dil_denetimi=False)
+
+
+def ikinci_goz():
+    """Kuruluysa açar; yoksa None (gözcü tek gözle sürer)."""
+    if not ayar.duzenek("ikinci_goz"):
+        return None
+    from . import denetci
+    m = denetci._ek_denetci()
+    return IkinciGoz(m) if m else None
+
+
+def _kararlar(model, u):
+    d = {}
+    for y in _j(model, KARSILA, u, ("maddeler",)).get("maddeler") or []:
+        try:
+            d[int(y["no"])] = (y.get("karar"), str(y.get("neden") or "")[:300])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return d
+
+
 def _sade(m):
     return re.sub(r"\W+", " ", str(m).lower().replace("i̇", "i")).strip()
 
@@ -103,37 +133,133 @@ def beklenti(model, metin):
     return oz + [x for x in l if x not in oz][:4]
 
 
+# ------------------------------------------------------------------ iz: yapay zekâsız, kesin bilgi (2.9.49)
+# Model «ne çıkacak»ı yalnız adım yazılarından tahmin ediyordu; bilgisayar programı ile telefon uygulamasını karıştırdı (iş 230). Dosyanın türü tahmin değildir.
+TUR = [
+    ("Android telefon uygulaması", re.compile(r"(?i)androidmanifest\.xml|\.apk\b|\.aab\b|[\\/]app[\\/]src[\\/]main|settings\.gradle|\.kt\b")),
+    ("Windows programı (.exe; yalnız bilgisayarda açılır)", re.compile(r"(?i)\.csproj\b|\.exe\b(?<!python\.exe)(?<!adb\.exe)(?<!cmd\.exe)(?<!powershell\.exe)(?<!wsl\.exe)|\.cs\b|\bcsc\b")),
+    ("3 boyutlu model dosyası", re.compile(r"(?i)\.(?:stl|glb|step|3mf)\b")), ("video", re.compile(r"(?i)\.(?:mp4|webm|mkv)\b")), ("ses", re.compile(r"(?i)\.(?:mp3|wav|ogg)\b")),
+    ("Excel tablosu", re.compile(r"(?i)\.xls[xm]\b|xlsxwriter|openpyxl")), ("Word belgesi", re.compile(r"(?i)\.docx\b|python-docx")), ("PDF", re.compile(r"(?i)\.pdf\b|reportlab")), ("sunum", re.compile(r"(?i)\.pptx\b")),
+    ("web sayfası (tarayıcıda açılır)", re.compile(r"(?i)\.html?\b")), ("resim", re.compile(r"(?i)\.(?:png|jpe?g|svg|webp)\b")), ("Python betiği", re.compile(r"(?i)\.py\b")),
+]
+PENCERE = re.compile(r"(?i)UseWindowsForms|System\.Windows\.Forms|UseWPF|<OutputType>WinExe|tkinter|PyQt|PySide|customtkinter|ComposeView|setContentView|setContent\s*\{")
+SIYAH = re.compile(r"(?i)Console\.(?:Write|Read)|<OutputType>Exe\b|argparse|\binput\(")
+_PAKET = re.compile(r"(?i)\b(?:pip3?|npm|pnpm|apt(?:-get)?|winget|choco|cargo|dotnet)\s+(?:install|add(?:\s+package)?|i)\s+([^|;&\n]{2,120})")
+_KAPI = re.compile(r"(?i)(?:localhost|127\.0\.0\.1|0\.0\.0\.0):(\d{2,5})")
+_YAZ = re.compile(r"^(?:write|edit)\s+(.+?)(?: ✗ .*)?$")
+_ARTIK = re.compile(r"(?i)[\\/](?:node_modules|\.git|build|obj|bin|\.gradle|__pycache__|venv|\.venv|yedek|birakilan)[\\/]")
+_DENEME_AD = re.compile(r"(?i)(?:^|[\\/])(?:_[^\\/]*|[^\\/]*(?:test|dene|kontrol|fix)[^\\/]*)$")
+
+
+def _ad(y):
+    return re.split(r"[\\/]", str(y).strip().strip("\"'"))[-1]
+
+
+def cikan(klasor, bas=0.0):
+    """İş klasöründe gerçekten duran dosyalar (kendi kaydımız ve derleme artıkları dışında), yeniden eskiye."""
+    l, k = [], Path(klasor) if klasor else None
+    try:
+        for i, f in enumerate(k.rglob("*") if k and k.is_dir() else ()):
+            if i > 6000 or len(l) > 400:
+                break
+            if f.name != "kayit.json" and not _ARTIK.search("/" + str(f.relative_to(k))) and f.is_file():
+                z = f.stat()
+                if z.st_mtime >= bas - 2:
+                    l.append((z.st_mtime, str(f), z.st_size))
+    except OSError:
+        pass
+    return sorted(l, reverse=True)
+
+
+def _oku(y, n=2500):
+    try:
+        with open(y, "rb") as f:
+            v = f.read(n)
+        return "" if b"\x00" in v else v.decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def taahhut(l, klasor=None, bas=0.0):
+    """İşin başından beri verdiği kararların kısa, kesin özeti. Uzun işte ortadaki adımlar unutulmasın diye her bakışta başa yazılır. Döner: {"tur": [...], "yazi": "..."}"""
+    dos, paket, kapi, hatali = [], [], [], [a[1] for a in l if a[2]]
+    for a in l:
+        m = _YAZ.match(a[1])
+        if m and m[1] not in dos:
+            dos.append(m[1])
+        for x in _PAKET.findall(a[1]):
+            paket += [w for w in x.split() if not w.startswith("-") and len(w) < 40 and w not in paket][:6]
+        kapi += [x for x in _KAPI.findall(a[1]) if x not in kapi]
+    var = cikan(klasor, bas)
+    asil = [x for x in dos if not _DENEME_AD.search(x)] + [x[1] for x in var if not _DENEME_AD.search(x[1])]
+    t = "\n".join(asil)
+    tur = [ad for ad, r in TUR if r.search(t)]
+    if len(tur) > 1 and "Python betiği" in tur:      # betik çoğu kez yalnız asıl dosyayı üretmek içindir
+        tur.remove("Python betiği")
+    kod = "\n".join(_oku(x[1]) for x in var[:14] if re.search(r"(?i)\.(?:cs|csproj|py|kt|java|xaml)$", x[1]))
+    if any(x.startswith("Windows") for x in tur) or tur == ["Python betiği"]:
+        tur.append("pencereli, düğmeli" if PENCERE.search(kod) else "penceresiz; yalnız siyah yazı ekranı" if SIYAH.search(kod) else "")
+        tur = [x if x != "Python betiği" else "Python betiği (asıl dosyayı üreten ara araç da olabilir)" for x in tur if x]
+    s = []
+    if tur:
+        s.append("Dosyaların türü: " + " · ".join(tur))
+    if dos:
+        s.append("Yazdığı dosyalar: " + ", ".join(list(dict.fromkeys(_ad(x) for x in dos))[-14:]))
+    if var:
+        s.append("Klasörde duran: " + ", ".join("%s (%s)" % (_ad(x[1]), "%d KB" % (x[2] >> 10) if x[2] >= 1024 else "%d bayt" % x[2]) for x in var[:10]))
+    if paket:
+        s.append("Kurduğu parçalar: " + ", ".join(paket[:12]))
+    if kapi:
+        s.append("Açtığı kapılar: " + ", ".join(kapi[:5]))
+    if hatali:
+        s.append("Son hataları: " + " | ".join(x.split(" ✗ ", 1)[-1][:110] for x in hatali[-3:]))
+    return {"tur": tur, "yazi": "\n".join("- " + x for x in s), "var": var}
+
+
+def kanit(t):
+    """«Emin değilim» ikinci kez gelince: tahmin yerine asıl dosyanın başı okunur (yalnız okuma)."""
+    l = [x for x in t["var"] if not _DENEME_AD.search(x[1]) and re.search(r"(?i)\.(?:cs|csproj|py|kt|java|xaml|html?|js|tsx?|xml|sh|ps1|md|json)$", x[1])]
+    l.sort(key=lambda x: (bool(re.search(r"(?i)main|program|index|app|ekran|screen", _ad(x[1]))), x[2]), reverse=True)
+    s = []
+    for x in l[:2]:
+        v = "\n".join(_oku(x[1], 6000).splitlines()[:45])[:2200]
+        if v.strip():
+            s.append("%s dosyasının başı:\n%s" % (_ad(x[1]), v))
+    return "\n\n".join(s)
+
+
 def sinirlar(l):
     t = "\n".join(a[1] for a in l)
     return [s for r, s in SINIR if r.search(t)]
 
 
-def yon(model, metin, l, bek=None, sinir=True):
+def yon(model, metin, l, bek=None, sinir=True, iz=None, ek="", plan="", ikinci=None):
     """Döner: {"yol", "durum", "neden", "istenen", "cikacak"}. Beklenen ile çıkacak olan AYRI yazılır, sonra karşılaştırılır; yanlış demek için iki karşılaştırma da aynı ÖZ maddeye «hayır» demelidir."""
     bek = beklenti(model, metin) if bek is None else bek
     r = {"yol": "", "durum": "secmedi", "neden": "", "istenen": "", "cikacak": ""}
     if not any(x["oz"] for x in bek):
         return dict(r, durum="suphe", neden="isteğin özü çıkarılamadı")
     si = sinirlar(l) if sinir else []
-    c = _j(model, CIKACAK, "%sADIMLAR (sırayla):\n%s" % (("ARAÇLARIN GERÇEK SINIRLARI:\n" + "\n".join("- " + x for x in si) + "\n\n") if si else "", "\n".join("- " + a[1][:230] for a in (l[:14] + l[-30:] if len(l) > 44 else l))), ("yol", "gorunen"))
+    kesin = ("KESİN BİLGİ (tahmin değil; dosyalara bakılarak yazıldı):\n" + iz["yazi"] + "\n\n") if iz and iz["yazi"] else ""
+    if plan:      # iş başlamadan: ortada adım yok, yardımcının kendi planı var
+        govde = "YARDIMCININ PLANI (daha başlamadı; plana göre söyle, bir yol yazdıysa \"secti\": true):\n" + plan[:3500]
+    else:
+        govde = "ADIMLAR (sırayla):\n" + "\n".join("- " + a[1][:230] for a in (l[:8] + l[-14:] if kesin and len(l) > 22 else l[:14] + l[-30:] if len(l) > 44 else l))
+    c = _j(model, CIKACAK, "%s%s%s%s" % (("ARAÇLARIN GERÇEK SINIRLARI:\n" + "\n".join("- " + x for x in si) + "\n\n") if si else "", kesin, govde, ("\n\nDOSYANIN İÇİ (kanıt):\n" + ek) if ek else ""), ("yol", "gorunen"))
     r.update(yol=str(c.get("yol") or "")[:240], cikacak=str(c.get("gorunen") or "")[:400])
     if c.get("secti") is not True or not r["cikacak"]:
         return r
-    cik = "ÇIKACAK:\nYol: %s\nEkranda: %s\nOlmayacak: %s%s" % (r["yol"], r["cikacak"], str(c.get("olmayan") or "")[:400], ("\nKesin sınır: " + " ".join(si)) if si else "")
+    cik = "ÇIKACAK:\nYol: %s\nEkranda: %s\nOlmayacak: %s%s" % (r["yol"], r["cikacak"], str(c.get("olmayan") or "")[:400], (("\nKesin sınır: " + " ".join(si)) if si else "") + (("\nDosyaların kesin türü: " + " · ".join(iz["tur"])) if iz and iz["tur"] else ""))
     be = "BEKLENEN:\n" + "\n".join("%d. %s (bunun yerine geçmez: %s)" % (i, x["gorecek"], x["sayilmaz"] or "—") for i, x in enumerate(bek, 1))
-    k = []
-    for u in (be + "\n\n" + cik, cik + "\n\n" + be):
-        d = {}
-        for y in _j(model, KARSILA, u, ("maddeler",)).get("maddeler") or []:
-            try:
-                d[int(y["no"])] = (y.get("karar"), str(y.get("neden") or "")[:300])
-            except (KeyError, TypeError, ValueError):
-                continue
-        k.append(d)
+    # 2.9.49: ters sıralı karşılaştırmayı başka aileden model yapar (varsa). İki AYRI yapay zekâ aynı öz maddeye «hayır» demeden iş durmaz.
+    k = [_kararlar(model, be + "\n\n" + cik), _kararlar(ikinci or model, cik + "\n\n" + be)]
+    if ikinci and not k[1]:
+        ikinci, k[1] = None, _kararlar(model, cik + "\n\n" + be)
+    r["ikinci"] = bool(ikinci)
     hayir = [i for i, x in enumerate(bek, 1) if x["oz"] and k[0].get(i, ("",))[0] == "hayir" and k[1].get(i, ("",))[0] == "hayir"]
     if hayir:
         i = hayir[0]      # son bakış: bitmemiş mi, yanlış yol mu? (ölçüm: doğru giden iş 229'a «yalnız kod dosyaları kalıyor» denmişti)
-        s = _j(model, SON_BAK, "KULLANICININ İSTEDİĞİ: «%s» — %s\n\n%s\n\nSUÇLAMA: %s\n\nSON ADIMLARI:\n%s" % (bek[i - 1]["soz"], bek[i - 1]["gorecek"], cik, k[0][i][1] or k[1][i][1], "\n".join("- " + a[1][:200] for a in l[-16:])), ("karar",))
+        s = _j(ikinci or model, SON_BAK, "KULLANICININ İSTEDİĞİ: «%s» — %s\n\n%s\n\nSUÇLAMA: %s\n\nSON ADIMLARI:\n%s" % (bek[i - 1]["soz"], bek[i - 1]["gorecek"], cik, k[0][i][1] or k[1][i][1], "\n".join("- " + a[1][:200] for a in l[-16:])), ("karar",))
         r.update(istenen=bek[i - 1]["soz"], neden=str(s.get("neden") or k[0][i][1] or k[1][i][1])[:300])
         return dict(r, durum="yanlis" if s.get("karar") == "yanlis_yol" and len(str(s.get("yerine") or "").split()) >= 2 else "dogru" if s.get("karar") == "bitmemis" else "suphe", yerine=str(s.get("yerine") or "")[:160])
     if any(d.get(i, ("",))[0] == "hayir" for d in k for i, x in enumerate(bek, 1) if x["oz"]) or not (k[0] and k[1]):
@@ -157,8 +283,28 @@ class Gozcu:
         self.bas, self.son_yon, self.son_say, self.olaylar, self.hak, self.bitti = an(), 0.0, 0, [], 0, False
         self.bas_say = len(adimlar(self.dosya))
         self.yol_bas = 0
+        self.plan = self._plan()
+        self.supheli, self.tikandi, self.klasor = 0, 0.0, self.dosya.parent.parent / str(is_.get("id"))
         self.nabiz, self.soruyor, self.canlandi, self.is_parcasi = an(), False, 0, None
         b.gozcu, b.yon_dur = self, None
+
+    def _plan(self):
+        """Yardımcının işe başlamadan yazdığı plan (anladim.md «Yapacağım» + seçtiği yol)."""
+        t = []
+        try:
+            m = re.search(r"Yapacağım:\n((?:- .+\n?)+)", (self.dosya.parent / "anladim.md").read_text(encoding="utf-8"))
+            if m and len(m[1].split()) >= 12:
+                t.append(m[1].strip())
+        except OSError:
+            pass
+        return "\n".join(t)
+
+    def _tikanma(self, s, n):
+        """2.9.49 (iş 286): 5 dakika yerinde saydı, kimse ses çıkarmadı. Yeni adım da yeni dosya da yoksa kullanıcı görsün; iş kesilmez (uzun indirme olabilir)."""
+        son = max([self.bas] + [x[0] for x in cikan(self.klasor)[:1]] + [self._son_t]) if s - self._son_t > TIKANMA_SN else s
+        if s - son > TIKANMA_SN and s - self.tikandi > TIKANMA_SN:
+            self.tikandi = s
+            self.b.olay("👁 %d dakikadır yerimde sayıyorum: ne yeni adım ne yeni dosya var. Son yaptığım: %s" % ((s - son) // 60, str(CANLI.get("adim"))[:140]))
 
     def bak(self):
         """Bir saniyelik adım."""
@@ -177,11 +323,19 @@ class Gozcu:
         if len(l) != getattr(self, "_son_n", -1):
             self._son_n, self._son_t = len(l), s
         CANLI["adim_sn"] = round(s - self._son_t)
+        self._tikanma(s, n)
         try:
             y = _yol("canli.json")
             y.write_text(json.dumps(CANLI, ensure_ascii=False), encoding="utf-8")
         except OSError:
             pass
+        if self.plan and self.model is not None and not self.soruyor and not self.olaylar and not self.b.yon_dur:      # 2.9.49: ilk bakış iş başlamadan, planın üstünde
+            p, self.plan, self.soruyor = self.plan, "", True
+            if self.ayri:
+                threading.Thread(target=self._sor, args=(l, p), name="gozcu-plan", daemon=True).start()
+            else:
+                self._sor(l, p)
+            return
         if self.b.yon_dur or self.soruyor or self.model is None or n - self.son_say < EN_AZ or s - self.bas < ILK_SN or s - self.son_yon < ARA_SN:
             return
         self.son_yon, self.son_say, self.soruyor = s, n, True
@@ -190,12 +344,25 @@ class Gozcu:
         else:
             self._sor(l)
 
-    def _sor(self, l):
+    def _sor(self, l, plan=""):
         try:
             self.bek = self.bek or getattr(self.b, "bek", None) or []
             if not self.bek:
                 self.bek = beklenti(self.model, str(self.is_["metin"]))
-            r = yon(self.model, str(self.is_["metin"]), l[self.bas_say:][self.yol_bas:], self.bek)
+            l = l[self.bas_say:][self.yol_bas:]
+            g2 = ikinci_goz() if self.ayri else None
+            iz = None if plan else taahhut(l, self.klasor, getattr(self, "yol_an", self.bas))
+            r = yon(self.model, str(self.is_["metin"]), l, self.bek, iz=iz, plan=plan, ikinci=g2)
+            if not plan and r["durum"] == "suphe":
+                self.supheli += 1
+                if self.supheli >= 2:      # ikinci kez emin olunamadı: susmak yerine dosyanın içine bakılır, bir daha sorulur
+                    ek, self.supheli = kanit(iz), 0
+                    if ek:
+                        r = dict(yon(self.model, str(self.is_["metin"]), l, self.bek, iz=iz, ek=ek, ikinci=g2), kanit=True)
+            elif not plan:
+                self.supheli = 0
+            if plan:
+                r["plan"] = True
         except Exception as h:      # noqa: BLE001 — bakılamazsa iş sürer
             log.info("yön bakılamadı: %s", h)
             return
@@ -208,8 +375,8 @@ class Gozcu:
         self.olaylar.append(r)
         self._yaz(r)
         if r["durum"] == "yanlis":
-            self.hak += 1
-            self.b.olay("👁 Yanlış yoldayım, durduruldum (%d. saniye): %s Neden olmaz: %s" % (r["sn"], r["yol"], r["neden"]))
+            self.hak += 0 if r.get("plan") else 1      # plandaki yanlış daha işe dönüşmedi; hak yemez
+            self.b.olay("👁 %s (%d. saniye): %s Neden olmaz: %s" % ("Planım istediğinizi vermiyor, başlamadan durduruldum" if r.get("plan") else "Yanlış yoldayım, durduruldum", r["sn"], r["yol"], r["neden"]))
             self.b.yon_dur = r
         elif r["durum"] == "dogru" and ilk:
             self.b.olay("👁 Yol istenene uyuyor: %s" % r["yol"])
@@ -225,6 +392,7 @@ class Gozcu:
         """Motor durdurulmayı işledi. Döner: (yön, bırakılsın mı)"""
         r, self.b.yon_dur = self.b.yon_dur, None
         self.yol_bas = len(adimlar(self.dosya)) - self.bas_say      # yeni yol eski adımlarla yargılanmaz
+        self.yol_an, self.supheli = time.time(), 0
         self.son_yon, self.son_say = self.an() - ARA_SN + ILK_SN, self.yol_bas
         return r, self.hak >= HAK
 
@@ -323,13 +491,15 @@ def olc(isci):
         metin = k.get("metin") or json.loads((p / str(k["is"]) / "kayit.json").read_text(encoding="utf-8"))["metin"]
     except (OSError, ValueError, KeyError):
         metin = ""
-    l = adimlar(p / ("%s.kilit" % k["is"]) / "adimlar.txt")
+    hv = Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz" / "havuz" / ("%s.txt" % re.sub(r"\W", "", str(k["is"])))      # kalıcı havuz: kaldırılan işlerin adımları da burada durur (Egemen'e kapalı)
+    l = adimlar(hv if hv.is_file() else p / ("%s.kilit" % k["is"]) / "adimlar.txt")
     l = [x for x in l if x[0] - l[0][0] <= k.get("sn", 180)] if l else []
     if metin and l:
         _DENEME.m = {a: str(b) for a, b in (d.get("metinler") or {}).items() if a in ("BEKLENTI", "CIKACAK", "KARSILA", "SON_BAK")}
         try:
             bek = beklenti(isci.model, metin)
-            r = dict(yon(isci.model, metin, l, bek, not k.get("sinirsiz")), beklenti=bek)
+            iz = taahhut(l) if k.get("iz", True) else None      # klasör okunmaz: iş bitmiş, sonradan oluşan dosyalar cevabı söylerdi
+            r = dict(yon(isci.model, metin, l, bek, not k.get("sinirsiz"), iz=iz, ikinci=ikinci_goz() if k.get("cift", True) else None), beklenti=bek, iz=(iz or {}).get("yazi", "")[:600])
         finally:
             _DENEME.m = None
     else:

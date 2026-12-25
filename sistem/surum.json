@@ -1,9 +1,9 @@
 {
 "depo": "2.6.18",
-"ekip": "2.9.48",
+"ekip": "2.9.49",
 "yenilikler": [
-"Gerçek Linux masaüstü: Egemen → Yapılanlar → Linux masaüstü. Bilgisayarınızda kendiliğinden kurulur",
-"Sizin verdiğiniz iş sürerken güncelleme onu yarıda kesmez"
+"Gözcü güçlendi: iş başlamadan plana bakar, çıkan dosyanın türünü görür, emin olamazsa dosyayı açıp bakar, ikinci bir yapay zekâ da denetler",
+"Gerçek Linux kurulumu düzeltildi"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -166,7 +166,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "85640ae13390111689291927ba673b302e3fa457246368ce60fa812f9a318bba",
+"ekip/program/bilgin_ekip/__init__.py": "6a6ae035b176186f7f06f1eb1b4e56812a85991e5abd9b261a1ab50dc9b4c125",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -195,14 +195,14 @@
 "ekip/program/bilgin_ekip/gizli.py": "1afd7604e63cdc4c6a6cb808c8e2eb66574067644588d2e02e5513b6f9f3e6cf",
 "ekip/program/bilgin_ekip/gorusme.py": "aa5aa9ae37a53f964f73e2807aa5c33ee37a0e680e64e3b67d8fa3d36eeb638f",
 "ekip/program/bilgin_ekip/govde.py": "95b13fde1645120741b142eb45717b600a39f818bbc9b9268f7c95a2d1abee40",
-"ekip/program/bilgin_ekip/gozcu.py": "531a0786a39ff5189ecee38cc13ce48c0ee3c7acb41e5d10f867f920b2a22bf7",
+"ekip/program/bilgin_ekip/gozcu.py": "87885c08185bd23e5469c23cccf184b6c36e971e71d669229d12f6b22da8c59d",
 "ekip/program/bilgin_ekip/guncelle.py": "6d0e9370a6d5f333d20efd35c0b99d75d3a9edde478f887c7c9cf63a544799b8",
 "ekip/program/bilgin_ekip/guvenlik.py": "c51825c3d6685098c1f88f0406a01dd7e2fecca1411ae27f18c2d02442e4dccb",
 "ekip/program/bilgin_ekip/hafiza.py": "cd3f1636dfaebbf3ba697b334741c0a532163ffdaaf6266cdbff616b2336a337",
 "ekip/program/bilgin_ekip/ham.py": "e96fb6bacfb5c512bd04fdb8e62a899475e11ce81ad97efd1b73406a3f4232c8",
 "ekip/program/bilgin_ekip/hedef.py": "df9ccf890921e776b3fc737414dbf05a4e6326911537011efe7fddc8a09dd5a6",
 "ekip/program/bilgin_ekip/ilk_gun.py": "37506bca03c15c39567043f9b6b86a85973c1f9aa2ce3d133a47a389ff0397ac",
-"ekip/program/bilgin_ekip/isci.py": "dc73f04828662ec05585826ff53d7243a5f44708bc40cd8efaadc131da897c7b",
+"ekip/program/bilgin_ekip/isci.py": "8721ff0d4712f416fde1437abef0d521c6c201dbabde1d9df0a6c4966a35c085",
 "ekip/program/bilgin_ekip/isnesnesi.py": "a88fec49455782529a276d9686c240b0150a6a9521e777614d490df545b8156c",
 "ekip/program/bilgin_ekip/istemler.py": "351b2f64514fb9d045925d644224edf772e7e14aaaec00e7f05ee424cbb93281",
 "ekip/program/bilgin_ekip/iyilestir.py": "6db4a3cfcf25dc625ade3984fa1400da4b1bb3e819a1157179a54484eb1d8ca3",
@@ -279,7 +279,7 @@
 "ekip/program/bilgin_ekip/uzman/kit/yazi/Poppins-SemiBold.ttf": "d3bf1bdaf0550e83da9ac0b1d1d9fe6db086835a83aa28578e609a394b9a0286",
 "ekip/program/bilgin_ekip/uzman/linux.html": "fc94fcf3f87bc5f6d500a87f92dbd073456112700a56619f06ad138ac2664b2c",
 "ekip/program/bilgin_ekip/uzman/linux_hazirla.sh": "48a44df50559f349d3c9b6e88107f7b0a71604dbd231af56073a1d525dea1583",
-"ekip/program/bilgin_ekip/uzman/linux_kur.py": "0bb71a6fe050086982591c2b7368f89cb7ab4e39e5438f9db2928423a4772c0b",
+"ekip/program/bilgin_ekip/uzman/linux_kur.py": "ab0af288b6516d3aefed4516c6fa3d612a447a018301a0121a90a6c5470cfe2f",
 "ekip/program/bilgin_ekip/uzman/linux_masa.py": "11b7069ebe5b34fffd1763af77b9a2737db74ad33f7d22fea1d18dffc35e1936",
 "ekip/program/bilgin_ekip/uzman/parca.py": "99cf4d1c98e70106d3ab69e5ffb942765fad2e37af82f21ecc75d78514c98f5e",
 "ekip/program/bilgin_ekip/uzman/pdfd.py": "4b5f596e7caeb6b1e014842be61041a58442aa030197364aec55db6eeea1eb12",

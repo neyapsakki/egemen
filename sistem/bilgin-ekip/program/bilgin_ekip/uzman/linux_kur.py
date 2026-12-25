@@ -24,7 +24,7 @@ WSL_SURUM = "https://api.github.com/repos/microsoft/WSL/releases/latest"
 UBUNTU = "https://cloud-images.ubuntu.com/wsl/releases/24.04/current/"
 UBUNTU_AD = "ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz"
 KUTU = "[automount]\nenabled=false\nmountFsTab=false\n[interop]\nenabled=false\nappendWindowsPath=false\n[user]\ndefault=egemen\n[boot]\nsystemd=false\n"
-_kilit, _D = threading.Lock(), {}
+_kilit, _D, SURUYOR = threading.Lock(), {}, [False]
 
 
 def yer():
@@ -132,7 +132,7 @@ def _indir(adres, hedef, ozet, bas, son, ad):
 
 def _wsl_var():
     k, s = _kos([_wsl(), "--version"], sure=40)
-    return k == 0 and bool(re.search(r"\b2\.\d+\.\d+", s))
+    return k == 0 and bool(re.search(r"\b(?:[2-9]|\d\d)\.\d+\.\d+", s))
 
 
 def _wsl_kur():
@@ -232,6 +232,7 @@ def kur():
     """Eksik olan adımdan sürer. Döner: hazır mı."""
     if durum()["hazir"]:
         return True
+    SURUYOR[0] = True
     try:
         _wsl_kur()
         _ubuntu_kur()
@@ -249,6 +250,8 @@ def kur():
         log.warning("linux kurulumu", exc_info=True)
         _yaz(hazir=False, metin="Linux kurulumu takıldı, birazdan yeniden denenecek.", hata=str(h)[:600])
         return False
+    finally:
+        SURUYOR[0] = False
 
 
 if __name__ == "__main__":
