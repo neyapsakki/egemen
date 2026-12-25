@@ -1391,6 +1391,38 @@ def _yonlendir(metin, oturum, kim, sesli):
     return _isi_degistir(x, surer, metin, oturum, kim, sesli)
 
 
+TEYIT = "deneme-77"      # 2.6.13: bilgisayardaki parça, düzeltilen sözü temiz sohbette yeniden sorarken
+
+
+def _yanilgi_sozu(metin, oturum, kim, sesli):
+    """2.6.13: «hataların neler» defterden; «sen bundan ne anladın, ne yaptın, nerede yanıldın» son işin gerçek kaydından cevaplanır."""
+    from . import ekip as EP
+    from . import yanilgi as Y
+    t = duz(metin)
+    x = son_gercek_is(oturum) if Y.kendine_mi(t) and not Y.duzeltme_mi(t) else None
+    if x and x["durum"] in EP.BITMIS and _pc_durum()["var"]:
+        mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
+        iid = _sohbet_isi(metin, gecmis_mesajlar(oturum), _kimden(kim), ek=Y.is_kaydi(EP.is_al(x["id"])))
+        c = "Kayıtlarıma bakıyorum…"
+        mid = mesaj_yaz(oturum, "jarvis", c, "bekliyor", is_id=iid, sesli=sesli)
+        return {"cevap": c, "beyin": "bekliyor", "mesaj_id": mid, "is_id": iid, "pc_cevrimici": _pc_durum()["cevrimici"]}
+    c = Y.cevapla(t) if not x else None
+    if not c:
+        return None
+    mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
+    return _cevap(oturum, c, "komut", sesli)
+
+
+def _yanilgi_yaz(b, d=None, **ek):
+    """Defter yazılamazsa cevap yine verilir."""
+    from . import yanilgi as Y
+    try:
+        return Y.kaydet(b, d, **ek) if b else None
+    except Exception as h:      # noqa: BLE001
+        defter("jarvis", "yanilgi_hata", str(h)[:300])
+        return None
+
+
 def _kalici_soz(metin, oturum, kuru, sesli):
     """2.6.8: «bundan sonra…» saklanır; içinde ayrıca iş varsa iş de sürer (None)."""
     from . import tercih as TR
@@ -1435,6 +1467,14 @@ def _isi_degistir(x, surer, soz, oturum, kim, sesli):
     from . import soz_yonu as SY
     if surer:
         EP.iptal(x["id"], kim)
+    if SY.yon(duz(soz), surer, not surer) == "duzelt":      # 2.6.13: iş düzeltmesi de deftere girer
+        try:
+            n_ = (json.loads(EP.is_al(x["id"]).get("motor") or "{}") or {}).get("niyet") or {}
+        except (ValueError, AttributeError, EP.Hata):
+            n_ = {}
+        from .soz_havuzu import _ort
+        ilk = str(x["metin"]).split("\n\n")[0]
+        _yanilgi_yaz({"soz": _ort(ilk)[:1500], "cevap": _ort(EP.is_al(x["id"]).get("sonuc") or "")[:700], "duzeltme": _ort(soz)[:900]}, tur="is", anladigim=str(n_.get("istenen") or ""))
     iid = EP.is_ekle(SY.birlestir(x["metin"], soz, x["id"], not surer), x["tur"], x["kim"])
     c = "Tamam, işi ona göre düzeltiyorum. Bitince sonucu buraya yazacağım (iş %d)." % iid
     mid = mesaj_yaz(oturum, "jarvis", c, "bekliyor", is_id=iid, sesli=sesli)
@@ -1461,10 +1501,7 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None, kuru=False):
             soz_havuzu.gordu(duz(metin), metin, [{"rol": "kullanici" if x["role"] == "user" else "jarvis", "metin": x["content"]} for x in gecmis_mesajlar(oturum, 6)])
         except Exception:      # noqa: BLE001 — söz saklanamazsa cevap yine verilir
             pass
-    y = _niyet_cevabi(metin, oturum, kim, sesli)
-    if y:
-        return y
-    y = _yonlendir(metin, oturum, kim, sesli)
+    y = _niyet_cevabi(metin, oturum, kim, sesli) or _yanilgi_sozu(metin, oturum, kim, sesli) or _yonlendir(metin, oturum, kim, sesli)
     if y:
         return y
     y = _kalici_soz(metin, oturum, kuru, sesli)
@@ -1479,6 +1516,9 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None, kuru=False):
     n, soru_ = anlama_kapisi(metin, oturum, kim)
     sonuc = None
     hata = None
+    if n and n["tur"] != "soru":      # düzeltmenin kendisi bir komutsa («yok öyle demedim, yarın 8'de hatırlat») yapay zekâya gitmez; ders kullanıcının sözünden yazılır
+        from . import yanilgi
+        _yanilgi_yaz(yanilgi.baglam(metin, gecmis_mesajlar(oturum)))
     try:
         if soru_ and n is None:
             n = {"tur": "anlamadi"}
@@ -1561,11 +1601,18 @@ def _kanun_denetle(cevap, l):
         return cevap
 
 
-def _sohbet_isi(metin, gecmis, kim, dayanak=((), "")):
+def _sohbet_isi(metin, gecmis, kim, dayanak=((), ""), ek=""):
     """Asıl bilgisayara sohbet sorusu. Kanun sorusunda resmî maddeler de gider; hangileri olduğu işte saklanır (cevap gelince denetlenir)."""
     from . import ekip as EP
-    from . import kanun
-    yuk = {"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu() + oz_bilgi() + dayanak[1]}
+    from . import kanun, yanilgi
+    yb = None if ek else yanilgi.baglam(metin, gecmis)
+    try:
+        ek = ek or (yanilgi.istem_duzelt(yb) if yb else yanilgi.istem(metin))
+    except Exception:      # noqa: BLE001 — defter okunamazsa soru yine sorulur
+        pass
+    yuk = {"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu() + oz_bilgi() + dayanak[1] + ek}
+    if yb:
+        yuk["yanilgi"] = yb
     if dayanak[0]:
         yuk["dayanak"] = kanun.anahtarlar(dayanak[0])
     return EP.is_ekle(json.dumps(yuk, ensure_ascii=False), "sohbet", kim)
@@ -1583,7 +1630,9 @@ def soru_sor(metin, oturum, kim, sesli=False, beyin_iste=None):
         return _cevap(oturum, s, "komut", sesli)
     neden = kisisel_mi(metin)
     pc = _pc_durum()
-    bulut_olur = not neden and beyin_iste != "pc" and bulut_acik_mi()
+    from . import yanilgi
+    yanlis_ = yanilgi.baglam(metin, gecmis_mesajlar(oturum)) or yanilgi.uyan(metin)      # defterdeki sözler buluta gitmez
+    bulut_olur = not neden and beyin_iste != "pc" and not (yanlis_ and pc["cevrimici"]) and bulut_acik_mi()
     kd = _kanun_dayanagi(metin, gecmis_mesajlar(oturum))
     if bulut_olur:
         try:
@@ -1623,7 +1672,7 @@ def _pc_ye_gonder(metin, oturum, kim, sesli, neden, pc, kd=((), "")):
     if not pc["var"]:
         return _cevap(oturum, "Şu an cevap verecek beyin yok: ücretsiz bulut kurulu değil ve Asıl bilgisayar bağlı değil. "
                       "Ayarlar → Egemen bölümünden bulutu ayarlayabilirsiniz.", "yok", sesli)
-    if neden == "notlarınız / dosyalarınız" and not kd[0]:      # notlara / dosyalara bakmak araç ister: tam ekip işi (not uzmanı)
+    if neden == "notlarınız / dosyalarınız" and not kd[0] and not str(oturum).startswith(TEYIT):      # notlara / dosyalara bakmak araç ister: tam ekip işi (not uzmanı)
         iid = EP.is_ekle(metin, "not", _kimden(kim)) if not_isi_mi(metin) else _is_dayanakli(metin, _kimden(kim))
     else:
         iid = _sohbet_isi(metin, gecmis_mesajlar(oturum), _kimden(kim), kd)
@@ -1647,7 +1696,7 @@ def cevaplari_topla(oturum):
             continue
         if x["durum"] in EP.BITMIS:
             c = (x.get("sonuc") or "").strip() or "Asıl bilgisayar cevap üretemedi."
-            soru, kd = "", None
+            soru, kd, yb = "", None, None
             if x["durum"] == "iptal" and x["tur"] != "sohbet":
                 c = "Bu işi durdurdum."
             elif x["durum"] in ("basarisiz", "iptal"):
@@ -1655,12 +1704,19 @@ def cevaplari_topla(oturum):
             elif x["tur"] == "sohbet":      # cevap aslında bir işse: iş açılır, aynı mesaj onun sonucunu bekler
                 try:
                     y_ = json.loads(x["metin"])
-                    soru, kd = y_.get("soru") or "", y_.get("dayanak")
+                    soru, kd, yb = y_.get("soru") or "", y_.get("dayanak"), y_.get("yanilgi")
                 except (ValueError, AttributeError):
                     soru = ""
+                from . import yanilgi
+                c, ders_ = yanilgi.ayikla(c)
+                c = c or "Tamam, anladım."
+                if yb and not str(oturum).startswith(TEYIT):
+                    _yanilgi_yaz(yb, ders_)
                 g = is_cikar(c, soru) if not kd else None
                 if not g and not kd:
                     g, c = bos_vaat(c, soru, oturum)
+                if g and str(oturum).startswith(TEYIT):      # öğrendi mi diye yeniden soruluyor: iş açılmaz, ne yapacağı yazılır
+                    g, c = None, "[deneme] Şu işi başlatırdım: " + g
                 if g:
                     iid, soz = _is_ver(g, soru, x.get("kim") or "Egemen", oturum)
                     mesaj_is_bagla(m["id"], soz, iid)

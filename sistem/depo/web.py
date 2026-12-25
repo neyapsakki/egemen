@@ -1862,6 +1862,18 @@ async def api_isci_sozler(r):
 
 
 @isci_gerekli
+async def api_isci_yanilgi(r):
+    """2.6.13: yanılgı defteri (yalnız kendi bilgisayarına). GET: hepsi. POST {ara}: söze benzeyenler; {no, sonuc, cevap}: teyit sonucu."""
+    from . import yanilgi as Y
+    if r.method == "GET":
+        return JSONResponse({"ok": True, "l": await asyncio.to_thread(Y.liste)})
+    g = await govde(r)
+    if g.get("ara"):
+        return JSONResponse({"ok": True, "l": await asyncio.to_thread(Y.uyan, str(g["ara"])[:4000])})
+    return JSONResponse({"ok": await asyncio.to_thread(Y.teyit_yaz, int(g.get("no") or 0), g.get("sonuc"), g.get("cevap"))})
+
+
+@isci_gerekli
 async def api_isci_konus(r):
     """2.6.5: gerçek sözlerle deneme: söz, kullanıcının telefonda yazdığı sohbetin geçtiği yoldan geçer (J.isle); yalnız «deneme-» konuşmasında ve kuru kipte (not, hatırlatma, arama, mesaj yapılmaz)."""
     from . import jarvis as J
@@ -2375,6 +2387,7 @@ def uygulama():
         Route("/api/ekip/isci/nota-ekle", api_isci_nota_ekle, methods=["POST"]),
         Route("/api/ekip/isci/konus", api_isci_konus, methods=["GET", "POST"]),
         Route("/api/ekip/isci/sozler", api_isci_sozler, methods=["GET"]),
+        Route("/api/ekip/isci/yanilgi", api_isci_yanilgi, methods=["GET", "POST"]),
         Route("/api/ekip/isci/is-ekle", api_isci_is_ekle, methods=["POST"]),
         Route("/api/not/{nid:int}", api_not, methods=["GET", "PATCH", "DELETE"]),
         Route("/api/not/{nid:int}/satir", api_satir_ekle, methods=["POST"]),

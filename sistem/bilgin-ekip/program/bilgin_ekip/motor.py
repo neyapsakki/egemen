@@ -34,7 +34,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import ayar, basari, beceri, bilgin_mcp, cikti, danisma, dersler, dis_akil, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol, makbuz, niyet, oncelik, parca, tekrar
+from . import ayar, basari, beceri, bilgin_mcp, cikti, danisma, dersler, dis_akil, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol, makbuz, niyet, oncelik, parca, tekrar, yontem
 from . import denetci as D
 from .ajan import beklenen_ciktilar, cikti_var_mi
 from .govde import adim as adim_butce
@@ -1355,6 +1355,12 @@ class Motor:
                     kayit["dersler"] = [i for i, _ in dl]
                     ek_bilgi += "\n\nÖNCEKİ HATALARDAN DERSLER (kesin kontrolden çıktı):\n" + "\n".join("- " + m for _, m in dl)
                     b.olay("📒 %d ders hatırlandı." % len(dl))
+            if ayar.duzenek("yontem_defteri") and not is_.get("_sinav"):      # 2.9.35: öğrenilen yöntemin mantığı, uyuyorsa başka işte de
+                ys = yontem.sec(is_["metin"], self._model(), (nt or {}).get("istenen") or "")
+                if ys:
+                    kayit["yontemler"] = [x["no"] for x, _, _ in ys]
+                    ek_bilgi += yontem.istem(ys)
+                    b.olay("🧠 Öğrendiğim yöntemi kullanacağım: " + " · ".join("%s (%s)" % (x["ad"], n) for x, n, _ in ys)[:400])
             if ayar.duzenek("basari_becerisi") and not is_.get("_sinav"):
                 yo = basari.bul(is_["metin"], is_.get("tur") or "")
                 if yo:
@@ -1602,6 +1608,10 @@ class Motor:
             return
         try:
             dersler.sonuc(kayit.get("dersler"), bool(ilk_kapi and ilk_kapi["gecti"]))
+            yontem.sonuc(kayit.get("yontemler"), bool(k_["gecti"]), "Sonradan söylediğim" not in str(is_.get("metin")))
+            ya = yontem.cikar(is_, self._model(), ilk_kapi, k_) if ayar.duzenek("yontem_defteri") else None
+            if ya:
+                b.olay("🧠 Yöntem defterime yazdım: %s (teyit edilince başka işlerde de kullanacağım)" % ya)
             yeni = dersler.cikar(is_, self._model(), ilk_kapi, k_, k_["gecti"], profil=kayit.get("profil") or "")
             if yeni:
                 kayit["yeni_ders"] = yeni

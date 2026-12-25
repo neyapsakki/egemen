@@ -64,6 +64,10 @@ def ara(metin, depo=None):
     except Exception:      # noqa: BLE001
         pass
     if depo is not None:
+        try:      # 2.9.35: bu söze benzer sözü daha önce yanlış anladıysa
+            l = ["BUNA BENZER SÖZÜ DAHA ÖNCE YANLIŞ ANLAMIŞTIN: «%s» → sanmıştın: %s · doğrusu: %s" % (x["soz"][:240], x["anladigim"][:160], x["dogrusu"][:280]) for x in depo.istek("POST", "/api/ekip/isci/yanilgi", {"ara": metin}).get("l") or []] + l
+        except Exception:      # noqa: BLE001
+            pass
         try:
             s = sorted({w for w in re.findall(r"\w{5,}", metin.lower())}, key=len, reverse=True)[:3]
             for w in s:

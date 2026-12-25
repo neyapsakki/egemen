@@ -1,44 +1,50 @@
-"""Ekip 2.5.8: öğrenilmiş yöntem işi KISALTMALI. Metinler 24.12.2026'da bilgisayardaki gerçek yöntemlerden."""
-import json, os, sys, tempfile
-from pathlib import Path
-T = Path(tempfile.mkdtemp()); os.environ["BILGIN_EKIP_KOK"] = str(T); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../bilgin-ekip/program"))
-from bilgin_ekip import basari as B, ayar
-hata = 0
+"""Ekip 2.9.35 — yöntem defteri ve teyit (sahte model)."""
+import os, sys, tempfile, json, time
+K = tempfile.mkdtemp(); os.environ["BILGIN_EKIP_KOK"] = os.path.join(K, "BilginEkip"); os.makedirs(os.environ["BILGIN_EKIP_KOK"])
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../bilgin-ekip/program"))
+from bilgin_ekip import yontem as Y, yanilgi_teyit as T, motor, ham, niyet  # noqa: F401
+h = 0
 def d(ad, k, e=""):
-    global hata; hata += not k; print("SNC", "✔" if k else "✘", ad, "" if k else str(e)[:900])
-HTML = """# Tek dosya HTML sayfa kurulumu
-
-**Ne zaman:** Bir işletme için tek dosyalık index.html yapılıp telefonda da düzgün göründüğünün doğrulanması gereken işlerde.
-
-## Adımlar
-1. <iş klasörü>\\index.html dosyasını yaz: viewport meta, başlık, bölümler, 44px dokunma hedefi.
-2. bilgin_denetle ile <çıktı dosyası>nı denetle; SORUN YOK gelmeden geçme.
-3. python -m http.server 8123 --directory <iş klasörü> komutunu Start-Process ile arka planda başlat, Start-Sleep 2, sonra Invoke-WebRequest ile StatusCode 200 doğrula.
-4. bilgin_tarayici ile http://localhost:8123/index.html aç (file:/// değil), masaüstü ve dar genişlikte iki kez incele.
-5. bilgin_resme_bak ile ekran görüntüsünü aç; taşma, bozuk tablo, okunmayan yazı olup olmadığını kontrol et.
-6. Sunucuyu Get-Process python | Stop-Process -Force ile kapat, ekran görüntüsü ve geçici dosyaları sil.
-7. <doğrulama betiği>.py yaz: M1 başlık, M2 tablo.
-
-## Bu işte çalışmış komutlar
-```
-python dogrula.py ALL
-```
-
-## Dikkat
-- Sunucu art arda aynı portta ikinci kez başlatılmaz; iş sonunda Stop-Process ile kapat, açık python süreci bırakma.
-- Telefon numarası tel: bağlantısı olmalı.
-"""
-s = B.sadele(HTML)
-d("zararlı ve uzatan adımlar çıkar, işe yarayan kalır", "Stop-Process" not in s and "http.server" not in s and "localhost" not in s and "M1" not in s and "dogrula.py" not in s and "```" not in s and s.count("\n1. ") == 1 and "2. bilgin_denetle" in s and "3. bilgin_resme_bak" in s and "tel: bağlantısı" in s, s)
-d("yalnız uzatmadan ibaret yöntem kullanılmaz", B.sadele("# x\n\n## Adımlar\n1. dogrula.py yaz ve çalıştır\n2. alfabe kontrolü yap\n3. dosyayı yaz\n") == "")
-def koy(ad, govde, istek):
-    (ayar.BECERILER / ad).mkdir(parents=True); (ayar.BECERILER / ad / "SKILL.md").write_text("---\nname: %s\ndescription: x\n---\n\n%s" % (ad, govde), encoding="utf-8"); v = B._vt()
-    v.execute("INSERT INTO beceri (ad, baslik, imza, tur, durum, olusma, son) VALUES (?, ?, ?, 'otomatik', 'aday', 1, 1)", (ad, ad, json.dumps(B.imza(istek)))); v.commit(); v.close()
-koy("basari-sayfa", HTML, "işletme için index.html sayfa yap telefon saatler çeşit listesi"); x = B.bul("işletme için index.html sayfa yap telefon saatler çeşit listesi", "otomatik")
-d("bilgisayardaki ESKİ yöntem de süzülerek verilir", x and "Stop-Process" not in x[1] and "aynen izle" not in B.istem_parcasi(x) and "bilgin_denetle" in x[1], x)
-koy("basari-bos", "# x\n\n## Adımlar\n1. dogrula.py yaz\n2. alfabe kontrolü\n", "kaynaklı özet araştırma rapor enerji konusu"); d("işe yaramaz yöntem emekli edilir, iş onsuz sürer", B.bul("kaynaklı özet araştırma rapor enerji konusu", "otomatik") is None and not (ayar.BECERILER / "basari-bos").exists())
-j = {"ad": "Sunucu kur", "ne_zaman": "tek dosyalık internet uygulaması yazılacak işlerde", "adimlar": ["server.py dosyasını standart kitaplıkla yaz", "python -m bilgin_ekip.dene sunucu server.py komutuyla dene", "taskkill /IM python.exe /F ile kapat", "her maddeyi M1 OK diye yazdır"], "komutlar": [], "dogrulama": "dogrula.py", "dikkat": []}
-y = B.yaz(j, {"id": 5, "metin": "küçük internet uygulaması yaz"}, []); t = (ayar.BECERILER / y[0] / "SKILL.md").read_text(encoding="utf-8") if y else ""; d("yeni yöntem de süzülerek yazılır", y and "taskkill" not in t and "M1" not in t and "dene sunucu" in t, t)
-k = {"gecti": True, "test_var": True, "gecen": 2}; ad = [{"hata": False}] * 4
-d("dolambaçlı iş örnek alınmaz", B.deger_mi({"adimlar": ad, "denemeler": [1, 2]}, k) and not B.deger_mi({"adimlar": ad, "denemeler": [1, 2, 3, 4]}, k))
-print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))
+    global h; h += not k; print("✔" if k else "✘", ad, "" if k else repr(e)[:600])
+class C:
+    def __init__(s, i): s.icerik = json.dumps(i, ensure_ascii=False) if not isinstance(i, str) else i
+class M:
+    def __init__(s, *l): s.l, s.g = list(l), []
+    def sohbet(s, m, **k): s.g.append(m[0]["content"] + "\n" + m[-1]["content"]); return C(s.l.pop(0) if s.l else {})
+G = {"ad": "Gerçeğini uzaktan göster", "belirti": "Küçük cihazın gücü istenen programa yetmiyor", "ilke": "Cihazda taklidini yazmak yerine gerçeğini güçlü makinede çalıştır, cihaza yalnız görüntüsünü ve dokunuşunu taşı.", "nerede": "telefonda ağır program istenen işler", "degil": "internetsiz çalışması istenen işler", "kanit": "Cihazdan dokununca gerçek programın sonucu değişir"}
+d("iyi kart geçer", Y.temiz(G)); d("dosya adı giren kart geçmez (ezber)", not Y.temiz(dict(G, ilke=G["ilke"] + " baslat.cmd yaz"))); d("adres giren geçmez", not Y.temiz(dict(G, kanit="http://a.b aç ve gör"))); d("boş alan geçmez", not Y.temiz(dict(G, degil="")))
+n = Y.ekle(G, "Telefona gerçek Linux masaüstü kur"); d("yazıldı", n == 1 and "Gerçeğini" in open(os.path.join(os.environ["BILGIN_EKIP_KOK"], "YONTEMLERIM.md"), encoding="utf-8").read()); d("aynı şey iki kez yazılmaz", Y.ekle(dict(G, ad="Başka ad verdim"), "x") is None)
+d("teyitsiz kart başka işe girmez", Y.adaylar("bana film yap") == []); d("teyitsiz kart kendi işinde denenir", len(Y.adaylar("telefona gerçek linux masaüstü kur bakalım")) == 1)
+Y.sonuc([1], True, bastan=False); d("yarım işin düzeltmesi teyit sayılmaz", Y.liste()[0]["durum"] == "yeni"); Y.sonuc([1], True); d("baştan yapıp geçince teyitli", Y.liste()[0]["durum"] == "ogrendi")
+d("teyitli kart BAŞKA işte aday", len(Y.adaylar("telefonda ağır bir oyun oynat")) == 1)
+m = M({"secilen": [{"no": 1, "neden": "telefonun gücü bu oyuna yetmiyor", "uygula": "oyunu bilgisayarda çalıştır"}]}); s = Y.sec("telefonda ağır bir oyun oynat", m); d("seçer ve nedenini yazar", len(s) == 1 and "yetmiyor" in Y.istem(s) and "KULLANILMAZ: internetsiz" in m.g[0], s)
+d("nedensiz seçim sayılmaz", Y.sec("x y", M({"secilen": [{"no": 1, "neden": "uygun"}]})) == []); d("olmayan kart seçilemez", Y.sec("x y", M({"secilen": [{"no": 9, "neden": "bu işte çok gerekli bence"}]})) == []); d("uymazsa hiçbir şey eklenmez", Y.istem(Y.sec("x y", M({"secilen": []}))) == ""); d("bozuk cevap işi bozmaz", Y.sec("x y", M("bozuk")) == [])
+for _ in range(6): Y.sonuc([1], False)
+d("yaramayan kaldırılır", Y.liste()[0]["durum"] == "kalkti" and Y.adaylar("telefonda ağır bir oyun oynat") == [])
+B = {"ad": "Önce küçüğünü dene", "belirti": "Uzun süren üretim sonunda bozuk çıkıyor", "ilke": "Bütününü üretmeden önce en zor yerinden kısa bir parça üretip ölç, geçmeden devam etme.", "nerede": "saatler süren üretim işleri", "degil": "zaten kısa süren işler", "kanit": "Kısa parça ölçümden geçince bütünü de geçer"}
+r = Y.cikar({"metin": "uzun film yap"}, M(B), {"gecti": False, "eksikler": ["a"]}, {"gecti": True, "kanit": ["b"]}); d("kalıp geçen işten yöntem çıkar", r == B["ad"], r); d("ilk seferde geçen işten çıkmaz", Y.cikar({"metin": "z"}, M(B), {"gecti": True}, {"gecti": True}) is None); d("hâlâ kalan işten çıkmaz", Y.cikar({"metin": "z"}, M(B), {"gecti": False}, {"gecti": False}) is None)
+os.makedirs(os.path.join(K, "EgemenAI-kaynak", "ham-soz")); json.dump([dict(G, ad="Dışarıdan öğretilen kart", ilke="Uzaktaki gücü kullan ve yalnız sonucunu cihaza taşı, taklit yazma sakın.", soz="linux kur")], open(os.path.join(K, "EgemenAI-kaynak", "ham-soz", "yontemler.json"), "w")); l = Y.liste(); d("öğretilen kart deftere girer, teyitsiz", l[-1]["ad"].startswith("Dışarıdan") and l[-1]["durum"] == "yeni" and len(Y.liste()) == len(l))
+# teyit
+Q = {"no": 5, "soz": "ekmek niye kabarmıyor kışın", "dogrusu": "mayayı anlat", "anladigim": "pişirme sıcaklığı", "durum": "yeni", "ts": 1, "tur": "sohbet"}
+class Dp:
+    def __init__(s, k, cv): s.k, s.cv, s.son, s.soru, s.ot = k, list(cv), None, [], []
+    def istek(s, y, u, g=None, sure=0):
+        if y == "GET" and "yanilgi" in u: return {"l": [s.k] if s.son is None else []}
+        if "yanilgi" in u:
+            if g.get("ara"): return {"l": [s.k]}
+            s.son = g; return {"ok": True}
+        if y == "POST": s.soru.append(g["metin"]); s.ot.append(g["oturum"]); return {}
+        return {"mesajlar": [{"rol": "jarvis", "beyin": "pc", "metin": s.cv.pop(0)}]}
+    def notlarda_ara(s, w): return []
+def kos(k, cv, *ml):
+    T._S.update(i=None, bak=0); i = type("I", (), {})(); i.depo, i.model, i.model_ac = Dp(k, cv), M(*ml), lambda: True
+    for _ in range(12):
+        T._S["bak"] = 0
+        if i.depo.son: break
+        T.adim(i)
+    return i
+E_, H_ = [{"uyuyor": True}, {"yanlis": False}], [{"uyuyor": True}, {"yanlis": True}]
+i = kos(Q, ["maya soğukta yavaşlar", "maya soğuk sevmez"], *E_, {"soz": "soğukta hamur neden şişmiyor"}, *E_); d("iki söz de doğru: öğrendi", i.depo.son["sonuc"] == "ogrendi" and i.depo.soru == [Q["soz"], "soğukta hamur neden şişmiyor"], (i.depo.son, i.depo.soru)); d("her soru temiz sohbette", len(set(i.depo.ot)) == 2 and all(o.startswith("deneme-77") for o in i.depo.ot), i.depo.ot)
+d("yalnız aynı söz doğru: ezberledi", kos(Q, ["maya soğukta", "220 derece pişir"], *E_, {"soz": "soğukta hamur neden şişmiyor"}, *H_).depo.son["sonuc"] == "ezberledi"); d("aynı yanlış: öğrenemedi", kos(Q, ["220 derece pişir"], *H_).depo.son["sonuc"] == "ogrenemedi"); d("iki bakış anlaşmazsa öğrendi denmez", kos(Q, ["bir şeyler yazdım"], {"uyuyor": False}, {"yanlis": False}).depo.son["sonuc"] == "ogrenemedi")
+i = kos(dict(Q, tur="is", soz="un takibi için bir dosya hazırla"), [], {"istenen": "Excel dosyası"}, *E_, {"soz": "unu yazacağım bir tablo yap"}, {"istenen": "Excel tablosu"}, *E_); d("iş düzeltmesinde iş yapılmaz, ne anladığı sorulur", i.depo.son and i.depo.son["sonuc"] == "ogrendi" and i.depo.soru == [], i.depo.son); d("işten önce eski yanlışına bakar", "DAHA ÖNCE YANLIŞ" in i.model.g[0], i.model.g[0][-400:])
+print("SONUÇ", "HATASIZ" if not h else "HATA %d" % h); os._exit(bool(h))

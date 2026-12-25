@@ -6,7 +6,7 @@ import logging
 import time
 from pathlib import Path
 
-from . import SURUM, ayar, iyilestir
+from . import SURUM, ayar, iyilestir, yanilgi_teyit
 
 log = logging.getLogger("ekip.ham")
 YER = [Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz" / "sozler.json"]
@@ -69,7 +69,7 @@ def adim(isci):
         var = {(y["ad"], y["surum"]) for y in d["sonuclar"]}
         y = next((z for z in sozler() if (z["ad"], z.get("surum") or SURUM) not in var), None)
         if not y:
-            _S["suren"] = dil(isci) or anlama(isci)
+            _S["suren"] = yanilgi_teyit.adim(isci) or dil(isci) or anlama(isci)
             return _S["suren"]
         x = {"ad": y["ad"], "surum": y.get("surum") or SURUM, "sozler": list(y["sozler"]), "oturum": "deneme-%d" % s, "sira": 0, "konusma": [], "basla": s, "durum": "suruyor"}
         if not _yolla(isci, x):
