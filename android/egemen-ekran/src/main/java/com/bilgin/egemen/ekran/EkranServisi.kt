@@ -96,7 +96,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     private fun ekraniDinle() {
         if (ekranDinle != null) return
         ekranDinle = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: Intent) { ana.removeCallbacks(otoci); if (i.action == Intent.ACTION_SCREEN_OFF) {
-            // 1.0.18: telefon uyuyunca bekleme sayacı da duruyordu; sırası geldiyse 75 saniye uyanık tutulur
+            // 1.0.18: telefon uyuyunca bekleme sayacı da duruyordu (kendiliğinden güncelleme gecikirdi); sırası geldiyse 75 saniye uyanık tutulur
             if (Guncelleyici.oto(c) && System.currentTimeMillis() - c.getSharedPreferences("guncelle", 0).getLong("oto_t", 0) > OtoKural.ARA) try { (c.getSystemService(POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "egemen:oto").acquire(75000) } catch (_: Exception) {}
             ana.postDelayed(otoci, 60000) } else surumeBak() } }
         registerReceiver(ekranDinle, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) })
