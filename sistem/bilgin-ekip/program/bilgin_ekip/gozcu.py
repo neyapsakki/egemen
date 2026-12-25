@@ -22,7 +22,8 @@ ILK_SN, ARA_SN, EN_AZ, HAK = 45, 100, 4, 2
 TIKANMA_SN = 420      # bu kadar süre ne yeni dosya, ne yeni adım varsa «yerinde sayıyor»
 BEKLENTI = """Bir kullanıcının isteğini okuyacaksın. İş bitince kullanıcının ELİNDE ne olacağını, ekranda ne göreceğini ve ne yapabileceğini yaz. İşin nasıl yapılacağını yazma, yorum katma; yalnız onun söylediğini aç.
 Her madde kullanıcının sözünden bir yere dayanmalı. "oz": o olmadan kullanıcı «ben bunu istemedim» diyecekse true; süs, ayrıntı, sonradan eklenebilecek şeyse false. En çok 7 madde, en çok 3 tanesi "oz".
-Yalnız JSON: {"maddeler": [{"soz": "sözünden AYNEN alınan parça", "gorecek": "ekranda tam olarak ne görür, ne yapar; sade ve somut", "sayilmaz": "buna benzeyip yerine geçmeyecek şey", "oz": true}]}"""
+"tur": eline geçecek şeyin türü. Yalnız şunlardan biri: "telefon uygulaması", "pencereli program" (bilgisayarda açılan, düğmeli), "yazı ekranlı program" (bilgisayarda, siyah ekran / komut satırı), "web sayfası", "excel", "word", "pdf", "sunum", "video", "ses", "resim", "3 boyutlu model", "başka". Söz bir tür söylemiyorsa ya da emin değilsen "başka" yaz. İstemediğini söylediği türü yazma.
+Yalnız JSON: {"tur": "...", "maddeler": [{"soz": "sözünden AYNEN alınan parça", "gorecek": "ekranda tam olarak ne görür, ne yapar; sade ve somut", "sayilmaz": "buna benzeyip yerine geçmeyecek şey", "oz": true}]}"""
 CIKACAK = """Bir yardımcının bilgisayarda yaptığı adımları göreceksin. NE İSTENDİĞİNİ BİLMİYORSUN; tahmin etme. Yalnız adımlara bakarak söyle: bu gidiş kusursuz biterse ortaya ne çıkar, onu açan kişi ekranda tam olarak ne görür, neyi yapamaz?
 Araçların gerçek sınırları yazıyorsa onlar kesindir; dosya adına ya da yardımcının iddiasına değil onlara inan.
 Yalnız dosyalara bakıyor, okuyor, arıyorsa ve bir şey üretmeye başlamadıysa "secti": false yaz.
@@ -124,12 +125,14 @@ def _dayanir(parca, metin):
 
 def beklenti(model, metin):
     """Yalnız kullanıcının sözünden; iş başlarken bir kez. Yardımcının ne yaptığı bilinmeden yazılır ki ona uydurulmasın."""
-    l = []
-    for x in _j(model, BEKLENTI, "KULLANICININ SÖZÜ:\n" + metin[:3500], ("maddeler",)).get("maddeler") or []:
+    l, j = [], _j(model, BEKLENTI, "KULLANICININ SÖZÜ:\n" + metin[:3500], ("maddeler",))
+    for x in j.get("maddeler") or []:
         if isinstance(x, dict) and len(str(x.get("gorecek") or "").split()) >= 3 and _dayanir(x.get("soz"), metin):
             l.append({"soz": str(x["soz"]).strip(" «»\"'")[:200], "gorecek": str(x["gorecek"])[:300], "sayilmaz": str(x.get("sayilmaz") or "")[:200], "oz": x.get("oz") is True or bool(_VURGU.search(str(x["soz"])))})
     if l and not any(x["oz"] for x in l):      # öz işaretlenmediyse sözün ilk maddesi
         l[0]["oz"] = True
+    for x in l:
+        x["tur"] = _sade(j.get("tur") or "")[:40]
     oz = sorted((x for x in l if x["oz"]), key=lambda x: not _VURGU.search(x["soz"]))[:4]
     return oz + [x for x in l if x not in oz][:4]
 
@@ -228,6 +231,29 @@ def taahhut(l, klasor=None, bas=0.0):
     return {"tur": tur, "yazi": "\n".join("- " + x for x in s), "var": var, "yazdi": len([x for x in dos if not _DENEME_AD.search(x)])}
 
 
+# İstenen tür (modelin sözden çıkardığı) ↔ çıkan dosyanın kesin türü. Model «yalnız kod yazmış, program yok» diye doğru işi durduruyordu (iş 216, 230): tür tutuyorsa iş yanlış yolda değil, bitmemiştir.
+ESLES = {"telefon uygulaması": ("Android",), "web sayfası": ("web sayfası",), "excel": ("Excel",), "word": ("Word",), "pdf": ("PDF",), "sunum": ("sunum",), "video": ("video",), "ses": ("ses",), "resim": ("resim",), "3 boyutlu model": ("3 boyutlu",)}
+_NOTR = ("Python betiği", "bir uygulamanın kaynak kodu", "pencereli", "penceresiz", "resim", "ses")      # ara ürün olabilir; tek başına tür kanıtı değildir
+
+
+def tur_uyumu(bek, iz):
+    """True: tutuyor · False: başka tür çıkıyor · None: söylenemez."""
+    ist = _sade((bek[0].get("tur") if bek else "") or "")
+    var = list((iz or {}).get("tur") or [])
+    if not ist or not var:
+        return None
+    if ist in ("pencereli program", "yazı ekranlı program"):
+        w = any(x.startswith("Windows") for x in var)
+        pen, siyah = "pencereli, düğmeli" in var, any(x.startswith("penceresiz") for x in var)
+        if w or pen or siyah:
+            return pen if pen != siyah and ist.startswith("pencereli") else True if siyah and ist.startswith("yazı") else None
+    es = ESLES.get(ist, ())
+    if es and any(x.startswith(es) for x in var):
+        return True
+    kesin = [x for x in var if not x.startswith(_NOTR)]
+    return False if kesin and (es or "program" in ist) and iz.get("yazdi", 0) + len(iz.get("var") or []) >= 1 else None
+
+
 def kanit(t):
     """«Emin değilim» ikinci kez gelince: tahmin yerine asıl dosyanın başı okunur (yalnız okuma)."""
     l = [x for x in t["var"] if not _DENEME_AD.search(x[1]) and re.search(r"(?i)\.(?:cs|csproj|py|kt|java|xaml|html?|js|tsx?|xml|sh|ps1|md|json)$", x[1])]
@@ -246,6 +272,21 @@ def sinirlar(l):
 
 
 def yon(model, metin, l, bek=None, sinir=True, iz=None, ek="", plan="", ikinci=None):
+    """Modellerin kararı + yapay zekâsız tür kapısı."""
+    bek = beklenti(model, metin) if bek is None else bek
+    r = _yon(model, metin, l, bek, sinir, iz, ek, plan, ikinci)
+    u = None if plan else tur_uyumu(bek, iz)
+    r["tur_uyumu"] = u
+    if u is True and r["durum"] == "yanlis" and not (sinir and sinirlar(l)):
+        r["durum"] = "suphe"
+    elif u is False and r["durum"] == "suphe" and r["cikacak"]:
+        r.update(durum="yanlis", istenen=r["istenen"] or bek[0]["soz"], neden="%s istendi; çıkan şey başka tür: %s." % (bek[0]["tur"].capitalize(), ", ".join(iz["tur"])))
+    elif u is False and r["durum"] == "dogru":
+        r["durum"] = "suphe"
+    return r
+
+
+def _yon(model, metin, l, bek=None, sinir=True, iz=None, ek="", plan="", ikinci=None):
     """Döner: {"yol", "durum", "neden", "istenen", "cikacak"}. Beklenen ile çıkacak olan AYRI yazılır, sonra karşılaştırılır; yanlış demek için iki karşılaştırma da aynı ÖZ maddeye «hayır» demelidir."""
     bek = beklenti(model, metin) if bek is None else bek
     r = {"yol": "", "durum": "secmedi", "neden": "", "istenen": "", "cikacak": ""}
