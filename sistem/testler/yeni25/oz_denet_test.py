@@ -10,7 +10,8 @@ class M:
     def __init__(self, *y): self.y, self.n, self.g = list(y), 0, []
     def sohbet(self, m, **k): self.n += 1; self.g.append(m); return type("C", (), {"icerik": self.y.pop(0)})
 m = M('{"yanlis": []}'); d("yanlış yoksa aynen", O.denetle(m, S, C) == (C, []) and m.n == 1)
-Y = C.replace("yıldız", "üçgen"); m = M(json.dumps({"yanlis": [{"cumle": "380/660 motoru 380 voltta yıldız bağlayın.", "dogrusu": "380 voltta üçgen bağlanır, sargı gerilimi 380'dir."}]}), Y); y, l = O.denetle(m, S, C); d("yanlış düzelir", y == Y and len(l) == 1, y)
+Y = C.replace("yıldız", "üçgen"); m = M(json.dumps({"yanlis": [{"cumle": "380/660 motoru 380 voltta yıldız bağlayın.", "dogrusu": "380 voltta üçgen bağlanır, sargı gerilimi 380'dir."}]}), Y, '{"yanlis": []}'); y, l = O.denetle(m, S, C); d("yanlış düzelir, bir kez daha okunur", y == Y and len(l) == 1 and m.n == 3, y)
+Z = json.dumps({"yanlis": [{"cumle": "a", "dogrusu": "bu cümlenin doğrusu şudur işte."}]}); m = M(Z, C, Z, Y); y, l = O.denetle(m, S, C); d("en çok iki tur", y == Y and m.n == 4 and len(l) == 2)
 m = M(json.dumps({"yanlis": [{"cumle": "x", "dogrusu": "380 voltta üçgen bağlanır, sargı gerilimi 380'dir."}]}), ""); y, _ = O.denetle(m, S, C); d("yeniden yazılamazsa düzeltme görünür", "Düzeltme: 380 voltta üçgen" in y, y)
 m = M("bozuk"); d("denetçi saçmalarsa aynen", O.denetle(m, S, C) == (C, []))
 for s, c in (("Nasılsın", "İyiyim, siz nasılsınız? Bugün size nasıl yardımcı olabilirim, söyleyin başlayalım, isterseniz dünkü işlerden de devam edebiliriz, siz hangisini uygun görürseniz ona göre ilerleriz hemen."), (S, "[[IS]] motor çiz")): m = M(); d("günlük söz / iş beklemez", O.denetle(m, s, c) == (c, []) and m.n == 0)

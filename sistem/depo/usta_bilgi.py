@@ -15,6 +15,10 @@ KART = (
                "Atölye panosunda sırayla: ana şalter; 30 mA kaçak akım rölesi (can korur); her hat için ayrı otomatik sigorta (aydınlatma, priz, her makine ayrı); üç fazlı motor için motor koruma şalteri ya da termik röle + kontaktör + acil durdurma düğmesi; toprak ve nötr baraları AYRI; klemens, kablo kanalı, her hatta etiket. Tozlu yerde toza karşı korumalı kutu (en az IP54, çok tozluysa IP65).",
                "Kablo kalınlığı ve sigorta değeri makinelerin gücüne göre hesaplanır; söylemediyse hangi makineler olduğunu sor. Güvenlik: panoyu elektrikçi bağlar, topraklama ölçülmeden enerji verilmez."),
      "yanlis": (), "dogru": ""},
+    {"ad": "rulman", "iz": re.compile(r"\brulman\w*"),
+     "bilgi": ("Rulman ve gres (sorulan makineyi anlat, araba tekerleği anlatma): ses yapan rulman çoğunlukla aşınmıştır; gres sesi kısa süre keser, aşınmayı düzeltmez, rulman değişir. Üstünde 2RS ya da ZZ yazan kapalı rulmana gres basılmaz. Açık rulmanda boşluğun yaklaşık üçte biri doldurulur; fazla gres ısıtır ve keçeyi patlatır.",
+               "Yenisi üstündeki numarayla alınır; çakarken güç oturan bileziğe verilir (mile oturuyorsa iç bileziğe), bilyaların üstünden vurulmaz. Güvenlik: motorun elektriği kesilmeden açılmaz."),
+     "yanlis": (), "dogru": ""},
     {"ad": "kazan", "iz": re.compile(r"\bkazan\w*\b.{0,80}\b(?:karistirici\w*|siyir\w*|dib\w*)\b|\bkaristirici\w*\b.{0,80}\bkazan\w*"),      # kaynak: US5421651, US4818116 (sıyırıcı bıçaklı karıştırıcı, ürünün yanmasını önler)
      "bilgi": ("Karıştırıcılı pişirme / karıştırma kazanı (kalorifer kazanı DEĞİL). Dibin yanmasının asıl nedeni karıştırıcının dibe değmemesidir: ısınan yüzeyde ürün durur, tutar.",
                "Kalıcı çözüm: karıştırıcı kola dibe ve kenara yaslanan, yaylı ya da oynar SIYIRICI bıçak takılır (gıdaya uygun naylon / teflon); kolun biçimi kazanın dibinin yuvarlaklığına uyar (çapa biçimi). Yardımcı: ısıyı kısmak, altına doğrudan alev yerine çift cidar (buhar / sıcak su ceketi), karıştırmayı ısıtmadan önce başlatmak.",

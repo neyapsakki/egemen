@@ -1,9 +1,8 @@
 {
-"depo": "2.6.37",
-"ekip": "2.9.64",
+"depo": "2.6.38",
+"ekip": "2.9.65",
 "yenilikler": [
-"Teknik cevap size gelmeden önce ikinci kez denetlenir",
-"Konuşurken önce söylediğiniz ölçü unutulmaz"
+"Teknik cevap denetimi sıkılaştı: kablo kablo izler, düzeltmeyi de yeniden okur"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -13,7 +12,7 @@
 "depo/anla.py": "2c36d69ae17d8b74833c1fd18558a8b0d96da93eca94fee8f24d071e69a3db2c",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "f5944ad965e969b2cc3f3250124bf5166d471e6b21a9bbd5bc42dfc5d3e40197",
+"depo/ayar.py": "f4de88553f7f63b42e5f8a082e09162b39dedfa7681755af76c0865e4ea497dc",
 "depo/bildirim.py": "468504782f0daf980861d332b0c51c46c742cb54408cc79eda26dc5288570cf0",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -138,7 +137,7 @@
 "depo/telefon_yap.py": "9636e486c51ea17a663664bd87be293fe1b9637078d1bca7f3e2ff7a84783205",
 "depo/tercih.py": "57fbb70369f9cbedb9f86d9964da64fca5650859e650758aad54007cbbbd2d9f",
 "depo/ucuncu/pypdf-6.21.4-py3-none-any.whl": "33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c",
-"depo/usta_bilgi.py": "c408128c417d95486a5a792b5bd78ebda2af96e047e5f5382e8c778318cd6ee6",
+"depo/usta_bilgi.py": "b2fb5ef59e2b3f8e83a8d70538e8b8188417dae3725e2e2efc1a78eda0a3e963",
 "depo/uygulamacik.py": "7e32cf275240f57d5c21934913ca91f6bf746c016832ecc5fd50e68fabc76222",
 "depo/video.py": "a667d956bacb300f1a1add5b2fe8c10b32efb73f55971c827b015962e0c58b98",
 "depo/vt.py": "7753f91e3302c4cac20b58ea9630843f9f42a7b15f4abbc6246cf559f7d99092",
@@ -167,7 +166,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "0b48e4235de04c5daecef9f74665c2371db1c7a97e76543f8660cf4e60cc78d7",
+"ekip/program/bilgin_ekip/__init__.py": "92fa28629661606b5f8c1fa327d109aeb67154e96d29ddf29bcf35fd97be7c0c",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -230,7 +229,7 @@
 "ekip/program/bilgin_ekip/onar.py": "2d7d64155ec5f57b0d6ec9917028d0b6519b540165c19f67c56cde48a705bdbc",
 "ekip/program/bilgin_ekip/once_bak.py": "468bea3ed319fe76243cccbd5a0506d88190b2ee93e2c4160d1ed034a82fe6d6",
 "ekip/program/bilgin_ekip/oncelik.py": "877cc3ca61bb6b5c14ebf7baa8f2447cd4d4971c8d98c25153987d136c99a812",
-"ekip/program/bilgin_ekip/oz_denet.py": "db6ae0ebfbcd313059a9f89bf494fdd8562571d17f4b5e61cbac0e310ac373fb",
+"ekip/program/bilgin_ekip/oz_denet.py": "dfb06fa2c1081aacc125612a29ece30a689754a6cf8fc7920cb907bddaa9f41b",
 "ekip/program/bilgin_ekip/ozet.py": "5c7e46afcf4d268af4c67f917a5920a075857df2a25fb4fb2c1783dca6e230d4",
 "ekip/program/bilgin_ekip/parca.py": "cd59ecb229bb4765096e5b75dfbf87cb150a4b384fc73a65375f303f8b27d642",
 "ekip/program/bilgin_ekip/pazar.py": "49cb07cee693a98564d687ee5768c4df9fcd955ab1b6eddf6d30dcfb93a8928a",
