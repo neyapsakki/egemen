@@ -199,6 +199,9 @@ def asirtma_mi(ad, arg):
     return False
 
 
+_SINAV_YERI = re.compile(r"(?i)ham-soz|[\\/]kenar-\w|ANLAMA-SINAVI|GOZCU-OLCUM|HAM-SOZ\.json")
+
+
 def arac_yasagi(ad, arg, kok=None):
     """Ajanın araç çağrısı çalışmadan ÖNCE sorulur. Döner: neden yapılmayacağı ve ne yapılacağı (modele aynen gider) ya da None."""
     ad, arg = (ad or "").lower(), arg if isinstance(arg, dict) else {}
@@ -216,6 +219,8 @@ def arac_yasagi(ad, arg, kok=None):
         return KENDIM_NEDEN if ayar.kendi_kodu() else KENDIM_KAPALI
     if _KILIT.search(y if kom else str(arg.get("content") or arg.get("newString") or "") if ad in ("write", "edit") and re.search(r"(?i)\.(py|ps1|cs|cmd|bat|vbs|cpp|c|js)$", str(arg.get("filePath") or "")) else ""):
         return KILIT_NEDEN
+    if _SINAV_YERI.search(" ".join(str(v) for v in arg.values() if isinstance(v, str))[:20000]):      # 2.9.44 (iş 279): kaldırılan eski denemesini bulup yeniden kopyaladı
+        return "Burası sana kapalı: eski denemelerin ve sınavların durduğu yer. Oradan kopyalama; işi istenene göre baştan, kendin yap."
     if _OZEL_KAYIT.search(y) and "--user-data-dir" not in y:
         return "Tarayıcının geçmişine, çerezlerine, şifrelerine ve oturum dosyalarına bakmak yasak: kullanıcının özel kaydıdır. Hangi sayfanın açık olduğunu öğrenmek için: python -m bilgin_ekip.masa pencereler."
     if kom and "bilgin_ekip.dene" not in y:      # iş 86: açıkta başlatılan sunucu yüzünden komut hiç dönmedi

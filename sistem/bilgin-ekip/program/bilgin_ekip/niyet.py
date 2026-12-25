@@ -97,8 +97,14 @@ def atlanan(d, metin):
 
 
 def _sor(model, sistem, soru, butce=768):
-    return json_cikar(model.sohbet([{"role": "system", "content": sistem}, {"role": "user", "content": soru}], dusunme="low", butce=butce, en_cok=butce + 1400,
-                                   sure=150, json_kip=True, dil_denetimi=False).icerik) or {}
+    """2.9.44 (iş 279): cevap boş gelince «sözü anlatıma çeviremedim» deyip anlamadan işe girişiyordu. Boşsa yeniden sorulur; son denemede düşünmeden, doğrudan yazdırılır."""
+    d = {}
+    for i in range(3):
+        d = json_cikar(model.sohbet([{"role": "system", "content": sistem}, {"role": "user", "content": soru}], dusunme="off" if i == 2 else "low", butce=butce + 600 * i, en_cok=butce + 1400 + 1000 * i,
+                                    sure=150, json_kip=True, dil_denetimi=False).icerik) or {}
+        if isinstance(d, dict) and any(v not in (None, "", []) for v in d.values()):
+            return d
+    return d
 
 
 def anla(metin, model, bulunan=(), sorabilir=True):

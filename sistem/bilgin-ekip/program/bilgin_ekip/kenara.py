@@ -14,7 +14,7 @@ from . import ayar, basari, dersler, hafiza, iyilestir
 log = logging.getLogger("ekip.kenara")
 
 
-def al(ad, isler, beceriler=()):
+def al(ad, isler, beceriler=(), dosyalar=()):
     h = Path(str(ayar.COP)) / ("kenar-" + re.sub(r"[^\w-]", "", str(ad))[:40])
     h.mkdir(parents=True, exist_ok=True)
     r = {"isler": [], "hafiza": 0, "beceriler": [], "dersler": 0, "olmadi": []}
@@ -27,6 +27,16 @@ def al(ad, isler, beceriler=()):
                     r["isler"].append(p.name)
                 except OSError as e:
                     r["olmadi"].append("%s: %s" % (p.name, str(e)[:120]))
+    kk = Path(str(ayar.KOK)).parent / "EgemenAI-kaynak"      # uygulama kaynağına koyduğu dosyalar; yalnız bu klasörün içi, .git ve sistem hariç
+    for n, y in enumerate(dosyalar):
+        p = (kk / str(y)).resolve()
+        if kk.resolve() in p.parents and p.exists() and not {".git", "sistem", "kaynak"} & set(p.relative_to(kk.resolve()).parts[:1]):
+            try:
+                (h / "kaynak").mkdir(exist_ok=True)
+                shutil.move(str(p), str(h / "kaynak" / ("%d-%s" % (n, p.name))))
+                r.setdefault("dosyalar", []).append(str(y))
+            except OSError as e:
+                r["olmadi"].append("%s: %s" % (y, str(e)[:120]))
     s = [str(i) for i in nolar]
     q = ",".join("?" * len(s))
     with hafiza._kilit:
@@ -61,7 +71,7 @@ def adim():
     d = iyilestir._json(y, {})
     for x in iyilestir._json(Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz" / "kenara.json", []) or []:
         if isinstance(x, dict) and x.get("ad") and x["ad"] not in d:
-            d[x["ad"]] = al(x["ad"], x.get("isler") or [], x.get("beceriler") or [])
+            d[x["ad"]] = al(x["ad"], x.get("isler") or [], x.get("beceriler") or [], x.get("dosyalar") or [])
             iyilestir._yaz(y, d)
             log.info("kenara alındı: %s", d[x["ad"]])
             return True

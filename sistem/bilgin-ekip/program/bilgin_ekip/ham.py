@@ -7,7 +7,7 @@ import re
 import time
 from pathlib import Path
 
-from . import SURUM, ayar, gozcu, iyilestir, kenara, yanilgi_teyit
+from . import SURUM, anla_sinav, ayar, gozcu, iyilestir, kenara, yanilgi_teyit
 from .uzman import linux_masa
 
 log = logging.getLogger("ekip.ham")
@@ -72,7 +72,7 @@ def adim(isci):
         var = {(y["ad"], y["surum"]) for y in d["sonuclar"]}
         y = next((z for z in sozler() if (z["ad"], z.get("surum") or SURUM) not in var), None)
         if not y:
-            _S["suren"] = linux_masa.bir_kez() or gozcu.olc(isci) or yanilgi_teyit.adim(isci) or dil(isci) or anlama(isci)
+            _S["suren"] = linux_masa.bir_kez() or gozcu.olc(isci) or yanilgi_teyit.adim(isci) or anla_sinav.adim(isci) or dil(isci) or anlama(isci)
             return _S["suren"]
         x = {"ad": y["ad"], "surum": y.get("surum") or SURUM, "sozler": list(y["sozler"]), "oturum": "deneme-%s" % (re.sub(r"\D", "", str(y.get("oturum") or "")) or "%d" % s), "sira": 0, "konusma": [], "basla": s, "durum": "suruyor"}
         if not _yolla(isci, x):
@@ -138,6 +138,12 @@ def _yolla(isci, x):
     x["konusma"].append({"ben": m, "t": time.strftime("%H:%M:%S")})
     x["sira"] += 1
     return True
+
+
+def durdur_istendi():
+    """Listede «dur» denen deneme şu an sürüyor mu? İş sürerken adim() çalışmaz; gözcü 10 saniyede bir sorar (iş 279'da «dur» beklemede kalmıştı)."""
+    x = next((y for y in iyilestir._json(_yer(), {"sonuclar": []})["sonuclar"] if y.get("durum") == "suruyor"), None)
+    return bool(x) and any(z.get("dur") and z["ad"] == x["ad"] and (z.get("surum") or SURUM) == x["surum"] for z in sozler())
 
 
 def kaldi(isci, l):

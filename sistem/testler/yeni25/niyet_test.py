@@ -10,7 +10,7 @@ def k(ad, ok, *e):
     print("✔" if ok else "✘", ad, *(() if ok else e)); h += not ok
 class M:
     def __init__(s, *c): s.c, s.g = list(c), []
-    def sohbet(s, m, **kw): s.g.append(m); x = s.c.pop(0); return N(icerik=x if isinstance(x, str) else json.dumps(x, ensure_ascii=False))
+    def sohbet(s, m, **kw): s.g.append(m); x = s.c.pop(0) if s.c else {}; return N(icerik=x if isinstance(x, str) else json.dumps(x, ensure_ascii=False))
 A = {"istenen": "Un takibi istiyor", "yapacagim": ["tablo"], "yapmayacagim": [], "bitti": "kalan görünür", "bilinmeyen": []}
 r = T.anla("bana un takibi yap", M(A)); k("sade söz: soru yok, tek çağrı", r["sorular"] == [] and r["istenen"] == A["istenen"], r)
 m = M(A, dict(A, vazgectigi=["6.30", "7"], istenen="Sabah 8'de hatırlat")); r = T.anla("Sabah 6.30, 7 gibi, hatta 8'e hatırlat", m); k("atlanan sayı bir kez geri çevrildi", len(m.g) == 2 and "6.30" in m.g[1][1]["content"] and r["atlanan"] == [], r)

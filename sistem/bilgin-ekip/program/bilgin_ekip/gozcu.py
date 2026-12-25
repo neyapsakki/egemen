@@ -164,6 +164,13 @@ class Gozcu:
         """Bir saniyelik adım."""
         l, s = adimlar(self.dosya), self.an()
         self.nabiz = s
+        if str(self.is_.get("kim") or "").startswith("Gece denemesi") and s - getattr(self, "_dur_t", 0) > 10:      # yalnız deneme işi; kullanıcının işi buradan durdurulamaz
+            self._dur_t = s
+            from . import ham
+            if ham.durdur_istendi():
+                self.b.olay("⏹ Deneme durduruldu.")
+                self.b.iptal = True
+                return
         simdi = l[-1] if l else None
         n = len(l) - self.bas_say
         CANLI.update(zaman=time.strftime("%H:%M:%S"), **{"is": self.is_.get("id")}, sn=round(s - self.bas), adim=simdi[1][:240] if simdi else "", adim_say=n, hatali=sum(x[2] for x in l[self.bas_say:]), yol=self.olaylar[-1]["yol"] if self.olaylar else "", yon=self.olaylar[-1]["durum"] if self.olaylar else "", uyari=self.hak)

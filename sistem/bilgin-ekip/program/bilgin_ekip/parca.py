@@ -13,7 +13,7 @@ from .llm import json_cikar
 log = logging.getLogger("ekip.parca")
 EN_AZ, EN_COK, PARCA_SN = 2, 6, 600
 SISTEM = """Bir işi, sırayla yapılacak 2-6 parçaya böl. Her parça tek şey yapar, kendi başına denenebilir ve öncekinin üstüne kurulur.
-İlk parça en küçük çalışan hâldir. Son parça hepsini birlikte dener. «Araştır», «planla» gibi çıktısı olmayan parça yazma.
+İLK parça, işin ÖZÜNÜN gerçekten olabildiğini gösterir: en zor, en belirsiz yer küçük ama GERÇEK bir denemeyle çalışır (taklidi, «hazır» yazan boş ekranı değil). Düğme, menü, görünüm, ayar sonraya kalır; öz olmazsa onlar boşa gider. İlk parça olmuyorsa iş orada durur, başka yol aranır. Son parça hepsini birlikte dener. «Araştır», «planla» gibi çıktısı olmayan parça yazma.
 Yalnız şu JSON: {"parcalar": [{"ne": "bu parçada yapılacak tek şey", "maddeler": ["M1"], "deneme": "bittiği nasıl denenir"}]}"""
 
 

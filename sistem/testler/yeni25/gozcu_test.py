@@ -54,4 +54,7 @@ O = os.path.join(K, "EgemenAI-kaynak", "ham-soz"); os.makedirs(O); json.dump({"a
 class M2(M):
     def sohbet(s, m, **k): s.si = getattr(s, "si", []) + [m[0]["content"]]; return M.sohbet(s, m, **k)
 i_ = types.SimpleNamespace(model=M2(BK, CK, HY, HY, SB), model_ac=lambda: True); d("eski işle ölçer", G.olc(i_) and not G.olc(i_)); from bilgin_ekip import iyilestir as IY; q = json.load(open(IY.kl("GOZCU-OLCUM.json"), encoding="utf-8"))["l"]; d("denenen soru yalnız ölçümde", q[0]["durum"] == "yanlis" and "YENİ SORU" in i_.model.si and G._DENEME.m is None, (q, i_.model.si[1][:40]))
+from bilgin_ekip import ham as HM
+json.dump([{"ad": "g", "surum": "1", "sozler": ["x"], "dur": True}], open(os.path.join(O, "sozler.json"), "w")); IY._yaz(HM._yer(), {"sonuclar": [{"ad": "g", "surum": "1", "durum": "suruyor"}]})
+for kim, bek in (("Gece denemesi · Egemen", True), ("Egemen · furkan", False)): b3 = B(); b3.olay = olay; b3.iptal = False; G.Gozcu(b3, {"id": 11, "metin": SOZ, "kim": kim}, [], None, A).bak(); d("«dur» yalnız denemeyi durdurur: " + kim, b3.iptal is bek)
 print("SONUÇ", "HATASIZ" if not h else "HATA %d" % h); os._exit(bool(h))
