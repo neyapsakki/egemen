@@ -64,10 +64,18 @@ jobs:
           key: ${{ runner.os }}-cxx-egemen-${{ hashFiles('yarn.lock', 'patches/**') }}
 
       - uses: actions/setup-java@v4
+        continue-on-error: true      # 25.12.2026: Java deposu cevap vermeyince derleme duruyordu; makinede hazır duran Java 17 kullanılır
         with:
           java-version: '17'
           distribution: 'temurin'
           cache: 'gradle'
+
+      - name: Java 17 hazır mı
+        run: |
+          if ! java -version 2>&1 | grep -q '"17'; then
+            echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+            echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          fi
 
       - name: ccache
         uses: ./.github/actions/setup-ccache
