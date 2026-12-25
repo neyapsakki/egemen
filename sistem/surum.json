@@ -1,6 +1,6 @@
 {
 "depo": "2.6.16",
-"ekip": "2.9.39",
+"ekip": "2.9.40",
 "yenilikler": [
 "Gözcü: iş sürerken yanlış yola girilirse makine durur, sohbetten uyarılır, ikinci kez olursa iş bırakılır",
 "Her işin başından sonuna dökümü yazılır"
@@ -120,7 +120,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "a9951adb1788ef7fe816fc00f9b93dd154a69eb7e682dba7ff0910ab9f0113a5",
+"ekip/program/bilgin_ekip/__init__.py": "0cd230db44b79b9b7afb818455a66ffc803fb142a12bb764046bd5ba3763a7e3",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -152,7 +152,7 @@
 "ekip/program/bilgin_ekip/guncelle.py": "6d0e9370a6d5f333d20efd35c0b99d75d3a9edde478f887c7c9cf63a544799b8",
 "ekip/program/bilgin_ekip/guvenlik.py": "6ee033a8dfdd76de85537801637b7b82fec5039bd0980f4dbdf207e08138494c",
 "ekip/program/bilgin_ekip/hafiza.py": "cd3f1636dfaebbf3ba697b334741c0a532163ffdaaf6266cdbff616b2336a337",
-"ekip/program/bilgin_ekip/ham.py": "0cd798872cd2168a94b8264732dcd91b53a24994ccb81da714b022108ab0ce15",
+"ekip/program/bilgin_ekip/ham.py": "2e4f9e4b446847c36dcb3567a16b6245729ecd44b8501130794faee27d068a01",
 "ekip/program/bilgin_ekip/hedef.py": "df9ccf890921e776b3fc737414dbf05a4e6326911537011efe7fddc8a09dd5a6",
 "ekip/program/bilgin_ekip/ilk_gun.py": "37506bca03c15c39567043f9b6b86a85973c1f9aa2ce3d133a47a389ff0397ac",
 "ekip/program/bilgin_ekip/isci.py": "eeb01397352e8a46679e7f6b00db4784bfa96c9870bb332727bd6d2ebbe67a7b",
@@ -229,6 +229,7 @@
 "ekip/program/bilgin_ekip/uzman/kit/yazi/OFL-Poppins.txt": "6be04893d770899a015649c7aa3b582f871b272f8747a92b78b17c3e5c8b2573",
 "ekip/program/bilgin_ekip/uzman/kit/yazi/Poppins-SemiBold.ttf": "d3bf1bdaf0550e83da9ac0b1d1d9fe6db086835a83aa28578e609a394b9a0286",
 "ekip/program/bilgin_ekip/uzman/linux.html": "fc94fcf3f87bc5f6d500a87f92dbd073456112700a56619f06ad138ac2664b2c",
+"ekip/program/bilgin_ekip/uzman/linux_masa.py": "11b7069ebe5b34fffd1763af77b9a2737db74ad33f7d22fea1d18dffc35e1936",
 "ekip/program/bilgin_ekip/uzman/parca.py": "99cf4d1c98e70106d3ab69e5ffb942765fad2e37af82f21ecc75d78514c98f5e",
 "ekip/program/bilgin_ekip/uzman/pdfd.py": "4b5f596e7caeb6b1e014842be61041a58442aa030197364aec55db6eeea1eb12",
 "ekip/program/bilgin_ekip/uzman/planlayici.py": "21c1441cd4dd9ac64a2a18b8a04e70ba8bc902ce3f0ecb8756adc1b4f904bd7b",
