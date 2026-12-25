@@ -351,7 +351,8 @@ def kareleri_denetle(isci, p, d, b):
 
 _KLIP = """Bunlar tek bir kısa videonun sırayla dört karesi (soldan sağa: baş → son). Videoda olması istenen: {hareket}
 İyi bir reklam filmi sahnesi mi? Şunlardan biri varsa «uygun» false: görüntü bir anda bambaşka yere atlıyor; ana kişi ya da nesne kayboluyor; görüntünün içinde bozuk, anlamsız yazı beliriyor; patlama, bembeyaz parlama; el, yüz, nesne eriyor ya da biçimi bozuluyor; istenen ana hareket hiç yok. Küçük farklar, kamera yaklaşması, buhar ve ışık oynaması SORUN DEĞİLDİR.
-Yalnız JSON: {{"uygun":true/false,"eksik":"Türkçe, tek kısa cümle; uygunsa boş","duzelt":"ENGLISH, 10-25 words: what must happen / stay visible in the motion instead; uygunsa boş"}}"""
+"puan": seyirci gözüyle 1-10 (10 kusursuz, 7 reklamda rahat kullanılır, 4 rahatsız eder, 1 bozuk).
+Yalnız JSON: {{"uygun":true/false,"puan":1-10,"eksik":"Türkçe, tek kısa cümle; uygunsa boş","duzelt":"ENGLISH, 10-25 words: what must happen / stay visible in the motion instead; uygunsa boş"}}"""
 
 
 def klibe_bak(model, video, y, ara):
@@ -363,7 +364,24 @@ def klibe_bak(model, video, y, ara):
                                 dusunme="off", en_cok=400, sure=90, json_kip=True, dil_denetimi=False).icerik)
     if not isinstance(j, dict) or not isinstance(j.get("uygun"), bool):
         return True, "", ""
-    return j["uygun"], str(j.get("eksik") or "")[:200], str(j.get("duzelt") or "")[:300]
+    try:
+        y["klip_puan"] = max(1, min(10, float(j.get("puan"))))
+    except (TypeError, ValueError):
+        y["klip_puan"] = 8 if j["uygun"] else 4
+    return j["uygun"] or y["klip_puan"] >= 7, str(j.get("eksik") or "")[:200], str(j.get("duzelt") or "")[:300]
+
+
+def _en_iyi(d, y):
+    """Üç deneme de tam olmadıysa sonuncusu değil, en yüksek puanlısı kalır."""
+    c, l = d / ("sahne-%02d.mp4" % y["no"]), y.get("klip_puanlar") or []
+    if len(l) < 2 or l[-1][0] >= max(x[0] for x in l):
+        return
+    p, eksik, n = max((x[0], x[1], i + 1) for i, x in enumerate(l[:-1]))
+    e = d / ("sahne-%02d-olmadi-%d.mp4" % (y["no"], n))
+    if e.is_file():
+        os.replace(c, d / ("sahne-%02d-olmadi-%d.mp4" % (y["no"], len(l))))
+        shutil.copyfile(e, c)
+        y["klip_eksik"], y["klip_puan"] = eksik, p
 
 
 def klipleri_denetle(isci, p, d, b):
@@ -381,6 +399,7 @@ def klipleri_denetle(isci, p, d, b):
         except Exception:      # noqa: BLE001 — bakılamadıysa film durmaz
             log.warning("sahne denetimi", exc_info=True)
             continue
+        y["klip_puanlar"] = (y.get("klip_puanlar") or []) + [[y.get("klip_puan") or 0, eksik]]
         if u:
             y["klip_bakildi"] = True
             y.pop("klip_eksik", None)
@@ -471,7 +490,7 @@ def calistir(isci, is_, b):
                         break
                     sira = [x for x in p["karakterler"] if x["ad"] in ref and re.search(r"\b%s\b" % re.escape(x["ad"]), str(y["kare"]), re.I)]
                     try:
-                        if not sira or i == 2:
+                        if not sira or i == 2 or tur == 2 or (re.search(r"(?i)close-?up|\bhands?\b", str(y["kare"])) and (tur or re.search(r"(?i)'s hands|\btwo hands|\bhis hands|\bher hands", str(y["kare"])))):      # iş 217: yakın plan elde nesneyi (ekmeği) kişi modeli bozuk çiziyor; yazıdan çizen model iyi
                             raise LookupError
                         canli.duzenle(karakterli_istem(p, y, sira), [ref[x["ad"]] for x in sira], d / "yeni.png", kg, kh, tohum + y["no"] + i * 7919 + tur * 104729, iptal=lambda: b.iptal)
                     except (LookupError, resim.Hata) as h_:
@@ -529,6 +548,9 @@ def calistir(isci, is_, b):
                 s.durdur()
                 _kart_bosalsin()
             if not kotu or klip_tur == 2:
+                for y in p["sahneler"]:
+                    if y["no"] in kotu:
+                        _en_iyi(d, y)
                 break
             for no in kotu:
                 os.replace(d / ("sahne-%02d.mp4" % no), d / ("sahne-%02d-olmadi-%d.mp4" % (no, klip_tur + 1)))

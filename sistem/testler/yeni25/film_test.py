@@ -133,12 +133,14 @@ KB = {"uygun": False, "eksik": "Fırın patlıyor, usta kayboluyor.", "duzelt": 
 def film(no, kl): i.model = GM([OK, OK], PLAN, {"sahneler": [SAH(1), dict(SAH(2), hareket="A violent burst of white steam and orange flame, then the oven explodes with light while the baker watches calmly.")]}); i.model.kl = list(kl); HR.clear(); return F.calistir(i, {"id": no, "metin": "10 saniyelik reklam videosu yap"}, Baglam(no, ayar.ISLER / str(no)))
 r = film(10, [KB, OK, OK]); d("bozuk sahne düzeltilip yeniden üretilir", r["durum"] == "teslim" and len(HR) == 3 and "the baker stays in frame" in HR[2][0] and HR[2][1] != HR[0][1] and i.model.klg == 3 and (ayar.ISLER / "10/film/sahne-01-olmadi-1.mp4").is_file(), (r, HR, i.model.klg))
 d("abartılı söz sakinleşir, tek çekim istenir", "violent" not in HR[1][0] and "explode" not in HR[1][0] and "a soft drift of white steam" in HR[1][0] and "without any cut" in HR[1][0], HR[1])
-r = film(11, [KB, OK, KB, KB]); d("üç denemede olmayan sahne dürüstçe söylenir", r["durum"] == "danisma" and len(HR) == 4 and "tam istediğim gibi olmadı: Fırın patlıyor" in r["sonuc"], (r, len(HR))); C.yap = ey
+r = film(11, [KB, OK, KB, KB]); d("üç denemede olmayan sahne dürüstçe söylenir", r["durum"] == "danisma" and len(HR) == 4 and "tam istediğim gibi olmadı: Fırın patlıyor" in r["sonuc"], (r, len(HR)))
+r = film(12, [dict(KB, puan=5, eksik="az bozuk"), OK, dict(KB, puan=2, eksik="çok bozuk"), dict(KB, puan=3, eksik="bozuk")]); d("üç deneme de olmazsa en iyisi kalır", r["durum"] == "danisma" and "az bozuk" in r["sonuc"] and (ayar.ISLER / "12/film/sahne-01.mp4").read_bytes() == (ayar.ISLER / "12/film/sahne-01-olmadi-1.mp4").read_bytes(), r["sonuc"])
+r = film(13, [dict(KB, puan=8), OK]); d("7 ve üstü puan yeniden üretilmez", r["durum"] == "teslim" and len(HR) == 2, (r, len(HR)))
 class MT:
     def __init__(s, c): s.c = c
     def sohbet(s, m, **k): return N(icerik=json.dumps({"cumleler": s.c}, ensure_ascii=False))
 _q = lambda: {"sahneler": [dict(SAH(1), anlatici="Eller bilir, göz izlemez."), dict(SAH(2), anlatici=""), dict(SAH(1), no=3, anlatici="Topraktan sofraya.")]}
-q = _q(); d("dış ses ayrı gözle düzeltilir", F.metni_duzelt(MT(["Ustamız ekmeği taş fırından çıkarıyor.", "Korgun Ekmek, sofranızın sıcaklığı."]), "x", q) and [y["anlatici"] for y in q["sahneler"]] == ["Ustamız ekmeği taş fırından çıkarıyor.", "", "Korgun Ekmek, sofranızın sıcaklığı."])
+C.yap = ey; q = _q(); d("dış ses ayrı gözle düzeltilir", F.metni_duzelt(MT(["Ustamız ekmeği taş fırından çıkarıyor.", "Korgun Ekmek, sofranızın sıcaklığı."]), "x", q) and [y["anlatici"] for y in q["sahneler"]] == ["Ustamız ekmeği taş fırından çıkarıyor.", "", "Korgun Ekmek, sofranızın sıcaklığı."])
 q = _q(); d("eksik ya da uzun cevapta eskisi kalır", not F.metni_duzelt(MT(["bir cümle"]), "x", q) and not F.metni_duzelt(MT(["sözcük " * 40, "iki söz"]), "x", q) and q["sahneler"][0]["anlatici"].startswith("Eller"))
 medya.goz_var = eg; R._bir = sbir
 # gerçek _kos: süre ve bırakma
