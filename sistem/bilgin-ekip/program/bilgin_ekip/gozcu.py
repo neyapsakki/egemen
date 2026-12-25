@@ -192,6 +192,7 @@ class Gozcu:
 
     def _sor(self, l):
         try:
+            self.bek = self.bek or getattr(self.b, "bek", None) or []
             if not self.bek:
                 self.bek = beklenti(self.model, str(self.is_["metin"]))
             r = yon(self.model, str(self.is_["metin"]), l[self.bas_say:][self.yol_bas:], self.bek)

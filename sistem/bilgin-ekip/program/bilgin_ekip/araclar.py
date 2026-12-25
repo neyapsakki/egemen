@@ -554,10 +554,15 @@ def web_oku(b, adres):
     return sakla_kisalt(b, "Başlık: %s\nAdres: %s\n\n%s\n\nBağlantılar:\n%s" % (baslik, son, m, "\n".join("- %s → %s" % l for l in linkler[:30])), 24000)
 
 
-def web_ara(b, sorgu, adet=8):
+def web_ara(b, sorgu, adet=8, alan=""):
     """Birkaç arama kaynağı sırayla denenir (arama.py)."""
     from . import arama
     l, hata = arama.ara(str(sorgu or "").strip(), max(1, min(20, int(adet or 8))))
+    from . import yol
+    al = [a for a in re.split(r"[\s,;]+", str(alan or "").lower()) if a in yol.KAYNAK]
+    if al or len(l) < 3:      # 2.9.45: konunun kendi resmî kaynağında da aranır
+        l = yol.kaynakta_ara(str(sorgu or "").strip(), al or ["acik_kaynak", "yazilim_soru"], 5) + l
+        l += [("resmî site", u, yol.KAYNAK[a][0], a) for a in al for u in yol.KAYNAK[a][2]]
     if not l:
         return ("Sonuç bulunamadı (%s). Aynı aramayı yineleme, arama sitelerini kendin açmaya çalışma. Konuyu bildiğin güvenilir bir sitenin sayfasını web_oku ile aç ya da "
                 "belge_ara ile bilgisayardaki Vikipedi'ye bak; olmuyorsa «şu an internette arayamıyorum» de, kaynak uydurma." % "; ".join(hata)[:400])
@@ -806,7 +811,7 @@ ARACLAR = {
     "komut": ("Windows PowerShell komutu çalıştırır ve çıktısını verir (derleme, test, program çalıştırma, sistem bilgisi). "
               "Dosya silme / taşıma için komut değil dosya araçlarını kullan.",
               _s({"komut": S, "klasor": dict(S, description="çalışılacak klasör (boşsa işin klasörü)"), "sure": dict(I, description="en çok saniye")}, ["komut"]), komut),
-    "web_ara": ("İnternette arar (birden çok kaynak). Güncel bilgi gereken her soruda önce bunu kullan.", _s({"sorgu": S, "adet": I}, ["sorgu"]), web_ara),
+    "web_ara": ("İnternette arar (birden çok kaynak). Güncel bilgi gereken her soruda ve nasıl yapılacağını bilmediğin her işte önce bunu kullan. alan (isteğe bağlı) konunun resmî kaynağında da arar: acik_kaynak, yazilim_soru, windows, linux, android, yapay_zeka, web, elektronik, bilim, resmi_tr.", _s({"sorgu": S, "adet": I, "alan": S}, ["sorgu"]), web_ara),
     "web_oku": ("Bir internet sayfasının (ya da PDF'in) yazısını okur.", _s({"adres": S}, ["adres"]), web_oku),
     "belge_ara": ("İnternetsiz arar: Türkçe Vikipedi (kuruluysa; genel bilgi) ve Linux / sanal bilgisayar belgeleri (Arch Wiki, tldr, VirtualBox). Linux komutu, "
                   "ayar dosyası, çekirdek, disk, ağ, servis, kurulum sorularında ezberden yazma: önce bunu İngilizce anahtar sözcükle kullan.",

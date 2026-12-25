@@ -54,7 +54,7 @@ def profil_araclari(profil):
 # 2.5: araç kısa listesi. Çok araç gösterilince model yanlış aracı seçiyor (arXiv 2605.24660: ortalama 7 araçlık uyarlanır liste sabit listeden iyi). HİÇBİR ARAÇ KAPANMAZ: listede
 # görünmeyenler «diger_arac» ile aynı anda çağrılabilir.
 KISA_EN_COK = 9
-TEMEL = {"kod": ["satir_oku", "satir_duzenle", "cikti_oku", "denetle", "beceri_ac"], "belge": ["dosya_oku", "cikti_oku", "denetle", "beceri_ac"], "arastirma": ["web_ara", "web_oku", "cikti_oku", "denetle", "beceri_ac"],
+TEMEL = {"kod": ["satir_oku", "satir_duzenle", "cikti_oku", "denetle", "beceri_ac", "web_ara", "web_oku"], "belge": ["dosya_oku", "cikti_oku", "denetle", "beceri_ac"], "arastirma": ["web_ara", "web_oku", "cikti_oku", "denetle", "beceri_ac"],
          "medya": ["dosya_oku", "resme_bak", "resim_uret", "video_isle", "cikti_oku", "denetle", "beceri_ac"], "genis": ["dosya_oku", "web_ara", "cikti_oku", "denetle", "beceri_ac"]}
 TETIK = {"plan_yap": r"plan|çizelge|sırala|rota|vardiya|program[ıi]?\s+(çıkar|yap)|takvim|optimi", "sema_ciz": r"şema|diyagram|akış|çizim|kroki", "tablo_hesapla": r"tablo|csv|xlsx?|excel|topla|ciro|hesap|ortalama",
          "studyo": r"stüdyo|studyo|bilgin_studyo|devre|arduino|oyun|godot|android|apk|kicad|benzet|animasyon|\bstep\b|dayanım|\bc\+\+|c#|\.net|molek", "resim_uret": r"resim|resm|görsel|illüstr|afiş|poster|logo|tabela|kapak|çiz", "video_isle": r"video|klip|altyazı",

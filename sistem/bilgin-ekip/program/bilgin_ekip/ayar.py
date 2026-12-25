@@ -92,7 +92,7 @@ VARSAYILAN = {
         "kabul_listesi": True, "hedefli_kontrol": True, "denetci_cift": True, "yabanci_yazi": True, "baglam_devri": True,
         "en_iyi_hal": True, "tikanma_kaydi": True, "profil": True, "enerji": True, "dis_yedek": True, "cuda_denetimi": True, "uzun_cikti": True, "tekrar_durdur": True, "dusunce_koru": True, "basla_uyarisi": True, "android_acilis": True, "kisa_tarif": True, "satir_duzenleme": True, "kod_haritasi": True, "basari_becerisi": True,
         "tur_kontrolleri": True, "test_ozeti": True,
-        "beceriler": True, "ders_defteri": True, "yontem_defteri": True, "gozcu": True, "niyet": True, "makbuz": True, "derin_excel": True, "html_denemesi": True,      # 2.2
+        "beceriler": True, "ders_defteri": True, "yontem_defteri": True, "gozcu": True, "yol_arama": True, "niyet": True, "makbuz": True, "derin_excel": True, "html_denemesi": True,      # 2.2
     },
     "danisman": {
         "kip": "yerel",                # yerel | el | api | kapali

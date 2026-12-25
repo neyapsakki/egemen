@@ -34,7 +34,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import ayar, basari, beceri, bilgin_mcp, cikti, danisma, dersler, dis_akil, gozcu, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol, makbuz, niyet, oncelik, parca, tekrar, yontem
+from . import ayar, basari, beceri, bilgin_mcp, cikti, danisma, dersler, dis_akil, gozcu, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol, makbuz, niyet, oncelik, parca, tekrar, yol, yontem
 from . import denetci as D
 from .ajan import beklenen_ciktilar, cikti_var_mi
 from .govde import adim as adim_butce
@@ -1400,6 +1400,18 @@ class Motor:
                                      durum="iptal", olcer=olcer)
             except Exception:      # noqa: BLE001 — onay alınamazsa (bağlantı) iş sürer; liste yine kartta
                 log.warning("kabul listesi onayı alınamadı", exc_info=True)
+        olmadi_yol = []
+        if yol.gerekli(is_, maddeler, profil, kayit.get("niyet")):      # 2.9.45: başlamadan önce «bunu nasıl yapıyorlar» diye bakılır
+            try:
+                b.bek = gozcu.beklenti(self._model(), is_["metin"])
+                yl = yol.bul(is_["metin"], self._model(), b.bek, olmadi_yol, b.olay, dosya=kilit_yol.parent / "yol.md")
+                if yl:
+                    kayit["yol"] = yl
+                    ekler += yol.istem(yl)
+                else:
+                    b.olay("🔭 Baktım ama istediğinizi tam veren hazır bir yol bulamadım; yaparken yeniden arayacağım.")
+            except Exception:      # noqa: BLE001 — aranamazsa iş yine yapılır
+                log.warning("yol arama", exc_info=True)
         ilk_mesaj = "%s\n\nİŞ:\n%s%s%s\n\nKABUL LİSTESİ (iş bunlara göre denetlenecek):\n%s\n\nÇalışma klasörü: %s" % (
             talimat, istek, ekler, gecmis, kabul.liste_metni(maddeler), b.calisma)
         if ayar.duzenek("gozcu") and not is_.get("_sinav") and not is_.get("gelisim"):
@@ -1901,11 +1913,19 @@ class Motor:
                     raise YanlisYol()
                 b.olay("💬 Kendime sordum: ne anladım, ne yaptım, nerede yanıldım. Doğru yoldan baştan başlıyorum.")
                 mesaj, oturum = gozcu.uyari(is_["metin"], r_), c.oturum
+                try:      # 2.9.45: uyarıdan sonra aynı yola dönüyordu (iş 279); doğru yolu bulsun diye yeniden aranır
+                    eski = [x["yol"] for x in kayit["yanlis_yol"] if x] + ([kayit["yol"]["yollar"][kayit["yol"]["secilen"]]["ad"]] if kayit.get("yol") else [])
+                    yl = yol.bul(is_["metin"], self._model(), getattr(b, "bek", None), eski, b.olay, dosya=g_.dosya.parent / "yol-2.md")
+                    if yl:
+                        kayit["yol"] = yl
+                        mesaj += yol.istem(yl)
+                except Exception:      # noqa: BLE001
+                    log.warning("yol arama 2", exc_info=True)
                 continue
             if c.durma == "zorlanma" and c.oturum and not self._sure_bitti(bitis):
                 mesaj = ("Dakikalardır farklı hatalar alıyorsun; bu yol tutmuyor, onu bırak. Son hatalar: %s\nŞimdi önce iki cümleyle yaz: asıl istenen dosya / sonuç ne, onu en az parçayla veren EN BASİT yol hangisi? "
                          "Sana verilen beceride hazır bir çağrı varsa onu kullan; yeni paket kurma, dış kütüphane arama. Sonra yalnız o yolu uygula, bir kez dene ve bitir. Gerçekten yapılamıyorsa nedenini tek cümleyle söyle ve dur."
-                         % " | ".join(c.son_hatalar))
+                         % " | ".join(c.son_hatalar)) + (yol.hata_ara(c.son_hatalar) if ayar.duzenek("yol_arama") else "")
                 oturum = c.oturum
                 continue
             if c.durma == "komut_takildi" and c.oturum and tekrar_n < 2 and not self._sure_bitti(bitis):      # iş 86: 13 dakika boş beklemişti
