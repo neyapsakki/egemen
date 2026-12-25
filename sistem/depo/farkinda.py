@@ -12,10 +12,10 @@ _KUR = [      # sıra önemli; hepsi harfsiz (duz) yazıda aranır
     ("dur", re.compile(r"^(?:tamam |hemen |artik |simdi |sunu |onu |isi |yaptigin isi |su isi |calisan isi )*(?:dur|durdur|durun|birak|vazgec|vazgectim|iptal|iptal et|yeter|yapma|kes)(?: (?:onu|isi|sunu|su isi|yapma|artik|tamam|yeter|hemen|dur|lutfen))*$")),
     ("devam", re.compile(r"^(?:tamam |hadi |isine |ise |sen )*devam(?: et| etsene| edebilirsin)?(?: (?:kaldigin yerden|ise|isine|o ise|lutfen))*$|^kaldigin yerden devam et$")),
     ("dosya", re.compile(r"\b" + _YAP + r"\w*\b.*\b(?:goster|ac|gonder|at|ver|nerede|nerde|goreyim|bakayim|koydun)\w*\b|\b(?:nereye|nerede|nerde)\b.*\b(?:koydun|kaydettin|yaptin|sakladin|duruyor)\b|\b(?:uygulama|program|dosya|sayfa|excel|rapor|sunum|oyun)\w*\s+(?:nereye koydun|nerede|nerde)\b")),
-    ("fayda", re.compile(r"\bkalici\b.{0,20}\b(?:fayda|is|sey|sonuc)\w*\b.{0,30}\b(?:mi|var|kaldi|sagla\w*|birak\w*|ne)\w*|\b(?:ise yarar|elle tutulur|faydali)\b.{0,30}\b(?:ne|mi|bir sey)\b.{0,20}\b(?:yaptin|yapti|cikti|kaldi|var)\w*|\bbosa (?:kurek|calis|ugras|zaman)\w*\b.{0,40}\b(?:mi|mu|misin|musun)\b")),
+    ("fayda", re.compile(r"\bbosa (?:mi|mu) (?:kurek|calis\w*|ugras\w*|zaman)\b|\byoksa bosa mi\b|\bkalici\b.{0,20}\b(?:fayda|is|sey|sonuc)\w*\b.{0,30}\b(?:mi|var|kaldi|sagla\w*|birak\w*|ne)\w*|\b(?:ise yarar|elle tutulur|faydali)\b.{0,30}\b(?:ne|mi|bir sey)\b.{0,20}\b(?:yaptin|yapti|cikti|kaldi|var)\w*|\bbosa (?:kurek|calis|ugras|zaman)\w*\b.{0,40}\b(?:mi|mu|misin|musun)\b")),
     ("neler", re.compile(r"\b(?:ne|neler|hangi isleri)\s+(?:yaptin|yapmissin|bitirdin|yaptiniz|basardin)\b|\b(?:dun|gecen|gece|onceki|bugun|sabah)\w*\b.{0,25}\b(?:ne|neler|hangi isleri)\s+(?:yap|bitir|konus|et|hallet)(?:ti|tiy|mis|misti|tiydi|tuy|tu|mus|mustu|tuydu)\w*|\b(?:yaptiklarin|bitirdiklerin|yaptigin (?:isler|seyler))\w*\b.{0,20}(?:goster|listele|soyle|anlat|say|ne|neler)?|\bgece (?:denemeler\w*|sonuc\w*)\b")),
 ]
-_KUR_FAYDA = re.compile(r"\bbosa (?:kurek |calis|ugras|zaman )\w*.{0,30}\b(?:cekiyo\w*|calisiyo\w*|ugrasiyo\w*|harciyo\w*|gidiyo\w*) (?:mu|mi|musun|misin)\b|\bkalici (?:bir )?fayda\b.{0,30}\b(?:mi|var|sagla\w*)\b")
+_KUR_FAYDA = re.compile(r"\bbosa (?:mi|mu) (?:kurek|calis\w*|ugras\w*|zaman)\b|\byoksa bosa mi\b|\bbosa (?:kurek |calis|ugras|zaman )\w*.{0,30}\b(?:cekiyo\w*|calisiyo\w*|ugrasiyo\w*|harciyo\w*|gidiyo\w*) (?:mu|mi|musun|misin)\b|\bkalici (?:bir )?fayda\b.{0,30}\b(?:mi|var|sagla\w*)\b")
 _BOS = set("yaptigin yaptiginiz hazirladigin olusturdugun yazdigin cizdigin kodladigin urettigin verdigin goster ac gonder at ver nerede nerde goreyim bakayim koydun nereye kaydettin yaptin sakladin duruyor "
            "bana bir bu su o sen az once demin son en dun bugun gece aksam sabah benim icin lutfen hani o seyi sey dosya dosyayi dosyasini dosyalari uygulama uygulamayi uygulamasini uygulamasi program programi programini "
            "sayfa sayfayi sayfasini is isi isleri bilgisayarda bilgisayar telefonda telefona ve ile de da hemen simdi".split())
@@ -58,6 +58,9 @@ def _aralik(t, simdi):
     if re.search(r"\bgece\b", t):      # «gece» = son gece: 21:00–09:00
         b = bugun - timedelta(hours=3)
         return "Gece", b, min(simdi, bugun + timedelta(hours=9)) if simdi.hour < 21 else simdi
+    if re.search(r"\b(?:dun|gecen|evvelki)\s+aksam", t):
+        g = 2 if "evvelki aksam" in t else 1
+        return "Dün akşam" if g == 1 else "Önceki akşam", bugun - timedelta(days=g) + timedelta(hours=17), bugun - timedelta(days=g - 1) + timedelta(hours=3)
     if re.search(r"\bdun\b", t):
         return "Dün", bugun - timedelta(days=1), bugun
     if re.search(r"\b(?:bu )?hafta\b", t):
