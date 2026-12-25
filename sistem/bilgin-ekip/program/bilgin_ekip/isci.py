@@ -283,7 +283,7 @@ class Isci:
                             if self._deneme is d_ and not d_.iptal and guncelle.suruyor():
                                 d_.iptal = True
                                 log.info("güncelleme için deneme işi bırakılıyor: %s", no)
-                        z_ = threading.Timer(GUNCELLEME_BEKLER, birak_)
+                        z_ = threading.Timer(GUNCELLEME_BEKLER * (3 if getattr(self.sunucu, "birakildi", False) else 1), birak_)      # film üretilirken 30 dk: tam bitecekken kesiliyordu
                         z_.daemon = True
                         z_.start()
             return j
@@ -612,11 +612,14 @@ class Isci:
                 is_ = dict(is_, ek_yollari=yollar)
                 sec = is_.get("secenek") if isinstance(is_.get("secenek"), dict) else {}
                 b.model = self.model
-                from . import gorusme
+                from . import gorusme, model_gec
                 try:
                     if is_.get("tur") == "toplanti":
                         from . import toplanti
                         sonuc = toplanti.calistir(is_, b, self.model)
+                    elif model_gec.istek(is_["metin"]) and self.model_yonet and not is_.get("ekler"):      # 2.9.14: «yeni modeli dene», «eski modele dön»
+                        g_, soz_ = model_gec.yap(model_gec.istek(is_["metin"]), self.sunucu, b.olay, lambda: b.iptal)
+                        sonuc = {"durum": "cevap" if g_ else "basarisiz", "sonuc": soz_, "dogrulama": "", "dogrulama_gecti": g_, "danisma": None, "dosyalar": []}
                     elif gorusme.is_mi(is_["metin"]):      # 2.5.7: «0532… ara, şunu sor» — görüşmeyi kendisi yapar
                         sonuc = gorusme.is_calistir(is_, b, self.model)
                     elif sec.get("karsi"):

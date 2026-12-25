@@ -24,6 +24,7 @@ Kurallar:
 - «karşılandı» dediğin her madde için, aşağıdaki ÇIKTILARDAN ya da PROGRAMIN KESİN KONTROLLERİNDEN birebir kopyalanmış kısa bir alıntı ver (8–200 karakter). Alıntı uydurma;
   programla aranacak. Bir şeyin YAPILMADIĞINI söyleyen maddede (ör. «başka dosyaya dokunulmamış») alıntı boş kalabilir; aykırı bir iz yoksa «karşılandı» de.
 - Uzun dosyalar kısaltılmıştır («satır atlandı»). Görmediğin yer için «yok» deme: programın kesin kontrolüne ve komut çıktılarına da bak; «neden»e neyin eksik olduğunu yaz.
+- İstek örnek verip beklenen sonucu yazdıysa («X» → Y) üretilen testin ve programın beklediği değer AYNEN Y olmalı; test başka bir değeri doğru sayıyorsa madde karşılanmamıştır. «Şimdi … yapıyor / kalıyor» sözü bugünkü HATAYI anlatır, istenen değildir.
 - Maddelerde olmayan ama istekte açıkça istenmiş bir eksik görürsen «listede_olmayan_eksikler»e yaz.
 Yalnız JSON ver:
 {"maddeler":[{"no":"M1","karsilandi":true|false,"alinti":"…","neden":"kısa"}],"listede_olmayan_eksikler":["…"]}"""

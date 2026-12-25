@@ -29,16 +29,16 @@ BASLIK = """Sen kısa film yönetmeni ve senaristsin. Müşterinin isteğinden {
 "karakterler":[{{"ad":"USTA","tarif":"English, 25-45 words, FIXED look: age, body, face, hair, exact clothes and colours"}}],
 "mekan":"English, 20-40 words, the fixed place",
 "sahneler":["Türkçe tek cümle: 1. sahnede ne OLUR", "..."]}}
-Kurallar: tam {n} sahne; ilk sahne ilk iki saniyede ilgi çeksin, son sahne marka / kapanış. Her sahnede gözle görülür bir HAREKET olsun (biri bir şey yapar, bir şey dökülür, yükselir, kırılır). En çok 3 karakter; ürün reklamında karakter şart değil, yalnız eller de olur.
+Kurallar: tam {n} sahne; ilk sahne ilk iki saniyede ilgi çeksin, son sahne marka / kapanış. Her sahnede gözle görülür bir HAREKET olsun (biri bir şey yapar, bir şey dökülür, yükselir, kırılır). İstekte bir kişi varsa ilk sahnede ve sahnelerin en az yarısında o kişi işini yaparken görünür; istekte sayılan her olay ayrı sahnedir. En çok 3 karakter; ürün reklamında karakter şart değil, yalnız eller de olur.
 Gerçek, tanınan kişi, bilinen çizgi film karakteri ya da başkasının markası kullanma. Telefon, reklam, sosyal medya işi ise boyut dikey."""
 
 SAHNE = """Filmin planı: {plan}
 
 Şimdi yalnız {a}–{b}. sahnelerin çekim ayrıntısını yaz. Yalnız JSON: {{"sahneler":[{{"no":{a},"kare":"...","hareket":"...","sure":5,"anlatici":"","konusan":"","konusma":"","yazi":""}}]}}
 - kare: ENGLISH, 30-60 words. The first frame as a still photo: who (karakteri yalnız ADIYLA yaz, tarifini program ekler), pose, framing (close-up / medium / wide), foreground, background. Name the real material of the main object: exact colour, matte / rough / wet surface, small irregularities. Food: never "golden", "glossy" or "shiny"; bread = matte brown rough crust, flour dust, darker baked edges. No text in the image.
-- hareket: ENGLISH, 30-70 words, present tense, only what CHANGES: the main action step by step, then secondary motion (steam rises, hair moves, dust, light), then ONE camera move and where it ends, then the sounds heard. Never repeat what is already visible. Never write "static".
+- hareket: ENGLISH, 30-70 words, present tense, only what CHANGES: the main action step by step, then secondary motion (steam rises, hair moves, dust, light), then ONE camera move and where it ends, then the sounds heard. One continuous take: the main subject and its action stay clearly in frame from start to end; hands and people named in kare keep doing the action. Calm, real-life speed and scale; never violent, burst, explosion, huge flames. Never repeat what is already visible. Never write "static". Never ask for text to appear.
 - sure: 3 ile 6 arası saniye (kısa sahne daha net çıkar).
-- anlatici: Türkçe dış ses cümlesi; sahnede O ANDA görüneni ya da duygusunu söyler, saniyede en çok 2 sözcük, doğal ve düzgün Türkçe. Filmin çoğu sahnesinde bulunur; arka arkaya okununca tek bir anlatı olur. Sessiz istenmişse boş. konusan + konusma: sahnedeki karakter konuşuyorsa adı ve Türkçe sözü (en çok 10 sözcük). İkisi aynı sahnede olmaz.
+- anlatici: Türkçe dış ses cümlesi; sahnede O ANDA görüneni ya da duygusunu söyler, saniyede en çok 2 sözcük, doğal ve düzgün Türkçe; özneli, yüklemli, ilk duyuşta anlaşılan cümle (devrik, eksik, bilmece gibi söz olmaz). Filmin çoğu sahnesinde bulunur; arka arkaya okununca tek bir anlatı olur. Sessiz istenmişse boş. konusan + konusma: sahnedeki karakter konuşuyorsa adı ve Türkçe sözü (en çok 10 sözcük). İkisi aynı sahnede olmaz.
 - yazi: ekranda büyük görünecek kısa Türkçe söz (en çok 5 sözcük; marka, slogan); gerekmiyorsa boş."""
 
 
@@ -148,13 +148,13 @@ def dogal(metin):
 
 def kare_istemi(p, y):
     if y.get("duzelt"):
-        return "%s IMPORTANT, must be clearly visible: %s. Setting: %s. Style: %s. No text, no watermark." % (_karakterli(dogal(str(y["kare"]).strip()), p).rstrip(".") + ".", str(y["duzelt"]).strip(" ."), str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
-    return "%s Setting: %s. Style: %s. No text, no watermark." % (_karakterli(dogal(str(y["kare"]).strip()), p).rstrip(".") + ".", str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
+        return "%s IMPORTANT, must be clearly visible: %s. Setting: %s. Style: %s. No text, no watermark." % (_karakterli(dogal(yazisiz(y["kare"])), p).rstrip(".") + ".", str(y["duzelt"]).strip(" ."), str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
+    return "%s Setting: %s. Style: %s. No text, no watermark." % (_karakterli(dogal(yazisiz(y["kare"])), p).rstrip(".") + ".", str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
 
 
 def karakterli_istem(p, y, sira):
     """Referanslı çizim: kişiler «image 1», «image 2» diye anılır."""
-    m = dogal(str(y["kare"]).strip()).rstrip(".") + "." + (" IMPORTANT, must be clearly visible: %s." % str(y["duzelt"]).strip(" .") if y.get("duzelt") else "")
+    m = dogal(yazisiz(y["kare"])).rstrip(".") + "." + (" IMPORTANT, must be clearly visible: %s." % str(y["duzelt"]).strip(" .") if y.get("duzelt") else "")
     for i, x in enumerate(sira, 1):
         m = re.sub(r"\b%s\b" % re.escape(x["ad"]), "the person from image %d" % i, m, flags=re.I)
     return "Create a new photo. %s Setting: %s. Keep each person's face, age, body, hair, moustache and clothes exactly the same as in the reference images; change only the pose, expression, framing and place. Style: %s. No text, no watermark." % (
@@ -162,10 +162,30 @@ def karakterli_istem(p, y, sira):
 
 
 def hareket_istemi(p, y):
-    h = _karakterli(_ALTIN.sub("rustic brown", str(y["hareket"]).strip()), p).rstrip(".") + "."
+    h = _karakterli(_ALTIN.sub("rustic brown", yazisiz(y["hareket"])), p).rstrip(".") + "."
     if y.get("konusma"):
         h += " Looking natural, the person speaks in Turkish with clear lip movement, saying: \"%s\"" % str(y["konusma"]).strip()
-    return h + " Style: %s." % str(p["stil"]).strip(" .")
+    if y.get("hareket_duzelt"):
+        h += " IMPORTANT: %s." % str(y["hareket_duzelt"]).strip(" .")
+    return _sakin(h) + " One single continuous take without any cut; natural, calm, physically realistic motion; the main subject stays sharp and fully visible; natural exposure; no text or letters anywhere. Style: %s." % str(p["stil"]).strip(" .")
+
+
+_YAZI = re.compile(r"(?i)\b(?:text|letters?|lettering|letterpress|typography|captions?|subtitles?|logo|title|words?|slogan|spell(?:s|ing|ed)?|reads?|written|inscription)\b")
+
+
+def yazisiz(m):
+    """Video modeli yazıyı bozuyor (iş 213: «Korgun Ekmek» yerine «Eknkek»). Yazıyı kurgu koyar; görüntü tarifindeki yazılı cümleler çıkarılır."""
+    l = re.split(r"(?<=[.!?])\s+", str(m or "").strip())
+    k = [x for x in l if not (_YAZI.search(x) and (re.search(r"['\"«“‘]", x) or re.search(r"(?i)\b(?:text|letters?|lettering|letterpress|typography|captions?|logo|slogan|spell\w*|inscription)\b", x)))]
+    return " ".join(k) if len(" ".join(k)) >= 30 else str(m or "").strip()
+
+
+def _sakin(h):
+    """İş 213: «violent burst of orange flame» → fırın patladı, kare bembeyaz oldu, kamera başka yere atladı."""
+    h = re.sub(r"(?i)\b(?:a |an )?(?:violent|explosive|massive|huge|sudden|powerful) (burst|rush|blast|surge|wave)s? of\b", r"a soft drift of", h)
+    h = re.sub(r"(?i)\b(?:a )?(?:burst|blast|explosion|eruption)s? of\b", "a soft drift of", h)
+    h = re.sub(r"(?i)\b(?:violently|explosively|suddenly)\b", "gently", h)
+    return re.sub(r"(?i)\b(?:bursts?|explodes?|erupts?|bursting|exploding|erupting)\b", lambda m: "drifting" if m[0].lower().endswith("ing") else "drifts", h)
 
 
 # ------------------------------------------------------------------ ses, altyazı, kurgu
@@ -307,6 +327,75 @@ def kareleri_denetle(isci, p, d, b):
     return kotu
 
 
+_KLIP = """Bunlar tek bir kısa videonun sırayla dört karesi (soldan sağa: baş → son). Videoda olması istenen: {hareket}
+İyi bir reklam filmi sahnesi mi? Şunlardan biri varsa «uygun» false: görüntü bir anda bambaşka yere atlıyor; ana kişi ya da nesne kayboluyor; görüntünün içinde bozuk, anlamsız yazı beliriyor; patlama, bembeyaz parlama; el, yüz, nesne eriyor ya da biçimi bozuluyor; istenen ana hareket hiç yok. Küçük farklar, kamera yaklaşması, buhar ve ışık oynaması SORUN DEĞİLDİR.
+Yalnız JSON: {{"uygun":true/false,"eksik":"Türkçe, tek kısa cümle; uygunsa boş","duzelt":"ENGLISH, 10-25 words: what must happen / stay visible in the motion instead; uygunsa boş"}}"""
+
+
+def klibe_bak(model, video, y, ara):
+    """Üretilen sahnenin dört karesi yan yana konup gören modele sorulur. Döner: (uygun, eksik, düzeltme)."""
+    from . import medya
+    s = medya.sure_sn(video)
+    _ff(["-i", video, "-vf", "fps=%.4f,scale=384:-2,tile=4x1" % (4 / max(1, s)), "-frames:v", "1", "-q:v", "3", ara], 120)
+    j = json_cikar(model.sohbet([{"role": "user", "content": [{"type": "text", "text": _KLIP.format(hareket=str(y["hareket"])[:900])}, medya.resim_parcasi(ara, 1536)]}],
+                                dusunme="off", en_cok=400, sure=90, json_kip=True, dil_denetimi=False).icerik)
+    if not isinstance(j, dict) or not isinstance(j.get("uygun"), bool):
+        return True, "", ""
+    return j["uygun"], str(j.get("eksik") or "")[:200], str(j.get("duzelt") or "")[:300]
+
+
+def klipleri_denetle(isci, p, d, b):
+    """Döner: yeniden üretilecek sahne numaraları."""
+    from . import medya
+    bak_ = [y for y in p["sahneler"] if not y.get("klip_bakildi") and (d / ("sahne-%02d.mp4" % y["no"])).is_file()]
+    if not bak_ or not medya.goz_var() or b.iptal or not isci.goz_ac():
+        return []
+    kotu = []
+    for y in bak_:
+        if b.iptal:
+            break
+        try:
+            u, eksik, duz = klibe_bak(isci.model, d / ("sahne-%02d.mp4" % y["no"]), y, d / "bakis.jpg")
+        except Exception:      # noqa: BLE001 — bakılamadıysa film durmaz
+            log.warning("sahne denetimi", exc_info=True)
+            continue
+        if u:
+            y["klip_bakildi"] = True
+            y.pop("klip_eksik", None)
+            continue
+        kotu.append(y["no"])
+        y["klip_eksik"], y["hareket_duzelt"] = eksik, duz
+        b.olay("👁 %d. sahne olmamış: %s" % (y["no"], eksik.rstrip(".") + "."))
+    return kotu
+
+
+_METIN = """Sen Türkçe reklam metni editörüsün. İşletme sahibinin isteği: {istek}
+Filmin dış ses cümleleri sırayla (her biri kendi sahnesinde okunur):
+{l}
+Kulağa doğal gelen, ilk duyuşta anlaşılan, birbirini izleyen düzgün Türkçe cümleler olsun. Anlamsız, devrik, eksik, bilmece gibi ya da çeviri kokan cümleyi yeniden yaz; iyi olana dokunma. Her cümle o sahnede görüneni anlatsın, en çok parantezdeki kadar sözcük olsun; uydurma bilgi (fiyat, yıl, ödül) ekleme. Son cümle işletmenin adını söylesin.
+Yalnız JSON: {{"cumleler":["…"]}} (tam {n} cümle, aynı sırada)"""
+
+
+def metni_duzelt(model, istek, p):
+    """Dış ses ayrı bir gözle okunur (iş 213: «Eller bilir, göz izlemez.»). Olmazsa eskisi kalır."""
+    l = [y for y in p["sahneler"] if str(y.get("anlatici") or "").strip()]
+    if not l:
+        return False
+    try:
+        j = json_cikar(model.sohbet([{"role": "user", "content": _METIN.format(istek=istek[:500], n=len(l), l="\n".join("%d. (en çok %d sözcük) %s — görüntü: %s" % (i, max(4, int(y["sure"] * 2)), y["anlatici"], str(y["kare"])[:220]) for i, y in enumerate(l, 1)))}],
+                                    dusunme="low", en_cok=2500, sure=120, json_kip=True).icerik)
+        c = [str(x).strip() for x in (j or {}).get("cumleler") or []]
+    except Exception:      # noqa: BLE001
+        log.warning("dış ses düzeltme", exc_info=True)
+        return False
+    if len(c) != len(l) or any(not 2 <= len(x.split()) <= max(4, int(y["sure"] * 2)) + 3 for x, y in zip(c, l)):
+        return False
+    for x, y in zip(c, l):
+        y["anlatici"] = x
+        y["sure"] = round(max(y["sure"], len(x.split()) / 2.1 + .6), 1)
+    return True
+
+
 # ------------------------------------------------------------------ iş
 def calistir(isci, is_, b):
     """Döner: sonuç sözlüğü ya da None (ajan yapsın)."""
@@ -321,6 +410,7 @@ def calistir(isci, is_, b):
         p = json.loads(sp.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         p = senaryo(isci.model, istek, sn)
+        metni_duzelt(isci.model, istek, p)
         sp.write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
     n = len(p["sahneler"])
     b.olay("📝 «%s»: %d sahne. Kareler çiziliyor…" % (p.get("ad"), n))
@@ -388,29 +478,45 @@ def calistir(isci, is_, b):
             for no in kotu:
                 os.replace(d / ("kare-%02d.png" % no), d / ("kare-%02d-olmadi-%d.png" % (no, tur + 1)))
         benzemeyen = [y["no"] for y in p["sahneler"] if y.get("eksik")]
-        for y in p["sahneler"]:
-            if b.iptal:
-                break
-            c = d / ("sahne-%02d.mp4" % y["no"])
-            if c.is_file() and not canli.bos_mu(c)[0]:
-                continue
-            t1 = time.time()
-            try:
-                v = canli.yap(hareket_istemi(p, y), c, d / ("kare-%02d.png" % y["no"]), sure=y["sure"], boyut=p["boyut"], tohum=tohum + y["no"], soyle=b.olay, iptal=lambda: b.iptal)
-            except resim.Hata:
+        for klip_tur in range(3):      # üret → dört karesine bak → atlayan, patlayan, bozulan sahneyi düzelterek yeniden üret
+            for y in p["sahneler"]:
                 if b.iptal:
                     break
-                raise
-            if v["hareket"] and v["hareket"]["donuk"]:
-                durgun.append(y["no"])
-            kalan = (time.time() - t1) * (n - y["no"])
-            b.olay("🎥 %d / %d sahne hazır (%.0f sn)%s" % (y["no"], n, time.time() - t1, "; yaklaşık %d dakika kaldı" % math.ceil(kalan / 60) if y["no"] < n else ""))
+                c = d / ("sahne-%02d.mp4" % y["no"])
+                if c.is_file() and not canli.bos_mu(c)[0]:
+                    continue
+                t1 = time.time()
+                try:
+                    v = canli.yap(hareket_istemi(p, y), c, d / ("kare-%02d.png" % y["no"]), sure=y["sure"], boyut=p["boyut"], tohum=tohum + y["no"] + klip_tur * 15485863, soyle=b.olay, iptal=lambda: b.iptal)
+                except resim.Hata:
+                    if b.iptal:
+                        break
+                    raise
+                if v["hareket"] and v["hareket"]["donuk"]:
+                    durgun.append(y["no"])
+                kalan = (time.time() - t1) * (n - y["no"])
+                b.olay("🎥 %d / %d sahne hazır (%.0f sn)%s" % (y["no"], n, time.time() - t1, "; yaklaşık %d dakika kaldı" % math.ceil(kalan / 60) if y["no"] < n else ""))
+            if b.iptal or not medya.goz_var():
+                break
+            if s:
+                s.birakildi = False
+            kotu = klipleri_denetle(isci, p, d, b)
+            sp.write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
+            if s:
+                s.birakildi = True
+                s.durdur()
+                _kart_bosalsin()
+            if not kotu or klip_tur == 2:
+                break
+            for no in kotu:
+                os.replace(d / ("sahne-%02d.mp4" % no), d / ("sahne-%02d-olmadi-%d.mp4" % (no, klip_tur + 1)))
+            durgun = [x for x in durgun if x not in kotu]
     finally:
         if s:
             s.birakildi = False
             s.hazirla(hangi.rstrip("*"))
     if b.iptal:
-        return {"durum": "iptal", "sonuc": "Film yarıda bırakıldı; %d sahne hazır, yeniden istenirse kaldığı yerden sürer." % len(list(d.glob("sahne-*.mp4"))), "dogrulama": "", "dogrulama_gecti": False, "danisma": None, "dosyalar": []}
+        return {"durum": "iptal", "sonuc": "Film yarıda bırakıldı; %d sahne hazır, yeniden istenirse kaldığı yerden sürer." % len(list(d.glob("sahne-??.mp4"))), "dogrulama": "", "dogrulama_gecti": False, "danisma": None, "dosyalar": []}
     for y in p["sahneler"]:      # karakterin Türkçesi anlaşılıyor mu? Anlaşılmıyorsa kendi sesimizle
         if y.get("konusma") and not (d / ("ses-%02d.mp3" % y["no"])).is_file():
             sesli += 1
@@ -428,13 +534,16 @@ def calistir(isci, is_, b):
     sure = kurgu(p, d, b, c)
     o = canli.hareket(c)
     tel = telefona(c, sure)
-    gecti = bool(o and not o["donuk"] and abs(medya.sure_sn(c) - sure) < 1.5 and not durgun and not benzemeyen)
+    gecti = bool(o and not o["donuk"] and abs(medya.sure_sn(c) - sure) < 1.5 and not durgun and not benzemeyen and not any(y.get("klip_eksik") for y in p["sahneler"]))
     son = "«%s» hazır: %.0f saniye, %d sahne, gerçek hareketli görüntü. Dosya: %s%s" % (p.get("ad"), sure, n, c.name, "" if tel == c else " (telefona sığması için küçültülmüş kopyası: %s)" % tel.name)
     son += "\n\n" + "\n".join("%d. %s" % (i, x if isinstance(x, str) else x.get("anlatici") or "") for i, x in enumerate(json.loads(sp.read_text(encoding="utf-8")).get("ozet") or [str(y.get("anlatici") or y.get("konusma") or y.get("yazi") or "").strip() or "(sessiz sahne)" for y in p["sahneler"]], 1))
     if durgun:
         son += "\n\nDikkat: %s. sahne iki denemede de durgun kaldı." % ", ".join(map(str, durgun))
     if benzemeyen:
         son += "\n\nDikkat: %s. sahnenin resmi üç denemede de istenene tam benzemedi: %s" % (", ".join(map(str, benzemeyen)), " ".join(str(y["eksik"]).rstrip(".") + "." for y in p["sahneler"] if y.get("eksik")))
+    ks = [y for y in p["sahneler"] if y.get("klip_eksik")]
+    if ks:
+        son += "\n\nDikkat: %s. sahne üç denemede de tam istediğim gibi olmadı: %s" % (", ".join(str(y["no"]) for y in ks), " ".join(str(y["klip_eksik"]).rstrip(".") + "." for y in ks))
     if donmus:
         son += "\n\n%s. sahnede karakterin kendi sesi anlaşılır Türkçe çıkmadı; üstüne seslendirme koydum, dudak hareketi tam tutmayabilir." % ", ".join(map(str, donmus))
     son += "\n\nBeğenmediğin sahnenin numarasını ve nasıl olmasını istediğini yaz."
