@@ -25,6 +25,8 @@ def kaydet(is_, tur, durum, ozet, dosyalar=()):
     metin = "İş: %s\nSonuç (%s): %s%s" % (is_.get("metin", "")[:300].replace("\n", " "), durum, ozet[:600].replace("\n", " "),
                                           ("\nDosyalar: " + ", ".join(dosyalar[:10])) if dosyalar else "")
     metin = guvenlik.gizli_temizle(metin)
+    if str(is_.get("kim") or "").startswith("Gece denemesi"):
+        tur = "deneme"
     with _kilit:
         v = _vt()
         v.execute("INSERT INTO notlar (icerik, is_id, tarih, tur) VALUES (?, ?, ?, ?)", (metin, str(is_.get("id", "")), time.time(), tur))
@@ -37,18 +39,23 @@ def _sorgu(metin):
     return " OR ".join('"%s"' % w.replace('"', "") for w in k[:24])
 
 
-def bul(metin, n=5):
+_KALDIRILAN = re.compile(r"\blinux2\b|\bfirin 4\b", re.I)      # 2.9.57: kaldırılmış iş «elimdeki Linux» diye anlatılıyordu (yeni söz B10)
+
+
+def bul(metin, n=5, deneme=True):
+    """deneme=False: kullanıcıyla konuşurken programın kendi denemeleri «yaptığım iş» sanılmasın."""
     q = _sorgu(metin)
     if not q:
         return []
     with _kilit:
         v = _vt()
         try:
-            r = v.execute("SELECT icerik, tarih FROM notlar WHERE notlar MATCH ? ORDER BY bm25(notlar) LIMIT ?", (q, n)).fetchall()
+            r = v.execute("SELECT icerik, tarih, tur FROM notlar WHERE notlar MATCH ? ORDER BY bm25(notlar) LIMIT ?", (q, n * 4 + 8)).fetchall()
         except sqlite3.OperationalError:
             r = []
         v.close()
-    return [(time.strftime("%d.%m.%Y", time.localtime(t)), m) for m, t in r]
+    r = [x for x in r if not _KALDIRILAN.search(x[0]) and (deneme or x[2] != "deneme")][:n]
+    return [(time.strftime("%d.%m.%Y", time.localtime(t)), m) for m, t, _ in r]
 
 
 def sade(m):

@@ -106,7 +106,7 @@ def neler(t, simdi=None):
 
 def konustuk(t, simdi=None):
     """«Geçen akşam neler konuştuk»: kullanıcının kendi sözleri ve verilen cevabın başı. Yaptığı işler değil. Denemeler sayılmaz."""
-    if (vt.tek("SELECT COUNT(*) AS s FROM kullanici") or {"s": 1})["s"] > 1:      # başkasının sohbeti gösterilmesin
+    if (vt.tek("SELECT COUNT(*) AS s FROM kullanici WHERE COALESCE(rol, 'yonetici') != 'uye'") or {"s": 1})["s"] > 1:      # başkasının sohbeti gösterilmesin
         return None
     simdi = simdi or datetime.now()
     ad, b, s = _aralik(t, simdi)

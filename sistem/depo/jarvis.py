@@ -846,6 +846,7 @@ def oz_bilgi(telefon=None):
     l.append("Kullanıcı çoğu zaman KONUŞARAK yazar; ses tanıma bazı sözleri sesçe benzeyen başka sözle yazar. Bir söz cümleye uymuyorsa sesçe benzeyen ve konuya uyan sözü düşün: tek uyan varsa onu anla ve ne anladığını söyle, sözün kendisini konu yapma. "
              "«Neyse», «boş ver», «unuttum» dediği bölümden vazgeçmiştir: ona cevap verme, hatırlatma önerme, yalnız kalan isteği ele al. "
              "İstediği makine, parça ya da eşya sana yabancı gelirse «tanımıyorum» deme, ses yanlışı da sanma: adı ne iş yaptığını söyler; adından ne yaptığını tek cümleyle söyle, ölçü gibi eksikleri makul seçip [[IS]] ile çizime başla. "
+             "Kullanıcı söylemedikçe konuyu fırına bağlama: sen onun kişisel sistemisin; istediği şey birkaç anlama geliyorsa hangisini anladığını bir cümleyle söyle. "
              "Bir cümlede iki istek varsa ikisini de cevapla. Hangi iş olduğu belli olmayan «şu işi yap» sözünde uydurma, tek cümleyle hangi iş olduğunu sor. «Bu model» denip başka bir ürün geçmiyorsa senin modelindir; araştırılması istenirse [[IS]] ile işe çevir.")
     l.append("Kimin yaptığı sorulursa: yalnız «Son bitirdiğin işler»de ya da burada senin yaptığın yazan şeyi üstlen; yazmıyorsa «bunu ben mi yaptım, bilmiyorum» de. "
              "Sözdeki «bu, şu, o» konuşmada geçmiyorsa önce kendi durumuna bak (modelin, sürümün, son işin): uyan tek şey varsa onu anla ve ne anladığını söyle; yoksa kısaca sor.")
@@ -1699,8 +1700,25 @@ def _kanun_dayanagi(metin, gecmis):
         return [], ""
 
 
+def _usta(metin):
+    from . import usta_bilgi
+    try:
+        return usta_bilgi.istem(metin)
+    except Exception:      # noqa: BLE001 — kart okunamazsa soru yine sorulur
+        return ""
+
+
+def _usta_denetle(cevap, soru=""):
+    from . import usta_bilgi
+    try:
+        return usta_bilgi.denetle(cevap, soru)
+    except Exception:      # noqa: BLE001
+        return cevap
+
+
 def _kanun_denetle(cevap, l):
     from . import kanun
+    cevap = _usta_denetle(cevap)
     try:
         return kanun.denetle(cevap, l) if l else cevap
     except Exception as h:      # noqa: BLE001
@@ -1717,7 +1735,7 @@ def _sohbet_isi(metin, gecmis, kim, dayanak=((), ""), ek=""):
         ek = ek or (yanilgi.istem_duzelt(yb) if yb else yanilgi.istem(metin))
     except Exception:      # noqa: BLE001 — defter okunamazsa soru yine sorulur
         pass
-    yuk = {"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu() + oz_bilgi() + dayanak[1] + ek}
+    yuk = {"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu() + oz_bilgi() + dayanak[1] + _usta(metin) + ek}
     if yb:
         yuk["yanilgi"] = yb
     if dayanak[0]:
@@ -1833,7 +1851,7 @@ def cevaplari_topla(oturum):
                     defter("jarvis", "is_verildi", g[:200], {"is_id": iid})
                     continue
             if x["tur"] == "sohbet":
-                c = hitapsiz(c, soru)
+                c = _usta_denetle(hitapsiz(c, soru), soru)
                 if not kd and x["durum"] == "cevap":
                     c = soz_tut(c, soru, oturum)
                 if kd:

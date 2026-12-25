@@ -420,7 +420,7 @@ class Isci:
         sistem = y.get("sistem") or "Türkçe, kısa ve net cevap ver."
         try:
             from . import hafiza
-            h = [] if y.get("ekran") else hafiza.bul(y.get("soru") or "", n=3)
+            h = [] if y.get("ekran") else hafiza.bul(y.get("soru") or "", n=3, deneme=False)
             if h:
                 sistem += "\n\nGeçmiş işlerden notlar (yalnız bağlam):\n" + "\n".join("- [%s] %s" % (t, m.replace("\n", " | ")[:300]) for t, m in h)
         except Exception:      # noqa: BLE001
