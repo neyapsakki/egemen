@@ -1403,6 +1403,8 @@ def _yonlendir(metin, oturum, kim, sesli):
             mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)
             return _isi_degistir(x, surer, b["metin"], oturum, kim, sesli)
     y = SY.yon(t, surer, bitti)
+    if y == "durum" and niyet(metin).get("ne") == "fayda":      # «boşa kürek mi çekiyorsun»: yalnız «iş yok» demek yetmez, hesap verilir
+        return None
     if not y or niyet(metin)["tur"] not in (("soru", "farkinda", "pc_durum") if y == "durum" else ("soru", "farkinda", "pc_durum", "pc_is", "is")):      # hatırlatma, not, ışık, arama… kendi yoluna
         return None
     mesaj_yaz(oturum, "kullanici", metin, sesli=sesli)

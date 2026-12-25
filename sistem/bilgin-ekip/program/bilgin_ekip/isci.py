@@ -196,6 +196,14 @@ class Kilit:
             return False
 
 
+KISA_SOZ = 45
+_KISA = re.compile(r"(?i)\b(?:uzatma(?!dan)|uzun uzun (?:yazma|anlatma)|kısa ?(?:ca|öz|kes|tut|yaz|söyle|anlat)\w*|kısaca|kısa ve öz|tek cümle\w*|bir cümleyle|özet geç)\b")
+
+
+def kisa_istendi(soru):
+    return bool(_KISA.search(str(soru or "").replace("İ", "i").replace("I", "ı").lower())) and len(str(soru).split()) <= 60
+
+
 def _linux_kuruluyor():
     """2.9.49: Windows'a parça kurulurken güncelleme programı kapatmaz."""
     try:
@@ -438,6 +446,15 @@ class Isci:
                     d = re.sub(r"<think>.*?</think>", "", c.icerik or "", flags=re.S).strip()
                     if .5 * len(cevap) < len(d) < 1.6 * len(cevap) and not ingilizce_sizdi(d, y.get("soru")):
                         cevap = d
+                if kisa_istendi(y.get("soru")) and len(cevap.split()) > KISA_SOZ and "[[IS]]" not in cevap:      # 2.9.54 (ham söz A10): «uzatma, kısa öz» denince altı teknik cümle yazıyordu
+                    for _ in range(2):
+                        c = self.model.sohbet([{"role": "system", "content": "Sana bir soru ve uzun bir cevap verilecek. Aynı cevabı, konuyu hiç bilmeyen birine telefonda söyler gibi EN ÇOK İKİ KISA CÜMLEYLE, günlük sözlerle yeniden yaz. Teknik ya da yabancı söz kullanma, özür dileme, giriş yapma. Yalnız cevabı yaz."},
+                                               {"role": "user", "content": "SORU: %s\n\nUZUN CEVAP:\n%s" % (str(y.get("soru"))[:1200], cevap[:4000])}], dusunme="off", en_cok=400, sure=40)
+                        d = re.sub(r"<think>.*?</think>", "", c.icerik or "", flags=re.S).strip()
+                        if 4 <= len(d.split()) < len(cevap.split()):
+                            cevap = d
+                        if len(cevap.split()) <= KISA_SOZ:
+                            break
             except Exception as h:      # noqa: BLE001
                 durum, cevap = "basarisiz", "Model hatası: %s" % str(h)[:300]
         try:
