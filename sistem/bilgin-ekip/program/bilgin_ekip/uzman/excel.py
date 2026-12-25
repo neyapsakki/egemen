@@ -247,18 +247,67 @@ def _devir_tutarli(k, x):
     return all(abs(sum(r[j] * a[j][n] for j in range(n)) - y) < 0.05 for r, y in zip(x, d))
 
 
+ONEBELLEK = Path(tempfile.gettempdir()) / "bilgin_xl_onebellek.json"   # adım sonuçları: aynı dosya aynı adımı bir daha koşmasın
+GECICI = ("~$", "bilgin_xl_", "bilgin_mk_", ".tmp", ".part", "-gorunum-")
+
+
+def _iz(p):
+    s = Path(p).stat()
+    return "%s|%d|%d" % (Path(p).resolve(), s.st_size, s.st_mtime_ns)
+
+
+def _oku():
+    try:
+        return json.loads(ONEBELLEK.read_text(encoding="utf-8"))
+    except Exception:      # noqa: BLE001 — bozuk önbellek: yok sayılır
+        return {}
+
+
+def _onebellek(p, anahtar):
+    return _oku().get("%s#%s" % (_iz(p), anahtar))
+
+
+def _kaydet(p, anahtar, deger):
+    d = _oku()
+    d["%s#%s" % (_iz(p), anahtar)] = deger
+    try:
+        ONEBELLEK.write_text(json.dumps(d), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _gecici_temiz(p, klasor=None):
+    """Klasörde deneme artığı kalıyorsa uyarır, sayar (ajan «dosyayı ben mi yazmadım» sanıp aynı denetimi tekrar koşmasın)."""
+    try:
+        l = sorted(x.name for x in Path(klasor or Path(p).parent).iterdir() if any(t in x.name.lower() for t in GECICI))
+    except OSError:
+        return []
+    return l
+
+
 def denetle(p, sure=180):
-    """Kesin denetim: (geçti mi, [sorun], [bilgi]). Hesap motoru yoksa yalnız durgun kurallar."""
-    ok, sorun, bilgi = _denetle(p, sure)
+    """Kesin denetim: (geçti mi, [sorun], [bilgi]). Hesap motoru yoksa yalnız durgun kurallar. Aynı dosya değişmeden tekrar istenirse yeniden koşmaz."""
+    t = _onebellek(p, "denetle|%s" % sure)
+    if t and t.get("adimlar") is not None:
+        return t["ok"], list(t["sorun"]), list(t["bilgi"]) + ["«denetle» zaten geçti (%s); dosya değişmedi, yeniden koşulmadı" % " · ".join(t["adimlar"])]
+    ok, sorun, bilgi, adimlar = _denetle(p, sure)
     t = _yana_tasan(p)
-    return ok, sorun, bilgi + (["UYARI: «%s» yazdırınca yana ikinci kâğıda taşıyor; sayfa.set_landscape() / fit_to_pages(1, 0) ekle" % "», «".join(t)] if t else [])
+    if t:
+        sorun = sorun + ["UYARI: «%s» yazdırınca yana ikinci kâğıda taşıyor; sayfa.set_landscape() / fit_to_pages(1, 0) ekle" % "», «".join(t)]
+    g = _gecici_temiz(p)
+    if g:
+        sorun = sorun + ["UYARI: klasörde %d deneme artığı var (%s); bunlar çalıştırma kopyaları, asıl dosya değil" % (len(g), ", ".join(g[:6]))]
+    bilgi = bilgi + ["adım listesi (tümü): %s" % " · ".join(adimlar)]
+    _kaydet(p, "denetle|%s" % sure, {"ok": ok, "sorun": sorun, "bilgi": bilgi, "adimlar": adimlar})
+    return ok, sorun, bilgi
 
 
 def _denetle(p, sure=180):
     sorun, b = durgun(p)
     bilgi = ["%d formül, %d sayfa%s" % (b.get("formul", 0), len(b.get("sayfa", [])), ", makrolu" if b.get("makro") else "")]
+    adim = ["durgun kurallar"]
     if sorun or not (b.get("formul") or b.get("makro")):
-        return not sorun, sorun, bilgi
+        return not sorun, sorun, bilgi, adim
     makrolar = []
     if b.get("makro"):
         md = vba.moduller(p)
@@ -270,11 +319,13 @@ def _denetle(p, sure=180):
         sorun += _devretmeyen(p)
     except Exception:      # noqa: BLE001 — ek denetim; okunamayan yapı işi düşürmez
         devir = []
+    adim = ["durgun kurallar"]
     r = calistir(p, [{"tara": 1}] + [y for x in devir for y in ({"yaz": x["yaz"]}, {"oku": x["oku"]})], sure=sure)
     if r is None:
-        return True, [], bilgi + ["LibreOffice yok; formüller yeniden hesaplanamadı"]
+        return True, [], bilgi + ["LibreOffice yok; formüller yeniden hesaplanamadı"], ["durgun kurallar"]
     if not r["tamam"]:
-        return False, ["açılıp hesaplanamadı: %s" % r.get("hata", "?")], bilgi
+        return False, ["açılıp hesaplanamadı: %s" % r.get("hata", "?")], bilgi, adim
+    adim = ["durgun kurallar", "yeniden hesaplama"]
     t = r["adimlar"][0]["tara"]
     atlanan = 0
     for h in t["hatalar"]:
@@ -304,7 +355,9 @@ def _denetle(p, sure=180):
             sorun.append("makro %s «doğru» dönmedi (sonuç: %s)" % (a["makro"], a.get("sonuc")))
         else:
             bilgi.append("makro denemesi geçti: %s" % a["makro"])
-    return not sorun, sorun, bilgi
+    if makrolar:
+        adim = adim + ["makro denemesi"]
+    return not sorun, sorun, bilgi, adim
 
 
 def _esit(a, b):
@@ -345,6 +398,10 @@ def dene(p, girdiler, *ek, sure=120):
         girdiler, beklenen = _girdi_ayir(([girdiler] if isinstance(girdiler, str) else list(girdiler)) + list(ek))
     if not beklenen:
         return False, ["beklenen değer verilmedi: dene dosya.xlsx \"Sayfa!B4=50\" \"Sayfa!C4=20\" --bekle \"Sayfa!D4=30\""]
+    anahtar = "dene|%s|%s|%s" % (sure, json.dumps(girdiler, sort_keys=True, default=str), json.dumps(beklenen, sort_keys=True, default=str))
+    t = _onebellek(p, anahtar)
+    if t is not None:
+        return t["ok"], list(t["satir"]) + ["«dene» zaten geçti (%s); dosya değişmedi, yeniden koşulmadı" % ", ".join(list(beklenen)[:3])]
     r = calistir(p, [{"yaz": girdiler}, {"oku": list(beklenen)}], sure=sure)
     if r is None:
         return None, ["LibreOffice yok"]
@@ -352,6 +409,7 @@ def dene(p, girdiler, *ek, sure=120):
         return False, [r.get("hata", "?")]
     o = r["adimlar"][1]["oku"]
     l = [("✔" if _esit(o[a], b) else "✘") + " %s = %s (beklenen %s)" % (a, o[a], b) + ("" if _esit(o[a], b) else _yakin_formul(p, a)) for a, b in beklenen.items()]
+    _kaydet(p, anahtar, {"ok": all(x[0] == "✔" for x in l), "satir": l})
     return all(x[0] == "✔" for x in l), l
 
 
@@ -385,7 +443,11 @@ def _sargili(p, g, adlar):
 
 
 def makro_dene(p, adlar, sure=180, once=()):
-    """[{"makro","sonuc"|"hata"}] ya da None (LibreOffice yok)."""
+    """[{"makro","sonuc"|"hata"}] ya da None (LibreOffice yok). Aynı makro aynı dosyada bir daha koşmaz."""
+    anahtar = "makro|%s|%s|%s" % (sure, ",".join(adlar), ",".join(once))
+    t = _onebellek(p, anahtar)
+    if t is not None:
+        return list(t)
     with tempfile.TemporaryDirectory(prefix="bilgin_mk_") as g:
         try:
             k, es = _sargili(p, g, adlar)
@@ -395,13 +457,16 @@ def makro_dene(p, adlar, sure=180, once=()):
     if r is None:
         return None
     if not r["tamam"]:
-        return [{"makro": a, "hata": r.get("hata", "?")} for a in adlar]
+        l = [{"makro": a, "hata": r.get("hata", "?")} for a in adlar]
+        _kaydet(p, anahtar, l)
+        return l
     l = []
     for a, x in zip(adlar, r["adimlar"][len(once):]):
         x = dict(x, makro=a)
         if isinstance(x.get("sonuc"), str) and x["sonuc"].startswith("HATA: "):
             x = {"makro": a, "hata": re.sub(r"\s+", " ", x["sonuc"][6:])[:400]}
         l.append(x)
+    _kaydet(p, anahtar, l)
     return l
 
 

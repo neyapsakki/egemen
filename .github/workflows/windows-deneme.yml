@@ -11,8 +11,12 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -q -r sistem/bilgin-ekip/program/gereksinimler.txt; python -m playwright install chromium
       - if: always()
-        run: python sistem/testler/yeni25/birak_test.py
+        run: python sistem/testler/yeni25/bildir_test.py
       - if: always()
-        run: python sistem/testler/yeni25/asirtma_test.py
+        run: python sistem/testler/yeni25/hedef_test.py
       - if: always()
-        run: python sistem/testler/yeni25/nobet_test.py
+        run: python sistem/testler/yeni25/gelisim_test.py
+      - if: always()
+        run: python sistem/testler/yeni25/iyilestir_test.py
+      - if: always()
+        run: python sistem/testler/yeni25/onar_test.py

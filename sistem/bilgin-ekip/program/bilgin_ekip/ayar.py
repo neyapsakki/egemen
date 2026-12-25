@@ -192,6 +192,12 @@ def duzenek(ad):
     return bool((oku().get("duzenek") or {}).get(ad, True))
 
 
+def kendi_kodu():
+    """2.9.23 (işletme sahibi 25.12.2026 onayladı): Egemen kendi programını değiştirmez, hatasını bildirir (iyilestirme/BILDIRIM.md); düzeltme incelenip yeni sürümle gelir.
+    Ölçüm: kendi kodunu düzeltme denemelerinin 16'da 1'i ilk seferde geçti. Eski davranış: ayar «duzenek.kendi_kodu» = true."""
+    return bool((oku().get("duzenek") or {}).get("kendi_kodu", False))
+
+
 def telefon(ad):
     """2.4: telefondaki «Egemen özellikleri» düğmesi (Depo'dan nabızla gelir). Gelmediyse açık sayılır."""
     return bool((oku().get("telefon") or {}).get(ad, True))

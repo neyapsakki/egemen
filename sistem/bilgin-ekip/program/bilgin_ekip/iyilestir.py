@@ -391,6 +391,9 @@ def uygula():
             if not g:
                 continue
             r, yeni = g["rel"], (b / "yeni").read_bytes()
+            if not ayar.kendi_kodu():      # 2.9.23: yerine konmaz, incelenecek öneri olur
+                oneri("«%s» için hazırladığı değişiklik (kurulmadı, incelenecek): %s" % (r, g.get("neden")), b / "yeni")
+                continue
             deneme = (b / "deneme.py").read_bytes() if (b / "deneme.py").is_file() else None
             if oz(PROG / r) != g.get("taban"):
                 ok, soz = False, "dosya bu arada değişmiş"
@@ -465,6 +468,11 @@ def bekci():
             gunluk("GERİ ÇEKİLDİ (sürümle) %s: %s" % (r, GERI_CEKILEN[g["yeni"]]))
             u.pop(r)
             deg = True
+            continue
+        if not ayar.kendi_kodu():      # 2.9.23: eski iyileştirmeler sürüme alındı ya da geri çekildi; yeniden konmaz
+            if s != g.get("yeni"):
+                u.pop(r)
+                deg = True
             continue
         if s == g.get("yeni"):
             continue

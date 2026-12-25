@@ -7,6 +7,7 @@ if len(sys.argv) < 2:
     r = subprocess.run([sys.executable, str(k / "t.py"), str(k)], env=dict(os.environ, BILGIN_EKIP_KOK=str(k / "kok"), PYTHONPATH=str(k / "kok/program"), PYTHONUTF8="1")); shutil.rmtree(k, ignore_errors=True); sys.exit(r.returncode)
 K = Path(sys.argv[1]); P = K / "kok/program/bilgin_ekip"; I = K / "kok/isler/7"; I.mkdir(parents=True); os.chdir(I)
 from bilgin_ekip import iyilestir as Y, guvenlik as G, ayar
+ayar.kendi_kodu = lambda: True      # eski yol (ayarla açılır); varsayılanı bildir_test.py dener
 hata = 0
 def d(ad, k, e=""):
     global hata; hata += not k; print("SNC", "✔" if k else "✘", ad, "" if k else str(e)[:900], flush=True)

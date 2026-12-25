@@ -5,6 +5,7 @@ from types import SimpleNamespace as N
 K = Path(tempfile.mkdtemp()); os.environ["BILGIN_EKIP_KOK"] = str(K)
 KP = Path(tempfile.mkdtemp()); shutil.copytree(Path(__file__).resolve().parents[2] / "bilgin-ekip/program/bilgin_ekip", KP / "bilgin_ekip", ignore=shutil.ignore_patterns("__pycache__")); sys.path.insert(0, str(KP))
 from bilgin_ekip import ayar, gelisim as G, isci, iyilestir as Y, motor as M, onar as O, uyku
+ayar.kendi_kodu = lambda: True      # eski yol (ayarla açılır); varsayılanı bildir_test.py dener
 from bilgin_ekip.uzman import studyo
 ayar.klasorleri_hazirla(); hata = 0
 def d(ad, k, e=""):

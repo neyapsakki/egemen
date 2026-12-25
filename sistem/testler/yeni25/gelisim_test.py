@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace as N
 K = Path(tempfile.mkdtemp()); os.environ["BILGIN_EKIP_KOK"] = str(K); sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bilgin-ekip/program"))
 from bilgin_ekip import ayar, gelisim as G, isci, iyilestir as Y, masa, uyku, uzman
+ayar.kendi_kodu = lambda: True      # eski yol (ayarla açılır); varsayılanı bildir_test.py dener
 ayar.klasorleri_hazirla(); hata = 0
 def d(ad, k, e=""):
     global hata; hata += not k; print("SNC", "✔" if k else "✘", ad, "" if k else str(e)[:700], flush=True)

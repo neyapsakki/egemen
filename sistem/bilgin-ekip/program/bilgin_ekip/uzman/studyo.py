@@ -751,7 +751,7 @@ def _platformio_istendi(d):
 
 # ------------------------------------------------------------------ ESP32 derleyicisi (2.9.20, iş 234)
 # Araçlar ~1,4 GB ve ilk derlemede iniyordu; iş süresi dolunca indirme kesiliyor, her seferinde baştan başlıyordu (üç kez 100-280 MB boşa indi). pio_surdur.py: indirme kaldığı yerden sürer.
-ESP_BEKLE = 1500
+ESP_BEKLE = 60
 _ESP_KILIT = threading.Lock()
 
 

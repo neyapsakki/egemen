@@ -10,7 +10,7 @@ import re
 import threading
 import time
 
-from . import ayar, iyilestir, onar, surec
+from . import SURUM, ayar, iyilestir, onar, surec
 
 log = logging.getLogger("ekip.gelisim")
 BEKLE_SN, GUNLUK, SURE_SN, YAVAS_SN = 900, 3, 1200, 600
@@ -209,6 +209,9 @@ def duzelt(isci, no, sikayet="", b=None, soyle=lambda m: None):
     k = _kayit(no)
     if not k:
         return False, "%s numaralı işin kaydı yok." % no
+    if not ayar.kendi_kodu():
+        bildir(no, sikayet)
+        return False, "Kendi programımı değiştirmiyorum. Hatayı ne istendiği ve nerede kaldığıyla birlikte kaydettim; düzeltmesi incelenip yeni sürümle gelecek."
     d = _defter()
     d["bakilan"].append(str(no))
     iyilestir._yaz(iyilestir.kl("gelisim.json"), d)
@@ -277,6 +280,32 @@ def _ortam_sorunu(y):
     return "; ".join(l)[:200] if l and all(re.search(r"(?i)WinError|kurulu değil|No space left|Errno 28|MemoryError", x) for x in l) else ""
 
 
+def bildir(no, sikayet="", neden=""):
+    """2.9.23: hatasını düzeltmeye kalkmaz; ne istendi, ne kaldı, nasıl yapıldı diye yazar. Aynı iş bir kez durur (yenisi eskisinin yerine)."""
+    k = _kayit(no)
+    if not k:
+        return False
+    eksik = [str(x)[:300] for x in (k.get("kapi") or {}).get("eksikler") or []]
+    try:
+        adim = onar.adim_ozeti(k)
+    except Exception:      # noqa: BLE001
+        adim = ""
+    l = [x for x in iyilestir._json(iyilestir.kl("bildirim.json"), []) if str(x.get("is")) != str(no)][-59:]
+    l.append({"is": str(no), "t": time.strftime("%d.%m.%Y %H:%M"), "surum": SURUM, "istek": onar.metin_al(k)[:900], "sonuc": k.get("durum"), "sn": k.get("sure_sn"), "eksik": eksik[:8], "sikayet": str(sikayet)[:900],
+              "neden": str(neden)[:600], "adimlar": str(adim)[-1800:]})
+    iyilestir._yaz(iyilestir.kl("bildirim.json"), l)
+    s = ["# Egemen'in bildirdiği hatalar", "", "Egemen bunları kendisi düzeltmez; incelenip yeni sürümle düzeltilir.", ""]
+    for x in reversed(l):
+        s += ["## İş %s · %s · %s" % (x["is"], x["t"], x["surum"]), "", "**İstek:** " + re.sub(r"\s+", " ", x["istek"])[:400], ""]
+        s += ["**Kalanlar:**", ""] + ["- " + re.sub(r"\s+", " ", e) for e in x["eksik"]] + [""] if x["eksik"] else []
+        s += ["**Söylenen:** " + re.sub(r"\s+", " ", x["sikayet"])[:400], ""] if x["sikayet"] else []
+        s += ["**Neden:** " + x["neden"], ""] if x["neden"] else []
+        s += ["Süre: %s sn" % x["sn"], ""]
+    iyilestir.kl("BILDIRIM.md").write_text("\n".join(s), encoding="utf-8")
+    iyilestir.gunluk("BİLDİRİLDİ iş %s: %s" % (no, ("; ".join(eksik) or sikayet or "çok uzun sürdü")[:300]))
+    return True
+
+
 def kanitla(isci, b):
     """Güncelleme ya da yeni iş yüzünden denemesi yarıda kalan düzeltme: aynı iş yeniden yapılır; yanlış sürüyorsa geri alınır. Döner: çalıştı mı."""
     d = _defter()
@@ -335,12 +364,21 @@ def istendi(isci, is_, b):
     k = ayar.ISLER / str(is_["id"])
     k.mkdir(parents=True, exist_ok=True)
     iyilestir._yaz(k / "kayit.json", {"id": is_["id"], "is": {"metin": is_["metin"]}, "durum": "teslim" if ok else "danisma", "cevap": soz, "sure_sn": round(time.time() - t, 1), "kapi": {"gecti": ok}, "motor": {"profil": "onarım", "denemeler": [], "adimlar": []}})
-    return {"durum": "teslim" if ok else "danisma", "sonuc": ("Kendimi düzelttim. " if ok else "Kendimi düzeltemedim. ") + soz, "dogrulama": "Aynı iş yeniden yapılıp bakıldı" if ok else "", "dogrulama_gecti": ok, "danisma": None, "dosyalar": []}
+    return {"durum": "teslim" if ok else "danisma", "sonuc": ("Kendimi düzelttim. " if ok else "Kendimi düzeltemedim. " if ayar.kendi_kodu() else "") + soz, "dogrulama": "Aynı iş yeniden yapılıp bakıldı" if ok else "", "dogrulama_gecti": ok, "danisma": None, "dosyalar": []}
 
 
 def hemen(isci):
     """İş döngüsünde, bir sonraki iş alınmadan: sırada yanlış varsa düzeltir. Döner: çalıştı mı."""
     d = _defter()
+    if not ayar.kendi_kodu():
+        if d["sirada"]:
+            for x in d["sirada"]:
+                bildir(*x)
+            d["bakilan"] = (d["bakilan"] + [x[0] for x in d["sirada"]])[-400:]
+            d["sirada"] = []
+            iyilestir._yaz(iyilestir.kl("gelisim.json"), d)
+        _D["sira"] = None
+        return False
     s, _D["sira"] = d["sirada"][-1] if d["sirada"] else None, None
     if not s and (not d["kanit_bekleyen"] or int(getattr(isci, "bekleyen_say", 0) or 0) > 0):      # kanıt denemesi sıradaki işi bekletmez
         return False
@@ -375,7 +413,7 @@ def hemen(isci):
 
 def calistir(isci):
     """İş döngüsünde, kuyruk boşken çağrılır. Döner: çalıştı mı."""
-    a = aday()
+    a = aday() if ayar.kendi_kodu() else None
     if not a:
         return False
     kl_, k = a
