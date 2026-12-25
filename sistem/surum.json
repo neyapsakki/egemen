@@ -1,8 +1,8 @@
 {
 "depo": "2.6.1",
-"ekip": "2.9.12",
+"ekip": "2.9.13",
 "yenilikler": [
-"Video: bitmiş sahne kaydedilemiyordu, düzeldi (sesli AVI); motor daha az çöken ayarla çalışır, çökerse başka çekirdeği dener"
+"Video: bitmiş sahne kaydedilemiyordu, düzeldi (sesli AVI); ekmek gerçek dokusuyla çizilir; motor daha az çöken ayarla çalışır, çökerse başka çekirdeği dener"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -113,7 +113,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "372397b0fd0fcaad044effe074ab9dd2271cc1f47e2bca9a9df1d237488532c1",
+"ekip/program/bilgin_ekip/__init__.py": "4248c22ab29df335ea43bd37155f7cb7d4d9cb4f403d50f60b7594e956464789",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -135,7 +135,7 @@
 "ekip/program/bilgin_ekip/dersler.py": "f3352d5c06ec788a18c859aa885e66edb6b8544e32db138cd10af7ec0f43c79f",
 "ekip/program/bilgin_ekip/dis_akil.py": "2020e2dcbd129c73ad62a52f236016771194835d76f5ff810896fa8b088f40dd",
 "ekip/program/bilgin_ekip/enerji.py": "af8d9d8afdeefb8c8c3f4c1a0647616ed39d98609dd859b432f928bab18690d0",
-"ekip/program/bilgin_ekip/film.py": "9d34556898b6625b8444f66c965bf70ac011e6e7a75425fa8513dbf8db32cf4f",
+"ekip/program/bilgin_ekip/film.py": "d52c1f8cfbfa0aec9c29a238880130eaf034adfb8ed144ad9cb4fc7ccb92a2b6",
 "ekip/program/bilgin_ekip/gelisim.py": "18e117e961c8cb0bd8b25a2a0af854a98a811682f5776faa5b29eabe763c6831",
 "ekip/program/bilgin_ekip/gizli.py": "1afd7604e63cdc4c6a6cb808c8e2eb66574067644588d2e02e5513b6f9f3e6cf",
 "ekip/program/bilgin_ekip/gorusme.py": "aa5aa9ae37a53f964f73e2807aa5c33ee37a0e680e64e3b67d8fa3d36eeb638f",

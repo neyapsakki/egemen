@@ -35,7 +35,7 @@ Gerçek, tanınan kişi, bilinen çizgi film karakteri ya da başkasının marka
 SAHNE = """Filmin planı: {plan}
 
 Şimdi yalnız {a}–{b}. sahnelerin çekim ayrıntısını yaz. Yalnız JSON: {{"sahneler":[{{"no":{a},"kare":"...","hareket":"...","sure":5,"anlatici":"","konusan":"","konusma":"","yazi":""}}]}}
-- kare: ENGLISH, 30-60 words. The first frame as a still photo: who (karakteri yalnız ADIYLA yaz, tarifini program ekler), pose, framing (close-up / medium / wide), foreground, background. No text in the image.
+- kare: ENGLISH, 30-60 words. The first frame as a still photo: who (karakteri yalnız ADIYLA yaz, tarifini program ekler), pose, framing (close-up / medium / wide), foreground, background. Name the real material of the main object: exact colour, matte / rough / wet surface, small irregularities. Food: never "golden", "glossy" or "shiny"; bread = matte brown rough crust, flour dust, darker baked edges. No text in the image.
 - hareket: ENGLISH, 30-70 words, present tense, only what CHANGES: the main action step by step, then secondary motion (steam rises, hair moves, dust, light), then ONE camera move and where it ends, then the sounds heard. Never repeat what is already visible. Never write "static".
 - sure: 3 ile 6 arası saniye (kısa sahne daha net çıkar).
 - anlatici: Türkçe dış ses cümlesi; sahnede O ANDA görüneni ya da duygusunu söyler, saniyede en çok 2 sözcük, doğal ve düzgün Türkçe. Filmin çoğu sahnesinde bulunur; arka arkaya okununca tek bir anlatı olur. Sessiz istenmişse boş. konusan + konusma: sahnedeki karakter konuşuyorsa adı ve Türkçe sözü (en çok 10 sözcük). İkisi aynı sahnede olmaz.
@@ -132,15 +132,29 @@ def _karakterli(metin, p):
     return metin
 
 
+_YIYECEK = r"(?:loaf|loaves|bread|breads|crust|baguette|bun|buns|simit|pide|pastry|dough|bagel|roll|rolls)"
+_ALTIN = re.compile(r"(?i)\b(?:glossy|shiny|gleaming|glistening|golden|golden-brown|gold)(?:[ ,-]+(?:brown|crusty|hot|warm|round|fresh|freshly|baked|rustic|glossy|shiny|golden|large|big|small|long))*(?=[ ,]+%s\b)" % _YIYECEK)
+
+
+def dogal(metin):
+    """Resim modeli «golden loaf» deyince cilalı sarı plastik çiziyor (iş 212; işletme sahibi: «ekmeğe benzemiyor»). Yiyecek gerçek dokusuyla anlatılır."""
+    if not re.search(r"(?i)\b%s\b" % _YIYECEK, metin):
+        return metin
+    ek = " The bread looks real, like documentary food photography: matte, rough, uneven brown crust with small blisters, flour dust and darker baked edges; not glossy, not yellow, not plastic."
+    m = _ALTIN.sub("rustic brown", metin)
+    m = re.sub(r"(?i)\bgolden (?=(?:brown |crispy |baked )*(?:surface|halves|exterior|top)\b)", "matte brown ", m)
+    return m if ek.strip() in m else m.rstrip() + ek
+
+
 def kare_istemi(p, y):
     if y.get("duzelt"):
-        return "%s IMPORTANT, must be clearly visible: %s. Setting: %s. Style: %s. No text, no watermark." % (_karakterli(str(y["kare"]).strip(), p).rstrip(".") + ".", str(y["duzelt"]).strip(" ."), str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
-    return "%s Setting: %s. Style: %s. No text, no watermark." % (_karakterli(str(y["kare"]).strip(), p).rstrip(".") + ".", str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
+        return "%s IMPORTANT, must be clearly visible: %s. Setting: %s. Style: %s. No text, no watermark." % (_karakterli(dogal(str(y["kare"]).strip()), p).rstrip(".") + ".", str(y["duzelt"]).strip(" ."), str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
+    return "%s Setting: %s. Style: %s. No text, no watermark." % (_karakterli(dogal(str(y["kare"]).strip()), p).rstrip(".") + ".", str(p.get("mekan") or "").strip(" ."), str(p["stil"]).strip(" ."))
 
 
 def karakterli_istem(p, y, sira):
     """Referanslı çizim: kişiler «image 1», «image 2» diye anılır."""
-    m = str(y["kare"]).strip().rstrip(".") + "." + (" IMPORTANT, must be clearly visible: %s." % str(y["duzelt"]).strip(" .") if y.get("duzelt") else "")
+    m = dogal(str(y["kare"]).strip()).rstrip(".") + "." + (" IMPORTANT, must be clearly visible: %s." % str(y["duzelt"]).strip(" .") if y.get("duzelt") else "")
     for i, x in enumerate(sira, 1):
         m = re.sub(r"\b%s\b" % re.escape(x["ad"]), "the person from image %d" % i, m, flags=re.I)
     return "Create a new photo. %s Setting: %s. Keep each person's face, age, body, hair, moustache and clothes exactly the same as in the reference images; change only the pose, expression, framing and place. Style: %s. No text, no watermark." % (
@@ -148,7 +162,7 @@ def karakterli_istem(p, y, sira):
 
 
 def hareket_istemi(p, y):
-    h = _karakterli(str(y["hareket"]).strip(), p).rstrip(".") + "."
+    h = _karakterli(_ALTIN.sub("rustic brown", str(y["hareket"]).strip()), p).rstrip(".") + "."
     if y.get("konusma"):
         h += " Looking natural, the person speaks in Turkish with clear lip movement, saying: \"%s\"" % str(y["konusma"]).strip()
     return h + " Style: %s." % str(p["stil"]).strip(" .")
@@ -249,10 +263,10 @@ def telefona(c, sure):
 
 
 # ------------------------------------------------------------------ çizilen şey tarif edilene benziyor mu
-_NE = 'Bu resme ilk kez bakıyorsun. İlk bakışta ne görüyorsun? Yalnız JSON: {"ana":"en belirgin nesne ya da kişi, Türkçe","olan":"ne oluyor, tek cümle","bozuk":"parmak, yüz, nesne biçimi bozuksa neresi; yoksa boş"}'
+_NE = 'Bu resme ilk kez bakıyorsun. İlk bakışta ne görüyorsun? Yalnız JSON: {"ana":"en belirgin nesne ya da kişi, Türkçe","olan":"ne oluyor, tek cümle","bozuk":"parmak, yüz, nesne biçimi bozuksa neresi; yoksa boş","sahte":"ana nesne gerçek fotoğraf gibi mi, yoksa plastik / cilalı / oyuncak gibi mi duruyor? gerçekse boş"}'
 _UYAR = """Çizilmesi istenen kare: {kare}
 Resmi hiç bilgisi olmayan biri şöyle gördü: {gorulen}
-Bu resim istenen kare olarak bir filmde kullanılabilir mi? Ana nesneler ilk bakışta DOĞRU tanınmalı (ekmek ekmeğe, fırın fırına benzemeli), anlatılan iş görülmeli, belirgin bozukluk olmamalı. Çekim açısı, yakınlık, renk tonu, arka planda fazladan eşya, kişinin tam pozu SORUN DEĞİLDİR; yalnız ana nesne tanınmıyorsa, anlatılan iş hiç görünmüyorsa ya da el, yüz, nesne belirgin bozuksa «uygun» false olur.
+Bu resim istenen kare olarak bir filmde kullanılabilir mi? Ana nesneler ilk bakışta DOĞRU tanınmalı (ekmek ekmeğe, fırın fırına benzemeli), anlatılan iş görülmeli, belirgin bozukluk olmamalı, yiyecek ya da ürün plastik, cilalı, oyuncak gibi durmamalı. Çekim açısı, yakınlık, renk tonu, arka planda fazladan eşya, kişinin tam pozu SORUN DEĞİLDİR; yalnız ana nesne tanınmıyorsa, anlatılan iş hiç görünmüyorsa el, yüz, nesne belirgin bozuksa ya da ana ürün belirgin biçimde sahte / plastik görünüyorsa «uygun» false olur.
 Yalnız JSON: {{"uygun":true/false,"eksik":"Türkçe, tek kısa cümle; uygunsa boş","duzelt":"ENGLISH, 10-25 words: concrete visual description of what must be drawn differently (shape, texture, colour, size, position); uygunsa boş"}}"""
 
 
