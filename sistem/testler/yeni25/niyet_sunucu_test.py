@@ -28,6 +28,17 @@ sorulu("t3"); j = P("/api/jarvis/sor", {"metin": "saat kaç?", "oturum": "t3"});
 def bosalt():
     while (x := dp.al(None)): dp.bitir(x["id"], "cevap", "tamam", "", False, None)
 bosalt()
+# ---- iş sürerken konuşma (2.6.6)
+bosalt(); J = lambda m, o: P("/api/jarvis/sor", {"metin": m, "oturum": o})
+j = J("başladın mı bir şey yapıyor musun", "s1"); d("iş yokken: dürüst «yok»", j["beyin"] == "komut" and "Hayır" in j["cevap"], j)
+J("bana haftalık satış tablosu hazırla kardeşim", "s1"); yap("[[IS]] satış tablosu", tur="sohbet"); durum("s1"); j = J("başladın mı", "s1"); d("sıradayken söylenir", "Daha başlamadım" in j["cevap"], j)
+x = dp.al("is"); dp.olay(x["id"], "🔧 bilgin_tablo x"); j = J("ne yapıyosun şu an", "s1"); d("çalışırken kayıttan cevap, süren işe karışmaz", "Evet, çalışıyorum" in j["cevap"] and "satış tablosu" in j["cevap"] and dp.is_durumu(x["id"])["durum"] == "calisiyor", j)
+j = J("yok öyle değil günlük olacak", "s1"); d("düzeltme: işi ona göre değiştirir", j.get("is_verildi") and "düzeltiyorum" in j["cevap"], j); d("eski iş durduruldu", dp.is_durumu(x["id"]).get("iptal"), dp.is_durumu(x["id"])); dp.bitir(x["id"], "iptal", "", "", False, None)
+y = dp.al("is"); d("yeni iş: ilk söz + sonradan söylenen tek parça", y["metin"].startswith("bana haftalık satış tablosu") and "Sonradan söylediğim: yok öyle değil günlük olacak" in y["metin"] and "isler\\%d" % x["id"] in y["metin"], y["metin"])
+j = J("bir de yarınki ekmek siparişini yaz", "s1"); d("belli değilse tek soru", "ayrı bir iş mi" in j["cevap"] and dp.is_durumu(y["id"])["durum"] == "calisiyor", j); j = J("ayrı olsun", "s1"); d("ayrı iş açıldı, süren iş bozulmadı", j.get("is_verildi") and dp.is_durumu(y["id"])["durum"] == "calisiyor" and not dp.is_durumu(y["id"]).get("iptal"), j)
+dp.bitir(y["id"], "teslim", "Tablo hazır.", "", False, None); bosalt(); durum("s1"); 
+J("bana stok tablosu hazırla kardeşim", "s2"); yap("[[IS]] stok", tur="sohbet"); durum("s2"); z_ = yap("Hazır.", None, "is"); durum("s2"); j = J("olmadı bu toplamı yanlış", "s2"); w = dp.al("is"); d("bitmiş iş de konuşarak düzelir", j.get("is_verildi") and w and w["metin"].startswith("bana stok") and "olmadı bu toplamı yanlış" in w["metin"] and "Yaptıkların isler" in w["metin"], (j, w)); w and dp.bitir(w["id"], "cevap", "Tamam.", "", False, None); durum("s2")
+j = J("hayır teşekkürler", "s2"); d("«hayır teşekkürler» iş açmaz", not j.get("is_verildi"), j); bosalt()
 # ---- kullanıcı az önce konuştu: deneme karışmaz
 d("kullanıcı konuşurken deneme başlamaz", K("merhaba nasılsın").get("mesgul"), "")
 # ---- ham.py: baştan sona

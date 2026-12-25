@@ -19,7 +19,7 @@ from .llm import json_cikar
 log = logging.getLogger("ekip.niyet")
 CEVAP = "Başlamadan önce bana sorduğun:"      # Depo bu sözle geri yollar: ikinci kez soru sorulmaz
 EN_COK_SORU = 2
-SISTEM = """Karşındaki kişi yazılımcı değil. Telefona konuşarak yazdırıyor: sözü dağınık, yarım, tekrarlı olabilir; kimi kelimeyi telefon yanlış yazmış olabilir. Konuşurken fikrini değiştirirse SON söylediği geçerlidir.
+SISTEM = """Karşındaki kişi yazılımcı değil. Telefona konuşarak yazdırıyor: sözü dağınık, yarım, tekrarlı olabilir; kimi kelimeyi telefon yanlış yazmış olabilir. Konuşurken fikrini değiştirirse SON söylediği geçerlidir. «Sonradan söylediğim» satırları varsa hepsini ilk sözle birleştir, tek bir istek olarak anlat; çelişirse sonraki geçerlidir.
 Şimdi işi yapma. Yalnız ne istediğini anla. Söylemediğini söylemiş gibi yazma. «Anladın mı, tamam mı, doğru mu» gibi sözler istek değildir.
 Yalnız şu JSON'u yaz:
 {"istenen": "ne istiyor, neden istiyor; bir iki sade cümle",

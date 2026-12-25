@@ -58,6 +58,9 @@ d("uydurma alıntı yakalandı, doğrusu geçti", x[0] is False and len(x[1]) ==
 # ders defteri
 if hasattr(dersler, "ekle"):
     i = dersler.ekle("Excel formülü yazarken ayırıcı olarak virgül kullan, çünkü dosyanın içi İngilizcedir", "belge", "i1")
-    d("ders eklendi ve ilgili işte bulundu", any("virgül" in m for _, m in dersler.bul("excel formülü yaz", "belge")), dersler.liste())
+    d("kanıtsız ders benzer işe verilmez", not dersler.bul("excel formülü yaz", "belge"), dersler.liste())
+    i = dersler.ekle("Tablo yaparken toplam satırını formülle yaz, çünkü elle yazılan sayı satır eklenince yanlış kalır", "belge", "i2", konu="haftalık un takibi tablosu yap toplam olsun")
+    d("şu an denenen ders kendi işine verilir", any("toplam satırını" in m for _, m in dersler.bul("haftalık un takibi tablosu yap toplam olsun")), dersler.liste())
+    dersler.dene_bitti(i, True); d("kanıtlanan ders benzer işe verilir, ilgisize verilmez", dersler.bul("aylık un takibi tablosu yap, toplam görünsün") and not dersler.bul("kasa programı yap") and not dersler.bul("bana bir tablo çiz"))
     n = len(dersler.liste()); dersler.ekle("Excel formülü yazarken ayırıcı olarak virgül kullan çünkü dosya içi İngilizcedir", "belge", "i2"); d("benzer ders çoğalmadı", len(dersler.liste()) == n, dersler.liste())
 print("SONUÇ:", "HATASIZ" if not hata else "HATA %d" % hata, "(%d ✔)" % ok)
