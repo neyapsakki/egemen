@@ -115,7 +115,10 @@ def fayda(t, simdi=None):
     if not l:
         y.append("%s sizin için bitirdiğim bir iş yok; elinizde kalan yeni bir şey de yok." % ad)
     else:
-        y.append("%s sizin %d işinizle uğraştım; %d tanesi oldu, %d tanesi olmadı%s." % (ad, len(l), len(oldu), len(yok), ", %d tanesinden emin değilim" % len(yarim) if yarim else ""))
+        if len(l) == 1:
+            y.append("%s sizin için tek iş yaptım, o da %s." % (ad, "oldu" if oldu else "olmadı" if yok else "bitti ama doğru olduğundan emin değilim"))
+        else:
+            y.append("%s sizin için %d işle uğraştım: %s." % (ad, len(l), ", ".join(x for x in ("%d tanesi oldu" % len(oldu) if oldu else "hiçbiri tam olmadı", "%d tanesi olmadı" % len(yok) if yok and oldu else "", "%d tanesinden emin değilim" % len(yarim) if yarim else "") if x)))
         d = [(x, [q["ad"] for q in EP.dosyalar(x["id"])]) for x in oldu]
         d = [(x, f) for x, f in d if f]
         y.append("Elinizde kalan: " + ("; ".join("%s (%s)" % (_kisa(x["metin"], 45), ", ".join(f[:2])) for x, f in d[:4]) if d else "açıp kullanacağınız yeni bir dosya yok") + ".")

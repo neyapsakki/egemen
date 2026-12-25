@@ -1,5 +1,5 @@
 {
-"depo": "2.6.23",
+"depo": "2.6.24",
 "ekip": "2.9.56",
 "yenilikler": [
 "«Boşa mı zaman harcıyorsun» deyince hesap verir"
@@ -12,7 +12,7 @@
 "depo/anla.py": "2c36d69ae17d8b74833c1fd18558a8b0d96da93eca94fee8f24d071e69a3db2c",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "79107c359c65af5fcdfc9baee8313dc73062afc423bcdd44a21fb1b749a2758a",
+"depo/ayar.py": "df3bc30c33b532df1869571a671ed5c2a8a5ed3472748fddb7b6c35f8f04c1da",
 "depo/bildirim.py": "468504782f0daf980861d332b0c51c46c742cb54408cc79eda26dc5288570cf0",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -23,7 +23,7 @@
 "depo/ekip.py": "e9df074ec906d15c7fad4e6b066adcd4dfece53843d9482bd702cebd064227a1",
 "depo/eklenti.py": "76cb0abe1640f4a2c0cf5bdc02638c16760cf8408476e6cd095e2d9fd18a3726",
 "depo/ekran.py": "1f9248c23b405b63d576274a0f8312b46b44ec81875336fdb91b7e7f9d60eecf",
-"depo/farkinda.py": "a3bcf092dde028638817e5b4241fef5d0e09f12ee7f388cc6db997efb6d65e2c",
+"depo/farkinda.py": "8b4fc65934dd29232c186826875bfa618faf46e2217f280bbb924a9de0774d7d",
 "depo/fis.py": "3329e3f0556ea0a63f26bb705be018d3e6904d1921673bef12e86a69de0b2135",
 "depo/gizli.py": "56c3c19e79c9a2cacc85736fe47b4d662be7307839dcd6dcff049d6026894ac5",
 "depo/guncelle.py": "83b91a8630b05fd6ec0454571c0d443eada45c839aafdfebc083989080127449",
