@@ -1,6 +1,6 @@
 # Linux gerçekten kullanılıyor mu? Fare ve klavyeyle, insan gibi dener; her adımın resmini çeker. Çıktı: «OLDU ad» / «OLMADI ad (neden)»
 D=~/.kabul; mkdir -p $D; rm -f $D/*; T=~/Belgeler/kabul; mkdir -p $T; rm -rf $T/*
-bak() { if [ "$2" = "$3" ]; then echo "OLDU $1"; else echo "OLMADI $1 (beklenen «$3», çıkan «$(echo "$2" | head -c 80)»)"; fi; }
+bak() { if [ "$2" = "$3" ]; then echo "OLDU $1"; else echo "OLMADI $1 (beklenen «$3», çıkan «$(echo "$2" | head -c 260)»)"; fi; }
 resim() { scrot -o $D/$1.png 2>/dev/null; }
 bekle() { for i in $(seq 40); do xdotool search --onlyvisible --class "$1" >/dev/null 2>&1 && break; sleep .25; done; sleep 1; }
 yaz() { xdotool type --delay 45 -- "$1"; sleep .4; }
@@ -39,7 +39,8 @@ resim 5-surukle; bak "sürükle bırak" "$(cat $T/a/hedef/zdosya.txt 2>/dev/null
 pkill -x thunar; pkill -x Thunar
 # programlar
 bak "Python çalışır" "$(python3 ~/Belgeler/merhaba.py 2>&1 | grep -c 'Linux çalışıyor')" "1"
-bak "pip kurar" "$(pip install -q --disable-pip-version-check cowsay >/dev/null 2>&1; python3 -c 'import cowsay; print("var")' 2>&1 | tail -1)" "var"
+PE=$(timeout 120 pip install --disable-pip-version-check cowsay 2>&1 | tail -2 | tr '\n' ' ')
+bak "pip kurar" "$(python3 -c 'import cowsay; print("var")' 2>/dev/null || echo "$PE")" "var"
 cd $T && git init -q g 2>/dev/null; cd g && git -c commit.gpgsign=false -c user.name=a -c user.email=a@a commit -q --allow-empty -m ilk; bak "Git kaydeder" "$(git log --oneline 2>/dev/null | wc -l)" "1"
 bak "kod düzenleyici var" "$(command -v geany >/dev/null && echo var)" "var"
 bak "masaüstü boyutu değişir" "$(xrandr --fb 900x1600 2>/dev/null; xdpyinfo | awk '/dimensions/{print $2}'; xrandr --fb 1280x720 2>/dev/null)" "900x1600"

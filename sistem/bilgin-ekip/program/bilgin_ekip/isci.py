@@ -757,6 +757,13 @@ class Isci:
                             except Exception as h:      # noqa: BLE001
                                 log.warning("film düzeltme", exc_info=True)
                                 sonuc = {"durum": "basarisiz", "sonuc": "Sahne değiştirilemedi: %s\n\nÖnceki film olduğu gibi duruyor." % str(h)[:300], "dogrulama": "", "dogrulama_gecti": False, "danisma": None, "dosyalar": []}
+                        from . import sinema_filmi
+                        if not sonuc and film.canli.kurulu() and sinema_filmi.istenen(is_):      # 2.9.70: «her biri en az 5 dakika, başrolde hep aynı adam, 5 film»
+                            try:
+                                sonuc = sinema_filmi.calistir(self, is_, b)
+                            except Exception as h:      # noqa: BLE001
+                                log.warning("sinema filmi", exc_info=True)
+                                sonuc = {"durum": "basarisiz", "sonuc": "Film çekilemedi: %s\n\nYazılan senaryo ve hazır çekimler duruyor; yeniden isteyince kaldığı yerden sürer." % str(h)[:300], "dogrulama": "", "dogrulama_gecti": False, "danisma": None, "dosyalar": []}
                         if not sonuc and film.film_mi(is_) and film.canli.kurulu():      # 2.8: gerçek hareketli film, sabit düzenekle; olmazsa ajan
                             try:
                                 sonuc = film.calistir(self, is_, b)
@@ -1121,7 +1128,9 @@ class Isci:
             if linux_kur.kur():
                 try:
                     linux_kur.ac()      # açık programlar dursun, ilk dokunuşta bekletmesin
-                    if not (ayar.KOK / "gunluk" / "linux-kabul.json").exists():
+                    from . import iyilestir
+                    k_ = iyilestir._json(ayar.KOK / "gunluk" / "linux-kabul.json", {})
+                    if not k_ or k_.get("olan") != k_.get("toplam"):
                         linux_kur.kabul()
                 except Exception:      # noqa: BLE001
                     log.warning("linux açılamadı", exc_info=True)

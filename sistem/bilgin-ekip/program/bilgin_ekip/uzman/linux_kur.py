@@ -333,8 +333,8 @@ def kabul():
             pass
     _kos([_wsl(), "--terminate", AD], sure=60)
     ac()
-    k, t = ic("cat ~/Belgeler/kabul/kalici.txt; python3 -c 'import cowsay; print(1)'", sure=60)
-    s += "\n%s kapatıp açınca dosya ve kurulan program duruyor" % ("OLDU" if "kapaninca" in t and t.strip().endswith("1") else "OLMADI")
+    k, t = ic("cat ~/Belgeler/kabul/kalici.txt; python3 -c 'import cowsay; print(1)' 2>/dev/null", sure=60)
+    s += "\n%s kapatıp açınca dosya duruyor\n%s kapatıp açınca kurulan program duruyor" % ("OLDU" if "kapaninca" in t else "OLMADI", "OLDU" if t.strip().endswith("1") else "OLMADI")
     try:
         ekran(yer_ / "6-yeniden.png")
     except (RuntimeError, OSError, subprocess.SubprocessError):

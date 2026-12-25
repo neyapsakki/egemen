@@ -55,10 +55,26 @@ def gerekli(is_):
                 not m.startswith("SABAH BÜLTENİ") and is_.get("tur") not in ("sohbet", "not"))
 
 
+_ARACSIZ = re.compile(r"(?i)\b(?:araç|program|sistem|yer)\w*\b.{0,40}\b(?:bağlı değil|yok|bulunmuyor|değil)\b|başka (?:bir )?(?:yer|araç|program)\w*|yalnız yazı|sadece yazı|yazı olarak mı")
+
+
+def elimdekiler():
+    """2.9.70 (iş 508): film motoru kuruluyken «burada video üretecek araç yok» deyip sormuştu. Hazır olan yetenekler anlama adımına kısa kısa yazılır."""
+    try:
+        from .isci import ozellikler
+        o = ozellikler()
+    except Exception:      # noqa: BLE001
+        return ""
+    l = [a for a, v in ((
+        "oyuncuların Türkçe konuştuğu, gerçek hareketli film ve video (her uzunlukta, sahne sahne)", o.get("film")), ("gerçekçi resim ve çizim", o.get("resim")), ("Türkçe seslendirme", o.get("seslendirme")), ("resme ve videoya bakıp anlama", o.get("goz")),
+        ("ses ve videoyu yazıya dökme", o.get("ses")), ("program, sayfa, telefon uygulaması ve oyun yazıp çalıştırma", o.get("kod_ajani")), ("internette arama ve sayfa okuma", True), ("Excel, Word, PDF, sunum", True)) if v]
+    return "BU BİLGİSAYARDA SENDE HAZIR OLANLAR (bunları kendin yaparsın; «araç yok», «başka yerde mi yapılacak», «yalnız yazı mı hazırlayayım» deme): " + "; ".join(l) + "."
+
+
 def ara(metin, depo=None):
     """Kullanıcıya sormadan önce kendi baktıkları."""
     from . import hafiza
-    l = []
+    l = [x for x in (elimdekiler(),) if x]
     try:
         l += ["eski iş (%s): %s" % (t, m.replace("\n", " ")[:260]) for t, m in hafiza.bul(metin, n=3)]
     except Exception:      # noqa: BLE001
@@ -77,7 +93,7 @@ def ara(metin, depo=None):
                         l.append(y)
         except Exception:      # noqa: BLE001 — Depo'ya ulaşılamazsa iş yine sürer
             pass
-    return l[:7]
+    return l[:8]
 
 
 def atlanan(d, metin):
@@ -133,6 +149,8 @@ def anla(metin, model, bulunan=(), sorabilir=True):
             continue
         k = _sor(model, SORU, "SÖYLEDİĞİ:\n%s%s\n\nANLADIĞIN: %s\n\nBİLMEDİĞİN: %s" % (metin, ek, r["istenen"], x), 512)
         soru = re.sub(r"\s+", " ", str(k.get("soru") or "")).strip()
+        if k.get("sor") is True and _ARACSIZ.search(soru) and elimdekiler():
+            continue      # elinde olan işi «başka yerde mi» diye sormaz
         if k.get("sor") is True and soru and not TEKNIK.search(soru) and len(soru) < 220:
             (r["sorular"] if sorabilir else r["sectigim"]).append(soru if sorabilir else "sorulacaktı: " + soru)
         elif k.get("sectigim"):

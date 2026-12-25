@@ -28,7 +28,7 @@ GORUNTU = {"oyuncu/ses_cozucu.safetensors": (_H + "vae/minimax_h3_audio_vae_fp32
            "oyuncu/yazi.gguf": (_H + "qwen3vl_32b_minimax_h3-Q4_K_M.gguf", "11e6efe70a57ce7f4838c47bdbd1a1c4b8ce10e2b7747f1b065990b70f4b05fc", 18218065024)}
 canli.DIGER.update(SES)
 canli.DIGER.update(GORUNTU)
-PAKET = ["torch>=2.5", "torchaudio>=2.5", "einops", "transformers>=4.57,<5", "safetensors", "soundfile", "librosa", "pydantic", "tqdm", "huggingface-hub"]
+PAKET = ["torch==2.11.*", "torchaudio==2.11.*", "einops", "transformers>=4.57,<5", "safetensors", "soundfile", "librosa", "pydantic", "tqdm", "huggingface-hub"]
 
 
 def _ortam():
