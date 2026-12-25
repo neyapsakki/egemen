@@ -174,6 +174,10 @@ def ingilizce_sizdi(cevap, soru):
     return [x for x in l if x not in s] if len(l) <= 6 else []      # baştan sona İngilizce metin istenmiş olabilir
 
 
+# 2.9.60: sıcaklık 1,0 iken Türkçe sözler bozuluyordu («sigre», «hırültır», «bişkisiz»; 25.12.2026 B8). Kullanıcıya giden cevap daha soğuk örneklenir.
+SOHBET_ORNEK = {"temperature": 0.4, "top_p": 0.9, "top_k": 20, "min_p": 0.05}
+
+
 class Kilit:
     """Aynı anda tek işçi (başlangıç görevi + elle başlatma çakışmasın)."""
 
@@ -444,7 +448,7 @@ class Isci:
                         sistem += ek_
                     except Exception as h:      # noqa: BLE001 — bakılamazsa cevap yine verilir
                         log.info("önce bak: %s", str(h)[:150])
-                c = self.model.sohbet([{"role": "system", "content": sistem}] + gecmis, dusunme="low", butce=1024, en_cok=4096, sure=300)      # 2.1: 1.500 Türkçede ~670 kelimede kesiyordu
+                c = self.model.sohbet([{"role": "system", "content": sistem}] + gecmis, dusunme="low", butce=1024, en_cok=4096, sure=300, ornek=SOHBET_ORNEK)      # 2.1: 1.500 Türkçede ~670 kelimede kesiyordu
                 cevap = re.sub(r"<think>.*?</think>", "", c.icerik or "", flags=re.S).strip() or "Cevap üretilemedi."
                 durum = "cevap"
                 iz = ingilizce_sizdi(cevap, y.get("soru"))

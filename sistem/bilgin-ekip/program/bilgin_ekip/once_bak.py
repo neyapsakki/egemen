@@ -40,7 +40,7 @@ def bak(model, soru, ara=None):
         for f in cf.as_completed([h.submit(ara, x, 4) for x in q], timeout=max(2, SURE - (time.time() - t0))):
             try:
                 for b, u, o, *_ in f.result()[0]:
-                    if u not in gor and len(o or "") > 40:
+                    if u not in gor and len(o or "") > 40 and "wikipedia.org" not in u:      # 2.9.60: yalnız Vikipedi bulununca «kazan»ı kalorifer kazanı sandı; ansiklopedi arıza çözmez
                         gor.add(u); l.append((b, u, o))
             except Exception:      # noqa: BLE001 — bir sorgu olmazsa öteki yeter
                 continue

@@ -16,6 +16,7 @@ d("380/660 yanlış yakalanır", "YILDIZ, 380/660" in U.denetle("380/660 motor 3
 for m, b in (("Trifaze motor aldım üstünde 380/660 yazıyor, bizim elektrik 380. Nasıl bağlayacağım ben bunu?", "Üçgen"), ("220/380 motoru 380 volta nasıl bağlarım", "Yıldız"), ("motorda 230/400 yazıyor yıldız mı üçgen mi", "Yıldız"), ("400/690 motor nasıl bağlanır, şebeke 400", "Üçgen"), ("220/380 motoru 220 volt sürücüye nasıl bağlarım", "Üçgen")):
     c = U.baglanti(m) or ""; d("hesapla bağlantı: " + m[:44], c.startswith(b), c)
 for m in ("motor niye ısınıyor", "380 volt motor nasıl bağlanır", "380/660 kablo ne demek", "motor 100/900 nasıl bağlanır"): d("belirsizse karışmaz: " + m, U.baglanti(m) is None, U.baglanti(m))
+d("kazan kartı", "SIYIRICI" in U.istem("Kazanın dibi yanıyor hep, karıştırıcı var ama dibi sıyırmıyor. Ne yapsam?")); d("kalorifer kazanında çıkmaz", not U.istem("kalorifer kazanı su kaçırıyor"))
 d("kontaktör kartı", "gölge halkası" in U.istem("Kontaktör cızırdıyor sürekli, çekiyor ama ses yapıyor"))
 from bilgin_ekip import hafiza as H
 H.kaydet({"id": 1, "metin": "Linux içine komut koy linux2 klasöründe", "kim": ""}, "is", "dogrulandi", "firin 4 yazınca"); H.kaydet({"id": 2, "metin": "Linux komut listesi hazırla", "kim": "Gece denemesi 3"}, "is", "dogrulandi", "liste"); H.kaydet({"id": 3, "metin": "Linux kitabı bul", "kim": "furkan"}, "is", "dogrulandi", "bulundu")

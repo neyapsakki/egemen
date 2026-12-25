@@ -10,6 +10,11 @@ KART = (
                "Güvenlik: kapağı açmadan önce enerji şalterden kesilir ve olmadığı ölçülür. Üç fazlı ölçümü ve bağlantıyı elektrikçi yapmalıdır."),
      "yanlis": (r"220\s*[/-]\s*380[^.;\n]{0,60}\b380[^.;,\n]{0,25}\bucgen", r"380\s*[/-]\s*220[^.;\n]{0,60}\b380[^.;,\n]{0,25}\bucgen", r"380\s*[/-]\s*660[^.;\n]{0,60}\b380[^.;,\n]{0,25}\byildiz", r"\b220\s*(?:v\w*|volt\w*)?\s*['’]?(?:de|da|te|ta)?\s*yildiz\w*[^.;\n]{0,40}\b380[^.;\n]{0,25}\bucgen"),
      "dogru": "Bağlantıyı şöyle düzeltiyorum: şebeke 380 voltken etiketinde 220/380 yazan motor YILDIZ, 380/660 yazan motor ÜÇGEN bağlanır. Tersi motoru yakar ya da güçsüz bırakır."},
+    {"ad": "kazan", "iz": re.compile(r"\bkazan\w*\b.{0,80}\b(?:karistirici\w*|siyir\w*|dib\w*)\b|\bkaristirici\w*\b.{0,80}\bkazan\w*"),      # kaynak: US5421651, US4818116 (sıyırıcı bıçaklı karıştırıcı, ürünün yanmasını önler)
+     "bilgi": ("Karıştırıcılı pişirme / karıştırma kazanı (kalorifer kazanı DEĞİL). Dibin yanmasının asıl nedeni karıştırıcının dibe değmemesidir: ısınan yüzeyde ürün durur, tutar.",
+               "Kalıcı çözüm: karıştırıcı kola dibe ve kenara yaslanan, yaylı ya da oynar SIYIRICI bıçak takılır (gıdaya uygun naylon / teflon); kolun biçimi kazanın dibinin yuvarlaklığına uyar (çapa biçimi). Yardımcı: ısıyı kısmak, altına doğrudan alev yerine çift cidar (buhar / sıcak su ceketi), karıştırmayı ısıtmadan önce başlatmak.",
+               "Sıyırıcı sökülüp yıkanabilir olmalı. Güvenlik: ölçü alırken ve takarken makinenin fişi çekilir, kazan soğutulur."),
+     "yanlis": (), "dogru": ""},
     {"ad": "kacak", "iz": re.compile(r"\bkacak akim\w*"),
      "bilgi": ("Kaçak akım rölesi sık atıyorsa bulma sırası: (1) bütün sigortaları indir, röleyi kaldır; röle yine atıyorsa arıza rölede ya da ondan önceki bağlantıda. (2) Sigortaları tek tek kaldır; hangisinde atarsa kaçak o hatta. (3) O hattın fişlerini tek tek çek; bir cihazda duruyorsa kaçak o cihazda (en sık: su ısıtıcısı, çamaşır makinesi, fırın, dış aydınlatma). (4) Hiçbir cihaz takılı değilken de atıyorsa tesisatta nem, ezilmiş kablo ya da nötr ile toprağın değmesi vardır; bunu elektrikçi yalıtım ölçer (megger) ile bulur.",
                "Sigortalar inikken bile nötr-toprak değmesi röleyi attırabilir; bu yüzden sigortayla bulunamayan kaçakta elektrikçi gerekir.",

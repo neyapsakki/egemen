@@ -14,6 +14,7 @@ ist = []
 def ara(q, n): ist.append(q); return [("Scraper", "https://www.ornek.com/a%d" % len(ist), "PTFE scrapers keep the kettle wall clean and stop product burning on.", "x")], []
 y, s = O.bak(M(), "Kazanın dibi yanıyor", ara); d("iki sorgu, sonuç isteme girer", len(ist) == 2 and "PTFE" in y and s == ["ornek.com"], (ist, y, s))
 def yavas(q, n): time.sleep(30); return [], []
+d("yalnız Vikipedi çıkarsa kullanılmaz", O.bak(M(), "x", lambda q, n: ([("Kazan", "https://tr.wikipedia.org/wiki/Kazan", "Kazan, buhar üretmeye yarayan kapalı kaptır; yakıtla ısıtılır.", "Vikipedi")], [])) == ("", []))
 O.SURE = 3; t = time.time(); r = O.bak(M(), "x", yavas); d("takılırsa beklemez", time.time() - t < 5 and r == ("", []), time.time() - t)
 d("bulunamazsa boş", O.bak(M(), "x", lambda q, n: ([], ["yok"])) == ("", []))
 print("SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata); os._exit(bool(hata))
