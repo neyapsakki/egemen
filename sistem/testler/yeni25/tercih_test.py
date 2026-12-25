@@ -15,4 +15,8 @@ J("ekmek neden kabarır", "k2"); x = dp.al("sohbet"); y = json.loads(x["metin"])
 J("Bu konuda sen de biraz da sorarak ilerle. Doğru anlıyor mu anlamıyor mu, anladın mı?", "k3"); x = dp.al("sohbet"); dp.bitir(x["id"], "cevap", "Anladım. Bundan sonra önce soracağım.", "", False, None); q = c.get("/api/jarvis/durum?oturum=k3").json()["yeni"]; d("verdiği söz havada kalmaz", q and "aklıma yazdım" in q[0]["cevap"], q)
 j = J("neleri aklında tutuyorsun"); d("listeler", "1. Bundan sonra" in j["cevap"] and "2. Bu konuda" in j["cevap"], j); j = J("1'i unut"); d("birini unutur", "kısa cevap" in j["cevap"], j); j = J("neleri aklında tutuyorsun"); d("kalan durur", "kısa cevap" not in j["cevap"] and "sorarak" in j["cevap"], j)
 j = J("bundan sonra tabloları sade yap, şimdi bana un tablosu hazırla", "k4"); d("içinde iş varsa iş de sürer", j["beyin"] == "bekliyor", j)
+# 2.6.11: «öyle demedim» denen gerçek söz havuza girer, bilgisayardaki parça okuyabilir
+x = dp.al("sohbet"); dp.bitir(x["id"], "cevap", "Olur.", "", False, None) if x else None
+J("ekmek niye kabarmıyor kışın", "k9"); x = dp.al("sohbet"); dp.bitir(x["id"], "cevap", "Ekmek fırında 220 derecede pişer.", "", False, None); r9 = c.get("/api/jarvis/durum?oturum=k9").json(); d("cevap geldi", "220" in json.dumps(r9, ensure_ascii=False), (json.loads(x["metin"]).get("soru"), x["id"], r9)); J("yok ya öyle demedim, yanlış anladın, mayayı soruyorum", "k9")
+q = dp.istek("GET", "/api/ekip/isci/sozler")["sozler"]; d("yanlış anlaşılan söz havuzda", len(q) == 1 and "kışın" in q[0]["soz"] and "220" in q[0]["cevap"] and "mayayı" in q[0]["duzeltme"], q)
 print("SONUÇ", ok, hata, "HATASIZ" if not hata else ""); os._exit(bool(hata))

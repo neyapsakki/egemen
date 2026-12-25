@@ -34,14 +34,14 @@ import threading
 import time
 from pathlib import Path
 
-from . import ayar, basari, beceri, bilgin_mcp, cikti, danisma, dersler, dis_akil, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol, makbuz, niyet, oncelik, tekrar
+from . import ayar, basari, beceri, bilgin_mcp, cikti, danisma, dersler, dis_akil, guvenlik, hafiza, isnesnesi, kabul, kodcu, kontrol, makbuz, niyet, oncelik, parca, tekrar
 from . import denetci as D
 from .ajan import beklenen_ciktilar, cikti_var_mi
 from .govde import adim as adim_butce
 
 log = logging.getLogger("ekip.motor")
 
-FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 1500, "kritik_is_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
+FREN = {"hizli_sn": 900, "duzeltme_sn": 1200, "temiz_sn": 1500, "is_sn": 1500, "kritik_is_sn": 4200, "parcali_sn": 4200, "duzeltme": 3, "dusunme_deneme": 2,
         "ayni_arac": 4, "ayni_hata": 3, "cagri_sn": 900, "devir": 4, "baglam_orani": 0.82, "komut_sn": 300,
         "dusun_sn": 1500, "hedefli_sn": 150, "zorlanma_sn": 300, "zorlanma_hata": 5, "gorus_sn": 240, "kesim": 5, "takilma_sn": 170}      # dusun_sn: eski ad (sınav / ölçüm araçları okur)
 
@@ -1350,7 +1350,7 @@ class Motor:
                 if secilen:
                     b.olay("📘 Uzmanlık: %s" % ", ".join(secilen))
             if ayar.duzenek("ders_defteri") and not is_.get("_sinav"):
-                dl = dersler.bul(beceri.ornek_disi(istek), is_.get("tur") or "")
+                dl = dersler.bul(beceri.ornek_disi(istek), is_.get("tur") or "", profil=profil)
                 if dl:
                     kayit["dersler"] = [i for i, _ in dl]
                     ek_bilgi += "\n\nÖNCEKİ HATALARDAN DERSLER (kesin kontrolden çıktı):\n" + "\n".join("- " + m for _, m in dl)
@@ -1397,7 +1397,11 @@ class Motor:
             # ---------------------------------------------- Kademe 1: yap (low) → KESİN kapı
             kayit["kademe"] = 1
             b.olay("🛠 Ajan çalışıyor (hafif düşünme, %s araçları)…" % profil)
-            c = self._calistir_guvenli(b, ilk_mesaj, None, "ajan", bitis, kayit, is_, profil, kilit_blok, durum=durum)
+            pl = parca.bol(is_, maddeler, self._model()) if ayar.duzenek("parcala") and parca.buyuk(is_, maddeler, kayit.get("niyet"), profil) else []
+            if pl and not sure_tavani(is_["metin"]):
+                bitis = max(bitis, self._an() + FREN["parcali_sn"])
+            c = self._parcali(is_, b, pl, talimat, istek + ekler, maddeler, once, bitis, kayit, profil, kilit_blok, durum) if pl else \
+                self._calistir_guvenli(b, ilk_mesaj, None, "ajan", bitis, kayit, is_, profil, kilit_blok, durum=durum)
             oturum = c.oturum
             profil = self._profil_genislet(b, profil, kayit)
             son_cevap = c.yazi()
@@ -1413,15 +1417,18 @@ class Motor:
                 bitis_d = min(bitis, self._an() + FREN["gorus_sn"]) if self._yalniz_gorus(k_) and not kritik else bitis
                 onceki, eski_eksik = _anlik(b.calisma), list(k_["eksikler"])
                 kayit["kademe"] = 2
+                izli = self._izli_ders(is_, b, k_, profil, kayit)
                 b.olay("🔁 Düzeltme %d/%d (derin düşünme)…" % (n, FREN["duzeltme"]))
                 c = self._calistir_guvenli(b, "Kontrol şu sorunları buldu; düzelt, kendin yeniden dene. Son yazın yalnız bu düzeltmeyi değil, işin TAMAMINI anlatsın (ne hazır, ne işe yarar, nasıl kullanılır):\n%s\n\nKanıt:\n%s" % (
                     "\n".join("- " + e for e in k_["eksikler"]), "\n".join(k_["kanit"])[-3000:]), oturum, "duzeltme", bitis_d, kayit, is_, profil,
-                    kilit_blok, durum=durum)
+                    kilit_blok + izli[1], durum=durum)
                 oturum = c.oturum or oturum
                 profil = self._profil_genislet(b, profil, kayit)
                 son_cevap = c.yazi() or son_cevap
                 k_ = self._kapi_tam(is_, b, t0, son_cevap, once, maddeler, durum, kayit, oturum, bitis, profil, kilit_blok, rekor)
                 son_cevap = k_.pop("_cevap", son_cevap)
+                if izli[0]:
+                    dersler.sonuc(izli[0], k_["gecti"] or not set(eski_eksik) & set(k_["eksikler"]))
                 if not k_["gecti"] and k_["eksikler"] == eski_eksik and onceki and _anlik(b.calisma) == onceki:
                     b.olay("⏹ Son düzeltme hiçbir şeyi değiştirmedi; aynı yolla yeniden denenmiyor.")
                     break
@@ -1553,13 +1560,49 @@ class Motor:
             return son_cevap
         return "%s: %s. Bilgisayardaki «Yapılanlar» sayfasından açabilirsiniz." % ("Hazır ve denendi" if k_["gecti"] else "Hazır ama tam bitmedi, bakılması gerek", ", ".join(dosya[:5]))
 
+    def _izli_ders(self, is_, b, k_, profil, kayit):
+        """2.9.32: ders yalnız hatanın kendisi (kesin iz) kontrol çıktısında görülünce verilir. Döner: (ders noları, sistem mesajına ek)."""
+        if is_.get("_sinav") or not ayar.duzenek("ders_defteri"):
+            return [], ""
+        try:
+            l = [x for x in dersler.izle("\n".join(list(k_["eksikler"]) + list(k_["kanit"])), is_["metin"], profil) if x[0] not in (kayit.get("izli_ders") or [])]
+        except Exception:      # noqa: BLE001
+            log.warning("izli ders", exc_info=True)
+            return [], ""
+        if not l:
+            return [], ""
+        kayit["izli_ders"] = (kayit.get("izli_ders") or []) + [i for i, _ in l]
+        b.olay("📒 Bu hata daha önce görülmüş: %d ders." % len(l))
+        return [i for i, _ in l], "\n\nBU HATA DAHA ÖNCE DE ÇIKTI (önce durumuna uyup uymadığına bak; uymuyorsa bırak):\n" + "\n".join("- " + m for _, m in l)
+
+    def _parcali(self, is_, b, pl, talimat, istek, maddeler, once, bitis, kayit, profil, kilit_blok, durum):
+        """2.9.32: büyük iş parça parça, her parça temiz sayfada. Döner: son parçanın çalıştırması (düzeltmeler onun oturumunda sürer)."""
+        kayit["parcalar"], biten, c = [], [], None
+        b.olay("🧩 İş büyük: %d parçada yapılacak." % len(pl))
+        for i, p in enumerate(pl):
+            dosyalar = [os.path.relpath(x, once["_kok"]) for x in self._degisenler(once)]
+            try:
+                bozuk = ["%s: %s" % (os.path.basename(p_), h_) for p_, h_ in self._sozdizimi(once)] if i else []
+            except Exception:      # noqa: BLE001 — ön bakış olmazsa parça yine yapılır
+                bozuk = []
+            m = parca.mesaj(talimat, istek, maddeler, pl, i, biten, dosyalar, bozuk, b.calisma)
+            b.olay("🧩 %d/%d: %s" % (i + 1, len(pl), p["ne"][:120]))
+            t = self._an()
+            c = self._calistir_guvenli(b, m, None, "ajan", min(bitis, t + parca.PARCA_SN), kayit, is_, profil, kilit_blok, durum=dict(durum, istek=m))
+            kayit["parcalar"].append({"ne": p["ne"], "sn": round(self._an() - t), "durma": c.durma})
+            biten.append((p["ne"][:160], parca.ozet(c.yazi())))
+            parca.kilitle(b.calisma, "%d/%d %s" % (i + 1, len(pl), p["ne"]))
+            if self._sure_bitti(bitis):
+                break
+        return c
+
     def _ders_al(self, is_, b, kayit, ilk_kapi, k_):
         """Sayaçlar ve yeni ders YALNIZ kesin kontrol sonucuyla (deneme / sınav işleri deftere girmez)."""
         if is_.get("_sinav") or not ayar.duzenek("ders_defteri") or not k_.get("test_var"):
             return
         try:
             dersler.sonuc(kayit.get("dersler"), bool(ilk_kapi and ilk_kapi["gecti"]))
-            yeni = dersler.cikar(is_, self._model(), ilk_kapi, k_, k_["gecti"])
+            yeni = dersler.cikar(is_, self._model(), ilk_kapi, k_, k_["gecti"], profil=kayit.get("profil") or "")
             if yeni:
                 kayit["yeni_ders"] = yeni
                 b.olay("📒 Ders çıkarıldı: %s" % yeni[0][:160])

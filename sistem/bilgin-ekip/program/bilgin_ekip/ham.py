@@ -69,7 +69,7 @@ def adim(isci):
         var = {(y["ad"], y["surum"]) for y in d["sonuclar"]}
         y = next((z for z in sozler() if (z["ad"], z.get("surum") or SURUM) not in var), None)
         if not y:
-            _S["suren"] = dil(isci)
+            _S["suren"] = dil(isci) or anlama(isci)
             return _S["suren"]
         x = {"ad": y["ad"], "surum": y.get("surum") or SURUM, "sozler": list(y["sozler"]), "oturum": "deneme-%d" % s, "sira": 0, "konusma": [], "basla": s, "durum": "suruyor"}
         if not _yolla(isci, x):
@@ -87,6 +87,25 @@ def adim(isci):
             iyilestir._yaz(_yer(), d)
         _S["suren"] = False
         return False
+
+
+def anlama(isci):
+    """2.9.32: kullanıcının «öyle demedim» dediği gerçek sözler yalnız ANLATTIRILIR, iş yapılmaz. Düzeltmesi verilmeden ne anladığı yazılır; doğru mu diye insan bakar.
+    Başka modele geçilince aynı sözler yeniden sorulur (sonuç model adıyla tutulur). Döner: sürüyor mu."""
+    if time.time() - _S.get("anlama_t", 0) < 600:
+        return False
+    from . import dersler, niyet
+    y = iyilestir._json(iyilestir.kl("ANLAMA.json"), {"l": []})
+    mo = dersler.model_adi()
+    var = {(x["model"], x["surum"].rsplit(".", 1)[0], x["soz"]) for x in y["l"]}
+    k = next((x for x in isci.depo.istek("GET", "/api/ekip/isci/sozler").get("sozler") or [] if (mo, SURUM.rsplit(".", 1)[0], x["soz"]) not in var), None)
+    if not k or not isci.model_ac():
+        _S["anlama_t"] = time.time()
+        return False
+    n = niyet.anla(k["soz"], isci.model)
+    y["l"] = (y["l"] + [{"model": mo, "surum": SURUM, "soz": k["soz"], "duzeltme": k["duzeltme"], "gizli": k.get("gizli"), "anladigi": niyet.yazi(n) if n else "", "sorular": (n or {}).get("sorular", [])}])[-600:]
+    iyilestir._yaz(iyilestir.kl("ANLAMA.json"), y)
+    return True
 
 
 def dil(isci):
@@ -122,10 +141,23 @@ def _surdur(isci, d, x, s):
     c = isci.depo.istek("GET", "/api/ekip/isci/konus?oturum=" + x["oturum"])
     l = [y for y in c.get("mesajlar") or [] if y["rol"] == "jarvis"]
     x["cevaplar"] = [{"cevap": y["metin"][:1500], "beyin": y["beyin"], "is": y.get("is_id"), "t": str(y["zaman"])[-8:]} for y in l]
-    if any(y["beyin"] == "bekliyor" for y in l) and s - x["basla"] < SINIR:
+    z = next((q for q in sozler() if q["ad"] == x["ad"] and (q.get("surum") or SURUM) == x["surum"]), {})
+    sinir = min(8 * 3600, max(SINIR, int(z.get("sinir_dk") or 0) * 60))      # 2.9.32: büyük görevler saatler sürebilir
+    if any(y["beyin"] == "bekliyor" for y in l) and s - x["basla"] < sinir:
         iyilestir._yaz(_yer(), d)
         return True
-    if x["sira"] < len(x["sozler"]) and s - x["basla"] < SINIR:
+    if l and l[-1]["beyin"] == "niyet" and s - x["basla"] < sinir:      # 2.9.32: Egemen soru sorduysa sıradaki söz CEVAP yerine geçmez; cevap yazılana kadar beklenir
+        cv = list(z.get("cevaplar") or [])
+        x["soru"] = l[-1]["metin"][-700:]
+        if x.get("cev", 0) < len(cv):
+            m = cv[x.get("cev", 0)]
+            if not isci.depo.istek("POST", "/api/ekip/isci/konus", {"metin": m, "oturum": x["oturum"]}, sure=90).get("mesgul"):
+                x["konusma"].append({"ben": m, "t": time.strftime("%H:%M:%S")})
+                x["cev"] = x.get("cev", 0) + 1
+                x.pop("soru", None)
+        iyilestir._yaz(_yer(), d)
+        return True
+    if x["sira"] < len(x["sozler"]) and s - x["basla"] < sinir:
         _yolla(isci, x)
         iyilestir._yaz(_yer(), d)
         return True
