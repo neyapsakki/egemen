@@ -241,7 +241,7 @@ def _sor(cihaz, g, resim, durum=lambda m: None, durdur=lambda: False, bekle_sn=2
                 return {"cevap": "Bu ekranda kişisel bilgi var (%s); buluta göndermedim. %s" % (ozel, n), "beyin": beyin, "bulut_sorulur": True}
             return {"cevap": n + (" Resme yalnız o bakabiliyor." if gor else "") + " «Bilgisayarı uyandır» diyebilirsiniz.", "beyin": beyin}
         durum("Asıl bilgisayar ekrana bakıyor…" if gor else "Asıl bilgisayar düşünüyor…")
-        yuk = json.dumps({"soru": soru, "gecmis": gec + [{"role": "user", "content": ic}], "sistem": sis + J.oz_bilgi(g.get("telefon")), "ekran": True}, ensure_ascii=False)
+        yuk = json.dumps({"soru": soru, "gecmis": gec + [{"role": "user", "content": ic}], "sistem": sis + J.oz_bilgi(g.get("telefon"), "\n".join([str(x.get("content") or "")[:600] for x in gec[-4:]] + [str(soru)])), "ekran": True}, ensure_ascii=False)
         with vt.ana():
             iid = EP.is_ekle(yuk, "sohbet", kim, ek_bekle=gor)
             if gor:

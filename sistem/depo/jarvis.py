@@ -768,7 +768,19 @@ def durum_sozu():
 _GUN = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
 
 
-def oz_bilgi(telefon=None):
+_OZ_KONU = {      # 2.6.28 (yeni söz D02): «kontaktör cızırdıyor, ses yapıyor» sorusuna klavye mikrofonunu anlattı. Kendi parçalarının bilgisi yalnız konu oysa verilir.
+    "arama": re.compile(r"\b(?:ara(?:r\w*|yip|yabil\w*|yacak\w*|ma\w*)?|telefon (?:et|ac)\w*|kart\w*|konus\w*)\b"),
+    "mesaj": re.compile(r"\b(?:yaz(?:ar\w*|iver|abil\w*)?|mesaj\w*|whatsapp\w*|sms|gonder\w*|haber ver\w*|soyle(?:yiver|r misin)?)\b"),
+    "surum": re.compile(r"\b(?:guncel\w*|surum\w*|klavye\w*|mikrofon\w*|yaziya|yaziyor\w*|konusarak|konusup|konusun|baglaniyor\w*|dinli\w*|ses tani\w*|internetsiz|cevrimdisi|internet yok\w*|dugme\w*|uygulama\w*|yukle\w*|egemen\w*)\b"),
+    "video": re.compile(r"\b(?:video\w*|film\w*|sahne\w*|canli\w*|kukla\w*|oynat\w*|animasyon\w*|slayt\w*|izle\w*|resim\w*|insanlar\w*|model\w*)\b"),
+    "linux": re.compile(r"\b(?:lin[uai][kxsg]\w*|masaustu\w*|isletim\w*|terminal\w*|ubuntu\w*|sanal\w*|kurul\w*|hazir\w*)\b")}
+
+
+def _oz_gerek(ad, soru):
+    return soru is None or bool(_OZ_KONU[ad].search(duz(soru)))
+
+
+def oz_bilgi(telefon=None, soru=None):
     """2.4.8: yapay zekâ kendi sisteminin farkında olsun (24.12.2026: «daha ekranda ne olduğunu, ne yaptığını bile bilmiyor»).
     İçinde iş adları ve hatırlatmalar var: YALNIZ Asıl bilgisayardaki modele gider, buluta gitmez. Her parça ayrı korunur; biri okunamazsa cevap yine verilir."""
     from . import ekip as EP
@@ -824,25 +836,30 @@ def oz_bilgi(telefon=None):
             ("Bunun kartı bilgisayara takılı." if o.get("kopru") else "Bunun için bilgisayara küçük bir ESP32 kartı takılması gerekiyor; şu an takılı değil, bu yüzden henüz yapamazsın. «Ahmet'i ara» derse yalnız aramayı başlatırsın.")
     def mesaj():      # 2.6.25 (ham söz A25): «Ahmet'e yaz geç kalacağım» sözünde arama kartını engel sandı, kime yazılacağını da söylemedi
         return ("Mesaj yazma («Ahmet'e yaz, geç kalacağım») telefonla konuşma kartıyla İLGİLİ DEĞİLDİR, kartı hiç söyleme: bunu telefondaki Egemen yapar. Cevabında KİME ve NE yazılacağını söyle, aynı cümleyi mavi halkadan 🎤 ile söylemesinin yettiğini, göndermeden önce soracağını ekle.")
-    dene(mesaj)
-    with vt.ana():
-        dene(kopru)
+    if _oz_gerek("mesaj", soru):
+        dene(mesaj)
+    if _oz_gerek("arama", soru):
+        with vt.ana():
+            dene(kopru)
     def surumler():      # 2.6.8 (gerçek sözle denemede: «otomatik güncellemiyor muydu» → «hangi programdan söz ediyorsunuz»)
         i_ = (EP.durum().get("isciler") or [{}])[0]
         return ("Güncellemen: sunucudaki parçan %s, bilgisayardaki parçan %s; ikisi de yeni sürümü kendiliğinden kurar, kullanıcı bir şey yapmaz. Telefon uygulaması 1.0.17'den sonra ekran kapalıyken, Wi-Fi'de kendiliğinden güncellenir; daha eskisi son kez dokunuş ister. Telefondaki sürümü buradan göremezsin. "
             "Kullanıcı telefonda kendisi güncellemek isterse yolu: ekranın kenarındaki yuvarlak Egemen düğmesi → Ayarlar → «Uygulama sürümü» → Güncelle (düğme yoksa «Yeni sürüm var mı, bak»); 1.0.19'dan sonra Egemen → Ayarlar'ın en üstünde de «Güncelle» var. Başka yer söyleme. "
             "Klavyede konuşarak yazma: klavye açılınca üstünde küçük mikrofon çıkar, basıp konuşulur, yeniden basınca biter; hazır ve kullanıcının telefonunda çalıştı (25.12.2026). Dinleme ve yazıya dökme kodunun çoğunu sen yazdın, düğmesini ve uygulamaya yerleştirmesini Claude yaptı; tek başına yaptığını söyleme. «Bağlanıyorum, konuşun» yazısı: sesi yazıya bilgisayar çeviriyor, telefon ona bağlanırken konuşmaya başlanabilir, söz kaybolmaz. Bu yazma ŞU AN internet ister; internetsiz de aynı kalitede yazması istendi, sırada, daha yapılmadı. İnternetsiz çalışmazsa «kaliteden ödün vermeden önce ölçülecek» de, yeni bir düzen uydurma.") % (ayar.SURUM, i_.get("surum") or "bilinmiyor")
-    dene(surumler)
+    if _oz_gerek("surum", soru):
+        dene(surumler)
     def video():      # 2.6.22 (ham söz A30): «video modeli bende kurulu değil» dedi; kuruluydu
         o = ((EP.durum().get("isciler") or [{}])[0].get("bilgi") or {}).get("ozellik") or {}
         return "Video: gerçek hareketli video modeli bilgisayarda " + ("KURULU; yürüyen, konuşan insanlı, Türkçe sesli kısa filmi internete ve ücretli hizmete gerek kalmadan yaparsın. «Bende yok» deme; istenirse işe başla." if o.get("film") else "daha kurulu değil.")
-    dene(video)
+    if _oz_gerek("video", soru):
+        dene(video)
     def linux():      # 2.6.19: kaldırılmış eski denemeyi «çalışıyor» diye anlatıyordu
         from . import linux_masa as LM
         d = LM.durum()
         return "Linux masaüstü (gerçek Linux; bilgisayarda çalışır, Egemen'in içinden Yapılanlar → «Linux masaüstü» ile açılır): " + (
             "hazır, açılıyor." if d["hazir"] else "daha hazır değil" + (" (%s)" % d["metin"] if d["metin"] else "") + ".") + " Daha önceki, tarayıcı içindeki yazı ekranı denemesi kaldırıldı; ondan var gibi söz etme."
-    dene(linux)
+    if _oz_gerek("linux", soru):
+        dene(linux)
     l.append("Kullanıcı çoğu zaman KONUŞARAK yazar; ses tanıma bazı sözleri sesçe benzeyen başka sözle yazar. Bir söz cümleye uymuyorsa sesçe benzeyen ve konuya uyan sözü düşün: tek uyan varsa onu anla ve ne anladığını söyle, sözün kendisini konu yapma. "
              "«Neyse», «boş ver», «unuttum» dediği bölümden vazgeçmiştir: ona cevap verme, hatırlatma önerme, yalnız kalan isteği ele al. "
              "İstediği makine, parça ya da eşya sana yabancı gelirse «tanımıyorum» deme, ses yanlışı da sanma: adı ne iş yaptığını söyler; adından ne yaptığını tek cümleyle söyle, ölçü gibi eksikleri makul seçip [[IS]] ile çizime başla. "
@@ -1700,6 +1717,26 @@ def _kanun_dayanagi(metin, gecmis):
         return [], ""
 
 
+def _usta_kesin(metin):
+    from . import usta_bilgi
+    try:
+        return usta_bilgi.baglanti(metin)
+    except Exception:      # noqa: BLE001
+        return None
+
+
+_SIRALI = re.compile(r"\b(?:birincisi|ilki|birinci olarak|bir tanesi)\b(.{4,}?)\b(?:ikincisi|öbürü|diğeri|ikinci olarak|öteki)\b(.{4,}?)(?:\büçüncüsü\b(.{4,}))?$", re.S)
+
+
+def sirali_istek(metin):
+    """«İki şey diyeceğim, birincisi … ikincisi …» → isteme maddeli not; yapay zekâ ikisini karıştırıyordu (2.6.28, yeni söz D03)."""
+    m = _SIRALI.search(kucuk(metin))
+    if not m:
+        return ""
+    p = [x.strip(" ,.;:") for x in m.groups() if x and x.strip(" ,.;:")]
+    return "\nBU SÖZDE %d AYRI İSTEK VAR; her birini tek tek ele al, birini ötekine karıştırma, cevapta ikisine de değin (hatırlatılacak şey için saatini geri oku; «beni ara» sana denirse sen arayamazsın, o saatte çalan hatırlatma öner):\n%s" % (len(p), "\n".join("%d. %s" % (i + 1, x) for i, x in enumerate(p)))
+
+
 def _usta(metin):
     from . import usta_bilgi
     try:
@@ -1735,7 +1772,7 @@ def _sohbet_isi(metin, gecmis, kim, dayanak=((), ""), ek=""):
         ek = ek or (yanilgi.istem_duzelt(yb) if yb else yanilgi.istem(metin))
     except Exception:      # noqa: BLE001 — defter okunamazsa soru yine sorulur
         pass
-    yuk = {"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu() + oz_bilgi() + dayanak[1] + _usta(metin) + ek}
+    yuk = {"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu() + oz_bilgi(soru="\n".join([str(x.get("content") or "")[:600] for x in gecmis[-4:]] + [metin])) + dayanak[1] + _usta(metin) + sirali_istek(metin) + ek}
     if yb:
         yuk["yanilgi"] = yb
     if dayanak[0]:
@@ -1744,7 +1781,7 @@ def _sohbet_isi(metin, gecmis, kim, dayanak=((), ""), ek=""):
 
 
 def soru_sor(metin, oturum, kim, sesli=False, beyin_iste=None):
-    d = _kur_cevabi(metin) or _kanun_cevabi(metin)
+    d = _usta_kesin(metin) or _kur_cevabi(metin) or _kanun_cevabi(metin)
     if d:
         return _cevap(oturum, d, "komut", sesli)
     f = _fis_cevabi(metin)
@@ -1757,7 +1794,7 @@ def soru_sor(metin, oturum, kim, sesli=False, beyin_iste=None):
     pc = _pc_durum()
     from . import yanilgi
     yanlis_ = yanilgi.baglam(metin, gecmis_mesajlar(oturum)) or yanilgi.uyan(metin)      # defterdeki sözler buluta gitmez
-    bulut_olur = not neden and beyin_iste != "pc" and not (yanlis_ and pc["cevrimici"]) and bulut_acik_mi()
+    bulut_olur = not neden and beyin_iste != "pc" and not _usta(metin) and not (yanlis_ and pc["cevrimici"]) and bulut_acik_mi()
     kd = _kanun_dayanagi(metin, gecmis_mesajlar(oturum))
     if bulut_olur:
         try:
@@ -2029,7 +2066,7 @@ def _telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
                 if n["tur"] == "pc_ekran":
                     return re.sub(r"\n?⟦ekran:\d+⟧", "\n(Resmi görmek için mavi halkadan isteyin ya da Depo → Egemen'i açın.)", d["cevap"]), beyin
                 return d["cevap"], beyin
-        d_ = _kur_cevabi(metin) or _kanun_cevabi(metin)
+        d_ = _usta_kesin(metin) or _kur_cevabi(metin) or _kanun_cevabi(metin)
         if d_:
             beyin = "komut"
             return d_, beyin

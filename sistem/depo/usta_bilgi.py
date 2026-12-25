@@ -10,7 +10,34 @@ KART = (
                "Güvenlik: kapağı açmadan önce enerji şalterden kesilir ve olmadığı ölçülür. Üç fazlı ölçümü ve bağlantıyı elektrikçi yapmalıdır."),
      "yanlis": (r"220\s*[/-]\s*380[^.;\n]{0,60}\b380[^.;,\n]{0,25}\bucgen", r"380\s*[/-]\s*220[^.;\n]{0,60}\b380[^.;,\n]{0,25}\bucgen", r"380\s*[/-]\s*660[^.;\n]{0,60}\b380[^.;,\n]{0,25}\byildiz", r"\b220\s*(?:v\w*|volt\w*)?\s*['’]?(?:de|da|te|ta)?\s*yildiz\w*[^.;\n]{0,40}\b380[^.;\n]{0,25}\bucgen"),
      "dogru": "Bağlantıyı şöyle düzeltiyorum: şebeke 380 voltken etiketinde 220/380 yazan motor YILDIZ, 380/660 yazan motor ÜÇGEN bağlanır. Tersi motoru yakar ya da güçsüz bırakır."},
+    {"ad": "kontaktor", "iz": re.compile(r"\bkontakt[oe]r\w*"),
+     "bilgi": ("Kontaktör cızırdaması / vınlaması, sık görülenden aza: (1) çekirdeğin birbirine değen yüzeyi tozlu, yağlı ya da paslı; tam kapanmıyor. (2) Bobin gerilimi düşük ya da bobin yanlış (bobinin üstünde yazan gerilim ile gelen gerilim aynı olmalı); kumanda hattında gevşek klemens. (3) Çekirdekteki bakır gölge halkası kırık; kontaktör değişir. (4) Yay ya da hareketli parça sıkışmış, vidası gevşek.",
+               "Uzun süre cızırdayan kontaktörün bobini ısınıp yanar, kontakları yapışabilir; ertelenmez.",
+               "Güvenlik: kapağı açmadan önce kumanda ve güç hattının elektriği kesilir, olmadığı ölçülür."),
+     "yanlis": (), "dogru": ""},
 )
+
+
+def baglanti(metin):
+    """Etikette iki gerilim + şebeke gerilimi belliyse bağlantı hesapla söylenir, yapay zekâya bırakılmaz (yeni söz D01: 380/660'a «yıldız» dedi). Belirsizse None."""
+    t = _duz(metin)
+    m = re.search(r"\b(\d{3})\s*(?:v|volt)?\s*(?:/|-|e|a|bolu|,)\s*(\d{3})\b", t)
+    if not m or not re.search(r"\bmotor\w*", t) or not re.search(r"\b(?:bagla\w*|yildiz\w*|ucgen\w*|klemens\w*)", t):
+        return None
+    k, b = sorted((int(m[1]), int(m[2])))
+    if not 1.6 < b / k < 1.85:
+        return None
+    d = t[:m.start()] + " " + t[m.end():]
+    s = [int(x) for x in re.findall(r"\b(2[0-4]0|3[89]0|4[0-2]0|415)\b", d)]
+    if len(set(s)) > 1:
+        return None
+    sebeke, soylendi = (s[0], True) if s else (380, False)
+    y = "ÜÇGEN" if abs(sebeke - k) <= k * .1 else "YILDIZ" if abs(sebeke - b) <= b * .1 else None
+    if not y:
+        return "Etiketi %d/%d olan motor %d voltluk şebekeye uygun değil; bağlamayın. Etiketin resmini gösterirseniz birlikte bakalım." % (k, b, sebeke)
+    a = "Klemens kutusunda üç köprü karşılıklı takılır: U1–W2, V1–U2, W1–V2; fazlar U1, V1, W1'e girer." if y == "ÜÇGEN" else "Klemens kutusunda W2, U2 ve V2 uçları birbirine köprülenir; fazlar U1, V1, W1'e girer."
+    return ("%s bağlayın.\n\nMotorun etiketi %d/%d, şebeke %d volt%s. Küçük gerilimde üçgen, büyük gerilimde yıldız bağlanır. %s\n\n%s\n\nÖnce şalteri kapatın, elektriğin kesildiğini ölçün. Son bağlantıyı ve ilk çalıştırmayı elektrikçiye yaptırın; motor ters dönerse iki fazın yeri değiştirilir." %
+            ({"ÜÇGEN": "Üçgen", "YILDIZ": "Yıldız"}[y], k, b, sebeke, "" if soylendi else " diye aldım (söylemediniz)", "Yıldız bağlarsanız gücü üçte bire düşer, yükte zorlanır." if y == "ÜÇGEN" else "Üçgen bağlarsanız sargısı yanar.", a))
 
 
 def _duz(m):

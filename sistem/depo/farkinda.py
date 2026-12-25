@@ -119,9 +119,14 @@ def konustuk(t, simdi=None):
             y.append([x["zaman"], x["metin"], ""]); bekle[x["oturum"]] = y[-1]
         elif x["oturum"] in bekle and x["beyin"] not in ("bekliyor", "onay", "yok"):
             bekle.pop(x["oturum"])[2] = x["metin"]
+    try:      # telefondaki Egemen'e söylenenler ayrı defterde durur (2.6.28: «kaydı yok» diyordu, oysa telefondan konuşulmuştu)
+        y += [[str(x["zaman"])[:19], x["ozet"], ""] for x in vt.oku("SELECT zaman, ozet FROM olay_defteri WHERE kaynak IN ('telefon', 'ekran') AND tur IN ('sohbet', 'soru', 'komut') AND zaman >= ? AND zaman <= ? ORDER BY id LIMIT 400", b.strftime("%Y-%m-%d %H:%M:%S"), s.strftime("%Y-%m-%d %H:%M:%S")) if str(x["ozet"] or "").strip()]
+        y.sort(key=lambda x: x[0])
+    except Exception:      # noqa: BLE001 — defter okunamazsa sohbet yine anlatılır
+        pass
     y = [x for x in y if ne_soruyor(_sade(x[1])) != "konustuk"]      # sorunun kendisi sayılmaz
     if not y:
-        return "%s bu sohbette konuşmamışız; kaydı yok." % ("Son günlerde" if ad == "Son konuşmamızda" else ad)
+        return "%s bana bir şey söylememişsiniz; kaydı yok." % ("Son günlerde" if ad == "Son konuşmamızda" else ad)
     g = [x for x in y if len(str(x[1]).split()) > 2] or y
     c = ["%s bana %d şey söylediniz%s:" % (ad, len(y), "; öne çıkanlar" if len(g) > 8 else "")]
     for z, m, v in g[-8:]:

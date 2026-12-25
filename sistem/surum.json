@@ -1,9 +1,10 @@
 {
-"depo": "2.6.27",
+"depo": "2.6.28",
 "ekip": "2.9.57",
 "yenilikler": [
-"Motor bağlantısında ezber yok: doğrulanmış bilgiyle cevap verir",
-"Kaldırılan işi varmış gibi anlatmaz"
+"Motorun etiketine göre yıldız mı üçgen mi hesaplayıp söyler",
+"İki isteği karıştırmaz",
+"Telefondan konuşulanları da hatırlar"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -13,7 +14,7 @@
 "depo/anla.py": "2c36d69ae17d8b74833c1fd18558a8b0d96da93eca94fee8f24d071e69a3db2c",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "996bbe7c22da3c3aeb4b81a9031c4ade4be4789e196ead32622cb282024ff1e4",
+"depo/ayar.py": "ea4e9c29d150bdf841717ac175a5c11ef804122ca5c17281238f5fd1f7c95ee2",
 "depo/bildirim.py": "468504782f0daf980861d332b0c51c46c742cb54408cc79eda26dc5288570cf0",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -23,13 +24,13 @@
 "depo/dugme.py": "5003981ffa69fbcd79f56791ca403b3ce84d5fa01ab5c4b1adcd0f3de9b716cb",
 "depo/ekip.py": "e9df074ec906d15c7fad4e6b066adcd4dfece53843d9482bd702cebd064227a1",
 "depo/eklenti.py": "76cb0abe1640f4a2c0cf5bdc02638c16760cf8408476e6cd095e2d9fd18a3726",
-"depo/ekran.py": "1f9248c23b405b63d576274a0f8312b46b44ec81875336fdb91b7e7f9d60eecf",
-"depo/farkinda.py": "15b9e1cbcba7473033a18a5980f056ef9c0ccbb8ba0246b57cc130720e99068c",
+"depo/ekran.py": "98dd8cd767f0b718024c942a8ee1eca068d5f985b6e01b36776e239f01465fc9",
+"depo/farkinda.py": "d6f744f4b630b10b1fabdba8b0650a0054b3ef1b0aa0cda0eaf568a83a6bbdaa",
 "depo/fis.py": "3329e3f0556ea0a63f26bb705be018d3e6904d1921673bef12e86a69de0b2135",
 "depo/gizli.py": "56c3c19e79c9a2cacc85736fe47b4d662be7307839dcd6dcff049d6026894ac5",
 "depo/guncelle.py": "83b91a8630b05fd6ec0454571c0d443eada45c839aafdfebc083989080127449",
 "depo/guvenli_adres.py": "612e2067e45b1e1b600672ce2cf57bb8d443062490445ebc56a1909f8f6eb0c1",
-"depo/jarvis.py": "ba4831aef1e95a26e82b4d4699ee500f8f779455003dcdda226deb3d3882324b",
+"depo/jarvis.py": "0549a63edd0aa54a07bb28e17e3a6852f4b4c00848cb7a70a08ffbc6c45ac471",
 "depo/kanun.py": "b8985fb983d5e68f6d550101088aaad901a18c8010ebb7ceb4e6891907bb6f58",
 "depo/kesin.py": "87a732a56bff4619946763704295b639fbee273a54e711fe9daff150f6b64e7b",
 "depo/kimlik.py": "d53607d3d5cc1e8f52fa499aeecb1103dec586e18a8043e3586d78552bd6f32f",
@@ -138,7 +139,7 @@
 "depo/telefon_yap.py": "9636e486c51ea17a663664bd87be293fe1b9637078d1bca7f3e2ff7a84783205",
 "depo/tercih.py": "57fbb70369f9cbedb9f86d9964da64fca5650859e650758aad54007cbbbd2d9f",
 "depo/ucuncu/pypdf-6.21.4-py3-none-any.whl": "33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c",
-"depo/usta_bilgi.py": "1dd03abba5afdf9466ab9c9241bae94c38057a997cf811e530fbe3e1acb629e1",
+"depo/usta_bilgi.py": "159338dbe7340f92cedaa6697dd2f01b7a4b8bfd1b1d8013e03462ad92c0360d",
 "depo/uygulamacik.py": "7e32cf275240f57d5c21934913ca91f6bf746c016832ecc5fd50e68fabc76222",
 "depo/video.py": "a667d956bacb300f1a1add5b2fe8c10b32efb73f55971c827b015962e0c58b98",
 "depo/vt.py": "7753f91e3302c4cac20b58ea9630843f9f42a7b15f4abbc6246cf559f7d99092",

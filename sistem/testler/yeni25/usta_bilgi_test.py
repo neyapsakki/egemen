@@ -13,6 +13,10 @@ G = "Önce fazları ölçün. İkincisi bağlama: 380/220 motoru 380 hatlarda ü
 c = U.denetle(G, S); d("gerçek yanlış cevap düzelir", "hatlarda üçgen" not in c and "220/380 yazan motor YILDIZ" in c and "Üçüncüsü mekanik" in c, c)
 for G in ("220/380 etiketli motor 380 voltta yıldız bağlanır.", "220/380 motor 380 V'ta üçgen bağlanırsa yanar.", "380/660 motor 380 voltta üçgen bağlanır.", "Etiketi 380/660 olan motoru 380'de yıldız bağlama, zorlanır."): d("doğru cümleye dokunmaz: " + G[:40], U.denetle(G, S) == G, U.denetle(G, S))
 d("380/660 yanlış yakalanır", "YILDIZ, 380/660" in U.denetle("380/660 motor 380 voltta yıldız bağlanır.", S), U.denetle("380/660 motor 380 voltta yıldız bağlanır.", S))
+for m, b in (("Trifaze motor aldım üstünde 380/660 yazıyor, bizim elektrik 380. Nasıl bağlayacağım ben bunu?", "Üçgen"), ("220/380 motoru 380 volta nasıl bağlarım", "Yıldız"), ("motorda 230/400 yazıyor yıldız mı üçgen mi", "Yıldız"), ("400/690 motor nasıl bağlanır, şebeke 400", "Üçgen"), ("220/380 motoru 220 volt sürücüye nasıl bağlarım", "Üçgen")):
+    c = U.baglanti(m) or ""; d("hesapla bağlantı: " + m[:44], c.startswith(b), c)
+for m in ("motor niye ısınıyor", "380 volt motor nasıl bağlanır", "380/660 kablo ne demek", "motor 100/900 nasıl bağlanır"): d("belirsizse karışmaz: " + m, U.baglanti(m) is None, U.baglanti(m))
+d("kontaktör kartı", "gölge halkası" in U.istem("Kontaktör cızırdıyor sürekli, çekiyor ama ses yapıyor"))
 from bilgin_ekip import hafiza as H
 H.kaydet({"id": 1, "metin": "Linux içine komut koy linux2 klasöründe", "kim": ""}, "is", "dogrulandi", "firin 4 yazınca"); H.kaydet({"id": 2, "metin": "Linux komut listesi hazırla", "kim": "Gece denemesi 3"}, "is", "dogrulandi", "liste"); H.kaydet({"id": 3, "metin": "Linux kitabı bul", "kim": "furkan"}, "is", "dogrulandi", "bulundu")
 s = [m for _, m in H.bul("linux", 3, deneme=False)]; d("sohbette yalnız kullanıcının işi", len(s) == 1 and "kitabı" in s[0], s); s = [m for _, m in H.bul("linux", 3)]; d("işte deneme de görülür, kaldırılan görülmez", len(s) == 2 and not any("linux2" in x for x in s), s)
