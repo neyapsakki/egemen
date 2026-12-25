@@ -1,9 +1,8 @@
 {
 "depo": "2.6.44",
-"ekip": "2.9.68",
+"ekip": "2.9.69",
 "yenilikler": [
-"Laboratuvar defteri kendiliğinden tutuluyor",
-"Linux kurulumunda internet sorunu düzeltildi"
+"Sinema oyuncusu arkada iniyor: aynı yüz, aynı ses, sözü ağzından çıkar"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -167,7 +166,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "e8111bf1a9a56b67a198ef13213f82538778b75a9df5e014c268a5e18fc9075a",
+"ekip/program/bilgin_ekip/__init__.py": "68d9b8fb3a32169c8889ad256341860f6b5d3d6e4084ef74e68b255e7616d839",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -205,7 +204,7 @@
 "ekip/program/bilgin_ekip/ham.py": "e96fb6bacfb5c512bd04fdb8e62a899475e11ce81ad97efd1b73406a3f4232c8",
 "ekip/program/bilgin_ekip/hedef.py": "df9ccf890921e776b3fc737414dbf05a4e6326911537011efe7fddc8a09dd5a6",
 "ekip/program/bilgin_ekip/ilk_gun.py": "37506bca03c15c39567043f9b6b86a85973c1f9aa2ce3d133a47a389ff0397ac",
-"ekip/program/bilgin_ekip/isci.py": "a2c8dcec33c11cbb4fcdbbaa90284d27b7954b43cb15431344a74606c806a759",
+"ekip/program/bilgin_ekip/isci.py": "46895e6f6e3e3f8d19686e8dbe4f26a111b323133554c5eb768e3a7a216cb681",
 "ekip/program/bilgin_ekip/isnesnesi.py": "a88fec49455782529a276d9686c240b0150a6a9521e777614d490df545b8156c",
 "ekip/program/bilgin_ekip/istemler.py": "351b2f64514fb9d045925d644224edf772e7e14aaaec00e7f05ee424cbb93281",
 "ekip/program/bilgin_ekip/iyilestir.py": "6db4a3cfcf25dc625ade3984fa1400da4b1bb3e819a1157179a54484eb1d8ca3",
@@ -250,6 +249,7 @@
 "ekip/program/bilgin_ekip/uzman/__init__.py": "dad40a03d4e4cc0bc3637520ff43d81ee3898b4a251af5e53dc14fe899fcb605",
 "ekip/program/bilgin_ekip/uzman/_foto3b.py": "f78d97d3c59211231817d2d867ae6e35c8f194e405e73d882695efdfae947494",
 "ekip/program/bilgin_ekip/uzman/_lo.py": "02ea76e205bd84c46269ead3cf205c0615ef4b1fb31f55cc32a493e4c6bc2546",
+"ekip/program/bilgin_ekip/uzman/_oyuncu_ses.py": "3bd1b7b2fff87d7f72b27bc8c14e788df7fc2558fedec1b68637e0a597309519",
 "ekip/program/bilgin_ekip/uzman/alinti.py": "37970c17675e23f3696c0eb397f04fedc13eca4142cc0e404e3c04bedc4628cb",
 "ekip/program/bilgin_ekip/uzman/belge.py": "c9fc69f4eea8162280b2ceed709097210473c52d06417f176c5282bf31c1b664",
 "ekip/program/bilgin_ekip/uzman/betik.py": "3202384872587429a570fd926c3f387d917783ac92826a460d06c5846185d375",
@@ -287,6 +287,7 @@
 "ekip/program/bilgin_ekip/uzman/linux_kabul.sh": "b7c08b0ed99f21a081db54183976fedecde6f99b6396751d98d1afe7ce98a925",
 "ekip/program/bilgin_ekip/uzman/linux_kur.py": "0ccb58f274b62d888f7642939ddb137f86e6a3e4f38e94e5985b8b2e27243510",
 "ekip/program/bilgin_ekip/uzman/linux_masa.py": "11b7069ebe5b34fffd1763af77b9a2737db74ad33f7d22fea1d18dffc35e1936",
+"ekip/program/bilgin_ekip/uzman/oyuncu.py": "88f30b99c9694f96b738524018a01dd75eae2862a9c264bb159c77629bf4bd83",
 "ekip/program/bilgin_ekip/uzman/parca.py": "99cf4d1c98e70106d3ab69e5ffb942765fad2e37af82f21ecc75d78514c98f5e",
 "ekip/program/bilgin_ekip/uzman/pdfd.py": "4b5f596e7caeb6b1e014842be61041a58442aa030197364aec55db6eeea1eb12",
 "ekip/program/bilgin_ekip/uzman/planlayici.py": "21c1441cd4dd9ac64a2a18b8a04e70ba8bc902ce3f0ecb8756adc1b4f904bd7b",

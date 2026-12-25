@@ -1079,7 +1079,19 @@ class Isci:
                     log.info("video motorunun yeni sürümü hazır: %s", canli.etiket())
                 oyun = bool(studyo.godot()) and not sablon.hazir()
                 if canli.kurulu() and canli.karakter_hazir() and not oyun:
-                    return
+                    from .uzman import oyuncu      # 2.9.69: sinema oyuncusu (aynı yüz, aynı ses, dudak), 47 GB
+                    if oyuncu.ses_hazir() and oyuncu.goruntu_hazir():
+                        return
+                    b_ = [-1]
+
+                    def yaz2(m):
+                        y = oyuncu.yuzde()
+                        if y >= b_[0] + 2:
+                            b_[0] = y
+                            log.info("sinema oyuncusu iniyor: %%%d · %s", y, m)
+                    oyuncu.kur(yaz2, self._dur.is_set)
+                    log.info("sinema oyuncusu hazır")
+                    continue
                 if oyun and canli.kurulu():      # video modelinden sonra, karakter modelinden önce (küçük)
                     sablon.kur(lambda m: None, self._dur.is_set)
                     log.info("oyunu .exe yapma parçası hazır")
@@ -1091,7 +1103,7 @@ class Isci:
                         continue
                     canli.kur(lambda m: None, self._dur.is_set, canli.KARAKTER)
                     log.info("karakter modeli hazır")
-                    return
+                    continue
             except Exception as h:      # noqa: BLE001 — internet kesildi, disk doldu: sonra yine denenir
                 log.warning("hareketli video modeli: %s", str(h)[:200])
                 if self._dur.wait(1800):
