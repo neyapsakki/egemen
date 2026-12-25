@@ -547,6 +547,42 @@ _GUN_SOZ = re.compile(r"\b(?:pazartesi|salı|çarşamba|perşembe|cuma|cumartesi
 _AYIR = re.compile(r"\s*(?:[,;.]\s*(?:bir\s+de|bi\s+de|ayrıca|sonra|ve)?|\s(?:bir\s+de|bi\s+de|ayrıca|ve))\s+(?=(?:%s))" % _GUN_SOZ.pattern)
 
 
+_SB = r"(?:on bir|on iki|bir|iki|üç|dörd|beş|altı|yedi|sekiz|dokuz|on)"
+_DKS = r"(?:(?:on|yirmi|otuz|kırk|elli)(?: (?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz))?|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|çeyrek|\d{1,2})"
+_KALA = re.compile(r"\b(%s|\d{1,2})['’]?(?:[yn]?[ea])\s+(%s)\s+(?:dakika\s+)?(?:kala|var)\b" % (_SB, _DKS))
+_GECE = re.compile(r"\b(%s|\d{1,2})['’]?(?:[yn]?[ıiuü])\s+(%s)\s+(?:dakika\s+)?geçe\b" % (_SB, _DKS))
+_SAAT_DK = re.compile(r"\b((?:on|yirmi)(?: (?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz))?|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|\d{1,2})\s+(otuz(?: beş)?|kırk(?: beş)?|elli(?: beş)?|yirmi(?: beş)?|on(?: beş)?)(?:['’]?(?:da|de|ta|te))\b(?!\s+(?:dakika|saat|gün))")
+
+
+_AY_GUN = re.compile(r"\b((?:on|yirmi|otuz)(?: (?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz))?|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz) (?=(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık))")
+_GUNLU = r"\b(?:pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar|yarın|bugün|öbür gün|haftaya)\b"
+
+
+def _sozsayi(x):
+    x = x.strip().replace("dörd", "dört")
+    if x == "çeyrek":
+        return 15
+    return int(x) if x.isdigit() else sum(_ONLAR.get(w, _BIRLER.get(w, 0)) for w in x.split())
+
+
+def saat_sozu(t):
+    """«altıya çeyrek kala», «yediyi on geçe», «on dokuz otuzda» → «5:45'te», «7:10'da», «19:30'da» (2.6.43; önce hepsi yapay zekâya kalıyor, 09:00 sanılıyordu)."""
+    def kala(m):
+        s, d = _sozsayi(m[1]), _sozsayi(m[2])
+        return "%d:%02d'de" % ((s - 1) or 12, 60 - d) if 1 <= s <= 24 and 0 < d < 60 else m[0]
+    def gece(m):
+        s, d = _sozsayi(m[1]), _sozsayi(m[2])
+        return "%d:%02d'de" % (s, d) if 1 <= s <= 24 and 0 < d < 60 else m[0]
+    def saatdk(m):
+        s, d = _sozsayi(m[1]), _sozsayi(m[2])
+        return "%d:%02d'de" % (s, d) if s <= 23 and d < 60 else m[0]
+    t = _AY_GUN.sub(lambda m: "%d " % _sozsayi(m[1]), t)      # «otuz bir aralıkta»
+    y = _SAAT_DK.sub(saatdk, _GECE.sub(gece, _KALA.sub(kala, t)))
+    if y != t and re.search(_GUNLU, t) and not re.search(r"\b(?:sabah\w*|gece\w*|akşam|öğle\w*|uyandır\w*)\b", t):      # «yarın üçe çeyrek kala» gece 02:45 değil, 14:45
+        y = re.sub(r"\b([1-4]):(\d\d)'de", lambda m: m[0] if m[0] in t else "%d:%s'de" % (int(m[1]) + 12, m[2]), y)
+    return y
+
+
 def _hatirlat_sozu(ham):
     """«Salı dörtte dişçi var, unutturma» da hatırlatma isteğidir (2.6.26, yeni söz B08: bilgisayar işine çevrilmişti, telefon çalmayacaktı)."""
     t = kucuk(ham)
@@ -594,6 +630,9 @@ def coklu_hatirlat(ham, simdi=None):
 def niyet(metin, simdi=None):
     """Döner: {"tur": hatirlat|not|uyandir|uyut|hatirlatma_sil|not_sil|is|soru, ..., "degistirir": bool}"""
     ham = _hatirlat_sozu(" ".join(str(metin or "").split()))
+    if _HATIRLAT.search(kucuk(ham)):
+        k_ = saat_sozu(kucuk(ham))
+        ham = k_ if k_ != kucuk(ham) else ham
     if _HATIRLAT.search(kucuk(ham)):      # «on beş dakikaya», «yarım saate kadar» = o kadar sonra
         ham = re.sub(r"(?i)\b((?:yarım|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|\d+)(?:\s+(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz))?)\s+(dakika|saat)(?:ya|a|e)(?:\s+kadar)?\b", r"\1 \2 sonra", ham)
     t = kucuk(ham).strip(" .!?")

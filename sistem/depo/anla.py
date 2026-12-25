@@ -42,7 +42,7 @@ _SADE = re.compile(r"(?<!\w)(?:(?:yarım|\d+|bir|iki|üç|dört|beş|on|yirmi|ot
 def sade_mi(ham):
     """Cümlede tek açık zaman öbeği var ve gerisinde zaman / koşul sözü yok."""
     from . import jarvis as J
-    t = re.sub(r"[.!?]+\s*$", "", J._sayi_degistir(J.kucuk(ham)))
+    t = re.sub(r"[.!?]+\s*$", "", J._sayi_degistir(J.saat_sozu(J.kucuk(ham))))
     m = list(_SADE.finditer(t))
     m = [x for x in m if re.search(r"\d.*(?:['’:.]|de|da|te|ta|gibi|buçu)|sonra|\bsaat \d|ayın", x.group(0))]
     if len(m) != 1:
@@ -62,7 +62,7 @@ def supheli(n, ham):
         return "ne zaman olduğu"
     if str(n.get("tekrar") or "").startswith("ay:") and not re.search(r"\bher ay|\bayın\b|\baylık", J.kucuk(ham)):
         return "bu ay mı, her ay mı olduğu"      # «ay sonunda faturaları kesmeyi»
-    if not str(n.get("tekrar") or "").startswith("dk:") and len(J._Saat_R.findall(J._sayi_degistir(J.kucuk(ham)))) > 1 and not _DEGISTI.search(J.kucuk(ham)):
+    if not str(n.get("tekrar") or "").startswith("dk:") and len(J._Saat_R.findall(J._sayi_degistir(J.saat_sozu(J.kucuk(ham))))) > 1 and not _DEGISTI.search(J.kucuk(ham)):
         return "birden çok saat"      # «8'de ve 10'da ve 12'de»
     if str(n.get("tekrar") or "").startswith("dk:"):
         return "" if len(_HATIRLAT_SAY.findall(J.kucuk(ham))) == 1 and len(ham) <= 110 and len(n["metin"].split()) <= 7 else "cümlenin tamamı"
