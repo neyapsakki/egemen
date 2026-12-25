@@ -1,6 +1,6 @@
 {
  "ok": true,
- "surum": 6,
+ "surum": 7,
  "videolar": [
   {
    "ad": "0-telefonla-yonetim",
@@ -180,6 +180,22 @@
    "durum": "resim",
    "aciklama": "Afiş, tabela, ürün görseli. Bilgisayarınızda üretilir; ücretsizdir, dışarı bir şey gitmez.",
    "ornek": "Fırın için sabah ışığında, tabelasında «SICAK EKMEK» yazan bir afiş hazırla"
+  },
+  {
+   "id": "film",
+   "ikon": "🎞",
+   "baslik": "Gerçek hareketli film yapar",
+   "durum": "film",
+   "aciklama": "Senaryoyu yazar, sahneleri çizer, gerçekten hareket ettirir, Türkçe dış ses ve yazı koyar. Her sahneye bakar, olmayanı yeniden üretir. 20 saniyelik film yaklaşık 15 dakika sürer; bilgisayarınızda üretilir, ücretsizdir.",
+   "ornek": "Fırınım için telefonda paylaşacağım 20 saniyelik reklam videosu yap"
+  },
+  {
+   "id": "canlandir",
+   "ikon": "✨",
+   "baslik": "Fotoğrafı canlandırır",
+   "durum": "film",
+   "aciklama": "Ürün, yemek ya da dükkân fotoğrafını işe ekleyin: buharı tüter, ışığı oynar, kamera yaklaşır. İçinde insan olan fotoğrafı canlandırmaz.",
+   "ornek": "Bu fotoğrafı canlandır, buhar çıksın"
   },
   {
    "id": "video-kes",
@@ -419,6 +435,14 @@
    "baslik": "Kendini sınar",
    "durum": "her_zaman",
    "aciklama": "24 gerçek görevlik sınav: sonuca model değil program karar verir. Asıl bilgisayarda SINAV.cmd; aynı görevler GOREVLER.md'de (Claude ile karşılaştırmak için)."
+  },
+  {
+   "id": "model",
+   "ikon": "🧠",
+   "baslik": "Yapay zekâ modelini değiştirir",
+   "durum": "her_zaman",
+   "aciklama": "Yeni model dosyasını Asıl bilgisayarda BilginEkip\\modeller klasörüne koyun, «yeni modeli dene» deyin. Eskisiyle aynı sınava sokar; daha kötüyse eskisinde kalır. Becerileriniz ve ayarlarınız olduğu gibi durur; «eski modele dön» deyince geri gelir.",
+   "ornek": "yeni modeli dene"
   }
  ]
 }
