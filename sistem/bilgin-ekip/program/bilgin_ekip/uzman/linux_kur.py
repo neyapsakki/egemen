@@ -248,7 +248,8 @@ def kur():
         return True
     except Exception as h:      # noqa: BLE001 — neden yazılır, sonra kaldığı yerden sürer
         log.warning("linux kurulumu", exc_info=True)
-        _yaz(hazir=False, metin="Linux kurulumu takıldı, birazdan yeniden denenecek.", hata=str(h)[:600])
+        yb = "OPTIONAL_COMPONENT" in str(h) or "yeniden başla" in str(h)      # Windows özelliği açılmış ama bilgisayar o günden beri yeniden başlamamış
+        _yaz(hazir=False, metin="Linux indi. Bilgisayar bir kez yeniden başlatılınca kurulum kendiliğinden sürecek." if yb else "Linux kurulumu takıldı, birazdan yeniden denenecek.", hata=str(h)[:600])
         return False
     finally:
         SURUYOR[0] = False

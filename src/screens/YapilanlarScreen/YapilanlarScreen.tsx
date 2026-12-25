@@ -52,7 +52,7 @@ export async function sayfaAdresi(): Promise<{kok: string; adres: string}> {
 }
 
 /** Egemen'in yaptıkları: iş verme, gidişini görme, yapılanları açıp deneme. Sayfanın kendisi Depo'dan gelir. */
-export const YapilanlarScreen: React.FC = () => {
+export const DepoSayfasi: React.FC<{alt?: string}> = ({alt = ''}) => {
   const theme = useTheme();
   const [sayfa, setSayfa] = useState<{kok: string; adres: string} | null>(null);
   const [hata, setHata] = useState('');
@@ -65,11 +65,12 @@ export const YapilanlarScreen: React.FC = () => {
     setSayfa(null);
     son.current = Date.now();
     try {
-      setSayfa(await sayfaAdresi());
+      const s = await sayfaAdresi();
+      setSayfa({kok: s.kok, adres: s.adres + alt});
     } catch (e) {
       setHata((e as Error).message);
     }
-  }, []);
+  }, [alt]);
 
   useEffect(() => {
     ac();
@@ -135,6 +136,11 @@ export const YapilanlarScreen: React.FC = () => {
     />
   );
 };
+
+export const YapilanlarScreen: React.FC = () => <DepoSayfasi />;
+
+/** Gerçek Linux masaüstü: bilgisayarda çalışır, burada açılır; ayrı uygulama ya da tarayıcı gerekmez. */
+export const LinuxScreen: React.FC = () => <DepoSayfasi alt="linux/" />;
 
 const styles = StyleSheet.create({
   tam: {flex: 1},

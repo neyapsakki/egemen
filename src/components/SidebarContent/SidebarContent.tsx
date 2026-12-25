@@ -16,6 +16,7 @@ import {
   ChatIcon,
   EditIcon,
   GridIcon,
+  MonitorIcon,
   ModelIcon,
   PalIcon,
   SettingsIcon,
@@ -562,6 +563,13 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
               onPress={() => navigateTo(ROUTES.YAPILANLAR)}
               style={styles.menuDrawerItem}
               testID="drawer-item-yapilanlar"
+            />
+            <Drawer.Item
+              label="Linux"
+              icon={() => <MonitorIcon stroke={theme.colors.primary} />}
+              onPress={() => navigateTo(ROUTES.LINUX)}
+              style={styles.menuDrawerItem}
+              testID="drawer-item-linux"
             />
             <Drawer.Item
               label={l10n.components.sidebarContent.menuItems.pals}

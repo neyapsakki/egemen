@@ -58,6 +58,7 @@ import {
   BenchmarkScreen,
   AboutScreen,
   YapilanlarScreen,
+  LinuxScreen,
 
   // Dev tools screen. Only available in debug mode.
   DevToolsScreen,
@@ -187,6 +188,16 @@ const App = observer(() => {
                             options={{
                               headerStyle: styles.headerWithoutDivider,
                               title: 'Yapılanlar',
+                            }}
+                          />
+                          <Drawer.Screen
+                            name={ROUTES.LINUX}
+                            component={gestureHandlerRootHOC(LinuxScreen)}
+                            options={{
+                              headerStyle: styles.headerWithoutDivider,
+                              title: 'Linux',
+                              // Linux'ta fareyle sürüklerken yan menü açılmasın
+                              swipeEnabled: false,
                             }}
                           />
                           <Drawer.Screen

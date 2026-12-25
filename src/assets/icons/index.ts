@@ -40,6 +40,7 @@ export {default as GithubIcon} from './github-outline.svg';
 export {default as GlobeIcon} from './globe.svg';
 export {default as GoogleIcon} from './google.svg';
 export {default as GridIcon} from './grid.svg';
+export {default as MonitorIcon} from './monitor.svg';
 export {default as HeartIcon} from './heart.svg';
 export {default as LockIcon} from './lock.svg';
 export {default as LinkExternalIcon} from './link-external.svg';
