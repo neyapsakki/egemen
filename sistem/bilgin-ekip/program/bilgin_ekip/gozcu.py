@@ -34,6 +34,7 @@ Yalnız JSON: {"maddeler": [{"no": 1, "karar": "evet" | "hayir" | "belli_degil",
 # Kendi araçlarımızın DÜRÜST sınırı. İş 275: araç kendini «gerçek Linux» diye tanıttığı için hem Egemen hem gözcü yanıldı (ilk ölçüm: 8 bakışın 8'i «yol doğru» dedi).
 SINIR = [
     (re.compile(r"(?i)tarayici_linux|v86|kok-(?:sade|tam)\.bin|seabios"), "tarayici_linux / v86: yalnız siyah YAZI EKRANI (terminal). Masaüstü, pencere, simge, fareyle açılan program YOKTUR ve eklenemez. Telefonun kendi içinde, çok yavaş ve küçük bir taklit makinede döner."),
+    (re.compile(r"Kareler çiziliyor|\d+ / \d+ sahne hazır|\d+\. kare olmamış"), "film düzeneği: önce senaryo ve her sahnenin ilk karesi (durağan resim) çizilir, SONRA her kare gerçek hareketli sahneye çevrilir, en sonda ses, altyazı ve kurgu yapılır. Ortadaki durağan kareler ara aşamadır; sonuç hareketli, sesli videodur."),
 ]
 _VURGU = re.compile(r"(?i)\b(?:gerçek|kesinlikle|asla|sakın|mutlaka|olmasın|değil)\b")      # kullanıcının bastırdığı yer özdür; model atlayabiliyor (iş 275: «gerçek Linux masaüstü»yü süs saydı)
 SON_BAK = """Bir yardımcının işi yarıda. Biri «yanlış yolda» dedi. Bu suçlama doğru mu, yoksa iş yalnız bitmemiş mi? Karar ver:
@@ -137,17 +138,18 @@ def beklenti(model, metin):
 # Model «ne çıkacak»ı yalnız adım yazılarından tahmin ediyordu; bilgisayar programı ile telefon uygulamasını karıştırdı (iş 230). Dosyanın türü tahmin değildir.
 TUR = [
     ("Android telefon uygulaması", re.compile(r"(?i)androidmanifest\.xml|\.apk\b|\.aab\b|[\\/]app[\\/]src[\\/]main|settings\.gradle|\.kt\b")),
-    ("Windows programı (.exe; yalnız bilgisayarda açılır)", re.compile(r"(?i)\.csproj\b|\.exe\b(?<!python\.exe)(?<!adb\.exe)(?<!cmd\.exe)(?<!powershell\.exe)(?<!wsl\.exe)|\.cs\b|\bcsc\b")),
+    ("Windows programı (.exe; yalnız bilgisayarda açılır)", re.compile(r"(?i)\.cpp\b|\.csproj\b|\.exe\b(?<!python\.exe)(?<!adb\.exe)(?<!cmd\.exe)(?<!powershell\.exe)(?<!wsl\.exe)|\.cs\b|\bcsc\b")),
     ("3 boyutlu model dosyası", re.compile(r"(?i)\.(?:stl|glb|step|3mf)\b")), ("video", re.compile(r"(?i)\.(?:mp4|webm|mkv)\b")), ("ses", re.compile(r"(?i)\.(?:mp3|wav|ogg)\b")),
     ("Excel tablosu", re.compile(r"(?i)\.xls[xm]\b|xlsxwriter|openpyxl")), ("Word belgesi", re.compile(r"(?i)\.docx\b|python-docx")), ("PDF", re.compile(r"(?i)\.pdf\b|reportlab")), ("sunum", re.compile(r"(?i)\.pptx\b")),
     ("web sayfası (tarayıcıda açılır)", re.compile(r"(?i)\.html?\b")), ("resim", re.compile(r"(?i)\.(?:png|jpe?g|svg|webp)\b")), ("bir uygulamanın kaynak kodu (TypeScript / JavaScript)", re.compile(r"(?i)\.[tj]sx?\b")),
     ("Python betiği", re.compile(r"(?i)\.py\b")),
 ]
-PENCERE = re.compile(r"(?i)UseWindowsForms|System\.Windows\.Forms|UseWPF|<OutputType>WinExe|tkinter|PyQt|PySide|customtkinter|ComposeView|setContentView|setContent\s*\{")
-SIYAH = re.compile(r"(?i)Console\.(?:Write|Read)|<OutputType>Exe\b|argparse|\binput\(")
+PENCERE = re.compile(r"(?i)CreateWindowEx|WinMain|UseWindowsForms|System\.Windows\.Forms|UseWPF|<OutputType>WinExe|tkinter|PyQt|PySide|customtkinter|ComposeView|setContentView|setContent\s*\{")
+SIYAH = re.compile(r"(?i)\bstd::c(?:in|out)\b|\bprintf\(|Console\.(?:Write|Read)|<OutputType>Exe\b|argparse|\binput\(")
 _PAKET = re.compile(r"(?i)\b(?:pip3?|npm|pnpm|apt(?:-get)?|winget|choco|cargo|dotnet)\s+(?:install|add(?:\s+package)?|i)\s+([^|;&\n]{2,120})")
 _KAPI = re.compile(r"(?i)(?:localhost|127\.0\.0\.1|0\.0\.0\.0):(\d{2,5})")
 _YAZ = re.compile(r"^(?:write|edit)\s+(.+?)(?: ✗ .*)?$")
+_URUN = re.compile(r"(?i)[\w .\-]{1,60}\.(?:xls[xm]|docx|pdf|pptx|stl|glb|step|mp4|webm|mp3|wav)\b")
 _ARTIK = re.compile(r"(?i)[\\/](?:node_modules|\.git|build|obj|bin|\.gradle|__pycache__|venv|\.venv|yedek|birakilan)[\\/]")
 _DENEME_AD = re.compile(r"(?i)(?:^|[\\/])(?:_[^\\/]*|[^\\/]*(?:test|dene|kontrol|fix)[^\\/]*)$")
 
@@ -193,13 +195,20 @@ def taahhut(l, klasor=None, bas=0.0):
         kapi += [x for x in _KAPI.findall(a[1]) if x not in kapi]
     var = cikan(klasor, bas)
     asil = [x for x in dos if not _DENEME_AD.search(x)] + [x[1] for x in var if not _DENEME_AD.search(x[1])]
-    t = "\n".join(asil)
+    kr = re.compile(r"(?i)\.(?:cs|csproj|py|kt|java|xaml|cpp|c)$")      # iş başka klasörde yapılıyorsa (kaynak projesi) adımlarda yazdığı dosyanın kendisi okunur
+    ok = lambda y: y.strip().strip("\"'")      # noqa: E731
+    kod_l = {y: _oku(y, 20000) for y in dict.fromkeys([x[1] for x in var[:14] if kr.search(x[1])] + [ok(y) for y in dos[-12:] if kr.search(ok(y)) and not _DENEME_AD.search(y)])}
+    kod = "\n".join(kod_l.values())
+    # betik başka bir dosya üretiyorsa asıl ürün odur (iş 233: makrolu Excel'i yazan betik «Excel dışında çalışan program» sanıldı)
+    urun = [m for y, v in kod_l.items() if y.lower().endswith(".py") for m in _URUN.findall(v) + ["x.xlsx"] * bool(re.search(r"\b(?:xlsxwriter|openpyxl)\b", v)) + ["x.docx"] * bool(re.search(r"\b(?:from|import) docx\b", v)) + ["x.pdf"] * ("reportlab" in v)]
+    t = "\n".join(asil + urun)
     tur = [ad for ad, r in TUR if r.search(t)]
     if len(tur) > 1 and "resim" in tur:      # uygulamanın içindeki simge ve ekran resimleri asıl ürün değildir
         tur.remove("resim")
     if len(tur) > 1 and "Python betiği" in tur:      # betik çoğu kez yalnız asıl dosyayı üretmek içindir
         tur.remove("Python betiği")
-    kod = "\n".join(_oku(x[1]) for x in var[:14] if re.search(r"(?i)\.(?:cs|csproj|py|kt|java|xaml)$", x[1]))
+    if urun:
+        tur = [x + " (yazdığı betik üretiyor)" if any(r.search(m) for ad, r in TUR if ad == x for m in urun) else x for x in tur]
     if any(x.startswith("Windows") for x in tur) or tur == ["Python betiği"]:
         tur.append("pencereli, düğmeli" if PENCERE.search(kod) else "penceresiz; yalnız siyah yazı ekranı" if SIYAH.search(kod) else "")
         tur = [x if x != "Python betiği" else "Python betiği (asıl dosyayı üreten ara araç da olabilir)" for x in tur if x]

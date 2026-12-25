@@ -1,8 +1,8 @@
 {
 "depo": "2.6.19",
-"ekip": "2.9.51",
+"ekip": "2.9.52",
 "yenilikler": [
-"«Linux'uma şunu kur» denince Egemen sizin Linux'unuzun içinde yapar"
+"Gözcü doğru giden işi yanlışlıkla durdurmasın: betiğin ne ürettiğine bakar, film düzeneğinin sırasını bilir"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -165,7 +165,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "3eec41fa3694b92e1bb9d7e672d6dd2864173e3b65a48db1815ab7b99c35cf29",
+"ekip/program/bilgin_ekip/__init__.py": "53453e9b6452b897b442c78cfbfeba48a7141e7dcd78d8095d84dcf473ca0919",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -194,7 +194,7 @@
 "ekip/program/bilgin_ekip/gizli.py": "1afd7604e63cdc4c6a6cb808c8e2eb66574067644588d2e02e5513b6f9f3e6cf",
 "ekip/program/bilgin_ekip/gorusme.py": "aa5aa9ae37a53f964f73e2807aa5c33ee37a0e680e64e3b67d8fa3d36eeb638f",
 "ekip/program/bilgin_ekip/govde.py": "95b13fde1645120741b142eb45717b600a39f818bbc9b9268f7c95a2d1abee40",
-"ekip/program/bilgin_ekip/gozcu.py": "d973a631d76dbb434d079c6ab1f4a8df7e62d8d7b103e8e6954f764ed275568b",
+"ekip/program/bilgin_ekip/gozcu.py": "edde792b15bbdd16baad55c7eb66d0bac02bcf3cc34c439fa114bdce8e575ee8",
 "ekip/program/bilgin_ekip/guncelle.py": "6d0e9370a6d5f333d20efd35c0b99d75d3a9edde478f887c7c9cf63a544799b8",
 "ekip/program/bilgin_ekip/guvenlik.py": "c51825c3d6685098c1f88f0406a01dd7e2fecca1411ae27f18c2d02442e4dccb",
 "ekip/program/bilgin_ekip/hafiza.py": "cd3f1636dfaebbf3ba697b334741c0a532163ffdaaf6266cdbff616b2336a337",
