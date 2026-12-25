@@ -48,6 +48,8 @@ class AyarActivity : Activity() {
 
     private fun ciz() {
         s.removeAllViews(); s.addView(cz.yazi("Egemen ekran yardımcısı", 21f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(cz.dp(2), cz.dp(4), 0, cz.dp(14)) })
+        val ustte = yeni != null || Guncelleyici.suruyor || intent?.getBooleanExtra("guncelle", false) == true      // 1.0.19: yeni sürüm varken en üstte (25.12: «Güncelleme ekranı yok ki Egemen'de»)
+        if (ustte) guncelleKarti()
         val ac = EkranServisi.acik(this); val mk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         kart("1. Depo", if (a.bagli) (baglanti.ifEmpty { "Kayıtlı" }) + " · " + (Uri.parse(a.adres).host ?: "") else "Telefonda Depo'yu açın: Ayarlar → Egemen → Telefon bağla → «Bu telefonu bağla».",
             cz.dugme(if (a.bagli) "Bağlantıyı değiştir" else "Bağlantı yazısını yapıştır") { val g = EditText(this).apply { hint = "https://…/v1#anahtar=…" }; AlertDialog.Builder(this).setTitle("Bağlantı yazısı").setView(g).setPositiveButton("Bağla") { _, _ -> bagla(g.text.toString()) }.setNegativeButton("Vazgeç", null).show() }, *sohbet())
@@ -57,7 +59,7 @@ class AyarActivity : Activity() {
         val rh = ARAMA.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         kart("4. Arama izni", if (rh) "✓ Açık. «Ahmet'i ara» deyince rehberden bulur, size sorar, sonra arar." else "«Ahmet'i ara» diyebilmeniz için rehbere bakma ve arama izni. Rehber telefondan dışarı gönderilmez; aramadan önce hep sorulur.", *(if (rh) arrayOf() else arrayOf<View>(cz.dugme("İzin ver", true) { requestPermissions(ARAMA, 2) })))
         hatirlatKarti()
-        guncelleKarti()
+        if (!ustte) guncelleKarti()
         kart("Nasıl çalışsın", "", anahtar("Klavyede mikrofon", "Klavye açılınca üstünde küçük mikrofon çıkar; dokunup konuşun, yazıya döksün. Şifre ve banka ekranlarında çıkmaz", a.yazMik) { a.yazMik = it }, anahtar("Kenar düğmesi", "Her uygulamada kenarda durur; sürükleyip taşıyabilirsiniz", a.dugme) { a.dugme = it }, anahtar("Yazı seçince sor", "Elle yazı seçince «Nota gönder» çıkar", a.secince) { a.secince = it; ciz() },
             anahtar("Sormadan hemen gönder", "Seçtiğiniz yazı bekletmeden nota gider; «Geri al» çıkar", a.hemen) { a.hemen = it; if (it) a.secince = true; ciz() }, anahtar("Sesli cevap", "Kapalıyken yalnız yazıyla cevap verir", a.sesli) { a.sesli = it }, anahtar("Sohbet sürsün", "Cevaptan sonra yine dinler; siz susunca biter", a.sohbet) { a.sohbet = it })
         kart("Notlar nereye gitsin?", "«" + a.notAd.ifEmpty { "Telefondan" } + "»", cz.dugme("Başka not seç") { notSec() })

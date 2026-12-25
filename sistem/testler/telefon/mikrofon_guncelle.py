@@ -86,7 +86,7 @@ try:
     for _ in range(9):
         if gorunen("Uygulama sürümü", 1): break
         sh("input swipe 500 1500 500 900 300"); time.sleep(1)
-    sh("input swipe 500 1400 500 1000 300"); time.sleep(1.5); gor("surum-karti"); x = gorunen("^Güncelle$|Güncelle\"", 5) or gorunen("Güncelle", 5); sh("input tap %d %d" % x[1:]) if x else None; t0 = time.time(); sordu = False
+    x = gorunen("Uygulama sürümü", 5); d("yeni sürüm varken bölümü en üstte", bool(x) and x[2] < 700, x); gor("surum-karti"); x = gorunen("^Güncelle$|Güncelle\"", 5) or gorunen("Güncelle", 5); sh("input tap %d %d" % x[1:]) if x else None; t0 = time.time(); sordu = False
     while time.time() - t0 < 90 and srm() != "2.0":
         x = gorunen("^Update$|Update|Install|Yükle", 1) if time.time() - t0 > 8 else None
         if x: sordu = True; gor("telefon-sordu"); sh("input tap %d %d" % x[1:])
