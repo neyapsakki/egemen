@@ -781,7 +781,9 @@ def oz_bilgi(telefon=None):
         dene(kopru)
     def surumler():      # 2.6.8 (gerçek sözle denemede: «otomatik güncellemiyor muydu» → «hangi programdan söz ediyorsunuz»)
         i_ = (EP.durum().get("isciler") or [{}])[0]
-        return "Güncellemen: sunucudaki parçan %s, bilgisayardaki parçan %s; ikisi de yeni sürümü kendiliğinden kurar, kullanıcı bir şey yapmaz. Telefon uygulaması 1.0.17'den sonra ekran kapalıyken, Wi-Fi'de kendiliğinden güncellenir; daha eskisi son kez dokunuş ister. Telefondaki sürümü buradan göremezsin." % (ayar.SURUM, i_.get("surum") or "bilinmiyor")
+        return ("Güncellemen: sunucudaki parçan %s, bilgisayardaki parçan %s; ikisi de yeni sürümü kendiliğinden kurar, kullanıcı bir şey yapmaz. Telefon uygulaması 1.0.17'den sonra ekran kapalıyken, Wi-Fi'de kendiliğinden güncellenir; daha eskisi son kez dokunuş ister. Telefondaki sürümü buradan göremezsin. "
+            "Kullanıcı telefonda kendisi güncellemek isterse yolu: ekranın kenarındaki yuvarlak Egemen düğmesi → Ayarlar → «Uygulama sürümü» → Güncelle (düğme yoksa «Yeni sürüm var mı, bak»); 1.0.19'dan sonra Egemen → Ayarlar'ın en üstünde de «Güncelle» var. Başka yer söyleme. "
+            "Klavyede konuşarak yazma: klavye açılınca üstünde küçük mikrofon çıkar, basıp konuşulur, yeniden basınca biter; hazır ve kullanıcının telefonunda çalıştı (25.12.2026). Dinleme ve yazıya dökme kodunun çoğunu sen yazdın, düğmesini ve uygulamaya yerleştirmesini Claude yaptı; tek başına yaptığını söyleme.") % (ayar.SURUM, i_.get("surum") or "bilinmiyor")
     dene(surumler)
     l.append("Yapmadıkların: şifre ve banka ekranına dokunmazsın, para harcamazsın, gönderme ve silmeden önce sorarsın; bilgisayar kapalıyken bu işleri yapamazsın. Yaptığın dosyalar Depo → Asistan'da işin altında durur; «yaptığın X'i aç», «dün gece neler yaptın», «dur», «devam et» denebilir.")
     from . import tercih as TR
