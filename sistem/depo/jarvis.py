@@ -777,13 +777,16 @@ def oz_bilgi(telefon=None):
         o = ((EP.durum().get("isciler") or [{}])[0].get("bilgi") or {}).get("ozellik") or {}
         return "Telefonla konuşma: «Ahmet'i ara, yarın gelemeyeceğimi söyle» denirse kişiyi arar, yapay zekâ olduğunu söyleyip onun adına konuşur, sonucu yazarsın. " + \
             ("Bunun kartı bilgisayara takılı." if o.get("kopru") else "Bunun için bilgisayara küçük bir ESP32 kartı takılması gerekiyor; şu an takılı değil, bu yüzden henüz yapamazsın. «Ahmet'i ara» derse yalnız aramayı başlatırsın.")
+    def mesaj():      # 2.6.25 (ham söz A25): «Ahmet'e yaz geç kalacağım» sözünde arama kartını engel sandı, kime yazılacağını da söylemedi
+        return ("Mesaj yazma («Ahmet'e yaz, geç kalacağım») telefonla konuşma kartıyla İLGİLİ DEĞİLDİR, kartı hiç söyleme: bunu telefondaki Egemen yapar. Cevabında KİME ve NE yazılacağını söyle, aynı cümleyi mavi halkadan 🎤 ile söylemesinin yettiğini, göndermeden önce soracağını ekle.")
+    dene(mesaj)
     with vt.ana():
         dene(kopru)
     def surumler():      # 2.6.8 (gerçek sözle denemede: «otomatik güncellemiyor muydu» → «hangi programdan söz ediyorsunuz»)
         i_ = (EP.durum().get("isciler") or [{}])[0]
         return ("Güncellemen: sunucudaki parçan %s, bilgisayardaki parçan %s; ikisi de yeni sürümü kendiliğinden kurar, kullanıcı bir şey yapmaz. Telefon uygulaması 1.0.17'den sonra ekran kapalıyken, Wi-Fi'de kendiliğinden güncellenir; daha eskisi son kez dokunuş ister. Telefondaki sürümü buradan göremezsin. "
             "Kullanıcı telefonda kendisi güncellemek isterse yolu: ekranın kenarındaki yuvarlak Egemen düğmesi → Ayarlar → «Uygulama sürümü» → Güncelle (düğme yoksa «Yeni sürüm var mı, bak»); 1.0.19'dan sonra Egemen → Ayarlar'ın en üstünde de «Güncelle» var. Başka yer söyleme. "
-            "Klavyede konuşarak yazma: klavye açılınca üstünde küçük mikrofon çıkar, basıp konuşulur, yeniden basınca biter; hazır ve kullanıcının telefonunda çalıştı (25.12.2026). Dinleme ve yazıya dökme kodunun çoğunu sen yazdın, düğmesini ve uygulamaya yerleştirmesini Claude yaptı; tek başına yaptığını söyleme.") % (ayar.SURUM, i_.get("surum") or "bilinmiyor")
+            "Klavyede konuşarak yazma: klavye açılınca üstünde küçük mikrofon çıkar, basıp konuşulur, yeniden basınca biter; hazır ve kullanıcının telefonunda çalıştı (25.12.2026). Dinleme ve yazıya dökme kodunun çoğunu sen yazdın, düğmesini ve uygulamaya yerleştirmesini Claude yaptı; tek başına yaptığını söyleme. «Bağlanıyorum, konuşun» yazısı: sesi yazıya bilgisayar çeviriyor, telefon ona bağlanırken konuşmaya başlanabilir, söz kaybolmaz. Bu yazma ŞU AN internet ister; internetsiz de aynı kalitede yazması istendi, sırada, daha yapılmadı. İnternetsiz çalışmazsa «kaliteden ödün vermeden önce ölçülecek» de, yeni bir düzen uydurma.") % (ayar.SURUM, i_.get("surum") or "bilinmiyor")
     dene(surumler)
     def video():      # 2.6.22 (ham söz A30): «video modeli bende kurulu değil» dedi; kuruluydu
         o = ((EP.durum().get("isciler") or [{}])[0].get("bilgi") or {}).get("ozellik") or {}
@@ -867,7 +870,8 @@ def pc_hizli(n, kim):
 
 
 _DOLGU = re.compile(r"\b(?:onu|bunu|sunu|o|bu|su|bir|bi|de|da|ki|ya|iste|hadi|haydi|hemen|simdi|lutfen|tamam|yok|hayir|ben|sen|bana|benim|senin|kendin|oradan|buradan|ordan|burdan|orada|burada|demiyorum|diyorum|dedim|istiyorum|soyluyorum|"
-                    r"yap\w*|et\w*|hallet\w*|bilgisayar\w*|bilgisayarda\w*|pc\w*|telefon\w*|artik|sana|once|az|daha|yine|oyle|boyle|degil|kardesim|abi|kanka|gel|git|bak)\b")
+                    r"yap\w*|et\w*|hallet\w*|bilgisayar\w*|bilgisayarda\w*|pc\w*|telefon\w*|artik|sana|once|az|daha|yine|oyle|boyle|degil|kardesim|abi|kanka|gel|git|bak|"
+                    r"is|isi|isini|isimi|ama|sakin|guzelce|guzel|adam\s+akilli|duzgunce|duzgun|temiz|ha|hee|sey|seyi|seyleri|bozma\w*|silme\w*|dokunma\w*|dikkat\w*|iyice)\b")
 
 
 def konusuz(metin):
