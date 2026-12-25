@@ -48,5 +48,8 @@ _AC = re.compile(r"\b(?:programı|uygulamayı|tarayıcıyı|chrome|firefox|steam
 
 def uygun(is_):
     """İkinci kolda (öteki iş sürerken) yapılabilir mi?"""
+    from . import model_gec
+    if model_gec.istek(is_.get("metin")):      # modeli değiştirmek kartı tek başına ister
+        return False
     m = str(is_.get("metin") or "").replace("İ", "i").replace("I", "ı").lower()
     return (is_.get("tur") or "otomatik") not in ("bilgisayar", "medya", "video", "toplanti") and not is_.get("ekler") and not _TEK.search(m) and not _AC.search(m)
