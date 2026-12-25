@@ -173,7 +173,7 @@ class Model:
                 break
             except urllib.error.HTTPError as e:
                 metin = e.read().decode("utf-8", "replace")[:500]
-                if e.code == 400 and json_kip and "response_format" in govde:      # bazı sürümler desteklemez
+                if "response_format" in govde and (e.code == 400 or "grammar" in metin):      # bazı sürümler desteklemez
                     del govde["response_format"]
                     veri = json.dumps(govde, ensure_ascii=False).encode("utf-8")
                     continue

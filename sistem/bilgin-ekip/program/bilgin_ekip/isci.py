@@ -90,9 +90,9 @@ def ozellikler():
         return _OZ["v"]
     import importlib.util as iu
     from . import beceri, dis_akil, kodcu
-    from .uzman import resim, studyo
+    from .uzman import canli, resim, studyo
     a = ayar.oku()
-    v = {"resim": resim.kurulu(), "studyo": ", ".join(x["paket"] for x in studyo.liste() if x["hazir"]), "goz": bool(a["model"].get("mmproj")), "ocr": bool(iu.find_spec("rapidocr")), "ses": bool(iu.find_spec("faster_whisper")),
+    v = {"resim": resim.kurulu(), "film": canli.kurulu(), "studyo": ", ".join(x["paket"] for x in studyo.liste() if x["hazir"]), "goz": bool(a["model"].get("mmproj")), "ocr": bool(iu.find_spec("rapidocr")), "ses": bool(iu.find_spec("faster_whisper")),
          "seslendirme": bool(iu.find_spec("piper")), "kod_ajani": bool(kodcu.yol()), "beceri": len(beceri.katalog()),
          "claude": bool(dis_akil._yol("claude")), "gemini": bool(dis_akil._yol("gemini")),
          "youtube": bool((a.get("gemini") or {}).get("etkin")),
@@ -626,8 +626,15 @@ class Isci:
                         from . import karsi
                         sonuc = karsi.calistir(is_, b, self.model)
                     else:
-                        from . import arastir, film, gelisim
+                        from . import arastir, canlandir, film, gelisim
+                        from .uzman import resim as resim_
                         sonuc = gelisim.istendi(self, is_, b)      # 2.7.7: «152 numaralı işte yanlış yaptın, kendini düzelt»
+                        if not sonuc and canlandir.istendi(is_):      # 2.9.15: gönderilen ürün / yemek / mekân fotoğrafı videoya çevrilir
+                            try:
+                                sonuc = canlandir.calistir(self, is_, b)
+                            except resim_.Hata as h:
+                                log.warning("canlandırma", exc_info=True)
+                                sonuc = {"durum": "basarisiz", "sonuc": "Fotoğraf canlandırılamadı: %s" % str(h)[:300], "dogrulama": "", "dogrulama_gecti": False, "danisma": None, "dosyalar": []}
                         if not sonuc and film.film_mi(is_) and not film.canli.kurulu():
                             b.olay("🎬 Gerçek hareketli video modeli arkada iniyor (%% %d). Bitince bu işi yeniden isteyin; şimdilik çizilmiş sahneyle yapıyorum." % film.canli.yuzde())
                         if not sonuc and film.film_mi(is_) and film.canli.kurulu():      # 2.8: gerçek hareketli film, sabit düzenekle; olmazsa ajan
