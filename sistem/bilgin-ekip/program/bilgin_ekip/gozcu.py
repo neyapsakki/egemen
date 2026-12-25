@@ -22,7 +22,7 @@ ILK_SN, ARA_SN, EN_AZ, HAK = 45, 100, 4, 2
 TIKANMA_SN = 420      # bu kadar süre ne yeni dosya, ne yeni adım varsa «yerinde sayıyor»
 BEKLENTI = """Bir kullanıcının isteğini okuyacaksın. İş bitince kullanıcının ELİNDE ne olacağını, ekranda ne göreceğini ve ne yapabileceğini yaz. İşin nasıl yapılacağını yazma, yorum katma; yalnız onun söylediğini aç.
 Her madde kullanıcının sözünden bir yere dayanmalı. "oz": o olmadan kullanıcı «ben bunu istemedim» diyecekse true; süs, ayrıntı, sonradan eklenebilecek şeyse false. En çok 7 madde, en çok 3 tanesi "oz".
-"tur": eline geçecek şeyin türü. Yalnız şunlardan biri: "telefon uygulaması", "pencereli program" (bilgisayarda açılan, düğmeli), "yazı ekranlı program" (bilgisayarda, siyah ekran / komut satırı), "web sayfası", "excel", "word", "pdf", "sunum", "video", "ses", "resim", "3 boyutlu model", "başka". Söz bir tür söylemiyorsa ya da emin değilsen "başka" yaz. İstemediğini söylediği türü yazma.
+"tur": eline geçecek şeyin türü. Yalnız şunlardan biri: "telefon uygulaması", "pencereli program" (bilgisayarda açılan, düğmeli), "yazı ekranlı program" (bilgisayarda, siyah ekran / komut satırı), "web sayfası", "excel", "word", "pdf", "sunum", "video", "ses", "resim", "3 boyutlu model", "kart yazılımı" (ESP32, Arduino), "başka". Söz bir tür söylemiyorsa ya da emin değilsen "başka" yaz. İstemediğini söylediği türü yazma.
 Yalnız JSON: {"tur": "...", "maddeler": [{"soz": "sözünden AYNEN alınan parça", "gorecek": "ekranda tam olarak ne görür, ne yapar; sade ve somut", "sayilmaz": "buna benzeyip yerine geçmeyecek şey", "oz": true}]}"""
 CIKACAK = """Bir yardımcının bilgisayarda yaptığı adımları göreceksin. NE İSTENDİĞİNİ BİLMİYORSUN; tahmin etme. Yalnız adımlara bakarak söyle: bu gidiş kusursuz biterse ortaya ne çıkar, onu açan kişi ekranda tam olarak ne görür, neyi yapamaz?
 Araçların gerçek sınırları yazıyorsa onlar kesindir; dosya adına ya da yardımcının iddiasına değil onlara inan.
@@ -140,6 +140,7 @@ def beklenti(model, metin):
 # ------------------------------------------------------------------ iz: yapay zekâsız, kesin bilgi (2.9.49)
 # Model «ne çıkacak»ı yalnız adım yazılarından tahmin ediyordu; bilgisayar programı ile telefon uygulamasını karıştırdı (iş 230). Dosyanın türü tahmin değildir.
 TUR = [
+    ("kart yazılımı (ESP32 / Arduino; kendi sayfasını da yayımlayabilir)", re.compile(r"(?i)platformio\.ini|\.ino\b|[\\/]\.pio[\\/]")),
     ("Android telefon uygulaması", re.compile(r"(?i)androidmanifest\.xml|\.apk\b|\.aab\b|[\\/]app[\\/]src[\\/]main|settings\.gradle|\.kt\b")),
     ("Windows programı (.exe; yalnız bilgisayarda açılır)", re.compile(r"(?i)\.cpp\b|\.csproj\b|\.exe\b(?<!python\.exe)(?<!adb\.exe)(?<!cmd\.exe)(?<!powershell\.exe)(?<!wsl\.exe)|\.cs\b|\bcsc\b")),
     ("3 boyutlu model dosyası", re.compile(r"(?i)\.(?:stl|glb|step|3mf)\b")), ("video", re.compile(r"(?i)\.(?:mp4|webm|mkv)\b")), ("ses", re.compile(r"(?i)\.(?:mp3|wav|ogg)\b")),
@@ -206,6 +207,8 @@ def taahhut(l, klasor=None, bas=0.0):
     urun = [m for y, v in kod_l.items() if y.lower().endswith(".py") for m in _URUN.findall(v) + ["x.xlsx"] * bool(re.search(r"\b(?:xlsxwriter|openpyxl)\b", v)) + ["x.docx"] * bool(re.search(r"\b(?:from|import) docx\b", v)) + ["x.pdf"] * ("reportlab" in v)]
     t = "\n".join(asil + urun)
     tur = [ad for ad, r in TUR if r.search(t)]
+    if tur and tur[0].startswith("kart yazılımı"):      # .cpp burada bilgisayar programı değildir (iş 243)
+        tur = [x for x in tur if not x.startswith("Windows")]
     if len(tur) > 1 and "resim" in tur:      # uygulamanın içindeki simge ve ekran resimleri asıl ürün değildir
         tur.remove("resim")
     if len(tur) > 1 and "Python betiği" in tur:      # betik çoğu kez yalnız asıl dosyayı üretmek içindir
@@ -232,8 +235,8 @@ def taahhut(l, klasor=None, bas=0.0):
 
 
 # İstenen tür (modelin sözden çıkardığı) ↔ çıkan dosyanın kesin türü. Model «yalnız kod yazmış, program yok» diye doğru işi durduruyordu (iş 216, 230): tür tutuyorsa iş yanlış yolda değil, bitmemiştir.
-ESLES = {"telefon uygulaması": ("Android",), "web sayfası": ("web sayfası",), "excel": ("Excel",), "word": ("Word",), "pdf": ("PDF",), "sunum": ("sunum",), "video": ("video",), "ses": ("ses",), "resim": ("resim",), "3 boyutlu model": ("3 boyutlu",)}
-_NOTR = ("Python betiği", "bir uygulamanın kaynak kodu", "pencereli", "penceresiz", "resim", "ses")      # ara ürün olabilir; tek başına tür kanıtı değildir
+ESLES = {"telefon uygulaması": ("Android",), "web sayfası": ("web sayfası",), "excel": ("Excel",), "word": ("Word",), "pdf": ("PDF",), "sunum": ("sunum",), "video": ("video",), "ses": ("ses",), "resim": ("resim",), "3 boyutlu model": ("3 boyutlu",), "kart yazılımı": ("kart yazılımı",)}
+_NOTR = ("kart yazılımı", "Python betiği", "bir uygulamanın kaynak kodu", "pencereli", "penceresiz", "resim", "ses")      # ara ürün olabilir; tek başına tür kanıtı değildir
 
 
 def tur_uyumu(bek, iz):

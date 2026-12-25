@@ -32,7 +32,16 @@ def _bitir(isci, x, i, cevap, anladi=""):
     y = iyilestir._json(iyilestir.kl("ANLAMA-SINAVI.json"), {"l": []})
     k = {"dogrusu": _ac(x["beklenen"]), "anladigim": _ac(x.get("yanlis")) or "yok"}
     ok = uyuyor(isci.model, k, " / ".join(x["sozler"]), (anladi or cevap)) if (anladi or cevap) else False
-    y["l"] = (y["l"] + [{"tur": i["tur"], "ad": x["ad"], "surum": SURUM, "dogru": ok, "cevap": cevap[:900], "anladi": anladi[:900], "sn": round(time.time() - i["bas"])}])[-900:]
+    # 2.9.56: tek hakem aynı cevaba bir turda «doğru», ötekinde «yanlış» dedi (A19). Başka aileden ikinci yapay zekâ da okur; anlaşamazlarsa «kararsız» yazılır, insan bakar.
+    iki = None
+    if anladi or cevap:
+        try:
+            from .gozcu import ikinci_goz
+            g = ikinci_goz()
+            iki = uyuyor(g, k, " / ".join(x["sozler"]), (anladi or cevap)) if g else None
+        except Exception:      # noqa: BLE001
+            log.info("ikinci hakem yok", exc_info=True)
+    y["l"] = (y["l"] + [{"tur": i["tur"], "ad": x["ad"], "surum": SURUM, "dogru": ok, "ikinci": iki, "kararsiz": iki is not None and iki != ok, "cevap": cevap[:900], "anladi": anladi[:900], "sn": round(time.time() - i["bas"])}])[-900:]
     iyilestir._yaz(iyilestir.kl("ANLAMA-SINAVI.json"), y)
     _S["i"] = None
     return True

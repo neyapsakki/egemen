@@ -1,9 +1,9 @@
 {
 "depo": "2.6.21",
-"ekip": "2.9.55",
+"ekip": "2.9.56",
 "yenilikler": [
-"«Uzatma, kısa öz» deyince cevap iki kısa cümle olur",
-"«Boşa mı uğraşıyorsun» deyince hesap verir"
+"Anlama sınavını iki ayrı yapay zekâ okur",
+"Gözcü elektronik kart programını bilgisayar programı sanmaz"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -166,11 +166,11 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "636d849abb470f4af517f9b681ffdbcab3201832a416dec677a397606c49dee7",
+"ekip/program/bilgin_ekip/__init__.py": "5680e9838081e3cb5da183653e85c014671d7f3393ff3811c0e362a7713f75ea",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
-"ekip/program/bilgin_ekip/anla_sinav.py": "06fd645b622927d68cfb7030297c9b6bc024de9c40102f16d80ab6b300591e9b",
+"ekip/program/bilgin_ekip/anla_sinav.py": "44d53f23e4e7f885dd21341199330a317b32b69801ad627e6e6db183eef4218b",
 "ekip/program/bilgin_ekip/araclar.py": "17f449c1287cdef6eba09a47ef153d3ff356aba12b1de72183b7104692a35410",
 "ekip/program/bilgin_ekip/arama.py": "b8a03f776a631e27aaef6ce1f3b806d3af76a463c59dac79c10cfed1bee57a63",
 "ekip/program/bilgin_ekip/arastir.py": "9c6355b139ae621424415ff14e33133910713c2909548b5ca485d848dd11a270",
@@ -195,7 +195,7 @@
 "ekip/program/bilgin_ekip/gizli.py": "1afd7604e63cdc4c6a6cb808c8e2eb66574067644588d2e02e5513b6f9f3e6cf",
 "ekip/program/bilgin_ekip/gorusme.py": "aa5aa9ae37a53f964f73e2807aa5c33ee37a0e680e64e3b67d8fa3d36eeb638f",
 "ekip/program/bilgin_ekip/govde.py": "95b13fde1645120741b142eb45717b600a39f818bbc9b9268f7c95a2d1abee40",
-"ekip/program/bilgin_ekip/gozcu.py": "be384b60fe0410f1b602423ffb1872d3c8dd2127f8e92bf7931e8b6866aa4e35",
+"ekip/program/bilgin_ekip/gozcu.py": "5b3367c75c6ddb043910fcb0e4f13f82fd3301f12f960ad9dcda5318b8b6fc22",
 "ekip/program/bilgin_ekip/guncelle.py": "6d0e9370a6d5f333d20efd35c0b99d75d3a9edde478f887c7c9cf63a544799b8",
 "ekip/program/bilgin_ekip/guvenlik.py": "c51825c3d6685098c1f88f0406a01dd7e2fecca1411ae27f18c2d02442e4dccb",
 "ekip/program/bilgin_ekip/hafiza.py": "cd3f1636dfaebbf3ba697b334741c0a532163ffdaaf6266cdbff616b2336a337",
