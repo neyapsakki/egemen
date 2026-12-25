@@ -233,8 +233,11 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             { p -> val k = com.bilgin.yaz.MikrofonYakalayici(p); k.basla(); { k.durdur() } },
             { if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) true else { startActivity(Intent(this, AyarActivity::class.java).putExtra("mikrofon", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); false } },
             { kopyala(it) }).also { yazMik = it }
-        m.denetle(ust != null)
-        if (m.acik) yazSor(700)      // düğme görünürken klavyenin kapanması izlenir
+        val n = try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT) } catch (e: Exception) { null }
+        val uygunsuz = n != null && (!n.isEditable || YazMikrofonu.sifreMi(n.isPassword, n.inputType) || YAZMA_PAKET.containsMatchIn(n.packageName?.toString()?.lowercase() ?: ""))
+        m.denetle(ust != null, kesin = uygunsuz || !a.yazMik || !a.bagli || panel != null || sec != null || kalem != null)
+        if (m.acik && ust != null) m.gorunum?.let { v -> val p = v.layoutParams as? LP; val yy = maxOf(0, ust - cz.dp(54)); if (p != null && p.y != yy) { p.y = yy; try { wm.updateViewLayout(v, p) } catch (_: Exception) {} } }      // klavye büyüyüp küçülünce yanında kalır
+        if (m.acik) yazSor(if (m.bekliyor) 250 else 700)      // düğme görünürken klavyenin kapanması izlenir
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {

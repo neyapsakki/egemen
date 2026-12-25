@@ -70,3 +70,30 @@ export const EkranYardimcisiCard: React.FC = observer(() => {
     </Card>
   );
 });
+
+/** 1.0.19 (25.12.2026): güncelleme yalnız kenar düğmesinin ayarlarındaydı, bulunamıyordu; Ayarlar'ın en üstünde. */
+export const GuncelleCard: React.FC = () => {
+  const theme = useTheme();
+  const styles = createStyles(theme);
+  if (!NativeEkranYardimcisi) {
+    return null;
+  }
+  return (
+    <Card elevation={0} style={styles.card} testID="guncelle-card">
+      <Card.Title title="Egemen sürümü" />
+      <Card.Content>
+        <Text variant="bodyMedium">
+          Yeni sürüm ekran kapalıyken kendiliğinden kurulur. Beklemek
+          istemezseniz buradan güncelleyin.
+        </Text>
+        <Button
+          mode="contained"
+          style={{marginTop: 12}}
+          testID="guncelle-ac"
+          onPress={() => NativeEkranYardimcisi?.ac('guncelle')}>
+          Güncelle
+        </Button>
+      </Card.Content>
+    </Card>
+  );
+};

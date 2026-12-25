@@ -48,7 +48,7 @@ import {
 } from '../../components';
 import {AuthSheet} from '../../components/PalsHub';
 import {AccountCard} from './AccountCard';
-import {EkranYardimcisiCard} from './EkranYardimcisiCard';
+import {EkranYardimcisiCard, GuncelleCard} from './EkranYardimcisiCard';
 import {LocalApiServerCard} from './LocalApiServerCard';
 import {PurchasesCard} from './PurchasesCard';
 
@@ -358,6 +358,8 @@ export const SettingsScreen: React.FC = observer(() => {
         <ScrollView
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled">
+          <GuncelleCard />
+
           {/* Model Initialization Settings */}
           <Card elevation={0} style={styles.card}>
             <Card.Title title={l10n.settings.modelInitializationSettings} />

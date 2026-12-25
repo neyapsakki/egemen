@@ -31,6 +31,11 @@ class YazMikrofonuTest {
     }
     @Test fun klavye_kapaninca_mikrofon_kapanir_baska_alana_yazmaz() { val k = alan!!; y.denetle(true); bas(); depo[0].g.hazir(); isle(); depo[0].g.canli("bir", ""); isle(); y.denetle(false); isle(); assertNull(mik); assertNull(ekran); val n = k.n; depo[0].g.son("bir iki"); isle(); assertEquals("alan bırakıldıktan sonra yazılmaz", n, k.n) }
     @Test fun alan_degisince_birakir() { val k = alan!!; y.denetle(true); bas(); depo[0].g.hazir(); isle(); k.var_ = false; y.denetle(true); isle(); assertNull(mik) }
+    @Test fun bir_an_gorunmeyince_dugme_durur_basis_bosa_gitmez() {
+        y.denetle(true); val ilk = ekran; val k = alan; alan = null; y.denetle(true, false); assertSame("aynı düğme durur", ilk, ekran); assertTrue(y.bekliyor); y.denetle(false, false); assertSame(ilk, ekran); alan = k; y.denetle(true, false); assertSame(ilk, ekran); assertFalse(y.bekliyor)
+        bas(); depo[0].g.hazir(); isle(); k!!.var_ = false; y.denetle(true, false); isle(); assertNotNull("dinleme sürer", mik); k.var_ = true; y.denetle(true, false); depo[0].g.canli("un", ""); isle(); assertEquals("un", k.m)
+    }
+    @Test fun gercekten_gidince_kapanir() { y.denetle(true); repeat(3) { y.denetle(false, false) }; assertNull(ekran); y.denetle(true); alan = null; y.denetle(true, true); assertNull("şifre kutusunda hemen", ekran) }
     @Test fun izin_yoksa_dinlemez() { hazir = false; y.denetle(true); bas(); assertNull(mik); assertEquals(0, depo.size) }
     @Test fun yazilamayan_yerde_kopyalar() { alan!!.yazilir = false; y.denetle(true); bas(); val d = depo[0]; d.g.hazir(); isle(); d.g.canli("ekmek", ""); isle(); bas(); d.g.son("ekmek hazır"); isle(); d.g.iyi("Ekmek hazır."); isle(); d.g.kapandi(); isle(); assertEquals("Ekmek hazır.", pano) }
     @Test fun baglanti_yoksa_soyler_mikrofon_kapanir() { y.denetle(true); bas(); depo[0].g.hata("Bağlantı kurulamadı"); isle(); assertNull(mik); assertTrue(y.durum, y.durum.contains("Bağlantı")); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6)); assertEquals("", y.durum) }

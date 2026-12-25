@@ -25,6 +25,10 @@ M._uretilenler = lambda b, o: ["/x/cuma.py", "/x/dogrula.py"]
 C[0] = "Ekmek hesabı hazır: cuma.py. Dört haftanın satışını yazınca pişirilecek ekmeği söyler."; r, _ = f(1, "kod"); d("tek denemede de rapor sadeleşir, .py adı verilir", r == C[0] and "HAZIR DOSYALAR: cuma.py\n" in IST[-1][1]["content"], r)
 C[0] = "```python\nprint(1)\n``` böyle çalıştırın"; r, _ = f(1, "kod"); d("model sadeleştiremezse kısa kesin söz", r.startswith("Hazır ve denendi: cuma.py.") and "M2" not in r, r)
 E = "Program hazır: cuma.py. Dört sayı yazın, sonucu söyler."; n = len(IST); d("zaten sade yazıya dokunulmaz", f(1, "kod")[0] == E and len(IST) == n)
+# 2.9.29: ham söz H1 — ilk seferde geçen işin uzun, teknik yazısı da sadeleşir
+E = "Her şey hazır ve doğrulandı.\n\n**Ne yaptım:** Üç sayfa:\n- **Ayarlar** — adlandırılmış hücreler olarak tüm formüller buraya bağlanır, dosya içinde sabit gömülmez."; M._uretilenler = lambda b, o: ["/x/un_takibi.xlsx"]
+C[0] = "Un takibi dosyanız hazır: un_takibi.xlsx. Gelen ve kullanılan unu yazınca kalan kendiliğinden çıkar."; r, ky = f(1); d("ilk seferde geçen teknik yazı sadeleşir", r == C[0] and ky["son_ham"] == E, r)
+C[0] = None; d("sadeleşemezse yazı kaybolmaz", f(1)[0] == E); E = "Dosyanız hazır, açıp gelen unu yazın."; C[0] = "x" * 50; d("kısa sade yazıya dokunulmaz", f(1)[0] == E)
 M._uretilenler = lambda b, o: []
 E = "En çok belleği Egemen'in beyni (20 GB) ve Chrome (4 GB) kullanıyor; işlemci yüzde 12."; n = len(IST); d("kısa bilgi cevabı sayılarıyla olduğu gibi kalır", f(3, "genis")[0] == E and len(IST) == n)
 E = "Kontrol: **M1** tamam. En çok bellek: llama-server 20 GB."; C[0] = "En çok belleği Egemen'in beyni kullanıyor: 20 GB."; r, _ = f(1, "genis"); d("raporlaşmış bilgi cevabı sorunun cevabıyla başlar", r == C[0] and "SORULDUYSA" in IST[-1][0]["content"], r)

@@ -51,7 +51,11 @@ srm = lambda: re.search(r"versionName=(\S+)", sh("dumpsys package " + PK))[1]; e
 def gorunen(m, sn=20):
     b = time.time()
     while time.time() - b < sn:
-        x = re.search(r'text="([^"]*%s[^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % m, ek_())
+        e_ = ek_(); x = re.search(r'text="([^"]*%s[^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % m, e_)
+        if not x and "responding" in e_:      # sanal telefonun KENDİ ana ekranı takılınca çıkan pencere (Egemen'le ilgisi yok) kapatılır
+            k_ = re.search(r'text="Close app"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', e_); print("not: takılan pencere kapatıldı:", re.findall(r'text="([^"]*responding[^"]*)"', e_)[:1])
+            if k_: sh("input tap %d %d" % ((int(k_[1]) + int(k_[3])) // 2, (int(k_[2]) + int(k_[4])) // 2)); time.sleep(2)
+            continue
         if x: return x[1], (int(x[2]) + int(x[4])) // 2, (int(x[3]) + int(x[5])) // 2
         time.sleep(1)
 yazi = lambda: dokum(True).get("yazi", "")
@@ -65,8 +69,14 @@ try:
     if not x: gor("ara-yok"); print("not: örnek ekran okunamadı, yeniden açılıyor", ek_()[:300]); sh("am force-stop %s; am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % (OR, OR)); time.sleep(5); x = gorunen("Ara", 60)
     sh("input tap %d %d" % x[1:]); m = bul("Konuşarak yaz", 15); gor("klavye-mikrofon"); d("klavye açılınca mikrofon çıkar", m, dokum())
     if m:
-        sh("input text selam"); time.sleep(3); e = m; m = bul("Konuşarak yaz", 10) or m; print("not: düğme", (e["x"], e["y"]), "->", (m["x"], m["y"])); sh("input tap %d %d" % (m["x"], m["y"])); d("dinliyor yazar", bul("Dinliyorum", 10), dokum()); time.sleep(2); gor("dinliyor"); d("söz anlık yazıldı", "selam yarın un" in yazi(), yazi()[:300])
+        sh("input text selam"); time.sleep(1); sh("input tap %d %d" % (m["x"], m["y"])); d("dinliyor yazar", bul("Dinliyorum", 10), dokum()); time.sleep(2); gor("dinliyor"); d("söz anlık yazıldı", "selam yarın un" in yazi(), yazi()[:300])
         q = bul("Bitir", 5); sh("input tap %d %d" % (q["x"], q["y"])) if q else None; time.sleep(3); gor("bitti"); d("düzeltilmiş hâli yazıldı, önceki yazı durdu", "selam Yarın un gelecek." in yazi(), yazi()[:300]); d("ses gerçekten gitti, bir kez bitirildi, kimlikle", WS["bayt"] > 6000 and WS["bitir"] == 1 and WS["bas"].startswith("Bearer egm_") and "/ws/ses" in WS["bas"], WS)
+        tut = 0      # yazı yazarken hemen basış: bir kez boşa gitmişti (25.12), sekiz ayrı aralıkla yinelenir
+        for k in range(8):
+            sh("input text a"); time.sleep(0.15 * k); m = bul("Konuşarak yaz", 10) or m; sh("input text b"); sh("input tap %d %d" % (m["x"], m["y"])); q = bul("Dinliyorum", 6); tut += bool(q); print("not: basış", k, bool(q))
+            if q: q = bul("Bitir", 5); sh("input tap %d %d" % (q["x"], q["y"])) if q else None
+            bul("Konuşarak yaz", 12); time.sleep(1)
+        d("yazarken basış 8'de 8 tutar", tut == 8, tut)
         x = gorunen("•+") or gorunen("Parola", 3); sh("input tap %d %d" % x[1:]) if x else None; time.sleep(3); gor("parola"); d("şifre kutusunda çıkmaz", x and not bul("Konuşarak yaz", 2), dokum())
         sh("input keyevent BACK"); time.sleep(2); d("klavye kapanınca gider", not bul("Konuşarak yaz", 2), dokum())
     # ---- telefon yeniden açılınca hatırlatma durur mu: alarm kaydı
@@ -76,7 +86,7 @@ try:
     for _ in range(9):
         if gorunen("Uygulama sürümü", 1): break
         sh("input swipe 500 1500 500 900 300"); time.sleep(1)
-    sh("input swipe 500 1400 500 1000 300"); time.sleep(1.5); gor("surum-karti"); x = gorunen("^Güncelle$|Güncelle\"", 5) or gorunen("Güncelle", 5); sh("input tap %d %d" % x[1:]) if x else None; t0 = time.time(); sordu = False
+    x = gorunen("Uygulama sürümü", 5); d("yeni sürüm varken bölümü en üstte", bool(x) and x[2] < 700, x); gor("surum-karti"); x = gorunen("^Güncelle$|Güncelle\"", 5) or gorunen("Güncelle", 5); sh("input tap %d %d" % x[1:]) if x else None; t0 = time.time(); sordu = False
     while time.time() - t0 < 90 and srm() != "2.0":
         x = gorunen("^Update$|Update|Install|Yükle", 1) if time.time() - t0 > 8 else None
         if x: sordu = True; gor("telefon-sordu"); sh("input tap %d %d" % x[1:])

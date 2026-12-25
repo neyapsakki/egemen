@@ -3,7 +3,11 @@ import React from 'react';
 import {fireEvent, render, waitFor} from '../../../../jest/test-utils';
 import NativeEkranYardimcisi from '../../../specs/NativeEkranYardimcisi';
 import {serverStore} from '../../../store';
-import {depoBaglantisi, EkranYardimcisiCard} from '../EkranYardimcisiCard';
+import {
+  depoBaglantisi,
+  EkranYardimcisiCard,
+  GuncelleCard,
+} from '../EkranYardimcisiCard';
 
 jest.mock('../../../specs/NativeEkranYardimcisi', () => ({
   __esModule: true,
@@ -34,6 +38,12 @@ describe('EkranYardimcisiCard', () => {
     );
     kur([], {});
     expect(await depoBaglantisi()).toBe('');
+  });
+
+  it('«Güncelle» sürüm bölümünü açar', () => {
+    const {getByTestId} = render(<GuncelleCard />);
+    fireEvent.press(getByTestId('guncelle-ac'));
+    expect(NativeEkranYardimcisi!.ac).toHaveBeenCalledWith('guncelle');
   });
 
   it('«Kur» ayar sayfasını bağlantıyla, açıkken bağlantısız açar', async () => {

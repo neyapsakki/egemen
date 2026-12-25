@@ -17,7 +17,9 @@ class EkranYardimcisiModule(reactContext: ReactApplicationContext) :
 
   override fun ac(baglanti: String) {
     val i = Intent(reactApplicationContext, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (baglanti.isNotEmpty()) {
+    if (baglanti == "guncelle") {      // 1.0.19: Ayarlar'ın en üstündeki «Güncelle»
+      i.putExtra("guncelle", true)
+    } else if (baglanti.isNotEmpty()) {
       i.action = Intent.ACTION_VIEW
       i.data = Uri.parse("egemen://bagla?q=" + Uri.encode(baglanti))
     }
