@@ -303,6 +303,9 @@ def aralik_coz(t, simdi):
 def tarih_coz(t, simdi):
     """«ayın 30'unda», «5 ocakta», «ay sonunda (bu)», «hafta sonu» → (gün, tarih sözü çıkarılmış metin) ya da (None, metin)."""
     import calendar
+    m = re.search(r"\b(?:haftaya bugün|bir hafta sonra(?: bugün)?|haftaya bu gün)\b", t)
+    if m:      # 2.6.41: «haftaya bugün kira var» bugüne kuruluyordu
+        return (simdi + timedelta(days=7)).date(), t.replace(m.group(0), " ")
     u = _gun_sayisi(t)
     m = re.search(r"\b(\d{1,2})\s+(%s)\w*(?:\W?(?:ta|te|da|de))?\b" % "|".join(AYLAR), u)
     if m:
@@ -340,7 +343,7 @@ def tarih_coz(t, simdi):
 
 
 # ------------------------------------------------------------------ niyet (kural; yapay zekâ yok)
-_HATIRLAT = re.compile(r"(hatırlat|hatırla|alarm|beni uyandır|haber ver|\bher .{0,30}\buyandır)")
+_HATIRLAT = re.compile(r"(hatırlat|hatırla|alarm|beni uyandır|\bbeni\b.{1,30}\buyandır|haber ver|\bher .{0,30}\buyandır)")
 _NOT = re.compile(r"^(?:lütfen\s+)?(?:bunu\s+)?(not al|not et|nota ekle|notlarıma ekle|notuma ekle|not düş|kaydet|yaz)\b[:,]?\s*(.*)$", re.S)
 _NOT2 = re.compile(r"^(.*?)\s*(?:diye\s+)?(not al|not et|notlarıma ekle|notuma ekle|nota ekle|kaydet)\.?$", re.S)
 # 2.4.6: «aç» yalnız cümlenin TAMAMI buysa uyandırmadır (24.12.2026: «bağlı olduğun bilgisayarda aç, YouTube yaz» uyandırma sanılmıştı)
@@ -531,8 +534,9 @@ def sir_gizle(metin):
     return re.sub(r"(?i)(%s(?:\s+kodu\w*)?\s*[:=]\s*)\S+" % _SIR, r"\1••••", m)
 
 
-_UNUTTURMA = re.compile(r"\b(?:sakın\s+)?(?:bana\s+)?(?:unutturma(?:yın|yasın)?|unutmayayım|unutmayalım|unutmıyım|aklıma getir|aklımda olsun)\b")
-_ZAMANLI = re.compile(r"\b(?:pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar|yarın|bugün|akşam|sabah|öğlen|öğleden|gece|öbür gün|haftaya|saat|dakika|ayın|\d{1,2})\b")
+_UNUTTURMA = re.compile(r"\b(?:sakın\s+)?(?:bana\s+)?(?:unutturma(?:yın|yasın)?|unutmayayım|unutmayalım|unutmıyım|aklıma getir|aklımda olsun|haber et|haberin olsun|(?:beni )?dürt(?: beni)?)\b")
+_KALKMA = re.compile(r"\b(?:kalkmam|uyanmam) (?:lazım|gerek\w*|şart)\b|\b(?:kalkmalıyım|uyanmalıyım|beni kaldır(?:ır mısın)?)\b")
+_ZAMANLI = re.compile(r"\b(?:pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar|yarın|bugün|akşam|sabah|öğlen|öğleden|gece|öbür gün|haftaya|saat\w*|dakika\w*|ayın|ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|\d{1,2})\b")
 _GUN_SOZ = re.compile(r"\b(?:pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar|yarın|bugün|öbür gün|haftaya)\b(?:\s+günü)?")
 _AYIR = re.compile(r"\s*(?:[,;.]\s*(?:bir\s+de|bi\s+de|ayrıca|sonra|ve)?|\s(?:bir\s+de|bi\s+de|ayrıca|ve))\s+(?=(?:%s))" % _GUN_SOZ.pattern)
 
@@ -540,6 +544,9 @@ _AYIR = re.compile(r"\s*(?:[,;.]\s*(?:bir\s+de|bi\s+de|ayrıca|sonra|ve)?|\s(?:b
 def _hatirlat_sozu(ham):
     """«Salı dörtte dişçi var, unutturma» da hatırlatma isteğidir (2.6.26, yeni söz B08: bilgisayar işine çevrilmişti, telefon çalmayacaktı)."""
     t = kucuk(ham)
+    m = _KALKMA.search(t)
+    if m and not _HATIRLAT.search(t) and len(t) == len(ham) and re.search(r"\d|\bsaat\b", _sayi_degistir(t)) and len(t.split()) <= 25:      # 2.6.41 (yeni söz Q07): «yarın altı buçukta kalkmam lazım»
+        return ham[:m.start()] + "beni uyandır" + ham[m.end():]
     if _HATIRLAT.search(t) or not _UNUTTURMA.search(t) or not _ZAMANLI.search(_sayi_degistir(t)) or len(t.split()) > 40:
         return ham
     m = _UNUTTURMA.search(t)
@@ -1792,7 +1799,7 @@ def iki_istek(metin):
     p = [re.sub(r"^(?:de|da|ve|sonra)\s+", "", x.strip(" ,.;:"), flags=re.I) for x in p if x and x.strip(" ,.;:!?")]
     if not 2 <= len(p) <= 5:
         return None
-    h = [i for i, x in enumerate(p) if (_HATIRLAT.search(kucuk(x)) or _UNUTTURMA.search(kucuk(x)) or _BENI_ARA.search(kucuk(x))) and _ZAMANLI.search(_sayi_degistir(kucuk(x)))]
+    h = [i for i, x in enumerate(p) if (_HATIRLAT.search(kucuk(x)) or _UNUTTURMA.search(kucuk(x)) or _BENI_ARA.search(kucuk(x)) or _KALKMA.search(kucuk(x))) and _ZAMANLI.search(_sayi_degistir(kucuk(x)))]
     if len(h) != 1 or h[0] == 0 and not m and not re.search(r"\b(?:bir de|bi de|ayrıca|bunun yanında)\b", kucuk(ham)):      # «yarın 10'da hatırlat: teklifi yaz, Ahmet'e gönder» tek istektir
         return None
     a, k = p[h[0]], [x for i, x in enumerate(p) if i != h[0]]
@@ -1968,7 +1975,7 @@ def cevaplari_topla(oturum):
                 g = is_cikar(c, soru) if not kd else None
                 if not g and not kd:
                     g, c = bos_vaat(c, soru, oturum)
-                if g and re.match(r"(?:\S+\s+){0,3}hatirlatma\w*\s+(?:kur|olustur|ekle|ayarla|koy)", duz(g)) and not _YAPIM.search(kucuk(g)):      # 2.6.26 (B08): hatırlatma bilgisayar işi değildir; iş açılırsa telefon hiç çalmaz
+                if g and re.search(r"\bhatirlatma\w*\s+(?:kur|olustur|ekle|ayarla|koy)", duz(g)[:110]) and not _YAPIM.search(kucuk(g)):      # 2.6.26 (B08): hatırlatma bilgisayar işi değildir; iş açılırsa telefon hiç çalmaz
                     g, c = None, "Hatırlatmayı daha kurmadım, emin olmak istedim. Neyi, hangi gün, saat kaçta hatırlatayım? Örnek: «salı 16'da dişçiyi hatırlat»."
                 if g and soru and konusuz(soru):      # 2.6.34 (yeni söz K08): «olmadı, baştan yap» — hangi iş olduğu belli değil, uydurma iş açılmaz
                     g, c = None, konusuz_cevap(soru, oturum)
