@@ -1855,6 +1855,13 @@ _ISCI_IS_SAY = {}
 
 
 @isci_gerekli
+async def api_isci_sozler(r):
+    """2.6.11: yanlış anlaşılan gerçek sözler (yalnız kendi bilgisayarına; anlama ölçümü için)."""
+    from . import soz_havuzu
+    return JSONResponse({"ok": True, "sozler": await asyncio.to_thread(soz_havuzu.liste)})
+
+
+@isci_gerekli
 async def api_isci_konus(r):
     """2.6.5: gerçek sözlerle deneme: söz, kullanıcının telefonda yazdığı sohbetin geçtiği yoldan geçer (J.isle); yalnız «deneme-» konuşmasında ve kuru kipte (not, hatırlatma, arama, mesaj yapılmaz)."""
     from . import jarvis as J
@@ -2367,6 +2374,7 @@ def uygulama():
         Route("/api/ogren", api_ogren, methods=["GET", "POST"]), Route("/api/kisi", api_kisi, methods=["GET", "POST"]), Route("/api/telefon", api_telefon, methods=["GET", "POST"]), Route("/api/guncelle", api_guncelle, methods=["GET", "POST"]),
         Route("/api/ekip/isci/nota-ekle", api_isci_nota_ekle, methods=["POST"]),
         Route("/api/ekip/isci/konus", api_isci_konus, methods=["GET", "POST"]),
+        Route("/api/ekip/isci/sozler", api_isci_sozler, methods=["GET"]),
         Route("/api/ekip/isci/is-ekle", api_isci_is_ekle, methods=["POST"]),
         Route("/api/not/{nid:int}", api_not, methods=["GET", "PATCH", "DELETE"]),
         Route("/api/not/{nid:int}/satir", api_satir_ekle, methods=["POST"]),

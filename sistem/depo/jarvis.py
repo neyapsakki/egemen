@@ -785,6 +785,8 @@ def oz_bilgi(telefon=None):
             "Kullanıcı telefonda kendisi güncellemek isterse yolu: ekranın kenarındaki yuvarlak Egemen düğmesi → Ayarlar → «Uygulama sürümü» → Güncelle (düğme yoksa «Yeni sürüm var mı, bak»); 1.0.19'dan sonra Egemen → Ayarlar'ın en üstünde de «Güncelle» var. Başka yer söyleme. "
             "Klavyede konuşarak yazma: klavye açılınca üstünde küçük mikrofon çıkar, basıp konuşulur, yeniden basınca biter; hazır ve kullanıcının telefonunda çalıştı (25.12.2026). Dinleme ve yazıya dökme kodunun çoğunu sen yazdın, düğmesini ve uygulamaya yerleştirmesini Claude yaptı; tek başına yaptığını söyleme.") % (ayar.SURUM, i_.get("surum") or "bilinmiyor")
     dene(surumler)
+    l.append("Kimin yaptığı sorulursa: yalnız «Son bitirdiğin işler»de ya da burada senin yaptığın yazan şeyi üstlen; yazmıyorsa «bunu ben mi yaptım, bilmiyorum» de. "
+             "Sözdeki «bu, şu, o» konuşmada geçmiyorsa önce kendi durumuna bak (modelin, sürümün, son işin): uyan tek şey varsa onu anla ve ne anladığını söyle; yoksa kısaca sor.")
     l.append("Yapmadıkların: şifre ve banka ekranına dokunmazsın, para harcamazsın, gönderme ve silmeden önce sorarsın; bilgisayar kapalıyken bu işleri yapamazsın. Yaptığın dosyalar Depo → Asistan'da işin altında durur; «yaptığın X'i aç», «dün gece neler yaptın», «dur», «devam et» denebilir.")
     from . import tercih as TR
     try:
@@ -1453,6 +1455,12 @@ def isle(metin, oturum, kim, sesli=False, beyin_iste=None, kuru=False):
         raise Hata("Bir şey söyleyin ya da yazın.")
     if kilit_istegi(metin):
         metin = sir_gizle(metin)
+    if not kuru and not oturum.startswith("deneme-"):
+        try:
+            from . import soz_havuzu
+            soz_havuzu.gordu(duz(metin), metin, [{"rol": "kullanici" if x["role"] == "user" else "jarvis", "metin": x["content"]} for x in gecmis_mesajlar(oturum, 6)])
+        except Exception:      # noqa: BLE001 — söz saklanamazsa cevap yine verilir
+            pass
     y = _niyet_cevabi(metin, oturum, kim, sesli)
     if y:
         return y

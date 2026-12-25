@@ -69,7 +69,7 @@ def adim(isci):
         var = {(y["ad"], y["surum"]) for y in d["sonuclar"]}
         y = next((z for z in sozler() if (z["ad"], z.get("surum") or SURUM) not in var), None)
         if not y:
-            _S["suren"] = dil(isci)
+            _S["suren"] = dil(isci) or anlama(isci)
             return _S["suren"]
         x = {"ad": y["ad"], "surum": y.get("surum") or SURUM, "sozler": list(y["sozler"]), "oturum": "deneme-%d" % s, "sira": 0, "konusma": [], "basla": s, "durum": "suruyor"}
         if not _yolla(isci, x):
@@ -87,6 +87,25 @@ def adim(isci):
             iyilestir._yaz(_yer(), d)
         _S["suren"] = False
         return False
+
+
+def anlama(isci):
+    """2.9.32: kullanıcının «öyle demedim» dediği gerçek sözler yalnız ANLATTIRILIR, iş yapılmaz. Düzeltmesi verilmeden ne anladığı yazılır; doğru mu diye insan bakar.
+    Başka modele geçilince aynı sözler yeniden sorulur (sonuç model adıyla tutulur). Döner: sürüyor mu."""
+    if time.time() - _S.get("anlama_t", 0) < 600:
+        return False
+    from . import dersler, niyet
+    y = iyilestir._json(iyilestir.kl("ANLAMA.json"), {"l": []})
+    mo = dersler.model_adi()
+    var = {(x["model"], x["surum"].rsplit(".", 1)[0], x["soz"]) for x in y["l"]}
+    k = next((x for x in isci.depo.istek("GET", "/api/ekip/isci/sozler").get("sozler") or [] if (mo, SURUM.rsplit(".", 1)[0], x["soz"]) not in var), None)
+    if not k or not isci.model_ac():
+        _S["anlama_t"] = time.time()
+        return False
+    n = niyet.anla(k["soz"], isci.model)
+    y["l"] = (y["l"] + [{"model": mo, "surum": SURUM, "soz": k["soz"], "duzeltme": k["duzeltme"], "gizli": k.get("gizli"), "anladigi": niyet.yazi(n) if n else "", "sorular": (n or {}).get("sorular", [])}])[-600:]
+    iyilestir._yaz(iyilestir.kl("ANLAMA.json"), y)
+    return True
 
 
 def dil(isci):
