@@ -9,4 +9,4 @@ cd /d "%~dp0program"
 "%~dp0venv\Scripts\python.exe" -m bilgin_ekip dis-akil-bagla
 echo.
 echo Bitti. Pencereyi kapatabilirsiniz.
-if /i not "%~1"=="/sessiz" pause
+pause

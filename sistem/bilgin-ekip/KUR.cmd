@@ -14,4 +14,4 @@ echo.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0program\kurulum\kur.ps1" -Sessiz
 echo.
 echo Pencereyi kapatabilirsiniz.
-if /i not "%~1"=="/sessiz" pause
+pause

@@ -154,7 +154,7 @@ def nabiz(isci, surum, bilgi, ip=None):
             komut = json.loads(k["deger"])
         except ValueError:
             komut = None
-    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "komut": komut, "ayarlar": _dugmeler(), "sohbet_ayri": True, "sohbet_bekle": 20}
+    return {"bekleyen": vt.tek("SELECT COUNT(*) AS s FROM ekip_is WHERE durum = 'bekliyor'")["s"], "komut": komut, "ayarlar": _dugmeler()}
 
 
 def _dugmeler():
@@ -249,20 +249,9 @@ def is_ekle(metin, tur, kim, ek_bekle=False, kritik=False, gece=False, secenek=N
         iid = c.execute("SELECT last_insert_rowid()").fetchone()[0]
         c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
                   (iid, vt.simdi(), "Ekler yükleniyor…" if ek_bekle else ("🌙 Geceye bırakıldı; %s'da başlayacak." % zaman[11:16]) if zaman else "İş sıraya alındı."))
-        if tur != "sohbet" and not zaman and not str(kim or "").startswith(DENEME):      # 2.4.8: kullanıcının işi beklemez; süren deneme yol verir (sonra baştan denenir)
-            for y in c.execute("SELECT id, kim FROM ekip_is WHERE durum = 'calisiyor' AND iptal = 0").fetchall():
-                if str(y["kim"] or "").startswith(DENEME):
-                    c.execute("UPDATE ekip_is SET iptal = 1 WHERE id = ?", (y["id"],))
-                    c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)", (y["id"], vt.simdi(), "Sizin işiniz öne alındı; deneme sonra yeniden yapılacak."))
     if not ek_bekle and not zaman:
         _uyandir_arka()
-    global YENI_IS
-    YENI_IS += 1
     return iid
-
-
-DENEME = "Gece denemesi"
-YENI_IS = 0      # 2.4.6: bekleyen işçi yeni işi saniyenin onda birinde alsın (api_isci_al), 2 sn'de bir sormasın
 
 
 # ------------------------------------------------------------------ 2.3: geceye bırakma ve iş gelince kendiliğinden uyandırma
@@ -533,42 +522,10 @@ def yeniden(iid, kim):
 
 # ------------------------------------------------------------------ işçi tarafı
 @_ana
-def eski_ekranlari_sil(sn=86400):
-    """Ekran resimleri bir günden çok durmaz."""
-    for r in vt.oku("SELECT id FROM ekip_is WHERE tur = 'sohbet' AND metin LIKE ? ORDER BY id DESC LIMIT 200", '%"hizli": "ekran"%'):
-        try:
-            y = os.path.join(_dosya_klasoru(r["id"]), "ekran.jpg")
-            if os.path.isfile(y) and time.time() - os.path.getmtime(y) > sn:
-                os.remove(y)
-        except (OSError, Hata):
-            pass
-
-
-@_ana
-def hizli(yuk, kim, sn=20):
-    """Yapay zekâ gerektirmeyen küçük istek (ekran resmi, açık pencereler, ses): süren işi beklemeden yapılır. Döner: iş kaydı ya da None (süre doldu)."""
-    iid = is_ekle(json.dumps(yuk, ensure_ascii=False), "sohbet", kim)
-    t0 = time.time()
-    while time.time() - t0 < sn:
-        x = is_al(iid)
-        if x["durum"] in BITMIS:
-            return x
-        time.sleep(.1)
-    iptal(iid, kim)
-    return None
-
-
-def _sohbet_kolu(x):      # ekranın resmi olan soru gören modeli ister (modeli yeniden açar): ana kolda kalır
-    return x["tur"] == "sohbet" and not ekler(x["id"])
-
-
-@_ana
-def sonraki_is(isci, yalniz=None):
-    """yalniz (Bilgin Ekip 2.5.4): «sohbet» = yalnız sohbet soruları, «is» = ötekiler. Verilmezse eski düzen: hepsi tek sırada."""
-    uyar = (lambda x: True) if yalniz not in ("sohbet", "is") else (lambda x: _sohbet_kolu(x) == (yalniz == "sohbet"))
+def sonraki_is(isci):
     with vt.Islem() as c:
         # işçi yeniden başladıysa yarım kalan işini geri alır (iş kaybolmaz)
-        x = next((y for y in c.execute("SELECT * FROM ekip_is WHERE durum IN ('calisiyor', 'onay') AND isci_id = ? ORDER BY id LIMIT 500", (isci["id"],)).fetchall() if uyar(y)), None)
+        x = c.execute("SELECT * FROM ekip_is WHERE durum IN ('calisiyor', 'onay') AND isci_id = ? ORDER BY id LIMIT 1", (isci["id"],)).fetchone()
         if x is not None and x["iptal"]:
             c.execute("UPDATE ekip_is SET durum = 'iptal', guncelleme = ? WHERE id = ?", (vt.simdi(), x["id"]))
             x = None
@@ -576,7 +533,7 @@ def sonraki_is(isci, yalniz=None):
             c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)",
                       (x["id"], vt.simdi(), "↻ %s işe kaldığı yerden devam ediyor." % isci["ad"]))
             return dict(x, ekler=ekler(x["id"]), secenek=json.loads(dict(x).get("secenek") or "{}"))
-        x = next((y for y in c.execute("SELECT * FROM ekip_is WHERE durum = 'bekliyor' AND iptal = 0 AND (zaman IS NULL OR zaman <= ?) ORDER BY (tur = 'sohbet') DESC, (substr(COALESCE(kim, ''), 1, 13) = 'Gece denemesi') ASC, id LIMIT 500", (vt.simdi(),)).fetchall() if uyar(y)), None)      # 2.0: JARVIS soruları öne
+        x = c.execute("SELECT * FROM ekip_is WHERE durum = 'bekliyor' AND iptal = 0 AND (zaman IS NULL OR zaman <= ?) ORDER BY (tur = 'sohbet') DESC, id LIMIT 1", (vt.simdi(),)).fetchone()      # 2.0: JARVIS soruları öne
         if x is None:
             return None
         c.execute("UPDATE ekip_is SET durum = 'calisiyor', isci_id = ?, guncelleme = ? WHERE id = ?", (isci["id"], vt.simdi(), x["id"]))
@@ -593,49 +550,6 @@ def _sahip(c, iid, isci):
     if not x or x["isci_id"] != isci["id"]:
         raise Hata("Bu iş bu işçiye ait değil.")
     return x
-
-
-# 2.4.8 (24.12.2026 02:14: «bilgisayarım şu an ne yapıyor?» sorusuna «bilgim yok» dedi): süren iş her an sade dille söylenebilir
-_ADIM = [(r"bilgin_tarayici|playwright", "yaptığını tarayıcıda deniyor"), (r"web|fetch|arama", "internette araştırıyor"), (r"resme_bak|Image read", "resme bakıyor"), (r"write|yaz\b", "dosya yazıyor"), (r"edit|duzenle|patch", "dosyada düzeltme yapıyor"),
-         (r"resim_ciz|gorsel", "resim çiziyor"), (r"studyo|derle|build", "derleyip deniyor"), (r"bash|shell|powershell", "komut çalıştırıyor"), (r"read|oku|glob|grep|list", "dosyalara bakıyor"), (r"todo", "yapılacakları sıralıyor"), (r"windows|masaustu|click|screenshot", "ekranı kullanıyor")]
-
-
-def sade_adim(m):
-    m = str(m or "")
-    if m.startswith("🔧"):
-        ad = (m[1:].strip().split() or [""])[0]
-        dosya = re.search(r"[\\/]([^\\/\s\"']+\.\w{1,5})\b", m)
-        s = next((y for rx, y in _ADIM if re.search(rx, ad, re.I)), "çalışıyor")
-        return s + (" («%s»)" % dosya.group(1) if dosya and "dosya" in s else "")
-    if "model" in m.lower() and "aç" in m.lower():
-        return "yapay zekâ modeli açılıyor"
-    for a, b in (("🔎", "sonucu denetliyor"), ("⚖", "sonucu denetliyor"), ("🔁", "bulduğu hatayı düzeltiyor"), ("🧠", "baştan, daha derin düşünüyor"), ("📚", "notlarını toplayıp sürdürüyor"), ("🛠", "işe başladı"), ("⛔", "takıldı, başka yol deniyor")):
-        if m.startswith(a):
-            return b
-    return "çalışıyor"
-
-
-def _dk(t):
-    try:
-        return max(0, int((time.time() - time.mktime(time.strptime(str(t)[:19], "%Y-%m-%d %H:%M:%S"))) / 60))
-    except ValueError:
-        return 0
-
-
-@_ana
-def simdi_ne():
-    """{"is": {id, metin, dk, adim, deneme}|None, "sira": [metin…], "son": {metin, durum, dk}|None}"""
-    kisa = lambda m: re.sub(r"\s+", " ", str(m or "")).strip()[:90] + ("…" if len(str(m or "").strip()) > 90 else "")      # noqa: E731
-    x = vt.tek("SELECT id, metin, kim, guncelleme FROM ekip_is WHERE durum IN ('calisiyor', 'onay') AND tur != 'sohbet' ORDER BY id DESC LIMIT 1")
-    d = {"is": None, "sira": [kisa(r["metin"]) for r in vt.oku("SELECT metin FROM ekip_is WHERE durum = 'bekliyor' AND tur != 'sohbet' AND (zaman IS NULL OR zaman <= ?) ORDER BY id LIMIT 20", vt.simdi())], "son": None}
-    if x:
-        b = vt.tek("SELECT zaman FROM ekip_olay WHERE is_id = ? AND metin LIKE ? ORDER BY id DESC LIMIT 1", x["id"], "%işi aldı%")
-        o = vt.tek("SELECT metin FROM ekip_olay WHERE is_id = ? ORDER BY id DESC LIMIT 1", x["id"])
-        d["is"] = {"id": x["id"], "metin": kisa(x["metin"]), "dk": _dk((b or {}).get("zaman") or x["guncelleme"]), "adim": sade_adim((o or {}).get("metin")), "deneme": str(x["kim"] or "").startswith(DENEME)}
-    s_ = vt.tek("SELECT metin, durum, guncelleme FROM ekip_is WHERE tur != 'sohbet' AND durum IN ('dogrulandi', 'teslim', 'cevap', 'dogrulanamadi', 'kabul', 'basarisiz', 'danisma') ORDER BY guncelleme DESC LIMIT 1")
-    if s_:
-        d["son"] = {"metin": kisa(s_["metin"]), "durum": {"basarisiz": "olmadı", "danisma": "tam olmadı", "dogrulanamadi": "bitti, bir bakmanız iyi olur"}.get(s_["durum"], "bitti"), "dk": _dk(s_["guncelleme"])}
-    return d
 
 
 @_ana
@@ -710,7 +624,7 @@ def bitir(isci, iid, durum_, sonuc, dogrulama, danisma, dogrulama_gecti, motor=N
                    _motor_json(motor), int(iid)))
         c.execute("UPDATE ekip_onay SET durum = 'hayir', cevap_zaman = ? WHERE is_id = ? AND durum = 'bekliyor'", (vt.simdi(), int(iid)))
         c.execute("INSERT INTO ekip_olay (is_id, zaman, tur, metin) VALUES (?, ?, 'durum', ?)", (int(iid), vt.simdi(), "Bitti: " + durum_))
-        return {"durum": durum_, "metin": x["metin"], "tur": x["tur"], "kim": x["kim"], "sonuc_ozet": str(sonuc or "")[:200]}
+        return {"durum": durum_, "metin": x["metin"], "tur": x["tur"], "sonuc_ozet": str(sonuc or "")[:200]}
 
 
 def _motor_json(motor):

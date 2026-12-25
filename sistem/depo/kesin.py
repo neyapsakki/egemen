@@ -267,17 +267,6 @@ def _isle(g):
         return {"ayni": bool(_ayni(sp, a, b)), "a": _yaz(sp, a), "b": _yaz(sp, b)}
     if i == "notla":
         return _notla(sp, g)
-    if i == "sizinti":      # sorular: [{"soru": spec, "metin": …}] → cevabı yazıda geçenlerin sırası
-        l = []
-        for k, q in enumerate(g["sorular"][:8]):
-            try:
-                if _sizinti(sp, q["soru"], q.get("metin") or "", g["yazi"]):
-                    l.append(k)
-            except Hata:
-                continue
-        return {"sizan": l}
-    if i == "yanilgi_ele":
-        return _yanilgi_ele(sp, g)
     if i == "cizim":
         v = oku(g["ifade"], sp)
         v = v.doit() if hasattr(v, "doit") else v
@@ -305,161 +294,13 @@ def _isle(g):
     raise Hata("Bilinmeyen işlem.")
 
 
-_KELIME = r"cevap|sonuç|sonuc|eder|çıkar|bulursun|bulunur|yani|eşittir|olur|doğrusu"
-
-
-_SAYI_AD = {"sıfır": 0, "bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8, "dokuz": 9, "on": 10, "yirmi": 20, "otuz": 30, "kırk": 40, "elli": 50, "altmış": 60, "yetmiş": 70, "seksen": 80, "doksan": 90, "yüz": 100, "bin": 1000, "milyon": 10 ** 6, "milyar": 10 ** 9}
-
-
-def _yaziyla(t):
-    """«üç yüz yetmiş beş bin» → (375000, öncesi, sonrası); tek başına «bir» sayılmaz."""
-    ad = "|".join(sorted(_SAYI_AD, key=len, reverse=True))
-    for m in re.finditer(r"(?i)(?<!\w)(?:(?:%s)[ -]?)+(?!\w)" % ad, t):
-        p, top, ara = re.findall(ad, m[0].lower()), 0, 0
-        for a in p:
-            v = _SAYI_AD[a]
-            if v == 100:
-                ara = (ara or 1) * 100
-            elif v >= 1000:
-                top, ara = top + (ara or 1) * v, 0
-            else:
-                ara += v
-        if p != ["bir"]:
-            yield float(top + ara), t[max(0, m.start() - 24):m.start()], t[m.end():m.end() + 14]
-
-
-def _metin_sayilari(t):
-    """Yazıdaki sayılar (Türkçe yazımla): [(değer, öncesi, sonrası)]"""
-    l = list(_yaziyla(t))
-    t = re.sub(r"(?<=\d)[ \u00a0\u202f](?=\d{3}(?!\d))", "", t)      # 375 000
-    for m in re.finditer(r"(\d+(?:[.,]\d+)?)\s*[·x×*]\s*10\s*(?:\^|\*\*)?\s*\(?([-−]?\d+|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)", t):      # 3,75·10^5
-        us = m[2].translate(str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻−", "0123456789--"))
-        if abs(int(us)) < 60:
-            l.append((float(m[1].replace(",", ".")) * 10.0 ** int(us), t[max(0, m.start() - 24):m.start()], t[m.end():m.end() + 14]))
-    for m in re.finditer(r"(?<![\w.,])[-−]?\d+(?:\.\d{3})*(?:[.,]\d+)?(?:\s*/\s*\d+(?![.,]?\d))?", t):
-        s, d = m[0].replace("−", "-").replace(" ", ""), []
-        for y in {s.replace(",", "."), s.replace(".", "").replace(",", "."), s.replace(",", "") if re.search(r",\d{3}$", s) else s.replace(",", ".")}:
-            try:
-                a = y.split("/")
-                d.append(float(a[0]) / float(a[1]) if len(a) == 2 else float(y))
-            except (ValueError, ZeroDivisionError):
-                pass
-        l += [(v, t[max(0, m.start() - 24):m.start()], t[m.end():m.end() + 14]) for v in d]
-    return l
-
-
-def _sizinti(sp, s, metin, yazi):
-    """Hocanın yazısında bu sorunun CEVABI geçiyor mu? Sözcük aramaz: sayıyı değerce, formülü cebirce karşılaştırır."""
-    if s["tur"] == "secim":
-        k = lambda x: re.sub(r"[^\wğüşöçı]+", " ", x.replace("İ", "i").replace("I", "ı").lower()).strip()      # noqa: E731
-        y, S = " %s " % k(yazi), [k(x) for x in s["secenekler"]]
-        var = [i for i, x in enumerate(S) if x and " %s " % x in y]
-        if re.search(r"(?i)(doğru|cevap)\w*\s+(şık|seçenek|cevap)?\w*\s*[:=]?\s*(%s\b|%d\s*\.)" % ("ABCDEF"[s["dogru"]], s["dogru"] + 1), yazi):
-            return True
-        return s["dogru"] in var and (len(var) == 1 and len(S[s["dogru"]]) > 3 or bool(re.search(r"\b(cevap|doğru\w*)\b.{0,30}%s" % re.escape(S[s["dogru"]]), y)))
-    if s["tur"] == "sayi":
-        ref = _sayisal(sp, oku(s["cevap"], sp))
-        if ref is None:
-            return False
-        soruda = {round(v, 9) for v, _, _ in _metin_sayilari(metin)}
-        kucuk = abs(ref) <= 12 and abs(ref - round(ref)) < 1e-9
-        for v, on, son in _metin_sayilari(yazi):
-            if abs(v - ref) > max(abs(ref) * .004, 1e-9) or round(v, 9) in soruda and not re.search(r"(?i)(cevap|sonuç)\w*\W{0,12}$", on):
-                continue
-            if not kucuk or re.search(r"(?i)([=≈]\s*\**|(%s)\w*\W{0,12})$" % _KELIME, on) or s.get("birim") and son.strip(" *").startswith(s["birim"]):
-                return True
-        return False
-    ref = oku(s["cevap"], sp)
-    ref = ref.doit() if hasattr(ref, "doit") else ref
-    if not getattr(ref, "free_symbols", None):
-        return _sizinti(sp, {"tur": "sayi", "cevap": s["cevap"]}, metin, yazi)
-    if ref.is_Symbol:
-        return False
-    x = sp.Symbol(s.get("degisken") or "x")
-
-    def adaylar(t):
-        for p in re.split(r"[=≈,;:?!\n«»\"“”]|\*\*(?=\D)|\.(?!\d)", t):
-            for m in re.finditer(r"(?:(?<![A-Za-zçğıöşüÇĞİÖŞÜ])(?:%s|[a-zA-Z])(?![A-Za-zçğıöşüÇĞİÖŞÜ])|[\d+\-−*/^().²³⁴⁵⁶⁷⁸⁹⁻√π·× ])+" % "|".join(ISLEV[:26] + ["pi"]), p):
-                a = m[0].strip(" +*/^·×")
-                if re.search(r"[a-zA-Z]", a) and re.search(r"[\d+\-*/^²³√(]", a):
-                    yield a
-
-    def coz(a):
-        v = oku(a, sp)
-        return v.doit() if hasattr(v, "doit") else v
-    soruda = []
-    for a in list(adaylar(metin))[:12]:
-        try:
-            soruda.append(coz(a))
-        except Exception:      # noqa: BLE001
-            pass
-    for a in list(dict.fromkeys(adaylar(yazi)))[:40]:
-        try:
-            v = coz(a)
-            if any(v == q for q in soruda):
-                continue
-            if s.get("sabit_farki"):
-                if v.free_symbols and _ayni(sp, sp.diff(v, x), sp.diff(ref, x)):
-                    return True
-            elif _ayni(sp, v, ref):
-                return True
-        except Exception:      # noqa: BLE001
-            continue
-    return False
-
-
-def _yanilgi_ele(sp, g):
-    """Tipik yanlışlar: hesaplanamayan ya da aslında DOĞRU olan atılır. Cevabı söyleyen ipucu da atılır."""
-    s, l = g["soru"], []
-    for y in (g.get("yanilgi") or [])[:4]:
-        try:
-            n = str(y["neden"]).strip()[:300]
-            if s["tur"] == "secim":
-                c = int(y["cevap"])
-                if n and 0 <= c < len(s["secenekler"]) and c != s["dogru"]:
-                    l.append({"cevap": c, "neden": n})
-                continue
-            c = str(y["cevap"])[:300]
-            a, b = oku(c, sp), oku(s["cevap"], sp)
-            a, b = (a.doit() if hasattr(a, "doit") else a), (b.doit() if hasattr(b, "doit") else b)
-            if s["tur"] == "sayi":
-                a, b = _sayisal(sp, a), _sayisal(sp, b)
-                ayni = a is None or abs(a - b) <= abs(b) * .02
-            else:
-                ayni = _ayni(sp, *((sp.diff(a, sp.Symbol("x")), sp.diff(b, sp.Symbol("x"))) if s.get("sabit_farki") else (a, b)))
-            if n and not ayni:
-                l.append({"cevap": c, "neden": n})
-        except Exception:      # noqa: BLE001
-            continue
-    return {"yanilgi": l, "ipucu": [i for i in g.get("ipucu") or [] if not _sizinti(sp, s, g.get("metin") or "", i)]}
-
-
-def _hangi_yanilgi(sp, s, deger=None, ifade=None):
-    for y in s.get("yanilgi") or []:
-        try:
-            if ifade is None:
-                v = _sayisal(sp, oku(y["cevap"], sp))
-                if v is not None and abs(v - deger) <= max(abs(v) * float(s.get("tolerans") or .01), 1e-9):
-                    return y["neden"]
-            else:
-                v = oku(y["cevap"], sp)
-                v = v.doit() if hasattr(v, "doit") else v
-                if s.get("sabit_farki"):
-                    v = sp.diff(v, sp.Symbol(s.get("degisken") or "x"))
-                if _ayni(sp, v, ifade):
-                    return y["neden"]
-        except Exception:      # noqa: BLE001
-            continue
-    return ""
-
-
 def _notla(sp, g):
     """Öğrencinin cevabı ↔ referans. tur: sayi (birimli olabilir) · ifade · secim. Notu model değil bu işlev verir."""
     s, c = g["soru"], str(g["cevap"]).strip()
     if not c:
         return {"dogru": False, "neden": "Cevap boş."}
     if s["tur"] == "secim":
-        return {"dogru": c == str(s["dogru"]), "neden": "", "yanilgi": next((y["neden"] for y in s.get("yanilgi") or [] if str(y["cevap"]) == c and c != str(s["dogru"])), "")}
+        return {"dogru": c == str(s["dogru"]), "neden": ""}
     if s["tur"] == "sayi":
         ref = _sayisal(sp, oku(s["cevap"], sp))
         if ref is None:
@@ -493,7 +334,7 @@ def _notla(sp, g):
         if not iyi and ref:
             o = y / ref
             ip = "İşareti ters." if abs(o + 1) < tol else "%s kat farklı; birim çevirmeye bakın." % ("10" if abs(o - 10) < .1 or abs(o - .1) < .001 else "1000" if abs(o - 1000) < 10 or abs(o - .001) < 1e-5 else "3,6") if any(abs(o / q - 1) < .01 for q in (10, .1, 1000, .001, 3.6, 1 / 3.6)) else "İki katı ya da yarısı." if any(abs(o / q - 1) < .01 for q in (2, .5)) else ""
-        return {"dogru": iyi, "neden": ip, "yanilgi": "" if iyi else _hangi_yanilgi(sp, s, y), "birim_yok": bool(s.get("birim")) and not br}
+        return {"dogru": iyi, "neden": ip, "birim_yok": bool(s.get("birim")) and not br}
     if s["tur"] == "ifade":
         try:
             a = oku(re.sub(r"^\s*[a-zA-Z]('?|\([a-z]\))\s*=\s*(?!=)", "", c), sp)
@@ -504,8 +345,7 @@ def _notla(sp, g):
         if s.get("sabit_farki"):
             x = sp.Symbol(s.get("degisken") or "x")
             a, b = sp.diff(a, x), sp.diff(b, x)
-        iyi = bool(_ayni(sp, a, b))
-        return {"dogru": iyi, "neden": "", "yanilgi": "" if iyi else _hangi_yanilgi(sp, s, ifade=a)}
+        return {"dogru": bool(_ayni(sp, a, b)), "neden": ""}
     raise Hata("Bilinmeyen soru türü.")
 
 

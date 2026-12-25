@@ -47,6 +47,7 @@ class Ayar(c: Context) {
     var secince: Boolean get() = b("secince", true); set(v) { p.edit().putBoolean("secince", v).apply() }
     var sesli: Boolean get() = b("sesli", true); set(v) { p.edit().putBoolean("sesli", v).apply() }
     var sohbet: Boolean get() = b("sohbet", false); set(v) { p.edit().putBoolean("sohbet", v).apply() }
+    var yazMik: Boolean get() = b("yaz_mik", true); set(v) { p.edit().putBoolean("yaz_mik", v).apply() }
     var notId: Int get() = p.getInt("not_id", 0); set(v) { p.edit().putInt("not_id", v).apply() }
     var notAd: String get() = p.getString("not_ad", "") ?: ""; set(v) { p.edit().putString("not_ad", v).apply() }
     var y: Int get() = p.getInt("y", -1); set(v) { p.edit().putInt("y", v).apply() }

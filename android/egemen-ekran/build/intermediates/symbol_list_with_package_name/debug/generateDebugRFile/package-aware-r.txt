@@ -1,5 +1,0 @@
-com.bilgin.egemen.ekran
-string ekran_aciklama
-string ekran_ad
-string nota_gonder
-xml ekran_servisi

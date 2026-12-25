@@ -3,14 +3,12 @@ kullanır (onun oturumlarına / parolalarına erişmez). Gönder / satın al / s
 parola alanına asla yazmaz."""
 import re
 import time
-import urllib.parse
-from pathlib import Path
 
 from . import ayar
 from .araclar import Reddedildi, kisalt
 
 ACIKLAMA = ("Gerçek bir tarayıcı kullanır (JavaScript isteyen sayfalar, formlar, tıklama). eylem: "
-            "ac (adres ya da iş klasöründeki sayfa.html), oku (sayfanın yapısı ve yazısı), tikla (hedef: düğme / bağlantı yazısı), yaz (alan: kutunun etiketi ya da ipucu, metin; uçbirimde alan=terminal, Enter'a kendisi basar), "
+            "ac (adres), oku (sayfanın yapısı ve yazısı), tikla (hedef: düğme / bağlantı yazısı), yaz (alan: kutunun etiketi ya da ipucu, metin), "
             "tus (tus: Enter, Tab…), kaydir, geri, ekran (ekran görüntüsü kaydeder), bekle (sn), kapat.")
 PARAMETRELER = {"type": "object", "properties": {
     "eylem": {"type": "string", "enum": ["ac", "oku", "tikla", "yaz", "tus", "kaydir", "geri", "ekran", "bekle", "kapat"]},
@@ -48,28 +46,18 @@ def kapat():
     _D.update(pw=None, tarayici=None, baglam=None, sayfa=None)
 
 
-def _ucbirim(s):
-    """Sayfadaki uçbirimin (xterm) satırları: erişilebilirlik ağacında yok, ayrıca okunur."""
-    try:
-        return s.evaluate("() => [...document.querySelectorAll('.xterm-rows > div')].map(x => x.textContent.replace(/\\u00a0/g, ' ').trimEnd()).join('\\n').trim()")[-4000:]
-    except Exception:      # noqa: BLE001
-        return ""
-
-
 def _ozet(s):
     try:
         agac = s.locator("body").aria_snapshot(timeout=15000)
     except Exception:      # noqa: BLE001
         agac = s.locator("body").inner_text(timeout=15000)
-    u = _ucbirim(s)
-    agac += "\n\n[uçbirimde görünen]\n" + u if u else ""
     return kisalt("Adres: %s\nBaşlık: %s\n\n%s" % (s.url, s.title(), agac), 20000)
 
 
 def _bul(s, hedef):
     hedef = hedef.strip()
     for f in (lambda: s.get_by_role("button", name=hedef, exact=False), lambda: s.get_by_role("link", name=hedef, exact=False),
-              lambda: s.get_by_role("textbox", name=hedef, exact=False), lambda: s.get_by_text(hedef, exact=True), lambda: s.get_by_text(hedef, exact=False), lambda: s.locator(hedef)):
+              lambda: s.get_by_text(hedef, exact=True), lambda: s.get_by_text(hedef, exact=False), lambda: s.locator(hedef)):
         try:
             l = f()
             if l.count() > 0:
@@ -87,13 +75,7 @@ def calistir(b, eylem, adres="", hedef="", alan="", metin="", tus="", sn=2):
         return "Tarayıcı kapatıldı."
     s = _sayfa()
     if eylem == "ac":
-        y_ = re.sub(r"(?i)^file:/*(?=[a-z]:|/)", "", urllib.parse.unquote(adres or "")) if re.match(r"(?i)^(file:|[a-z]:[\\\\/]|/)", adres or "") else str(b.calisma / adres) if re.search(r"(?i)^[^:]+\.html?$", adres or "") and not re.match(r"(?i)www\.", adres or "") else ""
-        if y_:      # 2.5.6: iş klasöründeki sayfa (dışındaki dosyalar açılmaz)
-            p_ = Path(y_ if Path(y_).is_absolute() or not adres.lower().startswith("file:") else "/" + y_).resolve()
-            if not p_.is_file() or Path(b.calisma).resolve() not in p_.parents:
-                return "Bu dosya iş klasöründe yok: %s" % adres
-            adres = p_.as_uri()
-        elif not re.match(r"^https?://", adres or "", re.I):
+        if not re.match(r"^https?://", adres or "", re.I):
             adres = "https://" + (adres or "").lstrip("/")
         s.goto(adres, wait_until="domcontentloaded", timeout=45000)
         try:
@@ -130,18 +112,8 @@ def calistir(b, eylem, adres="", hedef="", alan="", metin="", tus="", sn=2):
                     break
             except Exception:      # noqa: BLE001
                 continue
-        u = s.locator(".xterm-helper-textarea")
-        if u.count() and (not l or re.search(r"(?i)terminal|uçbirim|konsol|komut", alan or "")):      # uçbirim: kutu değil, tuş ister
-            u.first.focus()
-            s.keyboard.type(metin or "", delay=15)
-            s.keyboard.press("Enter") if not (metin or "").endswith("\n") else None
-            time.sleep(1.5)
-            return "Uçbirime yazıldı ve Enter'a basıldı: %s\n[uçbirimde görünen]\n%s" % ((metin or "")[:80], _ucbirim(s)[-1500:])
         if not l:
-            k_ = s.locator("input:visible:not([type=password]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea:visible")
-            if k_.count() != 1:
-                return "«%s» kutusu bulunamadı. Sayfada %d yazı kutusu var; «oku» ile adlarına bakın ya da CSS seçici verin." % (alan, k_.count())
-            l = k_.first      # tek yazı kutusu varsa o
+            return "«%s» kutusu bulunamadı." % alan
         if (l.get_attribute("type") or "").lower() == "password":
             raise Reddedildi("Parola kutusuna asistan yazmaz; giriş gerekiyorsa kullanıcı kendisi yapmalı.")
         l.fill(metin or "")

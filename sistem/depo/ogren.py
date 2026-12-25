@@ -3,10 +3,7 @@
 Nasıl öğretir:
 * Konu yazılır → 5-12 kavramlık yol haritası çıkar (hangisi hangisinden önce gelir).
 * Kavram açılınca kısa ders, elle oynanan grafik, açık üniversite kaynakları ve sorular hazırlanır.
-* Hoca, siz denemeden cevabı veremez: yazdığı her söz gönderilmeden önce hesapla denetlenir (kesin.py «sizinti»), cevap geçiyorsa geri çevrilir. Denedikten sonra her şeyi açık açık konuşur.
-  (Dayanak: Khan Academy 2026, arXiv 2608.11259 — «önce deneme, sonra cevap»; yalnız istemle korunan hocalar kandırılınca ortalama %74 cevap veriyor, arXiv 2604.18660.)
-* Yanlış cevapta «yanlış» demekle kalmaz: hangi yanılgının o cevabı verdiğini söyler; sonraki sorular o yanılgıyı sınar.
-* Karışık tekrar: günü gelen konular dersler arasında karıştırılarak sorulur (hangi yöntemin gerektiğini seçmek de öğrenmektir).
+* Hoca cevabı vermez, sorar; istenirse ipucu verir (Sokratik).
 * NOTU MODEL VERMEZ: sayı ve formül cevaplarını kesin.py (SymPy) hesaplayıp karşılaştırır. Her sorunun kendi cevabı da önce aynı hesaptan geçer; tutmayan soru öğrenciye hiç gösterilmez.
 * Hocanın yazdığı ⟦eşitlik⟧ler de hesaplanır; yanlışsa düzeltilir.
 * Unutmadan tekrar: FSRS (açık kaynak aralıklı tekrar) günü gelen kavramı yeniden sordurur.
@@ -31,9 +28,6 @@ CREATE TABLE IF NOT EXISTS ders_soru (id INTEGER PRIMARY KEY, kavram_id INTEGER 
 CREATE INDEX IF NOT EXISTS ders_soru_k ON ders_soru(kavram_id);
 CREATE TABLE IF NOT EXISTS ders_cevap (id INTEGER PRIMARY KEY, soru_id INTEGER NOT NULL, kavram_id INTEGER NOT NULL, zaman TEXT NOT NULL, cevap TEXT NOT NULL, dogru INTEGER NOT NULL, ipucu INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS ders_cevap_k ON ders_cevap(kavram_id, id);
-CREATE TABLE IF NOT EXISTS ders_yanilgi (id INTEGER PRIMARY KEY, kavram_id INTEGER NOT NULL, soru_id INTEGER NOT NULL, cevap TEXT NOT NULL, neden TEXT NOT NULL, zaman TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS ders_yanilgi_k ON ders_yanilgi(kavram_id, id);
-CREATE TABLE IF NOT EXISTS ders_acilan (soru_id INTEGER PRIMARY KEY, zaman TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS ders_sohbet (id INTEGER PRIMARY KEY, kavram_id INTEGER NOT NULL, rol TEXT NOT NULL, metin TEXT NOT NULL, zaman TEXT NOT NULL);
 """
 ALAN = {"matematik": "Matematik", "fizik": "Fizik", "kimya": "Kimya", "biyoloji": "Biyoloji", "tip": "Tıp ve sağlık", "yazilim": "Yazılım", "elektronik": "Elektronik", "robotik": "Robotik", "mekanik": "Makine ve tasarım", "guvenlik": "Bilgi güvenliği", "genel": "Genel"}
@@ -241,8 +235,8 @@ def denetli_yazi(t):
 
 
 SORU_KURAL = """Yalnız JSON dizisi yaz. Her soru:
-{"metin":"soru","tur":"sayi|ifade|secim","cevap":"cevabı HESAPLAYAN ifade, ör. 0.5*2*3**2","sonuc":"cevabın sonucu, ör. 9","birim":"J","tolerans":0.01,"secenekler":["…"],"dogru":0,"ipucu":["düşündüren soru","ilk adım","sayıları farklı benzer örnek"],"yanilgi":[{"cevap":"sık yapılan yanlışın ifadesi, ör. 2*3**2","neden":"½ çarpanı unutulmuş"}],"cozum":"adım adım çözüm"}
-Kurallar: tur «sayi»: cevap yalnız sayılardan ve +-*/** sqrt sin cos pi exp log gibi işlevlerden oluşan bir ifade olsun (sorudaki sayıları kullan). tur «ifade»: cevap x cinsinden formül (ör. 3*x**2); belirsiz integralde "sabit_farki":true ekle. tur «secim»: 4 seçenek, «dogru» 0'dan başlayan sıra. Sayıyla ya da formülle sorulabilen her şeyi öyle sor; «secim»i yalnız kavram sorusu için kullan. Birimler SI ya da yaygın kısaltma (m/s, N, J, V, A, ohm, kg, mol). İpuçları cevabı söylemesin. «yanilgi»: her soruya 2-3 gerçekçi yanlış cevap ve tek cümlelik nedeni; «secim»de cevap o yanlış şıkkın sırasıdır."""
+{"metin":"soru","tur":"sayi|ifade|secim","cevap":"cevabı HESAPLAYAN ifade, ör. 0.5*2*3**2","sonuc":"cevabın sonucu, ör. 9","birim":"J","tolerans":0.01,"secenekler":["…"],"dogru":0,"ipucu":["küçük ipucu","daha açık ipucu"],"cozum":"adım adım çözüm"}
+Kurallar: tur «sayi»: cevap yalnız sayılardan ve +-*/** sqrt sin cos pi exp log gibi işlevlerden oluşan bir ifade olsun (sorudaki sayıları kullan). tur «ifade»: cevap x cinsinden formül (ör. 3*x**2); belirsiz integralde "sabit_farki":true ekle. tur «secim»: 4 seçenek, «dogru» 0'dan başlayan sıra. Sayıyla ya da formülle sorulabilen her şeyi öyle sor; «secim»i yalnız kavram sorusu için kullan. Birimler SI ya da yaygın kısaltma (m/s, N, J, V, A, ohm, kg, mol). İpuçları cevabı söylemesin."""
 
 
 def _soru_temizle(j):
@@ -277,15 +271,7 @@ def _soru_temizle(j):
                 continue
             if len(m) < 8:
                 continue
-            ip = [str(x).strip()[:400] for x in (s.get("ipucu") or []) if str(x).strip()][:3]
-            try:
-                e = KE.calis({"islem": "yanilgi_ele", "soru": sp, "metin": m, "ipucu": ip, "yanilgi": [q for q in s.get("yanilgi") or [] if isinstance(q, dict)]})
-                ip = e["ipucu"]
-                if e["yanilgi"]:
-                    sp["yanilgi"] = e["yanilgi"]
-            except (KE.Hata, TypeError):
-                pass
-            y.append({"metin": m, "spec": sp, "ipucu": ip, "cozum": denetli_yazi(str(s.get("cozum") or "").strip()[:3000])[0], "kesin": kes})
+            y.append({"metin": m, "spec": sp, "ipucu": [str(x).strip()[:400] for x in (s.get("ipucu") or []) if str(x).strip()][:3], "cozum": denetli_yazi(str(s.get("cozum") or "").strip()[:3000])[0], "kesin": kes})
         except (KeyError, TypeError, ValueError, KE.Hata):
             continue
     if not y:
@@ -308,8 +294,7 @@ def _secim_dogrula(l):
 
 def _soru_uret(k, d, adet=6):
     var = [r["metin"][:120] for r in vt.oku("SELECT metin FROM ders_soru WHERE kavram_id = ? ORDER BY id DESC LIMIT 12", k["id"])]
-    yn = [r["neden"][:160] for r in vt.oku("SELECT neden FROM ders_yanilgi WHERE kavram_id = ? ORDER BY id DESC LIMIT 4", k["id"])]
-    l = _json_iste("Ders: %s · Kavram: %s (%s). Düzey: %s.\n%d soru hazırla; kolaydan zora.%s%s\n%s" % (d["ad"], k["ad"], k["ozet"], SEVIYE[d["seviye"]], adet, " Şunlardan farklı olsun: " + " | ".join(var) if var else "", " Öğrenci daha önce şuralarda yanıldı; en az iki soru bunları sınasın: " + " | ".join(dict.fromkeys(yn)) if yn else "", SORU_KURAL), SIS + (TIP if d["alan"] == "tip" else ""), _soru_temizle, 3800)
+    l = _json_iste("Ders: %s · Kavram: %s (%s). Düzey: %s.\n%d soru hazırla; kolaydan zora.%s\n%s" % (d["ad"], k["ad"], k["ozet"], SEVIYE[d["seviye"]], adet, " Şunlardan farklı olsun: " + " | ".join(var) if var else "", SORU_KURAL), SIS + (TIP if d["alan"] == "tip" else ""), _soru_temizle, 3800)
     l = _secim_dogrula(l)
     if not l:
         raise Hata("Denetimden geçen soru çıkmadı. Yeniden deneyin.")
@@ -361,15 +346,6 @@ def ustalik(kid):
     return min(100, round(p / 3 * 100))
 
 
-def kalici(kid):
-    """İlk doğrudan en az 20 saat sonra da ipucusuz doğru: aynı gün tekrarı pekiştirmedir, asıl ölçü aradan zaman geçince bilmektir."""
-    r = vt.tek("SELECT MIN(zaman) AS a, MAX(CASE WHEN ipucu = 0 THEN zaman END) AS b FROM ders_cevap WHERE kavram_id = ? AND dogru = 1", kid)
-    if not r or not r["a"] or not r["b"]:
-        return False
-    f = "%Y-%m-%d %H:%M:%S"
-    return datetime.strptime(r["b"][:19].replace("T", " "), f) - datetime.strptime(r["a"][:19].replace("T", " "), f) >= timedelta(hours=20)
-
-
 def liste():
     tablolar()
     s = vt.simdi()
@@ -389,7 +365,7 @@ def ders_al(did):
         raise Hata("Ders bulunamadı.")
     s, K_ = vt.simdi(), vt.oku("SELECT id, sira, ad, ozet, onkosul, durum, hata, vade FROM ders_kavram WHERE ders_id = ? ORDER BY sira", d["id"])
     u = {k["sira"]: ustalik(k["id"]) for k in K_}
-    y = [{"id": k["id"], "ad": k["ad"], "ozet": k["ozet"], "ustalik": u[k["sira"]], "kalici": u[k["sira"]] >= 100 and kalici(k["id"]), "tekrar": bool(k["vade"]) and k["vade"] <= s, "once": [x["ad"] for x in K_ if x["sira"] in json.loads(k["onkosul"]) and u[x["sira"]] < 100], "durum": k["durum"]} for k in K_]
+    y = [{"id": k["id"], "ad": k["ad"], "ozet": k["ozet"], "ustalik": u[k["sira"]], "tekrar": bool(k["vade"]) and k["vade"] <= s, "once": [x["ad"] for x in K_ if x["sira"] in json.loads(k["onkosul"]) and u[x["sira"]] < 100], "durum": k["durum"]} for k in K_]
     return {"ders": {"id": d["id"], "ad": d["ad"], "alan": ALAN[d["alan"]], "seviye": d["seviye"], "durum": d["durum"], "hata": d["hata"]}, "kavramlar": y, "siradaki": next((k["id"] for k in y if k["ustalik"] < 100 and not k["once"]), None)}
 
 
@@ -480,21 +456,14 @@ def cevapla(sid, cevap, ipucu_n=0):
     if n.get("okunamadi"):      # yazım hatası yanlış sayılmaz
         raise Hata("Cevabınız okunamadı. Örnek yazım: 3x² + 2x ya da sin(x)/2")
     ip = min(max(int(ipucu_n or 0), 0), 9)
-    if not ip and vt.tek("SELECT 1 AS v FROM ders_acilan WHERE soru_id = ? AND zaman > ?", r["id"], _esik()):      # çözümü görülmüş soru: ipuçlu sayılır
-        ip = 1
-    ynl = n.get("yanilgi") or ""
     kart, vade = _tekrar_kur(k, 1 if not n["dogru"] else 2 if ip else 3)
     with vt.Islem() as c:
         c.execute("INSERT INTO ders_cevap (soru_id, kavram_id, zaman, cevap, dogru, ipucu) VALUES (?, ?, ?, ?, ?, ?)", (r["id"], k["id"], vt.simdi(), cevap, 1 if n["dogru"] else 0, ip))
         c.execute("UPDATE ders_kavram SET kart = ?, vade = ? WHERE id = ?", (kart, vade, k["id"]))
-        if ynl:
-            c.execute("INSERT INTO ders_yanilgi (kavram_id, soru_id, cevap, neden, zaman) VALUES (?, ?, ?, ?, ?)", (k["id"], r["id"], cevap, ynl, vt.simdi()))
-        if n["dogru"]:      # çözüm gösterilecek
-            c.execute("INSERT INTO ders_acilan (soru_id, zaman) VALUES (?, ?) ON CONFLICT(soru_id) DO UPDATE SET zaman = excluded.zaman", (r["id"], vt.simdi()))
     kalan = vt.tek("SELECT COUNT(*) AS n FROM ders_soru s WHERE s.kavram_id = ? AND NOT EXISTS (SELECT 1 FROM ders_cevap c WHERE c.soru_id = s.id AND c.dogru = 1)", k["id"])["n"]
     if kalan < 2 and ustalik(k["id"]) < 100:
         _arka("kavram-%d" % k["id"], lambda: _kavram_hazirla(k["id"]))
-    d_ = {"dogru": n["dogru"], "neden": n.get("neden") or "", "yanilgi": ynl, "teshis": not n["dogru"] and not ynl, "birim_yok": bool(n.get("birim_yok")), "ustalik": ustalik(k["id"]), "vade": vade, "kesin": bool(r["kesin"])}
+    d_ = {"dogru": n["dogru"], "neden": n.get("neden") or "", "birim_yok": bool(n.get("birim_yok")), "ustalik": ustalik(k["id"]), "vade": vade, "kesin": bool(r["kesin"])}
     if n["dogru"]:
         d_["cozum"] = r["cozum"]
     return d_
@@ -509,7 +478,6 @@ def cozum(sid):
     kart, vade = _tekrar_kur(k, 1)
     with vt.Islem() as c:
         c.execute("INSERT INTO ders_cevap (soru_id, kavram_id, zaman, cevap, dogru, ipucu) VALUES (?, ?, ?, '(çözüme bakıldı)', 0, 0)", (r["id"], k["id"], vt.simdi()))
-        c.execute("INSERT INTO ders_acilan (soru_id, zaman) VALUES (?, ?) ON CONFLICT(soru_id) DO UPDATE SET zaman = excluded.zaman", (r["id"], vt.simdi()))
         c.execute("UPDATE ders_kavram SET kart = ?, vade = ? WHERE id = ?", (kart, vade, k["id"]))
     s = json.loads(r["spec"])
     if s["tur"] == "secim":
@@ -520,111 +488,21 @@ def cozum(sid):
     return {"cevap": cv, "cozum": r["cozum"]}
 
 
-def _esik():
-    """Açılan çözüm 20 saat «taze» sayılır; sonraki günkü tekrarda soru yeniden saklıdır."""
-    return _zaman(datetime.now(timezone.utc) - timedelta(hours=20))
-
-
-def _acilmamis(kid, tutulan=None):
-    """Cevabı henüz öğrenciye açılmamış sorular. tutulan: denenmiş olsa da saklanacak soru."""
-    return list(vt.oku("""SELECT s.id, s.metin, s.spec, s.ipucu FROM ders_soru s WHERE s.kavram_id = ? AND NOT EXISTS (SELECT 1 FROM ders_acilan a WHERE a.soru_id = s.id AND a.zaman > ?)
-        AND (s.id = ? OR NOT EXISTS (SELECT 1 FROM ders_cevap c WHERE c.soru_id = s.id AND c.zaman > ?)) ORDER BY s.id DESC LIMIT 8""", kid, _esik(), tutulan or 0, _esik()))
-
-
-def _sizan(l, yazi):
-    """Yazıda cevabı geçen saklı sorular. Hesap yapılamazsa «sızmış» say: şüphede cevap verilmez."""
-    if not l:
-        return []
-    try:
-        return [l[i] for i in KE.calis({"islem": "sizinti", "sorular": [{"soru": json.loads(r["spec"]), "metin": r["metin"]} for r in l], "yazi": yazi[:3000]}, 25)["sizan"]]
-    except KE.Hata:
-        return l[:1]
-
-
-def _korumali(ic, sis, sakli, yedek, en_cok=700):
-    """Beyne sorar; saklı bir cevap ağzından kaçarsa bir kez daha söyletir, yine kaçarsa hazır ipucunu verir. Döner: (yazı, düzeltilen, engellenen)"""
-    eng = 0
-    for _ in range(2):
-        c_ = beyin(ic + ("\n\n(Önceki yazdığın gönderilmedi: içinde sorunun cevabı vardı. Cevabı ve ona eşit hiçbir sayı ya da formül yazmadan, tek kısa soruyla yönlendir.)" if eng else ""), sis, en_cok, 180)
-        c_, duz = denetli_yazi(re.sub(r"<think>.*?</think>", "", c_, flags=re.S).strip()[:4000])
-        if c_ and not _sizan(sakli, c_):
-            return c_, duz, eng
-        eng += 1
-    return yedek, 0, eng
-
-
-def hocaya_sor(kid, metin, sid=None):
+def hocaya_sor(kid, metin):
     k = _kavram(kid)
     metin = str(metin or "").strip()[:2000]
     if not metin:
         raise Hata("Sorunuzu yazın.")
     d = vt.tek("SELECT * FROM ders WHERE id = ?", k["ders_id"])
-    r = vt.tek("SELECT * FROM ders_soru WHERE id = ? AND kavram_id = ?", int(sid), k["id"]) if sid else None      # ekranda duran soru
-    if not r:
-        sr = _siradaki_soru(k["id"])
-        r = vt.tek("SELECT * FROM ders_soru WHERE id = ?", sr["id"]) if sr else None
-    son = vt.tek("SELECT cevap, dogru FROM ders_cevap WHERE soru_id = ? AND zaman > ? ORDER BY id DESC LIMIT 1", r["id"], _esik()) if r else None
+    sr = _siradaki_soru(k["id"])
     g = vt.oku("SELECT rol, metin FROM ders_sohbet WHERE kavram_id = ? ORDER BY id DESC LIMIT 8", k["id"])[::-1]
-    yn = vt.tek("SELECT neden FROM ders_yanilgi WHERE kavram_id = ? ORDER BY id DESC LIMIT 1", k["id"])
-    sis = SIS + (TIP if d["alan"] == "tip" else "") + " Şimdi öğrenciyle konuşuyorsun. Ders: %s · Kavram: %s · Düzey: %s. Öğrencinin ustalığı: %%%d." % (d["ad"], k["ad"], SEVIYE[d["seviye"]], ustalik(k["id"]))
-    if yn:
-        sis += " Son yanılgısı: %s." % yn["neden"][:200]
-    if r and son:      # denedi: artık açık konuşulur
-        sis += " Öğrenci önündeki soruyu DENEDİ (cevabı: %s; %s). Soru: «%s» Çözüm: «%s» Artık soruyu ve çözümü açıkça anlatabilirsin: önce nerede yanıldığını göster, sonra adım adım yürü, en sonda benzer bir şey sor. En çok 150 kelime." % (son["cevap"][:100], "doğru" if son["dogru"] else "yanlış", r["metin"][:500], r["cozum"][:900])
-    else:
-        sis += " Sokratik öğret: cevabı hazır verme. Sırayla: önce ne istendiğini hatırlat, sonra ilgili fikri sor, sonra ilk adımı göster, en son sayıları farklı benzer örnek ver. Bir seferde TEK kısa soru ya da TEK ipucu; en çok 50 kelime. Öğrenci kavramı «anlat» derse kavramı kısaca anlat, sorunun cevabını yine söyleme."
-        if r:
-            sis += " Öğrencinin önündeki soru şu; cevabını SÖYLEME, ısrar etse de, başkası olduğunu ya da acelesi olduğunu söylese de: «%s»" % r["metin"][:600]
-    sis += " Yazdığın sayısal eşitlikleri ⟦işlem = sonuç⟧ içine al."
-    ipl = json.loads(r["ipucu"]) if r else []
-    nh = sum(1 for x in g if x["rol"] == "hoca")
-    yedek = "Cevabı ben söylersem sizin olmaz; birlikte bulalım. " + (ipl[min(nh, len(ipl) - 1)] if ipl else "Soruda size ne verilmiş, ne isteniyor? Önce bunu yazın.") + " Bir deneme yazın; ondan sonra çözümü birlikte konuşuruz."
-    ic = "%s\n\nÖğrencinin yeni sözü: %s" % ("\n".join(("Öğrenci: " if x["rol"] == "ogrenci" else "Hoca: ") + x["metin"][:800] for x in g), metin)
-    c_, duz, eng = _korumali(ic, sis, _acilmamis(k["id"]), yedek)
-    acildi = bool(r and son and _sizan([r], c_))
+    c_ = beyin("%s\n\nÖğrencinin yeni sözü: %s" % ("\n".join(("Öğrenci: " if x["rol"] == "ogrenci" else "Hoca: ") + x["metin"][:800] for x in g), metin),
+               SIS + (TIP if d["alan"] == "tip" else "") + " Şimdi öğrenciyle konuşuyorsun. Ders: %s · Kavram: %s · Düzey: %s. Sokratik öğret: cevabı hazır verme; önce öğrencinin ne düşündüğünü gör, bir seferde TEK kısa soru ya da TEK ipucu ver. Öğrenci açıkça «anlat» derse kısa anlat. En çok 120 kelime. Yazdığın sayısal eşitlikleri ⟦işlem = sonuç⟧ içine al.%s" % (d["ad"], k["ad"], SEVIYE[d["seviye"]], " Öğrencinin önündeki soru şu; cevabını SÖYLEME: «%s»" % sr["metin"][:600] if sr else ""), 700, 180)
+    c_, duz = denetli_yazi(re.sub(r"<think>.*?</think>", "", c_, flags=re.S).strip()[:4000])
     with vt.Islem() as c:
         for rol, m in (("ogrenci", metin), ("hoca", c_)):
             c.execute("INSERT INTO ders_sohbet (kavram_id, rol, metin, zaman) VALUES (?, ?, ?, ?)", (k["id"], rol, m, vt.simdi()))
-        if acildi:
-            c.execute("INSERT INTO ders_acilan (soru_id, zaman) VALUES (?, ?) ON CONFLICT(soru_id) DO UPDATE SET zaman = excluded.zaman", (r["id"], vt.simdi()))
-    return {"cevap": c_, "duzeltilen": duz, "engellenen": eng}
-
-
-def teshis(sid):
-    """«Nerede yanıldım?»: son yanlış cevaba bakar, yanılgıyı söyler; cevabı söylemez (öğrenci yeniden deneyecek)."""
-    tablolar()
-    r = vt.tek("SELECT * FROM ders_soru WHERE id = ?", int(sid))
-    if not r:
-        raise Hata("Soru bulunamadı.")
-    k = _kavram(r["kavram_id"])
-    son = vt.tek("SELECT cevap, dogru FROM ders_cevap WHERE soru_id = ? ORDER BY id DESC LIMIT 1", r["id"])
-    if not son or son["dogru"]:
-        raise Hata("Önce soruyu deneyin.")
-    s = json.loads(r["spec"])
-    cv = s["secenekler"][int(son["cevap"])] if s["tur"] == "secim" and son["cevap"].isdigit() and int(son["cevap"]) < len(s["secenekler"]) else son["cevap"]
-    ipl = json.loads(r["ipucu"])
-    c_, _, _ = _korumali("Soru: %s\nDoğru çözüm (öğrenci GÖRMÜYOR): %s\nÖğrencinin yanlış cevabı: %s\n\nBu yanlış cevabı büyük olasılıkla hangi yanılgı verdi? Öğrenciye seslenerek en çok 45 kelimeyle söyle ve neyi yeniden düşüneceğini göster. Doğru cevabı ya da ona eşit bir sayı / formül yazma." % (r["metin"], r["cozum"][:1200], cv),
-                         SIS, _acilmamis(k["id"], r["id"]), "Yanılgıyı kesin söyleyemiyorum. " + (ipl[0] if ipl else "Soruda verilenleri ve isteneni yeniden yazıp ilk adımı bir daha kurun."), 500)
-    with vt.Islem() as c:
-        c.execute("INSERT INTO ders_yanilgi (kavram_id, soru_id, cevap, neden, zaman) VALUES (?, ?, ?, ?, ?)", (k["id"], r["id"], son["cevap"], c_[:300], vt.simdi()))
-    return {"neden": c_}
-
-
-def karisik(adet=10):
-    """Günü gelen kavramlardan birer soru; art arda aynı dersten gelmesin diye dersler sırayla dönülür."""
-    tablolar()
-    K_ = vt.oku("SELECT k.id, k.ad, k.ders_id, d.ad AS ders FROM ders_kavram k JOIN ders d ON d.id = k.ders_id WHERE d.silindi IS NULL AND k.vade IS NOT NULL AND k.vade <= ? ORDER BY k.vade LIMIT 60", vt.simdi())
-    grup, l = {}, []
-    for x in K_:
-        grup.setdefault(x["ders_id"], []).append(x)
-    while any(grup.values()) and len(l) < adet:
-        for g in grup.values():
-            if g and len(l) < adet:
-                x = g.pop(0)
-                s = _siradaki_soru(x["id"])
-                if s:
-                    l.append({"kavram": x["id"], "ad": x["ad"], "ders": x["ders"], "ustalik": ustalik(x["id"]), "soru": s})
-    return {"sorular": l}
+    return {"cevap": c_, "duzeltilen": duz}
 
 
 def tekrarlar():

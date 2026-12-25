@@ -3,7 +3,6 @@
 Girişsiz açık olanlar: blog ana sayfası (yalnız YAYINDAKİ yazılar), yayındaki yazı, o yazının dosyaları, giriş sayfası, sabit dosyalar.
 Geri kalan her şey girişli. Yazma istekleri ayrıca «X-Depo: 1» başlığı ister (başka siteden gelen sahte istek çalışmaz)."""
 import asyncio
-import concurrent.futures
 import contextvars
 import json
 import os
@@ -19,14 +18,10 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, guncelle as GU, kesin as KE, ogren as OG, olcer as OL, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, guncelle as GU, kesin as KE, ogren as OG, telefon as TE, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
-
-
-# 2.4.6: beyinden cevap bekleyen istekler kendi kolunda durur. Ortak kolda beklerken cevabı getirecek isteğe yer kalmıyordu (20 kişi aynı anda sorunca herkes 4 dk bekledi)
-_BEYIN_KOLU = concurrent.futures.ThreadPoolExecutor(max_workers=64, thread_name_prefix="beyin")
 
 
 def istemci_ip(r):
@@ -85,7 +80,7 @@ def girisli(f):
         jeton = vt.AKTIF.set(k if k.get("rol") == "uye" else None)      # 1.6: istek, giren kişinin kendi alanında çalışır
         try:
             return await f(r)
-        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, F.Hata, SZ.Hata, UY.Hata, TE.Hata, GU.Hata, KS.Hata, OG.Hata, OL.Hata, KE.Hata, AD_.Hata, ValueError) as h:
+        except (D.Hata, N.Hata, B.Hata, BL.Hata, K.Hata, V.Hata, EK.Hata, EP.Hata, TK.Hata, AN.Hata, F.Hata, SZ.Hata, UY.Hata, TE.Hata, GU.Hata, KS.Hata, OG.Hata, KE.Hata, ValueError) as h:
             return hata_json(h)
         finally:
             vt.AKTIF.reset(jeton)
@@ -808,7 +803,7 @@ async def api_arac(r):
         threading.Thread(target=f, daemon=True, name="arac-kur").start()
         await asyncio.sleep(0.2)
     return JSONResponse({"ok": True, "linux": await asyncio.to_thread(LX.durum), "anlam": {"hazir": AN.kurulu(), "is": dict(AN.KUR)},
-                         "takip": await asyncio.to_thread(lambda: len(TK.liste())), "celiski": await asyncio.to_thread(CL.say), "soz": await asyncio.to_thread(SZ.say), "olcer": await asyncio.to_thread(lambda: DG.acik("olcer") and not vt.uye())}, headers={"Cache-Control": "no-store"})
+                         "takip": await asyncio.to_thread(lambda: len(TK.liste())), "celiski": await asyncio.to_thread(CL.say), "soz": await asyncio.to_thread(SZ.say)}, headers={"Cache-Control": "no-store"})
 
 
 @girisli
@@ -1172,7 +1167,7 @@ async def v1_sohbet(r):
 
     if not akis:
         try:
-            metin, beyin = await asyncio.get_running_loop().run_in_executor(_BEYIN_KOLU, calis)
+            metin, beyin = await asyncio.to_thread(calis)
         except J.Hata as e:
             return JSONResponse({"error": {"message": str(e)}}, status_code=400)
         return JSONResponse({"id": kimlik, "object": "chat.completion", "created": int(time.time()), "model": "egemen",
@@ -1184,7 +1179,7 @@ async def v1_sohbet(r):
                                       "choices": [{"index": 0, "delta": delta, "finish_reason": bitis}]}, ensure_ascii=False) + "\n\n"
 
     async def uret():
-        gorev = asyncio.get_running_loop().run_in_executor(_BEYIN_KOLU, calis)
+        gorev = asyncio.get_running_loop().run_in_executor(None, calis)
         yield parca({"role": "assistant"})
         try:
             while True:
@@ -1281,7 +1276,7 @@ async def v1_egemen(r):
             if ne == "kisi":
                 i = await asyncio.to_thread(KS.kaydet, urllib.parse.unquote(r.query_params.get("ad") or ""), x, kim, r.query_params.get("id"))
                 return JSONResponse({"ok": True, "id": i, "kisiler": await asyncio.to_thread(KS.liste)})
-            p, k = await asyncio.gather(S.cevir(x, kesin=True, onceki="Claude'u aç, YouTube'u aç, TikTok'u aç, Google'da ara, WhatsApp, Instagram, Chrome, Haritalar, Ayarlar, geri dön, aşağı in, bunu not al, hatırlat."), asyncio.to_thread(_kim, x))
+            p, k = await asyncio.gather(S.cevir(x, kesin=True), asyncio.to_thread(_kim, x))
             return JSONResponse({"ok": True, "metin": " ".join(t for _, _, t in p if t).strip(), "kim": k})
         g = await govde(r) if r.method == "POST" else {}
         g = g if isinstance(g, dict) else {}
@@ -1298,7 +1293,7 @@ async def v1_egemen(r):
     dur, dm = threading.Event(), {"m": ""}
 
     async def uret():
-        gorev = asyncio.get_running_loop().run_in_executor(_BEYIN_KOLU, (lambda: ER.adim(c, g, lambda m: dm.update(m=m), dur.is_set)) if ne == "adim" else (lambda: ER.sor(c, g, resim, lambda m: dm.update(m=m), dur.is_set)))
+        gorev = asyncio.get_running_loop().run_in_executor(None, (lambda: ER.adim(c, g, lambda m: dm.update(m=m), dur.is_set)) if ne == "adim" else (lambda: ER.sor(c, g, resim, lambda m: dm.update(m=m), dur.is_set)))
         son, t = "", time.time()
         while not gorev.done():
             await asyncio.wait({gorev}, timeout=.25)
@@ -1329,12 +1324,9 @@ async def api_egemen_cihaz(r):
             await asyncio.to_thread(J.cihaz_kaldir, int(g["kaldir"]), r.state.kul["ad"])
             return JSONResponse({"ok": True, "cihazlar": await asyncio.to_thread(J.cihazlar)})
         cid, anahtar = await asyncio.to_thread(J.cihaz_ekle, g.get("ad"))
-        ev = (r.headers.get("host") or "").split(":")[0].lower()
         koken = "https://" + (r.headers.get("host") or ayar.TUNEL_AD)
-        if ev in ("127.0.0.1", "localhost"):
+        if (r.headers.get("host") or "").split(":")[0] in ("127.0.0.1", "localhost"):
             koken = "http://" + r.headers.get("host")
-        elif ev == ayar.YEREL_AD.lower():      # 2.4.2: ev Wi-Fi'sindeyken bağlanan telefon dışarıda da çalışsın; ev adresi dışarıdan açılmaz
-            koken = ayar.TUNEL_KOKEN
         adres = koken + "/v1"
         return JSONResponse({"ok": True, "id": cid, "adres": adres, "anahtar": anahtar, "qr": adres + "#anahtar=" + anahtar,
                              "cihazlar": await asyncio.to_thread(J.cihazlar)})
@@ -1722,30 +1714,20 @@ _ISCI_IS_SAY = {}
 async def api_isci_is_ekle(r):
     """1.9.1: Asıl bilgisayar kendisi iş açar — Telegram'dan gelen mesaj ya da zamanlanmış görev (ör. sabah bülteni). Saatte en çok 30."""
     g = await govde(r)
-    kaynak = {"telegram": "Telegram", "zamanli": "Zamanlanmış görev", "deneme": "Gece denemesi"}.get(g.get("kaynak"), "Asıl bilgisayar")
+    kaynak = {"telegram": "Telegram", "zamanli": "Zamanlanmış görev"}.get(g.get("kaynak"), "Asıl bilgisayar")
     s = time.time()
     l = [t for t in _ISCI_IS_SAY.get(r.state.isci["id"], []) if s - t < 3600]
     if len(l) >= 30:
         return JSONResponse({"ok": False, "hata": "Bu saatte çok fazla iş açıldı (30)."}, status_code=429)
     _ISCI_IS_SAY[r.state.isci["id"]] = l + [s]
     iid = await asyncio.to_thread(EP.is_ekle, g.get("metin"), g.get("tur") or "otomatik", "%s · %s" % (kaynak, r.state.isci.get("ad") or "işçi"))
-    if kaynak != "Gece denemesi":      # deneme işleri telefonu gece çaldırmaz
-        _bildir("Asistan: yeni iş (%s)" % kaynak, str(g.get("metin") or ""), "/#ekip/%s" % iid)
+    _bildir("Asistan: yeni iş (%s)" % kaynak, str(g.get("metin") or ""), "/#ekip/%s" % iid)
     return JSONResponse({"ok": True, "id": iid})
 
 
 @isci_gerekli
 async def api_isci_al(r):
-    g = await govde(r)
-    son = time.time() + min(25.0, max(0.0, float(g.get("bekle") or 0)))      # 2.4.6: iş yoksa istek açık tutulur; telefonda her adım ~2 sn kısalır
-    while True:
-        n = EP.YENI_IS
-        x = await asyncio.to_thread(EP.sonraki_is, r.state.isci, g.get("yalniz"))
-        if x or time.time() >= son:
-            return JSONResponse({"ok": True, "is": x})
-        t = min(son, time.time() + 5)      # sayaç kaçsa bile 5 sn'de bir bakılır
-        while EP.YENI_IS == n and time.time() < t:
-            await asyncio.sleep(.06)
+    return JSONResponse({"ok": True, "is": await asyncio.to_thread(EP.sonraki_is, r.state.isci)})
 
 
 @isci_gerekli
@@ -1763,8 +1745,7 @@ async def api_isci_is(r):
         return JSONResponse(dict(d, ok=True))
     if islem == "onay":
         oid = await asyncio.to_thread(EP.onay_iste, r.state.isci, iid, g.get("soru"), g.get("ayrinti"))
-        if not str((await asyncio.to_thread(EP.is_al, iid)).get("kim") or "").startswith("Gece denemesi"):
-            _bildir("🔐 Onay gerekiyor", str(g.get("soru") or ""), "/#ekip/%d" % iid)
+        _bildir("🔐 Onay gerekiyor", str(g.get("soru") or ""), "/#ekip/%d" % iid)
         return JSONResponse({"ok": True, "onay_id": oid})
     if islem == "kabul":
         return JSONResponse(dict(await asyncio.to_thread(EP.kabul_yaz, r.state.isci, iid, g.get("maddeler")), ok=True))
@@ -1773,9 +1754,7 @@ async def api_isci_is(r):
     if islem == "bitir":
         d = await asyncio.to_thread(EP.bitir, r.state.isci, iid, g.get("durum"), g.get("sonuc"), g.get("dogrulama"), g.get("danisma"),
                                     bool(g.get("dogrulama_gecti")), g.get("motor"))
-        if str(d.get("kim") or "").startswith("Gece denemesi"):
-            pass
-        elif d.get("tur") == "sohbet":      # 2.0: JARVIS sorusu — bildirim cevabın kendisi, tıklayınca JARVIS ekranı
+        if d.get("tur") == "sohbet":      # 2.0: JARVIS sorusu — bildirim cevabın kendisi, tıklayınca JARVIS ekranı
             _bildir("Egemen cevap verdi", d.get("sonuc_ozet") or "", "/#egemen")
         else:
             _bildir(EP.DURUM_AD.get(d["durum"], d["durum"]), d["metin"], "/#ekip/%d" % iid)
@@ -1979,7 +1958,7 @@ async def api_ogren(r):
         return JSONResponse({"ok": True, "acik": False}, headers=_J0)
     q, T = r.query_params, asyncio.to_thread
     if r.method == "GET":
-        d = await T(OG.kavram_al, q["kavram"]) if q.get("kavram") else await T(OG.ders_al, q["ders"]) if q.get("ders") else {"tekrarlar": await T(OG.tekrarlar)} if q.get("tekrar") else await T(OG.karisik) if q.get("karisik") else await T(OG.liste)
+        d = await T(OG.kavram_al, q["kavram"]) if q.get("kavram") else await T(OG.ders_al, q["ders"]) if q.get("ders") else {"tekrarlar": await T(OG.tekrarlar)} if q.get("tekrar") else await T(OG.liste)
         return JSONResponse(dict(d, ok=True, acik=True), headers=_J0)
     g = await govde(r)
     i, kim = g.get("islem"), r.state.kul["ad"]
@@ -1991,10 +1970,8 @@ async def api_ogren(r):
         return JSONResponse({"ok": True, "ipucu": await T(OG.ipucu, g.get("soru"), g.get("sira") or 0)})
     if i == "cozum":
         return JSONResponse(dict(await T(OG.cozum, g.get("soru")), ok=True))
-    if i == "teshis":
-        return JSONResponse(dict(await T(OG.teshis, g.get("soru")), ok=True))
     if i == "hoca":
-        return JSONResponse(dict(await T(OG.hocaya_sor, g.get("kavram"), g.get("metin"), g.get("soru")), ok=True))
+        return JSONResponse(dict(await T(OG.hocaya_sor, g.get("kavram"), g.get("metin")), ok=True))
     if i == "ciz":
         k = (await T(OG.kavram_al, g.get("kavram"), False))["kavram"]
         if not k["grafik"]:
@@ -2009,71 +1986,6 @@ async def api_ogren(r):
     else:
         raise OG.Hata("Bilinmeyen işlem.")
     return JSONResponse({"ok": True})
-
-
-@girisli
-@yonetici
-async def api_asildisk(r):
-    """2.4.1: Asıl bilgisayarın bu diskteki alanı (kullanım, sınır, «daha yer verilsin mi?»)."""
-    if r.method == "POST":
-        g = await govde(r)
-        if g.get("islem") == "hayir":
-            d = await asyncio.to_thread(AD_.hayir)
-        else:
-            d = await asyncio.to_thread(AD_.sinir_yaz, g.get("gb"), r.state.kul["ad"])
-    else:
-        d = await asyncio.to_thread(AD_.durum)
-    return JSONResponse(dict(d, ok=True), headers=_J0)
-
-
-@girisli
-async def api_olcer(r):
-    """2.4 Sıcaklık kaydı (yalnız işletme sahibinin alanı)."""
-    if not await asyncio.to_thread(DG.acik, "olcer"):
-        return JSONResponse({"ok": True, "acik": False}, headers=_J0)
-    if vt.uye():
-        raise OL.Hata("Bu bölüm yalnız yöneticinindir.")
-    q, T, kim = r.query_params, asyncio.to_thread, r.state.kul["ad"]
-    if r.method == "GET":
-        if q.get("csv"):
-            ad, m = await T(OL.csv, q["csv"])
-            return Response(m.encode("utf-8"), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": "attachment; filename*=UTF-8''" + urllib.parse.quote("%s %s.csv" % (ad, time.strftime("%d-%m-%Y"))), "Cache-Control": "no-store"})
-        d = await T(OL.ayrinti, q["id"], q.get("saat")) if q.get("id") else {"olcerler": await T(OL.liste)}
-        return JSONResponse(dict(d, ok=True, acik=True), headers=_J0)
-    g = await govde(r)
-    i = g.get("islem")
-    if i == "ekle":
-        oid, a = await T(OL.ekle, g.get("ad"), g.get("alt"), g.get("ust"), g.get("birim"), kim)
-        ev = "%s://%s" % ("http" if (r.headers.get("host") or "").startswith(("127.", "localhost")) else "https", r.headers.get("host") or "")
-        return JSONResponse({"ok": True, "id": oid, "anahtar": a, "program": OL.arduino(ev, a)}, headers=_J0)
-    if i == "duzelt":
-        await T(OL.duzelt, g.get("id"), g.get("ad"), g.get("alt"), g.get("ust"), kim)
-    elif i == "sil":
-        await T(OL.sil, g.get("id"), kim)
-    else:
-        raise OL.Hata("Bilinmeyen işlem.")
-    return JSONResponse({"ok": True})
-
-
-async def v1_olcum(r):
-    """Ölçerin tek kapısı: {"deger": 4.2} + Authorization: Bearer olc_… Okuma yoktur."""
-    if int(r.headers.get("content-length") or 0) > 500:
-        return JSONResponse({"ok": False}, status_code=413)
-    try:
-        g = json.loads(await r.body())
-        a = (r.headers.get("authorization") or "")[7:].strip()
-
-        def yaz():
-            if not DG.acik("olcer"):
-                raise OL.Hata("Sıcaklık kaydı kapalı.")
-            with vt.ana():
-                return OL.yaz(a, g.get("deger"))
-        d = await asyncio.to_thread(yaz)
-    except (ValueError, AttributeError):
-        return JSONResponse({"ok": False, "hata": "Gövde okunamadı."}, status_code=400)
-    except OL.Hata as h:
-        return JSONResponse({"ok": False, "hata": str(h)}, status_code=400)
-    return JSONResponse(dict(d, ok=True)) if d else JSONResponse({"ok": False, "hata": "Anahtar geçersiz."}, status_code=401)
 
 
 @girisli
@@ -2190,7 +2102,6 @@ def uygulama():
         Route("/api/uygulama", api_uygulamalar, methods=["GET", "POST"]), Route("/api/uygulama/{uid:int}", api_uygulama, methods=["POST"]),
         Route("/api/uygulama/{uid:int}/veri", api_uygulama_veri, methods=["POST"]), Route("/uygulama/{uid:int}/", uygulama_ic),
         Route("/api/sozler", api_sozler, methods=["GET", "POST"]), Route("/api/dugme", api_dugme, methods=["GET", "POST"]),
-        Route("/api/olcer", api_olcer, methods=["GET", "POST"]), Route("/api/asildisk", api_asildisk, methods=["GET", "POST"]), Route("/v1/olcum", v1_olcum, methods=["POST"]),
         Route("/api/ogren", api_ogren, methods=["GET", "POST"]), Route("/api/kisi", api_kisi, methods=["GET", "POST"]), Route("/api/telefon", api_telefon, methods=["GET", "POST"]), Route("/api/guncelle", api_guncelle, methods=["GET", "POST"]),
         Route("/api/ekip/isci/nota-ekle", api_isci_nota_ekle, methods=["POST"]),
         Route("/api/ekip/isci/is-ekle", api_isci_is_ekle, methods=["POST"]),

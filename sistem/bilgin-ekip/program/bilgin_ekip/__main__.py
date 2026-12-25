@@ -23,7 +23,6 @@ def main(argv=None):
     e = a.add_parser("eslestir")
     e.add_argument("kod", nargs="?")
     a.add_parser("ayar-bul")
-    a.add_parser("mtp-dene")      # 2.5: hızlandırıcının ileri tahmin sayısı
     d = a.add_parser("dene")
     d.add_argument("metin")
     d.add_argument("--tur", default="otomatik")
@@ -48,7 +47,6 @@ def main(argv=None):
     ms = a.add_parser("mcp-sunucu")      # 2.0: OpenCode'un kendisi başlatır
     ms.add_argument("--is", dest="is_id", default="")
     ms.add_argument("--klasor", default="")
-    ms.add_argument("--kisa", default="")      # 2.5: tam tarifiyle gösterilecek araçlar
     ms.add_argument("--profil", default="genis")      # 2.1: işin türüne göre araç alt kümesi
     ol = a.add_parser("olc")
     ol.add_argument("--tekrar", type=int, default=3)
@@ -60,14 +58,11 @@ def main(argv=None):
     ay = a.add_parser("ayar-yaz")      # kurulum: ayarı dosyadan alır (boru ve tırnak sorunu olmasın)
     ay.add_argument("dosya")
     a.add_parser("bagli-mi")
-    a.add_parser("telefon-koprusu")      # 2.5.7: ESP32 kartına yazılım yükler, telefonla eşleştirir
     a.add_parser("anayasa")      # 2.3: olmazsa olmaz dokuz kabiliyeti gerçekten çalıştırarak dener
     g = p.parse_args(argv)
-    if g.komut in ("sinav", "olc", "ilk-gun", "ayar-bul", "mtp-dene"):
-        ayar.pencere_donmasin()
     if g.komut == "mcp-sunucu":      # stdout MCP konuşmasına ayrılmış: günlük kurulmadan doğrudan
         from .bilgin_mcp import calistir as mcp_calistir
-        mcp_calistir(g.is_id, g.klasor or ".", profil=g.profil, kisa=[x for x in g.kisa.split(",") if x] or None)
+        mcp_calistir(g.is_id, g.klasor or ".", profil=g.profil)
         return 0
     if g.komut == "ayar-yaz":
         from pathlib import Path
@@ -115,12 +110,6 @@ def main(argv=None):
     if g.komut == "bagla-kaldir":
         ayar.gizli_sil("isci.anahtar")
         print("Bağlantı anahtarı bu bilgisayardan silindi. (Depo'dan da kaldırabilirsiniz: Asistan → ··· → Bağlantıyı kaldır)")
-        return 0
-
-    if g.komut == "mtp-dene":
-        from .model import mtp_dene
-        r = mtp_dene()
-        print("✔ Seçilen hızlandırıcı: %s ileri tahmin (%s)" % (r["secilen"], r["neden"]) if r["ok"] else "– %s" % r["neden"])
         return 0
 
     if g.komut == "ayar-bul":
@@ -328,9 +317,6 @@ def main(argv=None):
         print("✔ Medya hazır.")
         return 0
 
-    if g.komut == "telefon-koprusu":
-        from .gorusme import kur
-        return kur()
     if g.komut == "sinav":
         from .sinav import calistir
         return calistir(g.adlar)

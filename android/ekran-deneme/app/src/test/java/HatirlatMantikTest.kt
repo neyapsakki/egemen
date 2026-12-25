@@ -1,0 +1,18 @@
+import com.bilgin.egemen.ekran.HatirlatMantik as M
+import com.bilgin.egemen.ekran.HatirlatMantik.Is
+import org.junit.Assert.*
+import org.junit.Test
+
+class HatirlatMantikTest {
+    private val s = 1_800_000_000_000L; private val dk = 60_000L
+    @Test fun birlesir_tekrar_etmez_calinan_donmez() {
+        val a = Is(1, "su", s + dk); val b = Is(2, "un", s + 2 * dk); val e = Is(0, "çay", s + 5 * dk, "", true); val y = Is(9, "eski sunucu kaydı", s + 9 * dk)
+        assertEquals(listOf(a, b, e), M.birlestir(listOf(b, a, a), listOf(e, y), emptySet(), s)); assertEquals("çalan geri gelmez", listOf(b), M.birlestir(listOf(a, b), emptyList(), setOf(a.anahtar), s))
+        assertEquals("çok eski gelmez", emptyList<Is>(), M.birlestir(listOf(Is(3, "x", s - M.ESKI_MS - 1)), emptyList(), emptySet(), s))
+    }
+    @Test fun zamani_gelen_ve_siradaki() {
+        val l = listOf(Is(1, "a", s - dk), Is(2, "b", s + 1000), Is(3, "c", s + dk)); assertEquals(listOf(1, 2), M.zamaniGelen(l, emptySet(), s).map { it.id }); assertEquals(s + dk, M.siradaki(l, emptySet(), emptyMap(), s))
+        assertEquals("basılmayan 5 dakika sonra yine çalar", s + 4 * dk, M.siradaki(listOf(Is(3, "c", s + 60 * dk)), emptySet(), mapOf("x" to (s - dk to 1)), s)); assertNull("üç kez çaldıysa susar", M.siradaki(emptyList(), emptySet(), mapOf("x" to (s to 3)), s))
+    }
+    @Test fun bugunluk_yeter() { val gs = s + 600 * dk; val l = listOf(Is(1, "a", s + dk), Is(1, "a", s + 700 * dk), Is(2, "b", s + dk)); assertEquals(listOf(s + 700 * dk, s + dk), M.bugunYeter(l, "a", s, gs).map { it.ms }) }
+}

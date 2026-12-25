@@ -12,12 +12,11 @@ import re
 import socket
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import uuid
 
-from . import SURUM, ayar, model as M, uyku
+from . import SURUM, ayar, model as M
 from .ajan import Ekip
 from .araclar import Baglam
 from .danisman import Danisman
@@ -72,9 +71,9 @@ def ozellikler():
         return _OZ["v"]
     import importlib.util as iu
     from . import beceri, dis_akil, kodcu
-    from .uzman import resim, studyo
+    from .uzman import resim
     a = ayar.oku()
-    v = {"resim": resim.kurulu(), "studyo": ", ".join(x["paket"] for x in studyo.liste() if x["hazir"]), "goz": bool(a["model"].get("mmproj")), "ocr": bool(iu.find_spec("rapidocr")), "ses": bool(iu.find_spec("faster_whisper")),
+    v = {"resim": resim.kurulu(), "goz": bool(a["model"].get("mmproj")), "ocr": bool(iu.find_spec("rapidocr")), "ses": bool(iu.find_spec("faster_whisper")),
          "seslendirme": bool(iu.find_spec("piper")), "kod_ajani": bool(kodcu.yol()), "beceri": len(beceri.katalog()),
          "claude": bool(dis_akil._yol("claude")), "gemini": bool(dis_akil._yol("gemini")),
          "youtube": bool((a.get("gemini") or {}).get("etkin")),
@@ -124,38 +123,6 @@ def uyut():
                          creationflags=0x08000000)
 
 
-AC_SITE = re.compile(r"^https://www\.(youtube\.com|google\.com)/[A-Za-z0-9%+&=?_./-]*$")      # yalnız bu iki site; başka adres açılmaz
-
-
-def _site_ac(a):
-    import webbrowser
-    adres = str(a.get("adres") or "")
-    if not AC_SITE.match(adres):
-        return "basarisiz", "Bu adresi kendiliğimden açmıyorum."
-    try:
-        if ayar.WINDOWS:
-            os.startfile(adres)      # kullanıcının kendi varsayılan tarayıcısı
-        elif not webbrowser.open(adres):
-            return "basarisiz", "Tarayıcı açılamadı."
-    except OSError as h:
-        return "basarisiz", "Tarayıcı açılamadı: %s" % str(h)[:150]
-    q = str(a.get("aranan") or "")[:100]
-    return "cevap", "Asıl bilgisayarda %s açıldı%s." % (str(a.get("ad") or "sayfa")[:30], ", «%s» arandı" % q if q else "")
-
-
-_ING = re.compile(r"\b(the|and|with|which|that|this|such|because|however|therefore|necessary|together|also|just|really|actually|should|would|could|there|their|from|have|has|been|very|only|then|than|when|where|while|about|between|usually|sometimes|always|already|instead|without|within)\b")
-
-
-def ingilizce_sizdi(cevap, soru):
-    """2.5.6: Türkçe cevabın içine tek tük İngilizce söz karışıyor («size such bir bağlantı göndermez», «necessary olursa»). Döner: karışan sözler."""
-    y = re.sub(r"```.*?```|https?://\S+|«[^»]*»|\"[^\"]*\"|“[^”]*”", " ", cevap or "", flags=re.S)
-    l = sorted(set(_ING.findall(y)))      # yalnız küçük harfli yazılışlar: «The Economist» gibi adlar sayılmaz
-    if not l or len(re.findall(r"[çğıöşü]", y.lower())) < 1 or re.search(r"(?i)ingilizce|çevir|translate|english", soru or ""):
-        return []
-    s = set(_ING.findall((soru or "").lower()))
-    return [x for x in l if x not in s] if len(l) <= 6 else []      # baştan sona İngilizce metin istenmiş olabilir
-
-
 class Kilit:
     """Aynı anda tek işçi (başlangıç görevi + elle başlatma çakışmasın)."""
 
@@ -188,30 +155,18 @@ class Isci:
         self.ag = ag_bilgisi()
         self.model_durum = "kapalı"
         self.calisan = None
-        self.calisan_tur = None
-        self.sohbette = None          # 2.5.4: sohbet ayrı kolda; uzun işin bitmesini beklemez
-        self.sohbet_bekle = 0         # Depo 2.4.6+: soru gelene kadar istek açık tutulur (saniye)
-        self.sohbet_ayri = False      # Depo 2.4.3+ nabızda söyler
-        self._guvenli = False
         self._dur = threading.Event()
 
     def bilgi(self):
         g = M.nvidia() or {}
         a = ayar.oku()["model"]
         return dict(self.ag, model=a.get("ad"), model_durum=self.model_durum, ekran_karti=g.get("ad"), vram_bos_mb=g.get("bos_mb"),
-                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, uyku=uyku.durum(), ozellik=dict(ozellikler(), anayasa_eksik=_OZ.get("anayasa") or []))
+                    gpu_sicaklik=g.get("sicaklik"), ram=M.bellek_mb(), surum=SURUM, calisan_is=self.calisan, ozellik=dict(ozellikler(), anayasa_eksik=_OZ.get("anayasa") or []))
 
     def model_ac(self):
         if not self.model_yonet:
             self.model_durum = "hazır" if self.model.hazir_mi() else "kapalı"
             return self.model_durum == "hazır"
-        if not self._guvenli and hasattr(self.sunucu, "guvenli_kur"):      # 2.5.4: bir kez, model ilk açılırken
-            self._guvenli = True
-            self.model_durum = "güvenli ayar aranıyor (1-3 dk)"
-            try:
-                self.sunucu.guvenli_kur()
-            except Exception:      # noqa: BLE001
-                log.warning("güvenli ayar", exc_info=True)
         self.model_durum = "yükleniyor"
         ok = self.sunucu.hazirla("ana")
         self.model_durum = "hazır" if ok else "hata: " + (self.sunucu.son_hata.strip().splitlines() or ["?"])[-1][:150]
@@ -219,7 +174,7 @@ class Isci:
 
     def komut_isle(self, k):
         if k == "uyu":
-            if not self.calisan and not self.sohbette and not uyku.moonlight():
+            if not self.calisan:
                 uyut()
         elif k == "model_bosalt":
             self.sunucu.durdur()
@@ -230,10 +185,6 @@ class Isci:
     def nabiz(self):
         try:
             j = self.depo.nabiz(self.bilgi())
-            self.sohbet_ayri = bool(j.get("sohbet_ayri"))
-            self.sohbet_bekle = min(25, int(j.get("sohbet_bekle") or 0))
-            if isinstance(j.get("ayarlar"), dict):
-                self.telefon_ayari(j["ayarlar"])
             if j.get("komut"):
                 self.komut_isle(j["komut"])
             return j
@@ -242,24 +193,11 @@ class Isci:
                 log.error("Depo bu işçiyi tanımıyor (anahtar kaldırılmış). Yeniden eşleştirin: BAGLA.cmd")
             return None
 
-    def telefon_ayari(self, a):
-        """2.4: telefondaki «Egemen özellikleri» düğmeleri. Değiştiyse yazılır; uyku süresi Windows'a uygulanır."""
-        a = {str(k)[:40]: v for k, v in a.items() if isinstance(v, (bool, int))}
-        if a != (ayar.oku().get("telefon") or {}):
-            ayar.yaz({"telefon": a})
-            log.info("telefondaki özellik ayarları alındı: %s", ", ".join(k for k, v in a.items() if not v) or "hepsi açık")
-        uyku.uygula(a.get("uyku_dk", 0) if a.get("uyku", True) else 0)
-
     def _nabiz_dongusu(self):
         while not self._dur.is_set():
             self.nabiz()
-            try:
-                uyku.bak(self.calisan or self.sohbette, uyku_engelle)
-            except Exception:      # noqa: BLE001
-                log.warning("uyku denetimi", exc_info=True)
-            bos = not self.calisan and not self.sohbette
-            self.sunucu.bosta_denetle() if bos else None
-            if bos:
+            self.sunucu.bosta_denetle() if not self.calisan else None
+            if not self.calisan:
                 M.DENETCI.bosta_denetle()
             self._dur.wait(20)
 
@@ -285,60 +223,24 @@ class Isci:
             y = json.loads(is_["metin"])
         except ValueError:
             y = {"soru": is_["metin"], "gecmis": [{"role": "user", "content": is_["metin"]}]}
-        if isinstance(y.get("ac"), dict):      # 2.5.5: «bilgisayarımdan YouTube'u aç, Furkan yaz» — yapay zekâ gerekmez, adres tarayıcıda hemen açılır
-            durum, cevap = _site_ac(y["ac"])
-            self.depo.bitir(iid, durum, cevap, "Doğrudan açıldı (%.1f sn)" % (time.time() - t0), False, None)
-            log.info("sohbet %s: tarayıcıda açıldı (%s)", iid, durum)
-            return
-        if y.get("hizli"):      # 2.5.6: ekran resmi, açık pencereler, ses: süren işi beklemez, yapay zekâ gerekmez
-            from pathlib import Path
-            from . import masa
-            with tempfile.TemporaryDirectory() as t:
-                try:
-                    if not oturumda_mi() and ayar.WINDOWS:
-                        raise OSError("bilgisayarda oturum açık değil")
-                    durum, cevap, dosya = masa.yap(str(y["hizli"])[:40], Path(t))
-                    if dosya:
-                        self.depo.dosya_gonder(iid, str(dosya))
-                except DepoHata as h:
-                    durum, cevap = "basarisiz", "Resim Depo'ya gönderilemedi: %s" % str(h)[:150]
-                except Exception as h:      # noqa: BLE001 — kilitli ekran vb.
-                    durum, cevap = "basarisiz", "Ekran alınamadı: %s." % str(h)[:150].rstrip(".")
-            self.depo.bitir(iid, durum, cevap, "Hemen yapıldı (%.1f sn)" % (time.time() - t0), False, None)
-            log.info("sohbet %s: %s (%s, %.1f sn)", iid, str(y["hizli"])[:40], durum, time.time() - t0)
-            return
         gecmis = [m for m in (y.get("gecmis") or []) if m.get("role") in ("user", "assistant") and m.get("content")][-8:]
         if not gecmis or gecmis[-1]["role"] != "user":
             gecmis.append({"role": "user", "content": y.get("soru") or ""})
         sistem = y.get("sistem") or "Türkçe, kısa ve net cevap ver."
         try:
             from . import hafiza
-            h = [] if y.get("ekran") else hafiza.bul(y.get("soru") or "", n=3)
+            h = hafiza.bul(y.get("soru") or "", n=3)
             if h:
                 sistem += "\n\nGeçmiş işlerden notlar (yalnız bağlam):\n" + "\n".join("- [%s] %s" % (t, m.replace("\n", " | ")[:300]) for t, m in h)
         except Exception:      # noqa: BLE001
             pass
-        try:
-            resimler = self._ekran_resimleri(is_)
-        except (DepoHata, OSError, ValueError) as h:
-            resimler = []
-            sistem += " (Ekranın resmi açılamadı: %s)" % str(h)[:100]
-        if resimler:      # 2.4: ekranın resmi gören modele; olduğu gibi son soruya eklenir
-            gecmis[-1] = {"role": "user", "content": [{"type": "text", "text": gecmis[-1]["content"]}] + resimler}
-        if not (self.goz_ac() if resimler else self._sohbet_modeli()):
+        if not self.model_ac():
             durum, cevap = "basarisiz", "Yerel model açılamadı: %s" % self.model_durum
         else:
             try:
                 c = self.model.sohbet([{"role": "system", "content": sistem}] + gecmis, dusunme="low", butce=1024, en_cok=4096, sure=300)      # 2.1: 1.500 Türkçede ~670 kelimede kesiyordu
                 cevap = re.sub(r"<think>.*?</think>", "", c.icerik or "", flags=re.S).strip() or "Cevap üretilemedi."
                 durum = "cevap"
-                iz = ingilizce_sizdi(cevap, y.get("soru"))
-                if iz:
-                    c = self.model.sohbet([{"role": "system", "content": "Verilen Türkçe metni aynen koru; yalnız içine karışmış İngilizce sözleri (%s) Türkçesiyle değiştirip cümleyi düzelt. Başka hiçbir şey ekleme, çıkarma; yalnız metni yaz." % ", ".join(iz)},
-                                           {"role": "user", "content": cevap}], dusunme="off", en_cok=2048, sure=40)
-                    d = re.sub(r"<think>.*?</think>", "", c.icerik or "", flags=re.S).strip()
-                    if .5 * len(cevap) < len(d) < 1.6 * len(cevap) and not ingilizce_sizdi(d, y.get("soru")):
-                        cevap = d
             except Exception as h:      # noqa: BLE001
                 durum, cevap = "basarisiz", "Model hatası: %s" % str(h)[:300]
         try:
@@ -347,104 +249,15 @@ class Isci:
             log.error("sohbet cevabı gönderilemedi: %s", h)
         log.info("sohbet %s: %s (%.1f sn)", iid, durum, time.time() - t0)
 
-    def _sohbet_modeli(self):
-        """Başka iş sürerken sohbet, açık modeli olduğu gibi kullanır: onu yeniden başlatmaz (iş yarıda kalmasın). Kapalıysa açılmasını bekler."""
-        if not self.sohbette or not self.model_yonet:
-            return self.model_ac()
-        son = time.time() + 600
-        while time.time() < son and not self._dur.is_set():
-            if self.sunucu.calisiyor_mu():
-                self.sunucu.son_kullanim = time.time()
-                return True
-            if not self.calisan and not getattr(self.sunucu, "birakildi", False):
-                return self.model_ac()
-            time.sleep(1)
-        return False
-
-    def sohbet_dongusu(self):
-        """2.5.4: sohbet soruları uzun işleri beklemez. Ekranın resmi olan sorular (modeli değiştirir) ana kolda kalır."""
-        bekle = 1.5
-        while not self._dur.is_set():
-            try:
-                if self.sohbet_ayri and self.calisan_tur != "sohbet":
-                    is_ = self.depo.al("sohbet", self.sohbet_bekle)
-                    if is_:
-                        self.sohbette = is_["id"]
-                        try:
-                            self.sohbet_yap(is_)
-                        finally:
-                            self.sohbette = None
-                        bekle = .05 if self.sohbet_bekle else .3
-                        continue
-                    if self.sohbet_bekle:
-                        bekle = .05
-                        continue
-                bekle = min(2.0, bekle + .3)
-            except DepoHata as h:
-                log.debug("sohbet kolu: %s", h)
-                bekle = min(60.0, bekle * 2)
-            except Exception:      # noqa: BLE001
-                log.exception("sohbet kolu hatası")
-                bekle = 15
-            self._dur.wait(bekle)
-
-    def model_bekcisi(self):
-        while not self._dur.wait(2):
-            try:
-                s = self.sunucu.bekci_bak() or (self.sunucu.hiz_bak() if hasattr(self.sunucu, "hiz_bak") else "")
-                if s:
-                    self.model_durum = "hazır" if self.sunucu.calisiyor_mu() else "hata: " + s[-150:]
-                    log.warning(s)
-                    if self.calisan and self.calisan_tur != "sohbet":
-                        self.depo.olay(self.calisan, "🧯 " + s)
-            except Exception:      # noqa: BLE001
-                log.warning("model bekçisi", exc_info=True)
-
-    def _iptal_izle(self, iid, b, bitti):
-        """2.5.4: «Durdur» yalnız adım yazılırken öğreniliyordu; model susunca dakikalarca işlemedi. Artık 4 saniyede bir sorulur."""
-        while not bitti.wait(4) and not b.iptal:
-            try:
-                if self.depo.is_durumu(iid).get("iptal"):
-                    log.info("iş %s: durdurma istendi", iid)
-                    b.iptal = True
-            except Exception:      # noqa: BLE001 — bağlantı yoksa sonraki turda yeniden sorulur
-                pass
-
-    def goz_ac(self):
-        """Resim gerektiren iş: gören model açık değilse o ayarla yeniden açılır (~yarım dakika)."""
-        if self.model_yonet:
-            self.sunucu.goz_iste()
-        return self.model_ac()
-
-    def _ekran_resimleri(self, is_):
-        from . import medya
-        if not is_.get("ekler") or not medya.goz_var():
-            return []
-        l = []
-        with tempfile.TemporaryDirectory() as t:      # ekranın resmi bilgisayarda kalmaz
-            for i, e in enumerate(is_["ekler"][:3]):
-                p = os.path.join(t, "%d.jpg" % i)
-                self.depo.ek_indir(is_["id"], e["ad"], p)
-                l.append(medya.resim_parcasi(p))
-        return l
-
-    def _asil_is(self, is_, b):
-        from . import kodcu
-        if (ayar.oku().get("motor") or "yeni") == "eski" or not kodcu.yol():      # 2.0: eski zincir yalnız kıyas / OpenCode yoksa
-            return self.ekip.calistir(is_, b)
-        from .motor import Motor
-        return Motor(self.sunucu if self.model_yonet else None, self.model).calistir(is_, b)
-
     def is_yap(self, is_):
         iid = is_["id"]
         if is_.get("tur") == "sohbet":
-            self.calisan, self.calisan_tur = iid, "sohbet"
+            self.calisan = iid
             try:
                 return self.sohbet_yap(is_)
             finally:
-                self.calisan = self.calisan_tur = None
-        self.calisan, self.calisan_tur = iid, is_.get("tur") or "is"
-        bitti = threading.Event()
+                self.calisan = None
+        self.calisan = iid
         uyku_engelle(True)
         log.info("iş %s alındı: %s", iid, is_["metin"][:100])
         try:
@@ -453,9 +266,6 @@ class Isci:
                          % self.model_durum, "dogrulama": "", "dogrulama_gecti": False, "danisma": None}
             else:
                 b = Baglam(iid, ayar.ISLER / str(iid), olay=lambda m, t="adim": self.depo.olay(iid, m, t), depo=self.depo)
-                b.gece_denemesi = str(is_.get("kim") or "").startswith("Gece denemesi")
-                os.environ["BILGIN_GECE"] = "1" if b.gece_denemesi else "0"
-                threading.Thread(target=self._iptal_izle, args=(iid, b, bitti), daemon=True).start()
                 yollar = []
                 for e in is_.get("ekler") or []:      # kullanıcının telefondan eklediği dosyalar → işin «ekler» klasörü
                     hedef = os.path.join(str(b.calisma), "ekler", e["ad"])
@@ -468,29 +278,13 @@ class Isci:
                 if yollar:
                     b.olay("📎 %d ek bu bilgisayara alındı." % len(yollar))
                 is_ = dict(is_, ek_yollari=yollar)
-                sec = is_.get("secenek") if isinstance(is_.get("secenek"), dict) else {}
-                b.model = self.model
-                from . import gorusme
-                try:
-                    if is_.get("tur") == "toplanti":
-                        from . import toplanti
-                        sonuc = toplanti.calistir(is_, b, self.model)
-                    elif gorusme.is_mi(is_["metin"]):      # 2.5.7: «0532… ara, şunu sor» — görüşmeyi kendisi yapar
-                        sonuc = gorusme.is_calistir(is_, b, self.model)
-                    elif sec.get("karsi"):
-                        from . import karsi
-                        sonuc = karsi.calistir(is_, b, self.model)
-                    else:
-                        sonuc = self._asil_is(is_, b)
-                except DepoHata:
-                    raise
-                except Exception as h:      # noqa: BLE001 — iş «çalışıyor»da asılı kalıp sonsuza dek yeniden denenmesin
-                    log.exception("iş %s beklenmedik hatayla durdu", iid)
-                    sonuc = {"durum": "basarisiz", "sonuc": "Beklenmedik bir hata oldu: %s\n\nAyrıntı Asıl bilgisayarda BilginEkip\\gunluk\\isci.log" % str(h)[:300], "dogrulama": "", "dogrulama_gecti": False}
-                sonuc.setdefault("danisma", None)
-                if ayar.telefon("sesli_ozet"):
-                    from . import ozet
-                    sonuc["motor"] = dict(sonuc.get("motor") or {}, ozet=ozet.sesli(sonuc.get("sonuc"), self.model if sonuc.get("durum") != "basarisiz" else None))
+                from . import kodcu
+                if (ayar.oku().get("motor") or "yeni") == "eski" or not kodcu.yol():      # 2.0: eski zincir yalnız kıyas / OpenCode yoksa
+                    sonuc = self.ekip.calistir(is_, b)
+                else:
+                    from .motor import Motor
+                    b.model = self.model
+                    sonuc = Motor(self.sunucu if self.model_yonet else None, self.model).calistir(is_, b)
             gonderilen = set()
             for yol_ in reversed(sonuc.get("dosyalar") or []):      # aynı adlı iki dosyadan sonuncusu gider
                 ad = os.path.basename(yol_)
@@ -510,27 +304,11 @@ class Isci:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(json.dumps(dict(sonuc, id=iid), ensure_ascii=False), encoding="utf-8")
             log.info("iş %s bitti: %s", iid, sonuc["durum"])
-            if sonuc.get("sozler"):
-                try:
-                    self.depo.soz_ekle(iid, sonuc["sozler"])
-                except DepoHata as h:
-                    log.warning("sözler telefona gönderilemedi: %s", h)
             from . import telegram
             telegram.is_bitti(iid, sonuc["durum"], sonuc["sonuc"], ayar.oku()["depo"].get("internet", ""))
-            self._yapilanlar()
         finally:
-            bitti.set()
-            self.calisan = self.calisan_tur = None
+            self.calisan = None
             uyku_engelle(False)
-
-    @staticmethod
-    def _yapilanlar():
-        try:
-            from . import yapilanlar
-            yapilanlar.uret(ayar.KOK)
-            yapilanlar.kisayol(ayar.KOK)
-        except Exception:      # noqa: BLE001 — sayfa yazılamazsa iş yine teslimdir
-            log.warning("Yapılanlar sayfası", exc_info=True)
 
     def calis(self):
         ayar.klasorleri_hazirla()
@@ -544,11 +322,7 @@ class Isci:
         if not ayar.gizli_oku("isci.anahtar"):
             log.error("Bu bilgisayar Depo'ya bağlı değil. BAGLA.cmd ile eşleştirin.")
             return 3
-        self.nabiz()      # Depo'nun neyi bildiği (sohbet ayrı kolda mı) ilk iş alınmadan öğrenilir
         threading.Thread(target=self.model_ac, daemon=True).start()
-        if self.model_yonet:
-            threading.Thread(target=self.model_bekcisi, daemon=True).start()
-        threading.Thread(target=self.sohbet_dongusu, daemon=True).start()
         threading.Thread(target=self._nabiz_dongusu, daemon=True).start()
         threading.Thread(target=self._anayasa, daemon=True).start()
         from . import telegram, zamanli
@@ -568,7 +342,7 @@ class Isci:
                         zamanli.denetle(self.depo)
                     except Exception:      # noqa: BLE001
                         log.warning("zamanlanmış görev denetimi", exc_info=True)
-                is_ = self.depo.al("is" if self.sohbet_ayri else None)
+                is_ = self.depo.al()
                 if is_:
                     self.is_yap(is_)
                     bekle = 1.0

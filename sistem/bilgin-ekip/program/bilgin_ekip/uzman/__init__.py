@@ -13,14 +13,12 @@ from .. import ayar
 MODUL = {**{u: "excel" for u in (".xlsx", ".xlsm")}, **{u: "html" for u in (".html", ".htm")},
          **{u: "ucboyut" for u in (".stl", ".3mf", ".glb", ".gltf", ".obj", ".ply", ".off")},
          **{u: "betik" for u in (".sh", ".bash", ".ps1", ".cmd", ".bat", ".service", ".timer", ".json")}}
-MODUL.update({u: "studyo" for u in (".cir", ".sp", ".kicad_sch", ".kicad_pcb", ".step", ".stp", ".c", ".cpp", ".cc", ".sln", ".slnx")})      # 2.4: üretim stüdyosu kapıları
-OZEL_AD = {"kanit.json": "alinti", "project.godot": "studyo", "platformio.ini": "studyo", "settings.gradle": "studyo", "settings.gradle.kts": "studyo"}
-AD = {"studyo": "Stüdyo denetimi", "excel": "Excel derin denetim", "html": "Tarayıcıda deneme", "ucboyut": "3 boyut denetimi", "betik": "Betik denetimi", "alinti": "Kaynak alıntısı denetimi"}
+AD = {"excel": "Excel derin denetim", "html": "Tarayıcıda deneme", "ucboyut": "3 boyut denetimi", "betik": "Betik denetimi", "alinti": "Kaynak alıntısı denetimi"}
 BAYRAK = {"excel": "derin_excel", "html": "html_denemesi"}
 
 
 def _modul(p):
-    return OZEL_AD.get(Path(p).name.lower()) or MODUL.get(Path(p).suffix.lower())
+    return "alinti" if Path(p).name.lower() == "kanit.json" else MODUL.get(Path(p).suffix.lower())
 
 
 def denetle(p, sure=300, ek=()):
@@ -31,7 +29,7 @@ def denetle(p, sure=300, ek=()):
     env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     env["PYTHONPATH"] = os.pathsep.join([str(Path(__file__).resolve().parents[2])] + [x for x in env.get("PYTHONPATH", "").split(os.pathsep) if x])
     try:
-        r = subprocess.run([sys.executable, "-W", "ignore", "-m", "bilgin_ekip.uzman." + m, "denetle", str(p), *ek], capture_output=True, timeout=2500 if m == "studyo" else sure,
+        r = subprocess.run([sys.executable, "-W", "ignore", "-m", "bilgin_ekip.uzman." + m, "denetle", str(p), *ek], capture_output=True, timeout=sure,
                            env=env, creationflags=0x08000000 if os.name == "nt" else 0)
     except subprocess.TimeoutExpired:
         return None, m, "denetim %d saniyede bitmedi" % sure

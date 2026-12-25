@@ -212,10 +212,6 @@ async def calis():
     gorevler.append(asyncio.create_task(ekip.zamanlayici()))
     from . import ogren      # 2.3: günü gelen tekrarlar
     gorevler.append(asyncio.create_task(ogren.zamanlayici()))
-    from . import olcer
-    gorevler.append(asyncio.create_task(olcer.zamanlayici()))
-    from . import asildisk      # 2.4.1: Asıl'ın bu diskteki alanı dolmaya yaklaşınca sorar
-    gorevler.append(asyncio.create_task(asildisk.zamanlayici()))
     from . import guncelle      # 2.3: telefondan başlatılan güncellemenin sonucunu bildirir
     gorevler.append(asyncio.create_task(guncelle.acilis()))
     from . import video      # 1.7: canlı TV listesi her gece kendiliğinden denenir (ilk açılışta liste yoksa 3 dk sonra)

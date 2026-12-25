@@ -2,32 +2,9 @@ name: Telefon deneme
 on: { push: { branches: [telefon-deneme] } }
 permissions: { contents: read, actions: read }
 jobs:
-  gercek:
-    if: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          gh run download 51428496438 -R neyapsakki/egemen -D /tmp/apk; find /tmp/apk -name '*.apk' -exec mv {} /tmp/egemen.apk \;; zip -qd /tmp/egemen.apk 'META-INF/*'; BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $BT/zipalign -P 16 -f 4 /tmp/egemen.apk /tmp/e2.apk; keytool -genkeypair -keystore /tmp/k.jks -alias a -storepass deneme1 -keypass deneme1 -keyalg RSA -dname CN=d; $BT/apksigner sign --ks /tmp/k.jks --ks-pass pass:deneme1 --out /tmp/egemen.apk /tmp/e2.apk; ls -l /tmp/egemen.apk
-        env: { GH_TOKEN: '${{ github.token }}' }
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          disable-animations: true
-          script: python3 -X utf8 sistem/testler/telefon/gercek_apk.py /tmp/egemen.apk
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: apk-sonuc, path: /tmp/sonuc }
   sanal:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -36,22 +13,21 @@ jobs:
         with: { python-version: '3.13' }
       - uses: actions/setup-java@v4
         with: { java-version: '17', distribution: 'temurin' }
-      - run: pip install -q starlette httpx cryptography uvicorn python-multipart websockets numpy pillow onnxruntime tokenizers psutil faster-whisper "rapidocr>=3.4,<4"
+      - run: pip install -q websockets pillow
       - run: |
-          curl -sL -o /tmp/g.zip https://services.gradle.org/distributions/gradle-8.14.3-bin.zip; unzip -q /tmp/g.zip -d /tmp; cd android/ekran-deneme
-          /tmp/gradle-8.14.3/bin/gradle :app:testDebugUnitTest -q > /tmp/birim.txt 2>&1 && echo 'SNC OK   birim denemeleri' || { grep -v '^w:' /tmp/birim.txt | head -40; echo 'SNC HATA birim'; }
-          /tmp/gradle-8.14.3/bin/gradle :app:assembleDebug -q -Pad=com.bilgin.egemen.ornek; cp app/build/outputs/apk/debug/app-debug.apk /tmp/ornek.apk
-          /tmp/gradle-8.14.3/bin/gradle :app:assembleDebug -q; cp app/build/outputs/apk/debug/app-debug.apk /tmp/deneme.apk; /tmp/gradle-8.14.3/bin/gradle :app:assembleDebug -q -Psk=2 -Psn=2.0; cp app/build/outputs/apk/debug/app-debug.apk /tmp/deneme2.apk; ls -l /tmp/*.apk
+          curl -sL -o /tmp/g.zip https://services.gradle.org/distributions/gradle-8.14.3-bin.zip; unzip -q /tmp/g.zip -d /tmp; cd android/ekran-deneme; G=/tmp/gradle-8.14.3/bin/gradle
+          $G :app:assembleDebug -q -Pad=com.bilgin.egemen.ornek; cp app/build/outputs/apk/debug/app-debug.apk /tmp/ornek.apk
+          for i in 1 2 3; do $G :app:assembleDebug -q -Psk=$i -Psn=$i.0; cp app/build/outputs/apk/debug/app-debug.apk /tmp/a$i.apk; done; ls -l /tmp/*.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_6
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: adb install -r /tmp/ornek.apk && adb install -r /tmp/deneme.apk && python -X utf8 sistem/testler/telefon/sanal_telefon.py
+          script: adb install -r /tmp/ornek.apk && adb install -r /tmp/a1.apk && python -X utf8 sistem/testler/telefon/mikrofon_guncelle.py
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: sonuc, path: /tmp/sonuc }

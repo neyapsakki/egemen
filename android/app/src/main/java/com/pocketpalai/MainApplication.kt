@@ -14,7 +14,6 @@ import com.facebook.react.soloader.OpenSourceMergedSoMapping
 import com.facebook.soloader.SoLoader
 import com.pocketpal.KeepAwakePackage
 import com.pocketpal.HardwareInfoPackage
-import com.pocketpal.EkranYardimcisiPackage
 import com.pocketpal.NavigationBarPackage
 import com.pocketpal.download.DownloadPackage
 import com.pocketpal.speech.SpeechPlaybackPackage
@@ -29,7 +28,6 @@ class MainApplication : Application(), ReactApplication {
               // add(MyReactNativePackage())
               add(KeepAwakePackage())
               add(HardwareInfoPackage())
-              add(EkranYardimcisiPackage())
               add(DownloadPackage())
               add(NavigationBarPackage())
               add(SpeechPlaybackPackage())

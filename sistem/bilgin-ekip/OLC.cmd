@@ -18,4 +18,4 @@ set PLAYWRIGHT_BROWSERS_PATH=%~dp0tarayici
 schtasks /Run /TN "\Bilgin\BilginEkip" >nul 2>&1
 echo.
 echo Bitti. Pencereyi kapatabilirsiniz.
-if /i not "%~1"=="/sessiz" timeout /t 86400 >nul
+timeout /t 86400 >nul

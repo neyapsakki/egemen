@@ -18,7 +18,7 @@ import java.security.MessageDigest
 
 /** 1.0.10 (24.12.2026, Furkan Bey: «her defasında kabloyla yükleyemem»): uygulama kendini günceller.
  *  Kaynak SABİTTİR: işletmenin GitHub yayınları. İnen dosyanın SHA-256 özeti yayındakiyle aynı değilse kurulmaz; Android de aynı imzayı şart koşar.
- *  Kendiliğinden kurulmaz: kullanıcı «Güncelle»ye dokunur. */
+ *  1.0.16: «Kendiliğinden güncellensin» açıksa (kullanıcının isteği) ekran kapalıyken sessizce kurulur; telefon izin isterse ekrana pencere açılmaz, küçük haber çıkar. */
 object Guncelleyici {
     private const val YAYIN = "https://api.github.com/repos/neyapsakki/egemen/releases/latest"
     class Surum(val ad: String, val adres: String, val ozet: String, val boyut: Long)
@@ -60,11 +60,18 @@ object Guncelleyici {
     fun izinVar(c: Context) = Build.VERSION.SDK_INT < 26 || c.packageManager.canRequestPackageInstalls()
     fun izinAc(c: Context) { if (Build.VERSION.SDK_INT >= 26) c.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
-    fun kur(c0: Context, s: Surum) {
+    @Volatile var sessiz = false; private set      // kendiliğinden kurulum: pencere açılmaz
+    @Volatile var onayBekleyen = ""; private set
+    fun oto(c: Context) = c.getSharedPreferences("guncelle", 0).getBoolean("oto", true)
+    fun otoYaz(c: Context, v: Boolean) { c.getSharedPreferences("guncelle", 0).edit().putBoolean("oto", v).apply() }
+    fun onayGerek(c: Context) { c.getSharedPreferences("guncelle", 0).edit().putString("onay", onayBekleyen).apply() }
+
+    fun kur(c0: Context, s: Surum, kendiliginden: Boolean = false) {
         if (suruyor) return
-        val c = c0.applicationContext; suruyor = true; yaz("İniyor…")
+        val c = c0.applicationContext; suruyor = true; sessiz = kendiliginden; onayBekleyen = s.ad; yaz("İniyor…")
         Thread {
             val f = File(c.cacheDir, "egemen-yeni.apk")
+            val uyanik = try { (c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "egemen:guncelle").apply { acquire(15 * 60_000L) } } catch (e: Exception) { null }
             try {
                 val h = ac(s.adres); val o = MessageDigest.getInstance("SHA-256"); var n = 0L; var y = -1
                 h.inputStream.use { g -> f.outputStream().use { ck -> val b = ByteArray(1 shl 16); while (true) { val k = g.read(b); if (k < 0) break; ck.write(b, 0, k); o.update(b, 0, k); n += k
@@ -78,7 +85,7 @@ object Guncelleyici {
                     val i = Intent(c, GuncelleAlici::class.java)
                     t.commit(PendingIntent.getBroadcast(c, 7, i, PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)).intentSender)
                 }
-            } catch (e: Exception) { bitti(if (e is IllegalStateException) e.message ?: "Olmadı." else "Güncellenemedi: internet kesilmiş olabilir.") } finally { f.delete() }
+            } catch (e: Exception) { bitti(if (e is IllegalStateException) e.message ?: "Olmadı." else "Güncellenemedi: internet kesilmiş olabilir.") } finally { f.delete(); try { if (uyanik?.isHeld == true) uyanik.release() } catch (_: Exception) {} }
         }.start()
     }
     fun bitti(m: String) { suruyor = false; yaz(m) }
@@ -89,7 +96,7 @@ object Guncelleyici {
 class GuncelleAlici : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -99)) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> { @Suppress("DEPRECATION") val s: Intent? = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) else i.getParcelableExtra(Intent.EXTRA_INTENT)
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> if (Guncelleyici.sessiz) { Guncelleyici.onayGerek(c); Guncelleyici.bitti("Telefon bu sürüm için bir dokunuş istiyor.") } else { @Suppress("DEPRECATION") val s: Intent? = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) else i.getParcelableExtra(Intent.EXTRA_INTENT)
                 Guncelleyici.bitti("Telefon soruyor: «Güncelle» deyin."); try { s?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } catch (_: Exception) {} }
             PackageInstaller.STATUS_SUCCESS -> Guncelleyici.bitti("Güncellendi.")
             PackageInstaller.STATUS_FAILURE_ABORTED -> Guncelleyici.bitti("Vazgeçildi.")

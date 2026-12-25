@@ -32,19 +32,6 @@ def goz_var():
     return bool(ayar.oku()["model"].get("mmproj"))
 
 
-def gozu_hazirla():
-    """2.4: hızlandırıcı (MTP) açıkken model resmi göremiyordu; resim gerekince gözle yeniden açılır. Döner: hata ya da ''."""
-    from . import model as M
-    if M.SON is None or M.SON.surec is None:
-        if os.environ.get("BILGIN_KART"):      # 2.5.5: iş sırasında araçlar AYRI süreçte çalışır; modeli açan ana süreçten istenir (önceden istenmiyor, model resmi reddediyordu)
-            from .uzman.resim import _kart
-            ok, neden = _kart("goz")
-            return "" if ok else neden or "bilinmeyen hata"
-        return ""
-    M.SON.goz_iste()
-    return "" if M.SON.hazirla("ana") else M.SON.son_hata[-150:] or "bilinmeyen hata"
-
-
 # ------------------------------------------------------------------ resim
 def resim_veri(yol_, en_uzun=1536):
     """Resmi küçültüp (model hızlı görsün) JPEG data-URI yapar. HEIC vb. açılamazsa hata verir."""
@@ -106,16 +93,9 @@ def resme_bak(b, model, yol, soru=""):
     except Exception as e:      # noqa: BLE001
         return "Resim açılamadı (%s): %s" % (p.name, e)
     ipucu = ("\nOtomatik yazı okuyucu bu resimde şunları okudu (doğruluğu yüksek; yazıları buna göre aktar):\n" + "\n".join(yazilar)) if yazilar else ""
-    h = gozu_hazirla()
-    if h:
-        return "Gören model açılamadı: %s%s" % (h, ocr_yazi)
-    try:
-        c = model.sohbet([{"role": "user", "content": [
-            {"type": "text", "text": (soru or "Bu resimde ne var? Yazı varsa olduğu gibi aktar; tablo varsa satır satır yaz.") + ipucu +
-             "\nTürkçe cevap ver. Gördüğünden emin olmadığın yeri «okunmuyor» diye belirt; uydurma."}, parca]}], dusunme="low", en_cok=4000, sure=150)
-    except Exception as e:      # noqa: BLE001
-        log.warning("resme bakılamadı (%s): %s", p.name, e)
-        return "Görme modeli bu resme bakamadı; yalnız yazılar okundu. YENİDEN DENEME, elindeki yazılarla sürdür.%s" % (ocr_yazi or "\n(yazı bulunamadı)")
+    c = model.sohbet([{"role": "user", "content": [
+        {"type": "text", "text": (soru or "Bu resimde ne var? Yazı varsa olduğu gibi aktar; tablo varsa satır satır yaz.") + ipucu +
+         "\nTürkçe cevap ver. Gördüğünden emin olmadığın yeri «okunmuyor» diye belirt; uydurma."}, parca]}], dusunme="low", en_cok=4000)
     b.kanitlar.append({"resim": str(p), "ocr_satir": len(yazilar or [])})
     return "Resim (%s):\n%s%s" % (p.name, c.icerik.strip(), ocr_yazi)
 
@@ -310,13 +290,6 @@ def video_ozetle(b, model, yol, soru=""):
                 if ocr_yazi:
                     notlar.append("### %s\n%s" % (an, ocr_yazi))
                 continue
-            h_ = gozu_hazirla()
-            if h_:
-                b.olay("⚠ Gören model açılamadı (%s); yalnız yazılar alınıyor." % h_)
-                goz = False
-                if ocr_yazi:
-                    notlar.append("### %s\n%s" % (an, ocr_yazi))
-                continue
             # 2) görüntü: konuşma bilerek VERİLMEZ (21.12 denemesi: model sesi «ekranda yazıyor» diye aktardı); birleştirme özet adımında.
             icerik = [{"type": "text", "text": (
                 "Bir videonun %s karesi%s. YALNIZ resimde GÖRDÜĞÜNÜ yaz (ses yok, tahmin yok):\n"
@@ -403,8 +376,7 @@ _PIPER = {}
 
 
 def seslendir(b, metin, dosya_adi="", hiz=1.0):
-    from . import okunus
-    metin = okunus.cevir(metin)      # 2.4: rakam, para, tarih, telefon okunuşuyla
+    metin = str(metin or "").strip()
     if not metin:
         return "Seslendirilecek yazı boş."
     if len(metin) > 60000:

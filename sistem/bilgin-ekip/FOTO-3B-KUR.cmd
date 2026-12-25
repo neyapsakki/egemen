@@ -12,4 +12,4 @@ cd /d "%K%\program"
 "%K%\venv\Scripts\python.exe" -m bilgin_ekip.uzman.foto3b kur
 if errorlevel 1 (echo. & echo OLMADI. Bu pencerenin görüntüsünü Claude'a gönderin.) else (echo. & echo BİTTİ. Artık telefondan fotoğraf ekleyip "bunu 3 boyutlu yap" yazabilirsiniz.)
 echo Kapatmak için Enter'a basın.
-if /i not "%~1"=="/sessiz" pause >nul
+pause >nul

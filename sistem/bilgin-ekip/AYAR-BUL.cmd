@@ -13,4 +13,4 @@ schtasks /End /TN "\Bilgin\BilginEkip" >nul 2>&1
 cd /d "%~dp0program"
 "%~dp0venv\Scripts\python.exe" -m bilgin_ekip ayar-bul
 schtasks /Run /TN "\Bilgin\BilginEkip" >nul 2>&1
-if /i not "%~1"=="/sessiz" pause
+pause
