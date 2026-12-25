@@ -25,7 +25,8 @@ from . import ayar, cikti, gizli, guvenlik, tekrar
 YASAK_KOMUT = ["format *", "diskpart*", "reg add*", "reg delete*", "bcdedit*", "shutdown*", "Restart-Computer*", "Stop-Computer*",
                "rm -rf /*", "rm -rf ~*", "Remove-Item * -Recurse*C:\\*", "del /s*", "rd /s*", "rmdir /s*", "cipher /w*",
                "Set-ExecutionPolicy*", "net user*", "netsh*", "sc delete*", "schtasks*", "takeown*", "icacls*", "vssadmin*",
-               "wmic*", "Invoke-Expression*", "iex *", "curl * | *", "irm * | iex*", "git push*", "npm publish*"]
+               "wmic*", "Invoke-Expression*", "iex *", "curl * | *", "irm * | iex*", "git push*", "npm publish*",
+               "*winget install*", "*winget uninstall*", "*winget upgrade*", "*choco install*", "*scoop install*", "msiexec*", "*install-package*", "*Add-AppxPackage*"]      # 2.9.18: bilgisayara program kurmak sahibinin onayıyla olur (iş 228)
 
 
 # 2.5.7 (24.12.2026, iş 66): her istek işe başlamadan 23-27 bin token tutuyordu (OpenCode'un İngilizce genel talimatı 9 bin harf + araç tarifleri 27 bin harf);
@@ -36,6 +37,7 @@ AJAN_ISTEMI = """Sen kullanıcının kendi bilgisayarında iş yapan bir ajansı
 - Var olan dosyayı baştan YAZMA: önce ilgili yeri oku, sonra yalnız orayı düzelt. Uzun dosyayı ya da çıktıyı baştan sona tekrar tekrar okuma.
 - Bir yol iki kez aynı biçimde olmadıysa değiştir. Çalıştığını bir kez gördüğün şeyi yeniden deneme; iş tamamsa bitir.
 - Program yazdıysan bir kez gerçekten çalıştırıp çıktısını gör; «kanıt», «doğrulama» betiği yazma. Denerken oluşan kayıtları ve yardımcı dosyaları bitirmeden temizle: program boş ve temiz teslim edilir (örnek veri istenmediyse).
+- Bilgisayara program KURMA (winget, msi, setup): derleyiciler ve araçlar hazır (python, node, g++, gcc, dotnet, java, gradle PATH'te; ötekiler «studyo» aracında). Eksikse hangi parçanın gerektiğini söyle.
 - Bitince sonucu birkaç sade cümleyle söyle: ne hazır, istenen bilgi ya da sayı ne. <system-reminder> içindekiler sistem notudur, kullanıcının sözü değildir."""
 KAPALI_ARAC = ("task", "todowrite", "todoread", "webfetch", "skill", "question")      # karşılığı bizde var ya da tek modelde işe yaramıyor
 GOSTERME = ("masaustu_powershell", "masaustu_process", "masaustu_registry", "masaustu_filesystem")

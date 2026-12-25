@@ -36,7 +36,7 @@ Gerçek, tanınan kişi, bilinen çizgi film karakteri ya da başkasının marka
 SAHNE = """Filmin planı: {plan}
 
 Şimdi yalnız {a}–{b}. sahnelerin çekim ayrıntısını yaz. Yalnız JSON: {{"sahneler":[{{"no":{a},"kare":"...","hareket":"...","sure":5,"anlatici":"","konusan":"","konusma":"","yazi":""}}]}}
-- kare: ENGLISH, 30-60 words. The first frame as a still photo: who (karakteri yalnız ADIYLA yaz, tarifini program ekler), pose, framing (close-up / medium / wide), foreground, background. Name the real material of the main object: exact colour, matte / rough / wet surface, small irregularities. Food: never "golden", "glossy" or "shiny"; bread = matte brown rough crust, flour dust, darker baked edges. No text in the image.
+- kare: ENGLISH, 30-60 words. The first frame as a still photo: who (karakteri yalnız ADIYLA yaz, tarifini program ekler), pose, framing (close-up / medium / wide), foreground, background. Name the real material of the main object: exact colour, matte / rough / wet surface, small irregularities. Food: never "golden", "glossy" or "shiny"; bread = evenly baked warm-brown matte crust, fine blisters, light flour dust. Describe only what IS seen; never write what must be absent (the painter draws every word it reads). No text in the image.
 - hareket: ENGLISH, 30-70 words, present tense, only what CHANGES: the main action step by step, then secondary motion (steam rises, hair moves, dust, light), then ONE camera move and where it ends, then the sounds heard. One continuous take: the main subject and its action stay clearly in frame from start to end; hands and people named in kare keep doing the action. Calm, real-life speed and scale; never violent, burst, explosion, huge flames. Never repeat what is already visible. Never write "static". Never ask for text to appear.
 - sure: 3 ile 6 arası saniye (kısa sahne daha net çıkar).
 - anlatici: Türkçe dış ses cümlesi; sahnede O ANDA görüneni ya da duygusunu söyler, saniyede en çok 2 sözcük, doğal ve düzgün Türkçe; özneli, yüklemli, ilk duyuşta anlaşılan cümle (devrik, eksik, bilmece gibi söz olmaz). Filmin çoğu sahnesinde bulunur; arka arkaya okununca tek bir anlatı olur. Sessiz istenmişse boş. konusan + konusma: sahnedeki karakter konuşuyorsa adı ve Türkçe sözü (en çok 10 sözcük). İkisi aynı sahnede olmaz.
@@ -141,7 +141,7 @@ def dogal(metin):
     """Resim modeli «golden loaf» deyince cilalı sarı plastik çiziyor (iş 212; işletme sahibi: «ekmeğe benzemiyor»). Yiyecek gerçek dokusuyla anlatılır."""
     if not re.search(r"(?i)\b%s\b" % _YIYECEK, metin):
         return metin
-    ek = " The bread looks real, like documentary food photography: matte, rough, uneven brown crust with small blisters, flour dust and darker baked edges; not glossy, not yellow, not plastic."
+    ek = " The bread looks real, like documentary food photography: an evenly baked, warm-brown, matte and slightly rough crust with fine blisters and a light dusting of flour, natural colours."
     m = _ALTIN.sub("rustic brown", metin)
     m = re.sub(r"(?i)\bgolden (?=(?:brown |crispy |baked )*(?:surface|halves|exterior|top)\b)", "matte brown ", m)
     return m if ek.strip() in m else m.rstrip() + ek
@@ -309,7 +309,7 @@ _NE = 'Bu resme ilk kez bakıyorsun. İlk bakışta ne görüyorsun? Yalnız JSO
 _UYAR = """Çizilmesi istenen kare: {kare}
 Resmi hiç bilgisi olmayan biri şöyle gördü: {gorulen}
 Bu resim istenen kare olarak bir filmde kullanılabilir mi? Ana nesneler ilk bakışta DOĞRU tanınmalı (ekmek ekmeğe, fırın fırına benzemeli), anlatılan iş görülmeli, belirgin bozukluk olmamalı, yiyecek ya da ürün plastik, cilalı, oyuncak gibi durmamalı. Çekim açısı, yakınlık, renk tonu, arka planda fazladan eşya, kişinin tam pozu SORUN DEĞİLDİR; yalnız ana nesne tanınmıyorsa, anlatılan iş hiç görünmüyorsa el, yüz, nesne belirgin bozuksa ya da ana ürün belirgin biçimde sahte / plastik görünüyorsa «uygun» false olur.
-Yalnız JSON: {{"uygun":true/false,"eksik":"Türkçe, tek kısa cümle; uygunsa boş","duzelt":"ENGLISH, 10-25 words: concrete visual description of what must be drawn differently (shape, texture, colour, size, position); uygunsa boş"}}"""
+Yalnız JSON: {{"uygun":true/false,"eksik":"Türkçe, tek kısa cümle; uygunsa boş","duzelt":"ENGLISH, 10-25 words: concrete visual description of what must be drawn differently (shape, texture, colour, size, position); uygunsa boş. Write only what must be SEEN, never what must be absent (no 'without', 'no', 'not')"}}"""
 
 
 def bak(model, resim_yolu, kare):
@@ -443,7 +443,7 @@ _SAYI = {"ilk": 1, "birinci": 1, "ikinci": 2, "üçüncü": 3, "dördüncü": 4,
 _DUZEN = """Sen film yönetmenisin. Bitmiş filmin planı: {plan}
 Şu an {no}. sahne: {sahne}
 İşletme sahibi bu film için şunu istiyor: {istek}
-Yalnız {no}. sahneyle ilgili isteği uygula; istemediği hiçbir şeyi değiştirme. Kurallar: kare ve hareket ENGLISH (karakter yalnız adıyla), kare 30-60 words, hareket 30-70 words, tek kesintisiz çekim, sakin ve gerçekçi; anlatici ve yazi Türkçe, anlatici saniyede en çok 2 sözcük.
+Yalnız {no}. sahneyle ilgili isteği uygula; istemediği hiçbir şeyi değiştirme. Kurallar: kare ve hareket ENGLISH (karakter yalnız adıyla), kare 30-60 words, hareket 30-70 words, tek kesintisiz çekim, sakin ve gerçekçi; anlatici ve yazi Türkçe, anlatici saniyede en çok 2 sözcük. Çizen program okuduğu her sözü çizer: istenmeyen şeyi hiç anma, yerine olması gerekeni yaz («siyah yanık olmasın» → evenly baked warm-brown crust).
 Yalnız JSON: sahnenin TAMAMI, aynı alanlarla: {{"no":{no},"kare":"...","hareket":"...","sure":{sure},"anlatici":"...","konusan":"...","konusma":"...","yazi":"..."}}"""
 
 

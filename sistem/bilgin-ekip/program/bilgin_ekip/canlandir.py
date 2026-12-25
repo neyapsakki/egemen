@@ -73,7 +73,18 @@ def _son(durum, soz, gecti=False, kanit="", dosya=()):
 
 
 def calistir(isci, is_, b):
-    """Döner: iş sonucu ya da None (gören model yoksa ajan yapsın)."""
+    """Döner: iş sonucu ya da None (gören model yoksa ajan yapsın). Yapılmayan işin nedeni de kayda geçer."""
+    r = _yap(isci, is_, b)
+    k = Path(b.calisma) / "kayit.json"
+    if r and not k.is_file():
+        k.parent.mkdir(parents=True, exist_ok=True)
+        m = guvenlik.sir_ort(str(is_["metin"]).strip())
+        k.write_text(json.dumps({"id": is_.get("id"), "is": {"metin": m, "tur": is_.get("tur")}, "metin": m, "durum": r["durum"], "cevap": r["sonuc"], "motor": {"profil": "canlandir", "denemeler": [], "adimlar": []},
+                                 "kapi": {"gecti": r["dogrulama_gecti"], "eksikler": [] if r["dogrulama_gecti"] else [r["sonuc"][:200]]}}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return r
+
+
+def _yap(isci, is_, b):
     from . import medya
     t0, istek, p = time.time(), guvenlik.sir_ort(str(is_["metin"]).strip()), fotolar(is_)[0]
     if resim.uygun_mu(istek):

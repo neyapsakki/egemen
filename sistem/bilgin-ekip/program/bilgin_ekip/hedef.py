@@ -63,7 +63,8 @@ def tohum():
     return n
 
 
-ONCEKI = re.compile(r"\b(\d{1,6}) numaralı iş|\bisler[\\/](\d{1,6})\b")
+ONCEKI = re.compile(r"\b(\d{1,6}) numaralı (?:iş|film|video)|\bisler[\\/](\d{1,6})\b")
+KENDI_KODU = re.compile(r"(?i)EgemenAI-kaynak|GECE-DENEMESI|«?Egemen Yaz»?")      # kendi programının düzeltme işleri: sonucu ayrıca incelenip alınıyor, baştan yapılmaz
 
 
 def _zincir(d, metin):
@@ -71,7 +72,7 @@ def _zincir(d, metin):
     no = {a or b for a, b in ONCEKI.findall(metin or "")}
     if no:
         d["isler"] = [x for x in d["isler"] if x["durum"] == "gecti" or not any(str(x["ad"]).startswith("iş %s:" % n) for n in no)]
-    return bool(no)
+    return bool(no or KENDI_KODU.search(metin or ""))
 
 
 def ayikla():
