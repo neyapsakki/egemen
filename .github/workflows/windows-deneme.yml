@@ -13,4 +13,6 @@ jobs:
       - if: always()
         run: python sistem/testler/yeni25/birak_test.py
       - if: always()
+        run: python sistem/testler/yeni25/asirtma_test.py
+      - if: always()
         run: python sistem/testler/yeni25/nobet_test.py

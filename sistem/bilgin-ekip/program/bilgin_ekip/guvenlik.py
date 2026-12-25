@@ -174,9 +174,34 @@ def _tek_calistir(y, kok, klasor=None):
     return None
 
 
+# 2.9.22 (işletme sahibi 25.12.2026): «Afterburner'a dokunmasın. Bilgisayara zarar verebilir. Hiç dokunmasın.» Okumak da gerekmez: kartın sağlığını kart.py nvidia-smi ile yalnız okur.
+_ASIRTMA = re.compile(r"(?i)after\s*burner|\brtss\b|rivatuner|precision\s?x|gpu\s?tweak|nvidia\s?(?:profile\s?)?inspector|thundermaster|\bnvoc\b|\bnvapi\w*|nvml\w*set\w*|"
+                      r"\bnvidia-smi(?:\.exe)?\b[^\n;|&]*\s(?:-(?:pl|lgc|rgc|lmc|rmc|ac|rac|r|e|c|p|am|caa|dm|fdm|gom|mig|cc|gtt)\b|--(?:power-limit|lock-|reset-|gpu-reset|applications-clocks|compute-mode|driver-model|ecc-config|clear-))")
+ASIRTMA_NEDEN = ("Ekran kartının hız, güç ve gerilim ayarına ve MSI Afterburner'a (klasörüne, ayar dosyasına, penceresine) dokunmak KESİN YASAK: kullanıcı «hiç dokunmasın» dedi, bilgisayara zarar verebilir. "
+                 "Başka yol arama; işi buna dokunmadan bitir. Kartın durumu gerekiyorsa yalnız oku: nvidia-smi --query-gpu=…")
+
+
+def asirtma_mi(ad, arg):
+    """Araç çağrısı hız aşırtma programına / kart ayarına dokunuyor mu?"""
+    metin = " ".join(str(v) for v in arg.values())
+    if ad in ("write", "edit") and not re.search(r"(?i)\.(?:py|ps1|cs|cmd|bat|vbs|cpp|c|js|ahk|cfg|ini)$", str(arg.get("filePath") or "")):
+        metin = str(arg.get("filePath") or "")      # yazıda adı geçebilir (rapor, not); çalışan dosyada geçemez
+    if (ad in ("bash", "shell", "read", "write", "edit", "grep", "glob", "list") or ad.startswith(("masaustu_", "bilgin_"))) and _ASIRTMA.search(metin):
+        return ad not in ("bilgin_web_ara", "bilgin_web_oku", "bilgin_ara", "bilgin_oku")
+    if ad.startswith("masaustu_") and not re.search(r"(?i)snapshot|state|screenshot|wait|scrape", ad):      # tıklama / yazma: öndeki pencere o programsa
+        try:
+            from . import masa
+            return bool(_ASIRTMA.search(masa.pencereler()[0] or ""))
+        except Exception:      # noqa: BLE001
+            return False
+    return False
+
+
 def arac_yasagi(ad, arg, kok=None):
     """Ajanın araç çağrısı çalışmadan ÖNCE sorulur. Döner: neden yapılmayacağı ve ne yapılacağı (modele aynen gider) ya da None."""
     ad, arg = (ad or "").lower(), arg if isinstance(arg, dict) else {}
+    if asirtma_mi(ad, arg):
+        return ASIRTMA_NEDEN
     if ad == "masaustu_process" and str(arg.get("mode") or "list").lower() != "list":
         return "Çalışan programı zorla kapatmak yasak: kullanıcının açık sayfaları ve kaydedilmemiş işi kaybolur. Bir pencereyi kapatmak gerekiyorsa: python -m bilgin_ekip.masa kapat \"başlıktan bir parça\"."
     if ad in ("masaustu_powershell", "masaustu_registry", "masaustu_filesystem"):

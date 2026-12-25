@@ -56,7 +56,7 @@ def yorumla(d):
     bellek = max([x for x in (d.get("clocks.max.mem"), d.get("clocks.mem")) if x] or [0])
     if olagan and bellek > olagan * 1.005:
         sorun = True
-        l.append("Ekran kartının belleği hızlandırılmış: %.0f MHz (olağanı %d). Rastgele hesap hatalarının en sık nedeni budur; hız aşırtma programında bellek ayarı 0 yapılmalı." % (bellek, olagan))
+        l.append("Ekran kartının belleği hızlandırılmış: %.0f MHz (olağanı %d). Rastgele hesap hatalarının en sık nedeni budur; ayarı yalnız sen değiştirebilirsin, ben dokunmam." % (bellek, olagan))
     g, v = d.get("power.limit"), d.get("power.default_limit")
     if g and v and g > v * 1.01:
         l.append("Kartın güç sınırı yükseltilmiş: %.0f W (olağanı %.0f)." % (g, v))
