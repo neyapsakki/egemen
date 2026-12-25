@@ -66,6 +66,7 @@ def al(ad, isler, beceriler=(), dosyalar=()):
     return r
 
 
+_IZ = []
 ESKI = ['c61b92895893', '08a90a7a8570', '0b8d548e4053', '4b7c33f41a11', '0b51368c911d']
 
 
@@ -129,9 +130,43 @@ def yok_et():
     log.info("eski yedeklerden silinen parça: %d", n)
 
 
+def izler():
+    """Deneme resimleri, ön bakış kaydı ve günlükteki kurulum satırları da kalkar."""
+    k, n = Path(str(ayar.KOK)), 0
+    for p in (k / "gunluk" / "linux-kabul", k / "gunluk" / "linux-kabul.json", k / "iyilestirme" / "LINUX-MASA.json", k / "iyilestirme" / "KENARA.json"):
+        if p.is_dir():
+            shutil.rmtree(p, ignore_errors=True)
+        elif p.is_file():
+            p.unlink(missing_ok=True)
+    g = k / "gunluk" / "isci.log"
+    try:
+        with open(g, "r+b") as f:
+            v = f.read()
+            y, at = [], False
+            for x in v.splitlines(keepends=True):
+                yeni = re.match(rb"\d{4}-\d\d-\d\d ", x)
+                if yeni:
+                    at = bool(re.search(rb"(?i)ekip\.linux|linux|wsl|kenar-", x))
+                if at:
+                    n += 1
+                else:
+                    y.append(x)
+            if n:
+                f.seek(0)
+                f.write(b"".join(y))
+                f.truncate()
+    except OSError as e:
+        log.warning("günlük temizliği: %s", e)
+    if n:
+        log.info("eski deneme satırları günlükten kalktı: %d", n)
+
+
 def adim():
     """Boştayken bir istek. Döner: yapıldı mı."""
-    yok_et()
+    if not _IZ:
+        _IZ.append(1)
+        yok_et()
+        izler()
     y = iyilestir.kl("KENARA.json")
     d = iyilestir._json(y, {})
     for x in iyilestir._json(Path(str(ayar.KOK)).parent / "EgemenAI-kaynak" / "ham-soz" / "kenara.json", []) or []:

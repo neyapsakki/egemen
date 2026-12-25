@@ -39,7 +39,7 @@ def _sorgu(metin):
     return " OR ".join('"%s"' % w.replace('"', "") for w in k[:24])
 
 
-_KALDIRILAN = re.compile(r"\blinux2\b|\bEgemenLinux\b|\blinux masaüstü\b.{0,40}\b(?:hazır|açılıyor)\b|\bfirin 4\b|\begemen[- ]yaz\b", re.I)      # 2.9.57: kaldırılmış iş «elimdeki Linux» diye anlatılıyordu (yeni söz B10)
+_KALDIRILAN = re.compile(r"\blinux2\b|\blinux masaüstü\b.{0,40}\b(?:hazır|açılıyor)\b|\bfirin 4\b|\begemen[- ]yaz\b", re.I)      # 2.9.57: kaldırılmış iş «elimdeki Linux» diye anlatılıyordu (yeni söz B10)
 
 
 def bul(metin, n=5, deneme=True):
