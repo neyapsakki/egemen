@@ -1417,6 +1417,17 @@ def soz_tut(cevap, soru, oturum):
     return str(cevap).rstrip() + "\n\n(Sözünüzü aklıma yazdım. Kaldırmak için «sonuncuyu unut» deyin.)"
 
 
+def islem_ayikla(c):
+    """2.6.10 (ham söz H1): sade cevabın altına 25 satır «komut: python -c …» ekleniyordu. Sohbette yalnız sonuç ve süre kalır; işlemlerin dökümü işin kendisinde (Depo → Asistan) durur."""
+    t = str(c or "")
+    m = re.search(r"\n\n— ⏱ (\d+) dk (\d+) sn", t)
+    k = re.split(r"\n\n(?:\*\*Kayıtlı işlemler|— ⏱)", t)[0].rstrip()
+    if not k or k == t.rstrip():
+        return c
+    n = int(m[1]) + (int(m[2]) >= 30) if m else None
+    return k + ("\n\n(%s)" % ("%d dakika sürdü" % n if n else "1 dakikadan kısa sürdü") if m else "")
+
+
 def _isi_degistir(x, surer, soz, oturum, kim, sesli):
     from . import ekip as EP
     from . import soz_yonu as SY
@@ -1644,6 +1655,8 @@ def cevaplari_topla(oturum):
                 if kd:
                     from . import kanun
                     c = _kanun_denetle(c, kanun.bul(kd))
+            else:
+                c = islem_ayikla(c)
             try:
                 sordu = bool(((json.loads(x.get("motor") or "{}") or {}).get("niyet") or {}).get("sorular"))
             except (ValueError, AttributeError):
