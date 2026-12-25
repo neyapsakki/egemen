@@ -496,6 +496,34 @@ class Isci:
             except Exception:      # noqa: BLE001 — bağlantı yoksa sonraki turda yeniden sorulur
                 pass
 
+    def _birakma_bekcisi(self, iid, b, bitti, bekle=240, adim=2):
+        """2.9.22 (iş 234): bırakılan iş, çıkmayan bir programı bekleyip bir saat asılı kaldı; sıra ve güncelleme de durdu, bilgisayarı yeniden başlatmak gerekti.
+        Son çare: bırakıldıktan 4 dakika sonra hâlâ bitmediyse program kendini kapatıp açar (calis.cmd 30 sn sonra açar; açılışta artık süreçler kapatılır)."""
+        t = None
+        while not bitti.wait(adim):
+            if not b.iptal:
+                t = None
+                continue
+            t = t or time.time()
+            if time.time() - t < bekle or ((self.sohbette or self.ikinci) and time.time() - t < bekle + 600):      # konuşma ve ikinci iş yarıda kesilmesin (en çok 10 dk)
+                continue
+            log.error("iş %s bırakıldı ama %d saniyedir bitmiyor; program kendini kapatıp açıyor", iid, time.time() - t)
+            try:
+                p = ayar.ISLER / str(iid) / "bekleyen-sonuc.json"
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(json.dumps({"id": iid, "durum": "basarisiz", "sonuc": "Durduruldu.", "dogrulama": "", "dogrulama_gecti": False, "danisma": None}, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+            if self.model_yonet:
+                k = threading.Thread(target=self.sunucu.durdur, daemon=True)
+                k.start()
+                k.join(40)
+            logging.shutdown()
+            self._cik(5)
+            return
+
+    _cik = staticmethod(os._exit)
+
     def goz_ac(self):
         """Resim gerektiren iş: gören model açık değilse o ayarla yeniden açılır (~yarım dakika)."""
         if self.model_yonet:
@@ -619,6 +647,7 @@ class Isci:
                     self._deneme = b if b.gece_denemesi else None
                     os.environ["BILGIN_GECE"] = "1" if b.gece_denemesi else "0"
                 threading.Thread(target=self._iptal_izle, args=(iid, b, bitti), daemon=True).start()
+                threading.Thread(target=self._birakma_bekcisi, args=(iid, b, bitti), daemon=True).start()
                 threading.Thread(target=self._ekrani_izle, args=(is_, b, bitti), daemon=True).start()
                 yollar = []
                 for e in is_.get("ekler") or []:      # kullanıcının telefondan eklediği dosyalar → işin «ekler» klasörü
