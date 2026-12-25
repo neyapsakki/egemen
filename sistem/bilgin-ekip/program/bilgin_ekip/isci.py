@@ -287,7 +287,7 @@ class Isci:
                             if self._deneme is d_ and not d_.iptal and guncelle.suruyor():
                                 d_.iptal = True
                                 log.info("güncelleme için deneme işi bırakılıyor: %s", no)
-                        z_ = threading.Timer(GUNCELLEME_BEKLER * (3 if getattr(self.sunucu, "birakildi", False) else 1), birak_)      # film üretilirken 30 dk: tam bitecekken kesiliyordu
+                        z_ = threading.Timer(GUNCELLEME_BEKLER * (3 if getattr(getattr(self, "sunucu", None), "birakildi", False) else 1), birak_)      # film üretilirken 30 dk: tam bitecekken kesiliyordu
                         z_.daemon = True
                         z_.start()
             return j
