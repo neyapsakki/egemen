@@ -79,15 +79,25 @@ def _liste():
     return sha, j
 
 
-def bak():
-    sha, j = _liste()
+_ONBELLEK = [0.0, None]
+
+
+def _liste_o(sn=100):
+    """2.6.36: kendiliğinden bakışta aynı turda GitHub'a bir kez sorulur (sınır saatte 60 istek); elle bakışta her zaman yeniden sorulur."""
+    if not _ONBELLEK[1] or time.time() - _ONBELLEK[0] > sn:
+        _ONBELLEK[:] = [time.time(), _liste()]
+    return _ONBELLEK[1]
+
+
+def bak(liste=None):
+    sha, j = liste or _liste()
     return dict(durum(), yeni=j["depo"] if _s(j["depo"]) > _s(ayar.SURUM) else "", son=j["depo"], yenilikler=[str(x)[:200] for x in j.get("yenilikler") or []][:12])
 
 
-def ekip_bak():
+def ekip_bak(liste=None):
     """2.5.2: Asıl bilgisayardaki Ekip için yeni sürüm var mı."""
     from . import ekip as EP
-    _, j = _liste()
+    _, j = liste or _liste()
     d = EP.guncelleme_durumu()
     son = str(j.get("ekip") or "")
     yeni = son if d["var"] and isinstance(j.get("ekip_dosyalar"), dict) and re.fullmatch(r"\d+(\.\d+){1,3}", son) and _s(son) > _s(str(d["surum"] or "0")) else ""
@@ -273,8 +283,8 @@ def oto_tur(simdi=None):
         return ""
     once_depo = _SON_TUR[0] == "ekip" and simdi - SON_KULLANIM[0] >= BEKLE_SN
     _SON_TUR[0] = ""
-    if e.get("var") and e.get("cevrimici") and e.get("destek") and not (once_depo and bak().get("yeni")):
-        b = ekip_bak()
+    if e.get("var") and e.get("cevrimici") and e.get("destek") and not (once_depo and bak(_liste_o()).get("yeni")):
+        b = ekip_bak(_liste_o())
         if b["yeni"] and _deneme_hakki("ekip", b["yeni"], simdi, b["hata"] if (b.get("son_is") or {}).get("hedef") == b["yeni"] else ""):
             _SON_TUR[0] = "ekip"
             _kaydet("ekip", b["yeni"], simdi)
@@ -282,7 +292,7 @@ def oto_tur(simdi=None):
             return "ekip " + b["yeni"]
     if simdi - SON_KULLANIM[0] < BEKLE_SN:
         return ""
-    b = bak()
+    b = bak(_liste_o())
     i = b.get("son_is") or {}
     if b["yeni"] and _deneme_hakki("depo", b["yeni"], simdi, "geçmedi" if i.get("hedef") == b["yeni"] and i.get("bitti") and not i.get("tamam") else ""):
         _kaydet("depo", b["yeni"], simdi)
@@ -315,7 +325,7 @@ async def oto_dongu():
     while True:
         try:
             await asyncio.to_thread(_ekip_bildir)
-            if time.time() - son > 300:      # 2.5.4: GitHub'a beş dakikada bir sorulur (önce on beşti; sınırı saatte 60 istek)
+            if time.time() - son > 110:      # 2.6.36: iki dakikada bir (önce beşti): saatte 30 istek, sınır 60. 25.12: her düzeltme 5–10 dakika bekliyordu
                 son = time.time()
                 await asyncio.to_thread(oto_tur)
         except Exception:      # noqa: BLE001 — internet yok, GitHub cevap vermiyor: bir sonraki turda
