@@ -19,11 +19,11 @@ from .llm import json_cikar
 log = logging.getLogger("ekip.niyet")
 CEVAP = "Başlamadan önce bana sorduğun:"      # Depo bu sözle geri yollar: ikinci kez soru sorulmaz
 EN_COK_SORU = 2
-SISTEM = """Karşındaki kişi yazılımcı değil. Telefona konuşarak yazdırıyor: sözü dağınık, yarım, tekrarlı olabilir; kimi kelimeyi telefon yanlış yazmış olabilir. Konuşurken fikrini değiştirirse SON söylediği geçerlidir.
-Şimdi işi yapma. Yalnız ne istediğini anla. Söylemediğini söylemiş gibi yazma. «Anladın mı, tamam mı, doğru mu» gibi sözler istek değildir.
+SISTEM = """Karşındaki kişi yazılımcı değil. Telefona konuşarak yazdırıyor: sözü dağınık, yarım, tekrarlı olabilir; kimi kelimeyi telefon yanlış yazmış olabilir. Konuşurken fikrini değiştirirse SON söylediği geçerlidir. «Sonradan söylediğim» satırları varsa hepsini ilk sözle birleştir, tek bir istek olarak anlat; çelişirse sonraki geçerlidir.
+İş sen bunu yazdıktan hemen sonra yapılacak. Burada yalnız ne istediğini ve işin nasıl yapılacağını yaz; «henüz yapmadım, not ettim» gibi durum bildirme. Söylemediğini söylemiş gibi yazma. «Anladın mı, tamam mı, doğru mu» gibi sözler istek değildir.
 Yalnız şu JSON'u yaz:
 {"istenen": "ne istiyor, neden istiyor; bir iki sade cümle",
- "yapacagim": ["yapılacaklar, sırayla, sade"],
+ "yapacagim": ["işin adımları, sırayla, sade; gelecek zamanla (hazırlayacağım, ekleyeceğim)"],
  "yapmayacagim": ["yalnız onun istemediğini SÖYLEDİĞİ şeyler"],
  "bitti": "o neye bakınca «olmuş» der",
  "yanlis_yazilan": ["telefonun yanlış yazdığını düşündüğün söz → doğrusu"],
@@ -39,6 +39,7 @@ Yalnız şu JSON'u yaz: {"sor": true ya da false, "soru": "sorulacaksa tek kısa
 TEKNIK = re.compile(r"(?i)\b(python|html|css|json|csv|xlsx|docx|api|url|format\w*|framework|k[uü]t[uü]phane\w*|veri ?taban\w*|sql\w*|script\w*|betik\w*|sunucu\w*|dizin\w*|uzant[ıi]\w*|mod[uü]l\w*|fonksiyon\w*|i[sş]lev\w*|aray[uü]z\w*|dosya (?:t[uü]r|bi[cç]im)\w*|\.\w{2,4})\b")
 OLUMSUZ = re.compile(r"(?i)\b(\w{2,}(?:mas[ıi]n(?:lar)?|mesin(?:ler)?)|iste(?:mi|me)\w*|(?:yap|sil|dokun|elle|de[gğ]i[sş]tir|kapat|g[oö]nder|bo[zs]|ekle|[cç][ıi]kar|a[cç])m[ae](?:y[ıi]n)?)\b")
 SAYI = re.compile(r"\d+(?:[.,:]\d+)?")
+_DURUM = re.compile(r"(?i)\bhenüz\b|\bşimdi(?:lik)?\b.{0,60}\b\w+m[ıiuü]yorum|\bnot ettim\b|\bbaşka ayrıntı\b.{0,80}\bsöylemedi\b")      # 2.9.29 (iş 251): model plan yerine «henüz yapmadım, işi başlatmıyorum» yazdı
 _BOS = ("yok", "bilinmeyen yok", "belirsiz bir şey yok", "hiçbiri", "-", "")
 
 
@@ -110,7 +111,12 @@ def anla(metin, model, bulunan=(), sorabilir=True):
             d = d2
     r = {"istenen": str(d["istenen"]).strip()[:600], "bitti": str(d.get("bitti") or "").strip()[:300], "sorular": [], "atlanan": atlanan(d, metin)}
     for a in ("yapacagim", "yapmayacagim", "yanlis_yazilan", "vazgectigi", "sectigim"):
-        r[a] = _l(d.get(a))
+        r[a] = [x for x in _l(d.get(a)) if not _DURUM.search(x)]
+    if not OLUMSUZ.search(metin) and not re.search(r"(?i)\b(?:değil|hariç|dışında|yalnız\w*|sadece|olmaz)\b", metin):
+        r["yapmayacagim"] = []      # istemediğini söylemediyse uydurulmaz
+    if re.search(r"(?i)belirsiz|söylemedi", r["bitti"]):
+        r["bitti"] = ""
+    r["istenen"] = re.sub(r"\s*(?:Başka|Ayrıntı)[^.]*söylemedi\.?$", "", r["istenen"]).strip() or r["istenen"]
     for x in _l(d.get("bilinmeyen"))[:4]:
         if CEVAP in metin or len(r["sorular"]) >= EN_COK_SORU:
             r["sectigim"].append("bilmiyorum, en yaygın olanı seçeceğim: " + x)

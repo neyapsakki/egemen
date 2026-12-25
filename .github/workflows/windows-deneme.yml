@@ -13,6 +13,4 @@ jobs:
       - if: always()
         run: python sistem/testler/yeni25/niyet_test.py
       - if: always()
-        run: python sistem/testler/yeni25/makbuz_test.py
-      - if: always()
-        run: python sistem/testler/yeni25/tavan_test.py
+        run: python sistem/testler/yeni25/projeli_test.py

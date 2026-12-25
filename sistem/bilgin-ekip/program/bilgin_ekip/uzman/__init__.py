@@ -52,10 +52,27 @@ def denetle(p, sure=300, ek=()):
     return None, m, y or h_.decode("utf-8", "replace").strip()[-300:]
 
 
+PROJE = {".kt": ("settings.gradle", "settings.gradle.kts"), ".java": ("settings.gradle", "settings.gradle.kts"), ".gradle": ("settings.gradle", "settings.gradle.kts"), ".xml": ("settings.gradle", "settings.gradle.kts"),
+         ".cpp": ("platformio.ini",), ".h": ("platformio.ini",)}
+
+
+def projeli(dosyalar):
+    """2.9.28 (iş 236, 238: başka işten kopyalanan Android projesinde iki deneme kalmışken «hazır» denildi): içinde bir dosya değişen projenin KENDİSİ de denetlenir.
+    Kopyalanan proje dosyası değişmediği için listede yoktu; derleme ve denemeler hiç koşmuyordu."""
+    l, var = list(dosyalar), {str(p) for p in dosyalar}
+    for p in dosyalar:
+        for ad in PROJE.get(Path(p).suffix.lower(), ()):
+            k = next((u / ad for u in list(Path(p).parents)[:12] if (u / ad).is_file()), None)
+            if k and str(k) not in var:
+                var.add(str(k))
+                l.insert(0, str(k))
+    return l
+
+
 def kontroller(dosyalar, en_cok=12):
     """motor.kapi için: [(ad, geçti, kanıt)] — denenemeyen «kaldı» sayılmaz, kanıtta açıkça yazar."""
     l, html_n = [], 0
-    for p in dosyalar:
+    for p in projeli(dosyalar):
         if len(l) >= en_cok:
             break
         m = _modul(p)

@@ -715,6 +715,16 @@ _ADIM = [(r"bilgin_tarayici|playwright", "yaptığını tarayıcıda deniyor"), 
          (r"resim_ciz|gorsel", "resim çiziyor"), (r"studyo|derle|build", "derleyip deniyor"), (r"bash|shell|powershell", "komut çalıştırıyor"), (r"read|oku|glob|grep|list", "dosyalara bakıyor"), (r"todo", "yapılacakları sıralıyor"), (r"windows|masaustu|click|screenshot", "ekranı kullanıyor")]
 
 
+@_ana
+def ilk_gercek(nolar):
+    """Verilen iş numaralarından (yeniden eskiye) sohbet sorusu olmayan ilki."""
+    for i in nolar:
+        x = vt.tek("SELECT id, metin, durum, tur, kim, iptal, guncelleme FROM ekip_is WHERE id = ?", int(i))
+        if x and x["tur"] != "sohbet":
+            return x
+    return None
+
+
 def sade_adim(m):
     m = str(m or "")
     if m.startswith("🔧"):

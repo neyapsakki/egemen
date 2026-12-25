@@ -43,7 +43,8 @@ def adim(isci):
         var = {(y["ad"], y["surum"]) for y in d["sonuclar"]}
         y = next((z for z in sozler() if (z["ad"], z.get("surum") or SURUM) not in var), None)
         if not y:
-            return False
+            _S["suren"] = dil(isci)
+            return _S["suren"]
         x = {"ad": y["ad"], "surum": y.get("surum") or SURUM, "sozler": list(y["sozler"]), "oturum": "deneme-%d" % s, "sira": 0, "konusma": [], "basla": s, "durum": "suruyor"}
         if not _yolla(isci, x):
             _S["dur"] = s + 120
@@ -60,6 +61,25 @@ def adim(isci):
             iyilestir._yaz(_yer(), d)
         _S["suren"] = False
         return False
+
+
+def dil(isci):
+    """Türkçe ölçümü: aynı sorular ayrı örnekleme değerleriyle sorulur, cevaplar iyilestirme/DIL.json'a yazılır (not verilmez). Her turda bir soru. Döner: sürüyor mu."""
+    d = next((x for x in (iyilestir._json(p.with_name("dil.json"), None) for p in YER) if isinstance(x, dict)), None)
+    if not d or not d.get("sorular"):
+        return False
+    y = iyilestir._json(iyilestir.kl("DIL.json"), {"ad": "", "l": []})
+    if y.get("ad") != d.get("ad"):
+        y = {"ad": d.get("ad"), "l": []}
+    var = {(x["o"], x["s"]) for x in y["l"]}
+    k = next(((o, s) for s in range(len(d["sorular"])) for o in range(len(d["ornekler"])) if (o, s) not in var), None)
+    if not k or not isci.model_ac():
+        return False
+    from . import llm
+    c = (isci.model or llm.Model()).sohbet([{"role": "system", "content": d.get("sistem") or "Türkçe, kısa ve net cevap ver."}, {"role": "user", "content": d["sorular"][k[1]]}], dusunme="low", butce=1024, en_cok=2048, sure=90, ornek=d["ornekler"][k[0]])
+    y["l"].append({"o": k[0], "s": k[1], "cevap": c.icerik})
+    iyilestir._yaz(iyilestir.kl("DIL.json"), y)
+    return True
 
 
 def _yolla(isci, x):
@@ -86,5 +106,6 @@ def _surdur(isci, d, x, s):
     x.update(durum="bitti", sn=round(s - x["basla"]))
     iyilestir._yaz(_yer(), d)
     log.info("ham söz «%s» bitti (%d sn)", x["ad"], x["sn"])
-    _S["suren"] = False
-    return False
+    var = {(y["ad"], y["surum"]) for y in d["sonuclar"]}      # 2.9.27: sırada söz varken araya 25 dakikalık deneme girmesin (25.12: H1'den sonra 12 dakika boşa beklendi)
+    _S["suren"] = any((z["ad"], z.get("surum") or SURUM) not in var for z in sozler())
+    return _S["suren"]

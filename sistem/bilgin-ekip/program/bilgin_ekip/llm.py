@@ -128,31 +128,33 @@ class Model:
             return False
 
     def sohbet(self, mesajlar, araclar=None, dusunme="off", en_cok=8192, sure=1800, json_kip=False, butce=None, aile=None,
-               dil_denetimi=True, tohum=None):
+               dil_denetimi=True, tohum=None, ornek=None):
         """aile: None = ana model (Qwen); "gemma" = ek denetçi. butce: düşünme bütçesi (token; None = seviyeye göre)."""
         dusunme = G.seviye_duzelt(dusunme)
         if butce is None and dusunme != "off":
             butce = {"low": 1024, "high": 4096, "xhigh": 8192}[dusunme]
         notlar = []
-        c = self._bir_kez(mesajlar, araclar, dusunme, en_cok, sure, json_kip, butce, aile, tohum)
+        c = self._bir_kez(mesajlar, araclar, dusunme, en_cok, sure, json_kip, butce, aile, tohum, ornek)
         if not c.icerik and not c.araclar and c.bitis == "length":      # düşünme sınırda kesildi, cevap boş: bir alt seviye, yarı bütçe
             alt = {"xhigh": "high", "high": "low", "low": "off"}.get(dusunme, "off")
             notlar.append("boş+kesik cevap → %s ile yeniden" % alt)
-            c = self._bir_kez(mesajlar, araclar, alt, en_cok, sure, json_kip, (butce or 0) // 2 or None, aile, tohum)
+            c = self._bir_kez(mesajlar, araclar, alt, en_cok, sure, json_kip, (butce or 0) // 2 or None, aile, tohum, ornek)
         if dil_denetimi and ayar.duzenek("yabanci_yazi") and c.icerik and G.yabanci_harf(c.icerik) and \
                 not G.yabanci_serbest(json.dumps(mesajlar, ensure_ascii=False)):
             notlar.append("yabancı harf (%s) → bir kez yeniden" % G.yabanci_harf(c.icerik)[:6])
-            c2 = self._bir_kez(mesajlar, araclar, dusunme, en_cok, sure, json_kip, butce, aile, (tohum or 0) + 7)
+            c2 = self._bir_kez(mesajlar, araclar, dusunme, en_cok, sure, json_kip, butce, aile, (tohum or 0) + 7, ornek)
             if not G.yabanci_harf(c2.icerik) or len(G.yabanci_harf(c2.icerik)) < len(G.yabanci_harf(c.icerik)):
                 c = c2
         c.notlar = notlar + c.notlar
         return c
 
-    def _bir_kez(self, mesajlar, araclar, dusunme, en_cok, sure, json_kip, butce, aile, tohum):
+    def _bir_kez(self, mesajlar, araclar, dusunme, en_cok, sure, json_kip, butce, aile, tohum, ornek=None):
         govde = {"model": self.ad, "messages": mesajlar, "stream": False}
         govde["messages"] = [dict(m) if isinstance(m, dict) else m for m in mesajlar]      # çağıranın listesi değişmesin
         gizli.govde(govde)
         G.hazirla(govde, dusunme, butce, en_cok, aile=aile or "qwen")
+        if ornek:      # yalnız ölçülmüş örnekleme değerleri (sıcaklık vb.)
+            govde.update(ornek)
         if tohum is not None:
             govde["seed"] = int(tohum)
         if araclar:

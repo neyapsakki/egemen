@@ -89,8 +89,10 @@ def ekle(metin, tur="", is_id="", konu=""):
             v.close()
 
 
-def bul(metin, tur="", n=4):
-    """İşe en yakın dersler: [(no, metin)]. En az iki ortak kelime aranır (alakasız ders verilmesin)."""
+def bul(metin, tur="", n=2):
+    """İşe verilecek dersler: [(no, metin)]. 2.9.26: varsayılan SIFIR ders. Yalnız aynı işte yararı kanıtlanmış ders ya da bu işin kendisinden çıkıp şu an denenen ders verilir.
+    Neden: iki ortak kelimeyle seçilen kanıtsız dersler 199 kez yaramadı, 244 kez yaradı (yazı tura); not işine kasa bilgisi geliyordu. ReasoningBank (arXiv 2509.25140): 1 ders en iyisi, fazlası düşürüyor."""
+    ko_ = _konu(metin)
     ist = set(kelimeler(metin))
     if not ist:
         return []
@@ -102,11 +104,11 @@ def bul(metin, tur="", n=4):
             v.close()
     puanli = []
     for i, m, t, y, z, tek, ko, ka in l:
-        if not ka and y + z >= 4 and z >= y:      # verildiği işlerin yarısında bile yaramamış, kanıtı da yok
+        if not ka and not (ko and ko == ko_):
             continue
         k = set(kelimeler(m + " " + (ko or "")))
         ortak = sum(1 for a in ist if any(a == b or (len(a) > 4 and len(b) > 4 and a[:5] == b[:5]) for b in k))
-        if ortak < 2:
+        if ortak < 3 and ko != ko_:      # konu, işin kendi sözlerinden: en az üç ortak söz
             continue
         puanli.append((ortak + (0.5 if t and t == tur else 0) + min(2, 0.3 * (y - z)) + min(1, 0.2 * (tek - 1)) + (2 if ka else 0), i, m))
     puanli.sort(key=lambda x: (-x[0], x[1]))
