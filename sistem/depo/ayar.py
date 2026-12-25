@@ -12,7 +12,7 @@ import sys
 
 WINDOWS = sys.platform.startswith("win")
 PROGRAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SURUM = "2.6.29"
+SURUM = "2.6.30"
 AD = "Bilgin Depo"
 
 # Kapılar: Korgun'un kullandıklarıyla çakışmaz (ön kontrolde denetlendi). Tünel 5800'e, yerel hızlı yol 5801'e gelir.

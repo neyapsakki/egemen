@@ -436,6 +436,14 @@ class Isci:
             durum, cevap = "basarisiz", "Yerel model açılamadı: %s" % self.model_durum
         else:
             try:
+                from . import once_bak
+                site = []
+                if y.get("ara") and not resimler and once_bak.gerek(y.get("soru")):      # 2.9.59: teknik arızada önce bakar
+                    try:
+                        ek_, site = once_bak.bak(self.model, y.get("soru"))
+                        sistem += ek_
+                    except Exception as h:      # noqa: BLE001 — bakılamazsa cevap yine verilir
+                        log.info("önce bak: %s", str(h)[:150])
                 c = self.model.sohbet([{"role": "system", "content": sistem}] + gecmis, dusunme="low", butce=1024, en_cok=4096, sure=300)      # 2.1: 1.500 Türkçede ~670 kelimede kesiyordu
                 cevap = re.sub(r"<think>.*?</think>", "", c.icerik or "", flags=re.S).strip() or "Cevap üretilemedi."
                 durum = "cevap"
@@ -455,6 +463,8 @@ class Isci:
                             cevap = d
                         if len(cevap.split()) <= KISA_SOZ:
                             break
+                if site and durum == "cevap" and "[[IS]]" not in cevap:
+                    cevap += "\n\n(Baktığım yerler: %s)" % ", ".join(site)
             except Exception as h:      # noqa: BLE001
                 durum, cevap = "basarisiz", "Model hatası: %s" % str(h)[:300]
         try:

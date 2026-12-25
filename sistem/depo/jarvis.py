@@ -1017,6 +1017,9 @@ def is_cikar(cevap, soru):
     m = _IS_ISARET.search(cevap or "")
     if m:
         return (m.group(1).strip().split("\n\n")[0].strip() or str(soru or ""))[:3000]
+    m = re.match(r"\s*\[{1,2}\s*(?!deneme|x\s*\]|\d+\s*\])[A-Za-zçğıöşüÇĞİÖŞÜ]+(?:[_ ][A-Za-zçğıöşüÇĞİÖŞÜ]+){0,3}\s*\]{1,2}(?!\()\s*(\S.{12,})", str(cevap or ""), re.S)
+    if m and soru:      # 2.6.30 (yeni söz D03): işareti yanlış yazdı («[ecran_buyut] …»); iş açılmıyor, kullanıcı anlamsız yazı görüyordu
+        return m.group(1).strip().split("\n\n")[0].strip()[:3000]
     s = kucuk(soru)
     if "```" in (cevap or "") and re.search(r"\b(yap|hazırla|oluştur|tasarla|geliştir)\w*\b", s) and not _KOD_ISTER.search(s):      # iş istendi, kod çıktısı geldi
         return str(soru)[:3000]
@@ -1833,6 +1836,8 @@ def _sohbet_isi(metin, gecmis, kim, dayanak=((), ""), ek=""):
     yuk = {"soru": metin, "gecmis": gecmis[-8:], "sistem": SISTEM_SOHBET % time.strftime("%d.%m.%Y") + durum_sozu() + oz_bilgi(soru="\n".join([str(x.get("content") or "")[:600] for x in gecmis[-4:]] + [metin])) + dayanak[1] + _usta(metin) + sirali_istek(metin) + ek}
     if yb:
         yuk["yanilgi"] = yb
+    if not kisisel_mi(metin) and not dayanak[0]:      # 2.6.30: teknik arıza sorusunda Asıl bilgisayar önce internete bakabilir; kişisel söz aranmaz
+        yuk["ara"] = True
     if dayanak[0]:
         yuk["dayanak"] = kanun.anahtarlar(dayanak[0])
     return EP.is_ekle(json.dumps(yuk, ensure_ascii=False), "sohbet", kim)
@@ -1938,7 +1943,7 @@ def cevaplari_topla(oturum):
                 if g and re.match(r"(?:\S+\s+){0,3}hatirlatma\w*\s+(?:kur|olustur|ekle|ayarla|koy)", duz(g)) and not _YAPIM.search(kucuk(g)):      # 2.6.26 (B08): hatırlatma bilgisayar işi değildir; iş açılırsa telefon hiç çalmaz
                     g, c = None, "Hatırlatmayı daha kurmadım, emin olmak istedim. Neyi, hangi gün, saat kaçta hatırlatayım? Örnek: «salı 16'da dişçiyi hatırlat»."
                 if g and str(oturum).startswith(TEYIT):      # öğrendi mi diye yeniden soruluyor: iş açılmaz, ne yapacağı yazılır
-                    g, c = None, "[deneme] Şu işi başlatırdım: " + g
+                    g, c = None, "[deneme] Şu işi başlatırdım: " + ("«%s» (anladığım: %s)" % (soru[:600], g) if soru else g)
                 if g:
                     iid, soz = _is_ver(g, soru, x.get("kim") or "Egemen", oturum)
                     mesaj_is_bagla(m["id"], soz, iid)
