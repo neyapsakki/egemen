@@ -1603,6 +1603,17 @@ def soru_sor(metin, oturum, kim, sesli=False, beyin_iste=None):
     return _pc_ye_gonder(metin, oturum, kim, sesli, neden, pc, kd)
 
 
+_KUR = re.compile(r"\b(?:kur|yap|ekle|hazırla|oluştur|geliştir|tasarla|çiz|kodla|programla|düzelt|dönüştür|üret)(?:ar mısın|ır mısın|sana|ıver|iver|uver)?\b(?=[^\w]|$)")
+_BAKMA = re.compile(r"\b(?:ara|bul|bak|oku|özetle|listele|say|karşılaştır|hatırla)(?:r mısın|ır mısın|ar mısın|sana)?\b|\b(?:ne yazıyor|ne yazmış|nerede|hangi|kaç|var mı|ne zaman|kimdi|neydi)\b")
+
+
+def not_isi_mi(metin):
+    """2.6.12 (iş 272): «Linux sekmesi kur… kapatıp açınca dosyalarım silinmesin» sözünde «dosyalarım» geçti diye iş NOT ARAMA işi sayıldı; anlama adımı ve parçalama kapandı.
+    Not / dosya araması ancak bakılması isteniyorsa. Bir şey yapılması isteniyorsa olağan iştir."""
+    m = kucuk(metin)
+    return bool(_BAKMA.search(m)) or not _KUR.search(m)
+
+
 def _kimden(kim):
     return "Gece denemesi · Egemen" if str(kim).startswith("Gece denemesi") else "Egemen · " + kim
 
@@ -1613,7 +1624,7 @@ def _pc_ye_gonder(metin, oturum, kim, sesli, neden, pc, kd=((), "")):
         return _cevap(oturum, "Şu an cevap verecek beyin yok: ücretsiz bulut kurulu değil ve Asıl bilgisayar bağlı değil. "
                       "Ayarlar → Egemen bölümünden bulutu ayarlayabilirsiniz.", "yok", sesli)
     if neden == "notlarınız / dosyalarınız" and not kd[0]:      # notlara / dosyalara bakmak araç ister: tam ekip işi (not uzmanı)
-        iid = EP.is_ekle(metin, "not", _kimden(kim))
+        iid = EP.is_ekle(metin, "not", _kimden(kim)) if not_isi_mi(metin) else _is_dayanakli(metin, _kimden(kim))
     else:
         iid = _sohbet_isi(metin, gecmis_mesajlar(oturum), _kimden(kim), kd)
     if pc["cevrimici"]:
@@ -1876,7 +1887,7 @@ def _telefon_cevap(cihaz, mesajlar, bekle_sn=150, durdur=None):
         if ver:
             iid, soz = _is_ver(ver, metin, kim)
         elif neden == "notlarınız / dosyalarınız" and not kd[0]:
-            iid = EP.is_ekle(metin, "not", kim)
+            iid = EP.is_ekle(metin, "not", kim) if not_isi_mi(metin) else _is_dayanakli(metin, kim)
         else:
             iid = _sohbet_isi(metin, gecmis, kim, kd)
         while time.time() - t0 < bekle_sn:

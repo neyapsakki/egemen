@@ -95,15 +95,33 @@ def _kontrol_dogrula(k, istek):
     return None
 
 
+def atlanan_cumle(istek, maddeler):
+    """2.9.33 (iş 272): «kapatıp açınca dosyalarım silinmesin» cümlesi listeye hiç girmemişti. Uzun istekte hiçbir maddede karşılığı olmayan cümle olduğu gibi madde olur."""
+    from .beceri import kelimeler
+    istek = re.split(r"\n\n\(", str(istek or ""))[0]
+    if len(istek.split()) < 25:
+        return []
+    kok = lambda m: {k[:4] for k in kelimeler(m) if len(k) > 3}
+    var = set().union(*[kok(x["metin"]) for x in maddeler]) if maddeler else set()
+    l = []
+    for c in re.split(r"(?<=[.!?;])\s+|\n+", istek):
+        k = kok(c)
+        if len(c.split()) >= 4 and len(k) >= 3 and not c.rstrip().endswith("?") and len(k & var) < 0.45 * len(k):
+            l.append(_temiz(c))
+    return l[:4]
+
+
 def cikar(is_, model, beklenen):
     l = kesin_maddeler(is_, beklenen)
     if ayar.duzenek("kabul_listesi") and model is not None:
         for x in model_maddeleri(is_, model):
             if not any(_benzer(x["metin"], y["metin"]) or _ayni_dosya(x, y) for y in l):
                 l.append(x)
+    if l and any(x["kaynak"] == "model" for x in l):
+        l += [{"metin": "Sözündeki şu istek de karşılanmış: «%s»" % c[:260], "kontrol": None, "kaynak": "istek"} for c in atlanan_cumle(is_.get("metin"), l)]
     if not l:
         l = [{"metin": "İsteğin tamamı karşılanmış: «%s»" % _temiz(is_.get("metin"))[:300], "kontrol": None, "kaynak": "istek"}]
-    l = l[:12]
+    l = l[:14]
     for i, x in enumerate(l, 1):
         x["no"] = "M%d" % i
         x["durum"] = "kanitsiz"
