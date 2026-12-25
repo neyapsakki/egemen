@@ -147,7 +147,7 @@ TUR = [
     ("web sayfası (tarayıcıda açılır)", re.compile(r"(?i)\.html?\b")), ("resim", re.compile(r"(?i)\.(?:png|jpe?g|svg|webp)\b")), ("bir uygulamanın kaynak kodu (TypeScript / JavaScript)", re.compile(r"(?i)\.[tj]sx?\b")),
     ("Python betiği", re.compile(r"(?i)\.py\b")),
 ]
-PENCERE = re.compile(r"(?i)CreateWindowEx|WinMain|UseWindowsForms|System\.Windows\.Forms|UseWPF|<OutputType>WinExe|tkinter|PyQt|PySide|customtkinter|ComposeView|setContentView|setContent\s*\{")
+PENCERE = re.compile(r"(?i):\s*(?:Form|Window)\b|Application\.Run|new (?:Button|TextBox|Label)\b|TableLayoutPanel|CreateWindowEx|WinMain|UseWindowsForms|System\.Windows\.Forms|UseWPF|<OutputType>WinExe|tkinter|PyQt|PySide|customtkinter|ComposeView|setContentView|setContent\s*\{")
 SIYAH = re.compile(r"(?i)\bstd::c(?:in|out)\b|\bprintf\(|Console\.(?:Write|Read)|<OutputType>Exe\b|argparse|\binput\(")
 _PAKET = re.compile(r"(?i)\b(?:pip3?|npm|pnpm|apt(?:-get)?|winget|choco|cargo|dotnet)\s+(?:install|add(?:\s+package)?|i)\s+([^|;&\n]{2,120})")
 _KAPI = re.compile(r"(?i)(?:localhost|127\.0\.0\.1|0\.0\.0\.0):(\d{2,5})")
@@ -246,7 +246,9 @@ def tur_uyumu(bek, iz):
         w = any(x.startswith("Windows") for x in var)
         pen, siyah = "pencereli, düğmeli" in var, any(x.startswith("penceresiz") for x in var)
         if w or pen or siyah:
-            return pen if pen != siyah and ist.startswith("pencereli") else True if siyah and ist.startswith("yazı") else None
+            if ist.startswith("pencereli"):
+                return False if siyah and not pen else True      # siyah ekran kanıtı yoksa bilgisayar programı doğru türdür; bitmemiş olabilir (iş 230)
+            return True if siyah or not pen else None
     es = ESLES.get(ist, ())
     if es and any(x.startswith(es) for x in var):
         return True
