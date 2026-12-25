@@ -26,6 +26,7 @@ import hashlib
 import json
 import logging
 import os
+import queue
 import re
 import shutil
 import subprocess
@@ -588,6 +589,35 @@ def _girise_yaz(p, mesaj):
         pass
 
 
+def _satirlar(boru, kesildi, bekle=6):
+    """2.9.21 (iş 234): ajan öldürüldükten sonra bile, arkada bıraktığı bir program boruyu açık tutarsa okuma sonsuza dek bekliyordu; iş de, güncelleme de bitmedi.
+    Satırları ayrı kolda okur; kesildikten «bekle» saniye sonra boru kapanmadıysa bırakır."""
+    q = queue.Queue()
+
+    def oku():
+        try:
+            for x in boru:
+                q.put(x)
+        except (OSError, ValueError):
+            pass
+        q.put(None)
+    threading.Thread(target=oku, daemon=True).start()
+    t = None
+    while True:
+        try:
+            x = q.get(timeout=.5)
+        except queue.Empty:
+            if kesildi():
+                t = t or time.time()
+                if time.time() - t > bekle:
+                    log.warning("ajan kesildi ama arkada kalan bir program çıktısını tutuyor; beklenmiyor")
+                    return
+            continue
+        if x is None:
+            return
+        yield x
+
+
 def _izle(b, p, c, sure, vekil=None):
     hata_ok = threading.Thread(target=lambda: setattr(c, "stderr", p.stderr.read().decode("utf-8", "replace")), daemon=True)
     hata_ok.start()
@@ -624,7 +654,7 @@ def _izle(b, p, c, sure, vekil=None):
     threading.Thread(target=nobet.boru_bekcisi, args=(b, p, vekil, lambda: bool(durdur["neden"])), daemon=True).start()      # 2.9.2: biten komutun arkada kalanı işi bekletmesin
     sayac, hata_sayac, gorulen, son_bildirim, zor = {}, {}, set(), 0.0, []
     try:
-        for satir in p.stdout:
+        for satir in _satirlar(p.stdout, lambda: bool(durdur["neden"])):
             if b.iptal:
                 kes("iptal")
                 break
@@ -721,7 +751,10 @@ def _izle(b, p, c, sure, vekil=None):
                     if b.olay("🔧 %s %s%s" % (arac, str(hedef)[:140], " ✗" if hatali else "")):
                         kes("iptal")
                         break
-        p.wait()
+        try:
+            p.wait(20 if durdur["neden"] else None)
+        except subprocess.TimeoutExpired:
+            isnesnesi.oldur(p)
     finally:
         durdur["bitti"] = True
     hata_ok.join(5)
