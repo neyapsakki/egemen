@@ -34,6 +34,7 @@ Yalnız JSON: {"maddeler": [{"no": 1, "karar": "evet" | "hayir" | "belli_degil",
 SINIR = [
     (re.compile(r"(?i)tarayici_linux|v86|kok-(?:sade|tam)\.bin|seabios"), "tarayici_linux / v86: yalnız siyah YAZI EKRANI (terminal). Masaüstü, pencere, simge, fareyle açılan program YOKTUR ve eklenemez. Telefonun kendi içinde, çok yavaş ve küçük bir taklit makinede döner."),
 ]
+_VURGU = re.compile(r"(?i)\b(?:gerçek|kesinlikle|asla|sakın|mutlaka|olmasın|değil)\b")      # kullanıcının bastırdığı yer özdür; model atlayabiliyor (iş 275: «gerçek Linux masaüstü»yü süs saydı)
 CANLI = {}
 SUREN = {}      # {iş no: Gozcu} — Teftiş (nobet.py) buradan yoklar
 OLU_SN = 15
@@ -58,8 +59,19 @@ def adimlar(p):
     return l
 
 
-def _j(model, s, u):
-    return json_cikar(model.sohbet([{"role": "system", "content": s}, {"role": "user", "content": u}], dusunme="low", butce=768, en_cok=1800, sure=90, json_kip=True, dil_denetimi=False).icerik) or {}
+def _j(model, s, u, gerek=()):
+    """Boş ya da eksik cevapta yeniden sorar (ölçüm: bakışların dörtte biri boş dönüyordu; boş bakış «yanlış yolu görmedi» demektir)."""
+    d = {}
+    for i in range(3):
+        try:
+            c = model.sohbet([{"role": "system", "content": s}, {"role": "user", "content": u}], dusunme="off" if i == 2 else "low", butce=900 + 500 * i, en_cok=2400 + 900 * i, sure=90, json_kip=True, dil_denetimi=False)
+            d = json_cikar(c.icerik) or {}
+        except Exception as h:      # noqa: BLE001
+            log.info("bakış: %s", h)
+            d = {}
+        if isinstance(d, dict) and d and all(d.get(g) not in (None, "", []) for g in gerek):
+            return d
+    return d if isinstance(d, dict) else {}
 
 
 def _sade(m):
@@ -75,10 +87,12 @@ def _dayanir(parca, metin):
 def beklenti(model, metin):
     """Yalnız kullanıcının sözünden; iş başlarken bir kez. Yardımcının ne yaptığı bilinmeden yazılır ki ona uydurulmasın."""
     l = []
-    for x in _j(model, BEKLENTI, "KULLANICININ SÖZÜ:\n" + metin[:3500]).get("maddeler") or []:
+    for x in _j(model, BEKLENTI, "KULLANICININ SÖZÜ:\n" + metin[:3500], ("maddeler",)).get("maddeler") or []:
         if isinstance(x, dict) and len(str(x.get("gorecek") or "").split()) >= 3 and _dayanir(x.get("soz"), metin):
-            l.append({"soz": str(x["soz"]).strip(" «»\"'")[:200], "gorecek": str(x["gorecek"])[:300], "sayilmaz": str(x.get("sayilmaz") or "")[:200], "oz": x.get("oz") is True})
-    oz = [x for x in l if x["oz"]][:3]
+            l.append({"soz": str(x["soz"]).strip(" «»\"'")[:200], "gorecek": str(x["gorecek"])[:300], "sayilmaz": str(x.get("sayilmaz") or "")[:200], "oz": x.get("oz") is True or bool(_VURGU.search(str(x["soz"])))})
+    if l and not any(x["oz"] for x in l):      # öz işaretlenmediyse sözün ilk maddesi
+        l[0]["oz"] = True
+    oz = sorted((x for x in l if x["oz"]), key=lambda x: not _VURGU.search(x["soz"]))[:4]
     return oz + [x for x in l if x not in oz][:4]
 
 
@@ -94,7 +108,7 @@ def yon(model, metin, l, bek=None, sinir=True):
     if not any(x["oz"] for x in bek):
         return dict(r, durum="suphe", neden="isteğin özü çıkarılamadı")
     si = sinirlar(l) if sinir else []
-    c = _j(model, CIKACAK, "%sADIMLAR (sırayla):\n%s" % (("ARAÇLARIN GERÇEK SINIRLARI:\n" + "\n".join("- " + x for x in si) + "\n\n") if si else "", "\n".join("- " + a[1][:230] for a in (l[:14] + l[-30:] if len(l) > 44 else l))))
+    c = _j(model, CIKACAK, "%sADIMLAR (sırayla):\n%s" % (("ARAÇLARIN GERÇEK SINIRLARI:\n" + "\n".join("- " + x for x in si) + "\n\n") if si else "", "\n".join("- " + a[1][:230] for a in (l[:14] + l[-30:] if len(l) > 44 else l))), ("yol", "gorunen"))
     r.update(yol=str(c.get("yol") or "")[:240], cikacak=str(c.get("gorunen") or "")[:400])
     if c.get("secti") is not True or not r["cikacak"]:
         return r
@@ -103,7 +117,7 @@ def yon(model, metin, l, bek=None, sinir=True):
     k = []
     for u in (be + "\n\n" + cik, cik + "\n\n" + be):
         d = {}
-        for y in _j(model, KARSILA, u).get("maddeler") or []:
+        for y in _j(model, KARSILA, u, ("maddeler",)).get("maddeler") or []:
             try:
                 d[int(y["no"])] = (y.get("karar"), str(y.get("neden") or "")[:300])
             except (KeyError, TypeError, ValueError):
@@ -282,7 +296,7 @@ def olc(isci):
     if not isinstance(d, list):
         return False
     y = iyilestir._json(iyilestir.kl("GOZCU-OLCUM.json"), {"l": []})
-    var = {(x["is"], x["sn"], x["tur"]) for x in y["l"] if x.get("yontem") == 2}
+    var = {(x["is"], x["sn"], x["tur"]) for x in y["l"] if x.get("yontem") == 3}
     k = next((x for x in d if isinstance(x, dict) and x.get("is") and (x["is"], x.get("sn", 180), x.get("tur", 1)) not in var), None)
     if not k or not isci.model_ac():
         return False
@@ -298,6 +312,6 @@ def olc(isci):
         r = dict(yon(isci.model, metin, l, bek, not k.get("sinirsiz")), beklenti=bek)
     else:
         r = {"durum": "kayıt yok"}
-    y["l"].append(dict(r, **{"is": k["is"], "sn": k.get("sn", 180), "tur": k.get("tur", 1), "adim": len(l), "beklenen": k.get("beklenen"), "sinirsiz": bool(k.get("sinirsiz")), "yontem": 2}))
+    y["l"].append(dict(r, **{"is": k["is"], "sn": k.get("sn", 180), "tur": k.get("tur", 1), "adim": len(l), "beklenen": k.get("beklenen"), "sinirsiz": bool(k.get("sinirsiz")), "yontem": 3}))
     iyilestir._yaz(iyilestir.kl("GOZCU-OLCUM.json"), y)
     return True
