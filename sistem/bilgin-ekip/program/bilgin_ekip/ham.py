@@ -26,6 +26,32 @@ def sozler():
     return []
 
 
+def bekleyen():
+    """Sırada denenmemiş gerçek söz var mı (kullanıcının sözü, programın kendi denemesinden önce gelir)."""
+    try:
+        var = {(y["ad"], y["surum"]) for y in iyilestir._json(_yer(), {"sonuclar": []})["sonuclar"]}
+        return any((z["ad"], z.get("surum") or SURUM) not in var for z in sozler())
+    except Exception:      # noqa: BLE001
+        return False
+
+
+def gozle():
+    """Kendi denemesi sürerken gerçek söz gelirse deneme bırakılır (25 dakika bekletmesin)."""
+    import threading
+    from . import gelisim
+
+    def bak():
+        while gelisim._D.get("b") is None and gelisim._D.get("suruyor") is not True and time.time() - t0 < 5:
+            time.sleep(.2)
+        while gelisim._D.get("suruyor"):
+            if bekleyen():
+                gelisim.birak()
+                return
+            time.sleep(15)
+    t0 = time.time()
+    threading.Thread(target=bak, name="ham-gozle", daemon=True).start()
+
+
 def adim(isci):
     """Döner: deneme sürüyor mu (sürerken kendi başka çalışması başlamaz)."""
     s = time.time()

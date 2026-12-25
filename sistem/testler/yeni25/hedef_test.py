@@ -1,5 +1,5 @@
 """2.9: geçene kadar — doğrudan geçme, dersle geçme (ders kanıtlanır), işe yaramayan ders silinir, kod düzeltmesi, bırakılınca sayılmaz, zor, gerçek işin listeye girmesi."""
-import json, os, shutil, sys, tempfile, time
+import re, json, os, shutil, sys, tempfile, time
 from pathlib import Path
 from types import SimpleNamespace as N
 K = Path(tempfile.mkdtemp()); os.environ["BILGIN_EKIP_KOK"] = str(K)
@@ -12,7 +12,7 @@ def d(ad, k, e=""):
 MET = "Biyel kolu tasarla ve 5000 newton yükte dayanımını hesapla. Bitince ustaya anlatır gibi söyle"
 SIN = [{"tur": "cevapta", "ara": "MPa", "ne": "gerilme (MPa)"}]
 def kur(sina=SIN, **e):
-    H.yaz({"isler": [dict({"ad": "M3", "metin": MET, "tur": "otomatik", "sina": sina, "kimlik": "hedef-001", "durum": "bekliyor", "deneme": 0, "sonuclar": []}, **e)]})
+    H.yaz({"isler": [dict({"ad": "M3", "metin": MET, "tur": "otomatik", "sina": sina, "kimlik": "hedef-001", "durum": "bekliyor", "deneme": 0, "sonuclar": [], "agiz": 1}, **e)]})
 KURAL = "Dayanım hesabı istenen işte bulunan gerilmeyi MPa olarak ve güvenlik katsayısını cevapta sayıyla yaz; yalnız dayanır deme."
 class I:
     def __init__(s, *cevap, gecti=True): s.c, s.n, s.g, s.kes = list(cevap), 0, gecti, False; s.model = N(sohbet=lambda *a, **k: N(icerik=KURAL)); s.ders = []
@@ -46,4 +46,9 @@ i = D.ekle("Tablo istenen işte toplam satırını formülle yaz; elle sayı yaz
 Y.kl("hedef.json").unlink(); kk = lambda m: {"is": {"metin": m, "tur": "otomatik"}, "metin": m, "durum": "danisma", "kapi": {"gecti": False}}; H.ekle(kk("Android uygulaması yap, mikrofon düğmesi olsun"), 199); H.ekle(kk("Un tablosu hazırla ve grafik çiz"), 150)
 d("devam işi listeye girmez, eskisi düşer", not H.ekle(kk("199 numaralı işte yaptığın uygulama yanlış çalışıyor, düzelt"), 201) and [x["ad"][:6] for x in H.oku()["isler"]] == ["iş 150"], H.oku())
 z = H.oku(); z["isler"] += [dict(z["isler"][0], ad="iş 199: Android", metin="Android uygulaması yap"), dict(z["isler"][0], ad="iş 201: 199", metin="199 numaralı işte yaptığın uygulama yanlış"), dict(z["isler"][0], ad="iş 202: 201", metin="201 numaralı işte düzelttiğin; E:\\\\BilginEkip\\\\isler\\\\201 klasörü")]; H.yaz(z); d("eski listedeki devam işleri ayıklanır", H.ayikla() == 3 and len(H.oku()["isler"]) == 1 and H.ayikla() == 0, H.oku())
+# 2.9.30: yalnız günlük konuşma diliyle yazılmış iş denenir; gerçek söz öne geçer
+Y.kl("hedef.json").unlink(); H.tohum(); l = H.oku()["isler"]; a = [x for x in l if x.get("agiz")]; d("kalan teknik işler konuşma diline çevrildi", len(a) >= 7 and not any(re.search(r"DS18B20|termistör|555|kicad|\.py|\.html|ustaya anlatır", x["metin"]) for x in a), [x["metin"] for x in a])
+d("çevrilmeyen teknik iş sıraya girmez", (H.siradaki() or {}).get("agiz") == 1 and H.siradaki({"isler": [dict(l[0], agiz=0, durum="bekliyor")]}) is None)
+from bilgin_ekip import ham as HM; HM.bekleyen = lambda: True; kur(); i = I("80 MPa"); d("denenmemiş gerçek söz varken kendi denemesi başlamaz", not H.sira(i) and i.n == 0)
+p = ayar.ISLER / "coklu"; p.mkdir(parents=True, exist_ok=True); (p / "uygulama.html").write_text("x" * 50); (p / "src").mkdir(exist_ok=True); (p / "src/main.cpp").write_text("WebServer s;"); d("bütün dosyalara bakılır", H._sina({"tur": "icinde", "dosya": "*.*", "ara": "webserver"}, p, "") == "" and "yok" in H._sina({"tur": "icinde", "dosya": "*.*", "ara": "olmaz"}, p, ""))
 print("HATASIZ" if not hata else "HATA %d" % hata); sys.exit(bool(hata))

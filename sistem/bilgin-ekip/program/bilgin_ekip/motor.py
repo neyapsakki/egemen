@@ -1505,7 +1505,9 @@ class Motor:
                     kayit["son_ham"] = (son_cevap or "")[:6000]
                     return y + "\n\n(Dosyası da hazır: %s)" % os.path.basename(d[0])
         ic = bool(_DENETCIYE.search(son_cevap or ""))      # 2.5.7: «M2: … Kanıt: python cuma.py …» gibi rapor, tek dosyalık programda da kullanıcıya gitmez
-        if (k_["gecti"] and len(kayit.get("denemeler") or []) < 2 and not ic) or kayit.get("profil") == "arastirma" or is_.get("_sinav") or callable(is_.get("_gizli_test")):
+        # 2.9.29 (ham söz H1/H7): un takibi Excel'i ilk seferde geçti, sohbete «adlandırılmış hücreler, formüle gömülü değil» diye on satırlık teknik yazı gitti; ilk seferde geçen iş de uzun ya da teknikse sade söylenir
+        agir = len(son_cevap or "") > 500 or bool(re.search(r"(?i)[`]|\*\*|[A-Z]:\\|\bformül\w*|adlandırılmış|(?m:^\s*(?:#|\|))", son_cevap or ""))
+        if (k_["gecti"] and len(kayit.get("denemeler") or []) < 2 and not ic and not agir) or kayit.get("profil") == "arastirma" or is_.get("_sinav") or callable(is_.get("_gizli_test")):
             return son_cevap
         anlat = bool(re.search(r"(?i)\b(anlat|açıkla|ne işe yara|neden böyle|nasıl çalış|nasıl kullan|neye dikkat)\w*", is_["metin"]))      # 2.7: açıklama istendiyse 2-4 cümleye kırpılmaz
         if anlat and k_["gecti"] and "```" not in (son_cevap or ""):
