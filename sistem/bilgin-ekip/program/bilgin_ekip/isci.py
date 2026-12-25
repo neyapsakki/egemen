@@ -835,12 +835,14 @@ class Isci:
                 from . import gelisim
                 kendi = not getattr(self, "_once_is", True)      # 2.9.1 (işletme sahibi 24.12: «hangi aşamada?»): bekleyen iş varken kendi çalışması art arda gelmez; her birinin ardından önce sıradaki iş alınır
                 self._mesgul = True
-                if kendi and gelisim.hemen(self):      # 2.7.7: yanlış yaptığı işten HEMEN sonra kendi kodunu düzeltir, aynı işi yeniden yapıp kanıtlar; sonra sıradaki iş
+                from . import ham
+                deneme_ = ham.adim(self)      # 2.9.25: gerçek sözlerle deneme sürerken kendi başka çalışması başlamaz; denemenin açtığı iş aşağıda sıradan alınır
+                if kendi and not deneme_ and gelisim.hemen(self):      # 2.7.7: yanlış yaptığı işten HEMEN sonra kendi kodunu düzeltir, aynı işi yeniden yapıp kanıtlar; sonra sıradaki iş
                     self._programi_koru()
                     son_is, self._once_is = time.time(), True
                     continue
                 from . import hedef
-                if kendi and getattr(self, "_hedef_sirasi", True):      # 2.9: her işten sonra bir el «geçene kadar» listesi
+                if kendi and not deneme_ and getattr(self, "_hedef_sirasi", True):      # 2.9: her işten sonra bir el «geçene kadar» listesi
                     self._hedef_sirasi = False
                     hedef.tohum()
                     hedef.ayikla()
@@ -866,7 +868,7 @@ class Isci:
                     continue
                 if self.sohbette:
                     son_is = time.time()
-                if gelisim.uygun(son_is):      # 2.7: 15 dakikadır boş, başında kimse yok
+                if not deneme_ and gelisim.uygun(son_is):      # 2.7: 15 dakikadır boş, başında kimse yok
                     son_is = time.time()
                     self._mesgul = True
                     gelisim.calistir(self)
