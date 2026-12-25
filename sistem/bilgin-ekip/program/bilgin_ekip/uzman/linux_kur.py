@@ -233,10 +233,27 @@ def _ayakta_tut():
         time.sleep(1.5)
 
 
+AG_ONAR = r"""timeout 8 getent ahostsv4 pypi.org >/dev/null && echo VAR && exit 0
+grep -q generateResolvConf /etc/wsl.conf || printf '[network]\ngenerateResolvConf=false\n' >> /etc/wsl.conf
+rm -f /etc/resolv.conf; printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\noptions timeout:3 attempts:2\n' > /etc/resolv.conf
+timeout 12 getent ahostsv4 pypi.org >/dev/null && echo ONARILDI || echo YOK"""
+_AG = [False]
+
+
+def ag_onar():
+    """2.9.71: bu bilgisayarda Windows'un ad çözücüsü Linux'a cevap vermiyor; kapanıp açılınca internet gidiyordu (pip «hiç sürüm yok» dedi). Kalıcı ad çözücü yazılır."""
+    if not _AG[0]:
+        k, s = ic(AG_ONAR, "root", sure=60)
+        _AG[0] = "VAR" in s or "ONARILDI" in s
+        log.info("linux internet: %s", s[-60:])
+    return _AG[0]
+
+
 def ac():
     """Masaüstünü ayağa kaldırır; telefonun ekranına bağlanacak komutu döner."""
     with _kilit:
         _ayakta_tut()
+        ag_onar()
         k, s = ic("/usr/local/bin/egemen-masa", sure=70)
         if "HAZIR" not in s:
             raise RuntimeError("Linux masaüstü açılmadı: " + s[-150:])
@@ -332,7 +349,9 @@ def kabul():
         except (RuntimeError, OSError, subprocess.SubprocessError):
             pass
     _kos([_wsl(), "--terminate", AD], sure=60)
+    _AG[0] = False
     ac()
+    s += "\n%s kapatıp açınca internet duruyor" % ("OLDU" if ic("timeout 8 getent ahostsv4 pypi.org >/dev/null && echo VAR", sure=30)[1].strip() == "VAR" else "OLMADI")
     k, t = ic("cat ~/Belgeler/kabul/kalici.txt; python3 -c 'import cowsay; print(1)' 2>/dev/null", sure=60)
     s += "\n%s kapatıp açınca dosya duruyor\n%s kapatıp açınca kurulan program duruyor" % ("OLDU" if "kapaninca" in t else "OLMADI", "OLDU" if t.strip().endswith("1") else "OLMADI")
     try:

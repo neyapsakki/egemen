@@ -1,9 +1,8 @@
 {
 "depo": "2.6.44",
-"ekip": "2.9.70",
+"ekip": "2.9.71",
 "yenilikler": [
-"Uzun, konuşmalı sinema filmi düzeni",
-"Elindeki araçları bilerek işe başlıyor"
+"Linux kapanıp açılınca internet kesilmiyor"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -167,7 +166,7 @@
 "ekip/STUDYO-KUR.cmd": "9f0f5b96fbe6972b723413d8b2900c75d3482a807460b7aec789ab409938da66",
 "ekip/TELEFON-KOPRUSU.cmd": "3b46fec874e4007f924e706a9065cb37f595a324d1c0f365ce7e4047ff2bbec7",
 "ekip/TELEGRAM-AC.cmd": "4356a284b1db1d3d3434783151e831edd0937cc93b2adcbaaf69ff6f26f30d7a",
-"ekip/program/bilgin_ekip/__init__.py": "8509f53bb632c20816306706782ddc03e2c4fd18655e8bed8067ef70053deea5",
+"ekip/program/bilgin_ekip/__init__.py": "15393c12b4272cf89c01aa1d5b813bf02ef83d966f37fab56b3dc1e3f7b3761d",
 "ekip/program/bilgin_ekip/__main__.py": "1e9111b918ee8aee81a60bac67c9768fe736f78d45c944f6eb3f75d432437268",
 "ekip/program/bilgin_ekip/ajan.py": "e107f88a66f2f354aa484d43feb213f6304b7926953fb0210225475e29ffe435",
 "ekip/program/bilgin_ekip/anayasa.py": "abd09c4d15ef3b5fc28189523f3b0b3b7f4f89a365715998be03655bedf50733",
@@ -287,7 +286,7 @@
 "ekip/program/bilgin_ekip/uzman/linux.html": "fc94fcf3f87bc5f6d500a87f92dbd073456112700a56619f06ad138ac2664b2c",
 "ekip/program/bilgin_ekip/uzman/linux_hazirla.sh": "ec880112e9141ef3b521f27a8b7a3f0c8761f22d64c1d2675f9e167d44347215",
 "ekip/program/bilgin_ekip/uzman/linux_kabul.sh": "220d2061a168901f3a4f733e1839f5f66c404250e787da24ba1af990d7123f6a",
-"ekip/program/bilgin_ekip/uzman/linux_kur.py": "35c984385ad44dc11a6646dc13d7ffec60a0bab88c24c292dbf02011f6438c1a",
+"ekip/program/bilgin_ekip/uzman/linux_kur.py": "45764a67132a11f1f41882f1d03b6ec121e3790d62faf80fabc06d0f2d82449c",
 "ekip/program/bilgin_ekip/uzman/linux_masa.py": "11b7069ebe5b34fffd1763af77b9a2737db74ad33f7d22fea1d18dffc35e1936",
 "ekip/program/bilgin_ekip/uzman/oyuncu.py": "a7b06ad278aba50da9fb4e58691a19906c57e98e0a3ad18e12668d053ca042a0",
 "ekip/program/bilgin_ekip/uzman/parca.py": "99cf4d1c98e70106d3ab69e5ffb942765fad2e37af82f21ecc75d78514c98f5e",
