@@ -91,10 +91,10 @@ class Sarmal(c: Context, private val ara: Int) : ViewGroup(c) {
  */
 class EvActivity : Activity() {
     lateinit var t: Tema; private lateinit var kok: LinearLayout; private lateinit var govde: FrameLayout; private lateinit var alt: LinearLayout; private lateinit var ust: FrameLayout
-    val ana = Handler(Looper.getMainLooper()); private var sekme = -1; private var notlar: NotEkrani? = null; private var hatirlat: HatirlatEkrani? = null; private var depo: DepoEkrani? = null
+    val ana = Handler(Looper.getMainLooper()); private var sekme = -1; private var notlar: NotEkrani? = null; private var hatirlat: HatirlatEkrani? = null; private var depo: DepoEkrani? = null; private var tablo: TabloEkrani? = null
     private var kuruluTema = false; private var klavye = false
 
-    override fun onCreate(b: Bundle?) { super.onCreate(b); Esitleme.kur(this); Kisayol.kur(this); kur(b?.getInt("sekme") ?: 0); b?.getString("not")?.let { notlar().ac(it, false) }; gelen(intent) }
+    override fun onCreate(b: Bundle?) { super.onCreate(b); Esitleme.kur(this); Kisayol.kur(this); kur(b?.getInt("sekme") ?: 0); b?.getString("not")?.let { notlar().ac(it, false) }; b?.getString("tablo")?.let { if (sekme == 3) tablo?.ac(it) }; gelen(intent) }
     private fun kur(s: Int) { t = Tema.sec(this); kuruluTema = t.koyu
         window.decorView.setBackgroundColor(t.zemin); cubuk()
         ust = FrameLayout(this).apply { setBackgroundColor(t.zemin) }; kok = t.sutun(); govde = FrameLayout(this); alt = t.satir().apply { setBackgroundColor(t.zemin) }
@@ -112,37 +112,40 @@ class EvActivity : Activity() {
         else klavye = i.systemWindowInsetBottom > t.dp(120)
         altGoster() }
     /** Yazarken ve not açıkken alttaki üç bölüm yer kaplamasın. */
-    fun altGoster() { notAcik = notlar?.acikNot != null && sekme == 0; val g = if (klavye || notlar?.acikNot != null && sekme == 0) View.GONE else View.VISIBLE; if (alt.visibility != g) { alt.visibility = g; kok.getChildAt(1).visibility = g } }
+    fun altGoster() { notAcik = notlar?.acikNot != null && sekme == 0; val g = if (klavye || notlar?.acikNot != null && sekme == 0 || tablo?.acik != null && sekme == 3) View.GONE else View.VISIBLE; if (alt.visibility != g) { alt.visibility = g; kok.getChildAt(1).visibility = g } }
 
     private fun notlar() = notlar ?: NotEkrani(this).also { notlar = it }
-    fun sec(s: Int) { if (sekme == s) { if (s == 0) notlar?.basaDon(); return }; klavyeKapat(); notlar?.kaydetHemen(); sekme = s; govde.removeAllViews()
-        govde.addView(when (s) { 0 -> notlar().kok; 1 -> (hatirlat ?: HatirlatEkrani(this).also { hatirlat = it }).kok; else -> (depo ?: DepoEkrani(this).also { depo = it }).kok }, FrameLayout.LayoutParams(-1, -1))
-        if (s == 1) hatirlat?.ciz(); if (s == 2) depo?.gorundu(); altCiz(); altGoster(); geriAyarla() }
-    private fun altCiz() { alt.removeAllViews(); for ((i, x) in listOf(Triple(R.drawable.eg_not, "Notlar", 0), Triple(R.drawable.eg_zil, "Hatırlatmalar", 1), Triple(R.drawable.eg_depo, "Depo", 2)).withIndex()) { val v = i == sekme; val r = if (v) t.vurgu else t.soluk
-        alt.addView(t.sutun().apply { gravity = Gravity.CENTER; background = t.basilir(Color.TRANSPARENT, 14); contentDescription = x.second; isSelected = v; isHapticFeedbackEnabled = false; setOnClickListener { sec(i) }
+    private fun tablo() = tablo ?: TabloEkrani(this).also { tablo = it }
+    fun sec(s: Int) { if (sekme == s) { if (s == 0) notlar?.basaDon(); return }; klavyeKapat(); notlar?.kaydetHemen(); tablo?.acik?.kaydet(); sekme = s; govde.removeAllViews()
+        govde.addView(when (s) { 0 -> notlar().kok; 1 -> (hatirlat ?: HatirlatEkrani(this).also { hatirlat = it }).kok; 3 -> tablo().kok; else -> (depo ?: DepoEkrani(this).also { depo = it }).kok }, FrameLayout.LayoutParams(-1, -1))
+        if (s == 1) hatirlat?.ciz(); if (s == 3) tablo?.ciz(); if (s == 2) depo?.gorundu(); altCiz(); altGoster(); geriAyarla() }
+    private fun altCiz() { alt.removeAllViews(); for (x in listOf(Triple(R.drawable.eg_not, "Notlar", 0), Triple(R.drawable.eg_tablo, "Tablolar", 3), Triple(R.drawable.eg_zil, "Hatırlatmalar", 1), Triple(R.drawable.eg_depo, "Depo", 2))) { val v = x.third == sekme; val r = if (v) t.vurgu else t.soluk
+        alt.addView(t.sutun().apply { gravity = Gravity.CENTER; background = t.basilir(Color.TRANSPARENT, 14); contentDescription = x.second; isSelected = v; isHapticFeedbackEnabled = false; setOnClickListener { sec(x.third) }
             addView(t.simge(x.first, r, boy = 26, ic = 1)); addView(t.metin(x.second, 12f, r, if (v) t.orta else null).apply { setPadding(0, t.dp(3), 0, 0); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }) }, LinearLayout.LayoutParams(0, -1, 1f)) } }
 
     // ---- dışarıdan açılış
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); gelen(i) }
-    private fun gelen(i: Intent) { val s = i.getStringExtra("ac") ?: return; i.removeExtra("ac"); val k = i.getStringExtra("k"); when (s) { "not" -> { sec(0); if (k != null) notlar().ac(k, false) }; "ara" -> { sec(0); notlar().araAc(k ?: "") }; "yeni" -> { sec(0); notlar().yeni(false) }; "konus" -> { sec(0); notlar().yeni(true) }; "hatirlat_yeni" -> { sec(1); ZamanSayfasi.ac(this, "") }; "notlar" -> { sec(0); notlar().kapatNot() }; "hatirlat" -> sec(1); "cop" -> { sec(0); notlar().kapatNot(); notlar().cop() }; "depo" -> { sec(2); if (k != null) depo?.git(k) } } }
+    private fun gelen(i: Intent) { dosya(i); val s = i.getStringExtra("ac") ?: return; i.removeExtra("ac"); val k = i.getStringExtra("k"); when (s) { "not" -> { sec(0); if (k != null) notlar().ac(k, false) }; "ara" -> { sec(0); notlar().araAc(k ?: "") }; "yeni" -> { sec(0); notlar().yeni(false) }; "konus" -> { sec(0); notlar().yeni(true) }; "hatirlat_yeni" -> { sec(1); ZamanSayfasi.ac(this, "") }; "notlar" -> { sec(0); notlar().kapatNot() }; "hatirlat" -> sec(1); "tablolar" -> { sec(3); tablo().kapat() }; "tablo" -> { sec(3); if (k != null) tablo().ac(k) }; "cop" -> { sec(0); notlar().kapatNot(); notlar().cop() }; "depo" -> { sec(2); if (k != null) depo?.git(k) } } }
+    /** Başka uygulamadan gelen Excel dosyası tablo olarak açılır. */
+    @Suppress("DEPRECATION") private fun dosya(i: Intent) { val u = when (i.action) { Intent.ACTION_VIEW -> i.data; Intent.ACTION_SEND -> i.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM); else -> null } ?: return; if (u.scheme != "content") return; i.action = Intent.ACTION_MAIN; i.data = null; i.removeExtra(Intent.EXTRA_STREAM); sec(3); tablo().iceAl(u) }
     fun hatirlatTazele() { hatirlat?.ciz() }
     fun depodaAc(yol: String) { sec(2); depo?.git(yol) }
 
     override fun onResume() { super.onResume(); onde = true; EkranServisi.BU?.halkaGor(); altGoster(); if (Tema.sec(this).koyu != kuruluTema) { yenidenKur(); return }; notlar?.ciz(); hatirlat?.ciz(); Esitleme.izleyen.add(esitIz); Defter.al(this).dinleyen.add(notIz); Defter.al(this).once = { notlar?.kaydetHemen() }; Esitleme.simdi(this); Hatirlat.esitle(this) { ok, _ -> if (ok && !isFinishing) hatirlat?.ciz() }; if (EkranServisi.acik(this)) SesModeli.oto(this) }
-    override fun onPause() { super.onPause(); notAcik = false; onde = false; EkranServisi.BU?.halkaGor(); notlar?.kaydetHemen(); Esitleme.izleyen.remove(esitIz); Esitleme.sonra(this, 800) }
+    override fun onPause() { super.onPause(); notAcik = false; onde = false; EkranServisi.BU?.halkaGor(); notlar?.kaydetHemen(); tablo?.acik?.kaydet(); Esitleme.izleyen.remove(esitIz); Esitleme.sonra(this, 800) }
     override fun onDestroy() { super.onDestroy(); Defter.al(this).let { it.dinleyen.remove(notIz); it.once = null }; depo?.kapat() }
-    override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("sekme", sekme); notlar?.acikNot?.let { b.putString("not", it) } }
+    override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("sekme", sekme); notlar?.acikNot?.let { b.putString("not", it) }; tablo?.acik?.let { b.putString("tablo", it.k) } }
     private val esitIz: () -> Unit = { notlar?.durumCiz() }; private val notIz: () -> Unit = { notlar?.ciz() }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); if (Tema.sec(this).koyu != kuruluTema) yenidenKur() }
     /** Görünüm değişince ekran baştan kurulur; açık not ve bölüm korunur. */
-    fun yenidenKur() { notlar?.kaydetHemen(); val s = sekme; val n = notlar?.acikNot; notlar = null; hatirlat = null; depo?.kapat(); depo = null; kur(maxOf(0, s)); if (n != null) notlar().ac(n, false) }
+    fun yenidenKur() { notlar?.kaydetHemen(); val s = sekme; val n = notlar?.acikNot; val tb = tablo?.acik?.also { it.kaydet() }?.k; notlar = null; tablo = null; hatirlat = null; depo?.kapat(); depo = null; kur(maxOf(0, s)); if (n != null) notlar().ac(n, false); if (tb != null && s == 3) tablo().ac(tb) }
 
     // ---- geri tuşu
     private var geriCb: Any? = null
     private fun geriVar() = sekme != 0 || notlar?.geriVar() == true || sayfa != null
     fun geriAyarla() { if (Build.VERSION.SDK_INT < 33) return; val v = geriVar() || depo?.let { sekme == 2 } == true
         if (v && geriCb == null) { val c = android.window.OnBackInvokedCallback { geri() }; onBackInvokedDispatcher.registerOnBackInvokedCallback(0, c); geriCb = c } else if (!v && geriCb != null) { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(geriCb as android.window.OnBackInvokedCallback); geriCb = null } }
-    fun geri() { if (sayfa != null) sayfaKapat() else if (sekme == 0 && notlar?.geri() == true) {} else if (sekme == 2 && depo?.geri() == true) {} else if (sekme != 0) sec(0) else finish(); geriAyarla() }
+    fun geri() { if (sayfa != null) sayfaKapat() else if (sekme == 0 && notlar?.geri() == true) {} else if (sekme == 2 && depo?.geri() == true) {} else if (sekme == 3 && tablo?.geri() == true) {} else if (sekme != 0) sec(0) else finish(); geriAyarla() }
     @Deprecated("Deprecated in Java") @Suppress("DEPRECATION") override fun onBackPressed() { if (geriVar()) geri() else super.onBackPressed() }
 
     companion object { @Volatile var notAcik = false; @Volatile var onde = false }
@@ -161,6 +164,8 @@ class EvActivity : Activity() {
         bilgi = s; ust.addView(s, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { leftMargin = t.dp(12); rightMargin = t.dp(12); bottomMargin = t.dp(if (alt.visibility == View.VISIBLE) 72 else 16) }); ana.postDelayed({ if (bilgi === s) { ust.removeView(s); bilgi = null } }, ms) }
     fun klavyeKapat() { currentFocus?.let { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0); it.clearFocus() } }
     fun klavyeAc(v: View) { v.requestFocus(); ana.postDelayed({ if (v.isAttachedToWindow) (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(v, InputMethodManager.SHOW_IMPLICIT) }, 120) }
-    override fun onActivityResult(k: Int, s: Int, i: Intent?) { super.onActivityResult(k, s, i); depo?.dosyaGeldi(k, s, i) }
+    override fun onActivityResult(k: Int, s: Int, i: Intent?) { super.onActivityResult(k, s, i); if (k == 61) { if (s == RESULT_OK) { sec(3); tablo().dosyaGeldi(k, i) } } else depo?.dosyaGeldi(k, s, i) }
+    override fun dispatchKeyEvent(o: android.view.KeyEvent): Boolean = sekme == 3 && sayfa == null && tablo?.acik?.tus(o) == true || super.dispatchKeyEvent(o)
+    val sayfaAcik get() = sayfa != null
     override fun onRequestPermissionsResult(k: Int, p: Array<out String>, g: IntArray) { super.onRequestPermissionsResult(k, p, g); depo?.izinGeldi(k, g); hatirlat?.ciz() }
 }

@@ -1,9 +1,8 @@
 {
-"depo": "2.7.0",
+"depo": "2.6.45",
 "ekip": "2.9.80",
 "yenilikler": [
-"Notlar telefondaki Egemen ile eşitlenir (iki yönlü, çakışmada iki satır da kalır)",
-"Asistan, Araçlar ve Egemen bölümleri kalktı; notlarınız ve dosyalarınız duruyor"
+"Film senaryosu ikinci gözle okunuyor, konuşmalar sahne sahne düzeltiliyor; film işi dur sözünü dinliyor"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -13,7 +12,7 @@
 "depo/anla.py": "c120100af301b593fc918da466c26a2326f23a123c8146f35288537bd0e7bc35",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "ce2a165231bd78bc0fa337ce817c70977740ced98616e4684747e5a6959e1c5d",
+"depo/ayar.py": "6a71c05018d2333da5be7764e1aad03942b661dcdd7c4c3f7366319edc755ab9",
 "depo/bildirim.py": "468504782f0daf980861d332b0c51c46c742cb54408cc79eda26dc5288570cf0",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -24,7 +23,6 @@
 "depo/ekip.py": "e9df074ec906d15c7fad4e6b066adcd4dfece53843d9482bd702cebd064227a1",
 "depo/eklenti.py": "76cb0abe1640f4a2c0cf5bdc02638c16760cf8408476e6cd095e2d9fd18a3726",
 "depo/ekran.py": "6404cab77efc711f7e74ba411955570c83411a2c09a6814296da43dec9f3129a",
-"depo/esitle.py": "3ff35490ae1c52ad8bc27a24ffba855bf00fb0c5d622bb1ce9bb1cf1ddabb8ba",
 "depo/farkinda.py": "0fd700f17a8e8689b8c338a0055b54d35bc9a8dc5e1ba67d25dea3d3a76a9edb",
 "depo/fis.py": "3329e3f0556ea0a63f26bb705be018d3e6904d1921673bef12e86a69de0b2135",
 "depo/gizli.py": "56c3c19e79c9a2cacc85736fe47b4d662be7307839dcd6dcff049d6026894ac5",
@@ -128,7 +126,7 @@
 "depo/statik/uc.js": "2a3d68f4bafec6dee836785d6176116837f9f2429ba5ac3105bb6df72f5192ec",
 "depo/statik/uygulama.css": "32d8fbe63e2007769c77f60da277fa40e5b7ce1370b1fb5512f279cf3496241c",
 "depo/statik/uygulama.html": "d258f8f86fb3ecd55dc84c4b8ea50ddbb08fd8c1a0d6e0748cf77163e3d30294",
-"depo/statik/uygulama.js": "fa90a5cebd14fab098327f7b3e3934652f04586bb787ff23e7592b67d9c45c7c",
+"depo/statik/uygulama.js": "e595160a5d8be43f8ca2d3b4fa35734f0e99692648fb1384f7eb870246e9c371",
 "depo/statik/yap.html": "6bb5330eafc84979c9caa3162ed8aaf0c3cfb618c0b18fd95d7dbc327ccfe8dc",
 "depo/takip.py": "25fc56d23629833079e17a14105f37648aa35c3d1ae18d5aac12a69022c358b7",
 "depo/tarayici_linux.py": "01d9dab4a9b35adaa0d6688786f458b49a220b189623f4d4c1a35e47b50e7720",
@@ -142,7 +140,7 @@
 "depo/video.py": "a667d956bacb300f1a1add5b2fe8c10b32efb73f55971c827b015962e0c58b98",
 "depo/vt.py": "7753f91e3302c4cac20b58ea9630843f9f42a7b15f4abbc6246cf559f7d99092",
 "depo/vt_tasi.py": "84eb0c6e251d47fe447696d0f7fbf3649e410e99d0956e2760ca8605734dea30",
-"depo/web.py": "4d9412b2ec66b029121d8843826875042004bca35712fcf547587e3ce31d5b3e",
+"depo/web.py": "651ecc9aae66162d7050def2ba70e51cc3818ea6cb3479feab939f02ec21b8ab",
 "depo/yanilgi.py": "cf1984fc5e326082a88e117e900475ea643ec0e327d886396ecb9bdccd6f7f21",
 "depo/yedek.py": "4509aa3334e7d8c56f9c9d961651c64911fb8bfc9e9df57b5884a6adb26d2880",
 "depo/yerel_ag.py": "7be4e27180104b6fd075fac10792b0a32b8065d3bcb3894d572c5627acfdd4d8"

@@ -23,7 +23,7 @@ data class Not(val k: String, val id: Int, val baslik: String, val sabit: Boolea
 }
 
 /** Notlar telefonun içinde durur; internet gerekmez. Bütün yazmalar tek yerden, ana iplikten yapılır. */
-class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "defter.db", null, 1) {
+class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "defter.db", null, 2) {
     companion object {
         @Volatile private var BIR: Defter? = null
         fun al(c: Context): Defter = BIR ?: synchronized(this) { BIR ?: Defter(c).also { BIR = it } }
@@ -32,8 +32,9 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
         private const val DAMGA = "guncelleme DESC, rowid DESC"
     }
     override fun onConfigure(d: SQLiteDatabase) { d.enableWriteAheadLogging() }
-    override fun onCreate(d: SQLiteDatabase) { d.execSQL("CREATE TABLE notlar (k TEXT PRIMARY KEY, id INTEGER NOT NULL DEFAULT 0, baslik TEXT NOT NULL, sabit INTEGER NOT NULL DEFAULT 0, silindi INTEGER NOT NULL DEFAULT 0, degisti INTEGER NOT NULL DEFAULT 1, olusturma TEXT NOT NULL, guncelleme TEXT NOT NULL, taban_baslik TEXT NOT NULL DEFAULT '', iz TEXT NOT NULL DEFAULT '', surum INTEGER NOT NULL DEFAULT 1, satirlar TEXT NOT NULL, silinen TEXT NOT NULL DEFAULT '[]', ara TEXT NOT NULL DEFAULT '', renk INTEGER NOT NULL DEFAULT 0)"); d.execSQL("CREATE INDEX notlar_id ON notlar(id)"); d.execSQL("CREATE TABLE eskiler (no INTEGER PRIMARY KEY AUTOINCREMENT, k TEXT NOT NULL, an INTEGER NOT NULL, baslik TEXT NOT NULL, satirlar TEXT NOT NULL)"); d.execSQL("CREATE INDEX eskiler_k ON eskiler(k, an)"); d.execSQL("CREATE TABLE cop (no INTEGER PRIMARY KEY AUTOINCREMENT, k TEXT NOT NULL, an INTEGER NOT NULL, baslik TEXT NOT NULL, satirlar TEXT NOT NULL, renk INTEGER NOT NULL DEFAULT 0)") }
-    override fun onUpgrade(d: SQLiteDatabase, e: Int, y: Int) {}
+    override fun onCreate(d: SQLiteDatabase) { d.execSQL("CREATE TABLE notlar (k TEXT PRIMARY KEY, id INTEGER NOT NULL DEFAULT 0, baslik TEXT NOT NULL, sabit INTEGER NOT NULL DEFAULT 0, silindi INTEGER NOT NULL DEFAULT 0, degisti INTEGER NOT NULL DEFAULT 1, olusturma TEXT NOT NULL, guncelleme TEXT NOT NULL, taban_baslik TEXT NOT NULL DEFAULT '', iz TEXT NOT NULL DEFAULT '', surum INTEGER NOT NULL DEFAULT 1, satirlar TEXT NOT NULL, silinen TEXT NOT NULL DEFAULT '[]', ara TEXT NOT NULL DEFAULT '', renk INTEGER NOT NULL DEFAULT 0)"); d.execSQL("CREATE INDEX notlar_id ON notlar(id)"); d.execSQL("CREATE TABLE eskiler (no INTEGER PRIMARY KEY AUTOINCREMENT, k TEXT NOT NULL, an INTEGER NOT NULL, baslik TEXT NOT NULL, satirlar TEXT NOT NULL)"); d.execSQL("CREATE INDEX eskiler_k ON eskiler(k, an)"); d.execSQL("CREATE TABLE cop (no INTEGER PRIMARY KEY AUTOINCREMENT, k TEXT NOT NULL, an INTEGER NOT NULL, baslik TEXT NOT NULL, satirlar TEXT NOT NULL, renk INTEGER NOT NULL DEFAULT 0)"); tabloKur(d) }
+    private fun tabloKur(d: SQLiteDatabase) { d.execSQL("CREATE TABLE tablolar (k TEXT PRIMARY KEY, ad TEXT NOT NULL, icerik TEXT NOT NULL, ozet TEXT NOT NULL DEFAULT '', ara TEXT NOT NULL DEFAULT '', sabit INTEGER NOT NULL DEFAULT 0, olusturma TEXT NOT NULL, guncelleme TEXT NOT NULL, silindi INTEGER NOT NULL DEFAULT 0, degisti INTEGER NOT NULL DEFAULT 1, iz TEXT NOT NULL DEFAULT '')"); d.execSQL("CREATE TABLE tablo_eski (no INTEGER PRIMARY KEY AUTOINCREMENT, k TEXT NOT NULL, an INTEGER NOT NULL, icerik TEXT NOT NULL)") }
+    override fun onUpgrade(d: SQLiteDatabase, e: Int, y: Int) { if (e < 2) tabloKur(d) }
 
     // ---- dinleyenler (açık ekran tazelensin, açık not önce kaydedilsin)
     val dinleyen = LinkedHashSet<() -> Unit>(); var once: (() -> Unit)? = null
@@ -87,6 +88,24 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
     @Synchronized fun silmeyiGeriAl(k: String) { val n = al(k) ?: run { cop().firstOrNull { it.k == k }?.let { coptenAl(it.no) }; return }; writableDatabase.delete("cop", "k = ?", arrayOf(k)); yaz(n.copy(silindi = false, degisti = true, surum = n.surum + 1, satirlar = n.satirlar)); haber(); degisince?.invoke() }
     /** Söylenen ada en uygun not: tam ad, sonra adında geçen (en yenisi). */
     @Synchronized fun bul(ad: String): List<Not> { val s = Metin.sade(ad).trim(); if (s.length < 2) return emptyList(); val l = liste().filter { it.baslik.isNotBlank() }; return l.filter { Metin.sade(it.baslik).trim() == s }.ifEmpty { l.filter { Regex("(?:^|\\W)" + Regex.escape(s)).containsMatchIn(Metin.sade(it.baslik)) } } }
+
+    // ---- tablolar
+    data class Tablo(val k: String, val ad: String, val ozet: String, val sabit: Boolean, val guncelleme: String)
+    @Synchronized fun tablolar(ara: String = ""): List<Tablo> { val s = Metin.sade(ara).split(Regex("\\s+")).filter { it.isNotEmpty() }; return readableDatabase.rawQuery("SELECT k, ad, ozet, sabit, guncelleme FROM tablolar WHERE silindi = 0" + s.joinToString("") { " AND ara LIKE ? ESCAPE '\\'" } + " ORDER BY sabit DESC, guncelleme DESC", s.map { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" }.toTypedArray()).use { c -> val l = ArrayList<Tablo>(); while (c.moveToNext()) l.add(Tablo(c.getString(0), c.getString(1), c.getString(2), c.getInt(3) == 1, c.getString(4))); l } }
+    /** Büyük içerik parça parça okunur (tek satırda 2 MB sınırı var). */
+    private fun uzun(tablo: String, kosul: String, a: String): String? { val n = readableDatabase.rawQuery("SELECT length(icerik) FROM $tablo WHERE $kosul", arrayOf(a)).use { if (it.moveToFirst()) it.getInt(0) else return null }; val s = StringBuilder(n); var i = 1; while (i <= n) { s.append(readableDatabase.rawQuery("SELECT substr(icerik, $i, 300000) FROM $tablo WHERE $kosul", arrayOf(a)).use { it.moveToFirst(); it.getString(0) }); i += 300000 }; return s.toString() }
+    @Synchronized fun tabloAl(k: String): Pair<String, String>? { val ad = readableDatabase.rawQuery("SELECT ad FROM tablolar WHERE k = ? AND silindi = 0", arrayOf(k)).use { if (it.moveToFirst()) it.getString(0) else null } ?: return null; return ad to (uzun("tablolar", "k = ?", k) ?: return null) }
+    /** [ara]: içindeki yazılar, aramada bulunsun. */
+    @Synchronized fun tabloYaz(k: String?, ad: String, icerik: String, ozet: String, ara: String): String { val z = simdi(); val ky = k ?: kimlik(); val v = ContentValues().apply { put("ad", ad); put("icerik", icerik); put("ozet", ozet); put("ara", Metin.sade("$ad\n$ara").take(100000)); put("guncelleme", z); put("degisti", 1) }
+        if (k != null) { val son = readableDatabase.rawQuery("SELECT an FROM tablo_eski WHERE k = ? ORDER BY no DESC LIMIT 1", arrayOf(k)).use { if (it.moveToFirst()) it.getLong(0) else 0L }; val s = System.currentTimeMillis(); if (s - son !in 0 until 600_000) uzun("tablolar", "k = ?", k)?.takeIf { it != icerik }?.let { e -> writableDatabase.insert("tablo_eski", null, ContentValues().apply { put("k", k); put("an", s); put("icerik", e) }); writableDatabase.execSQL("DELETE FROM tablo_eski WHERE an < ? OR (k = ? AND no NOT IN (SELECT no FROM tablo_eski WHERE k = ? ORDER BY no DESC LIMIT 20))", arrayOf<Any>(s - 30L * 86400_000, k, k)) } }
+        if (k == null || writableDatabase.update("tablolar", v, "k = ?", arrayOf(ky)) == 0) { v.put("k", ky); v.put("olusturma", z); writableDatabase.insertWithOnConflict("tablolar", null, v, SQLiteDatabase.CONFLICT_REPLACE) }; return ky }
+    @Synchronized fun tabloSabit(k: String, v: Boolean) { writableDatabase.execSQL("UPDATE tablolar SET sabit = ? WHERE k = ?", arrayOf<Any>(if (v) 1 else 0, k)) }
+    @Synchronized fun tabloSil(k: String, sil: Boolean = true) { writableDatabase.execSQL("UPDATE tablolar SET silindi = ?, degisti = 1, guncelleme = ? WHERE k = ?", arrayOf<Any>(if (sil) 1 else 0, simdi(), k)) }
+    /** Silinen tablolar 30 gün durur. */
+    @Synchronized fun tabloCop(): List<Tablo> { val sinir = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(System.currentTimeMillis() - 30L * 86400_000)); writableDatabase.delete("tablolar", "silindi = 1 AND guncelleme < ?", arrayOf(sinir)); return readableDatabase.rawQuery("SELECT k, ad, ozet, sabit, guncelleme FROM tablolar WHERE silindi = 1 ORDER BY guncelleme DESC", null).use { c -> val l = ArrayList<Tablo>(); while (c.moveToNext()) l.add(Tablo(c.getString(0), c.getString(1), c.getString(2), false, c.getString(4))); l } }
+    @Synchronized fun tabloCopBosalt() { writableDatabase.delete("tablolar", "silindi = 1", null) }
+    @Synchronized fun tabloEskiler(k: String): List<Pair<Long, Long>> = readableDatabase.rawQuery("SELECT no, an FROM tablo_eski WHERE k = ? ORDER BY no DESC", arrayOf(k)).use { c -> val l = ArrayList<Pair<Long, Long>>(); while (c.moveToNext()) l.add(c.getLong(0) to c.getLong(1)); l }
+    @Synchronized fun tabloEski(no: Long): String? = uzun("tablo_eski", "no = ?", no.toString())
 
     // ---- eşitleme
     @Synchronized fun degisenler(): List<Not> = sec("degisti = 1").filter { it.silindi || it.id > 0 || it.baslik.isNotBlank() || it.satirlar.any { s -> s.metin.isNotBlank() } }

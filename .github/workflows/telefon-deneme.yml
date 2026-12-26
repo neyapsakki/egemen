@@ -6,7 +6,7 @@ jobs:
   sanal:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { d: [depo_giris] } }
+    strategy: { fail-fast: false, matrix: { d: [tablo_test] } }
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -15,7 +15,7 @@ jobs:
         with: { python-version: '3.13' }
       - uses: actions/setup-java@v4
         with: { java-version: '17', distribution: 'temurin' }
-      - run: pip install -q websockets aiohttp starlette uvicorn httpx pillow numpy python-multipart
+      - run: pip install -q websockets aiohttp starlette uvicorn httpx pillow numpy python-multipart openpyxl
       - run: |
           curl -sL -o /tmp/g.zip https://services.gradle.org/distributions/gradle-8.14.3-bin.zip; unzip -q /tmp/g.zip -d /tmp; cd android/ekran-deneme; G=/tmp/gradle-8.14.3/bin/gradle
           COMPOSE=1 $G :compose:assembleDebug -q; cp compose/build/outputs/apk/debug/compose-debug.apk /tmp/ornekc.apk
