@@ -135,6 +135,48 @@ def esitle(g, kim):
     return {"eslesme": es, "notlar": l, "idler": idler, "hatalar": hata}
 
 
+TABLO_KLASOR = "Dosyalar/Tablolar"
+
+
+@J._ana
+def tablo(k, ad, veri, kim):
+    """Telefondaki tablonun Excel kopyası. Bizim yazdığımız dosya yenilenir; o dosya bilgisayarda değiştirildiyse ona dokunulmaz, yanına ayrı kopya konur."""
+    k, ad = _y(k, 80), D.temiz_ad(_y(ad, 80).strip() or "Tablo")
+    if not k or not veri.startswith(b"PK"):
+        raise Hata("Tablo anlaşılmadı.")
+    with vt.Islem() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS esitle_tablo (k TEXT PRIMARY KEY, ad TEXT NOT NULL, yol TEXT NOT NULL, iz TEXT NOT NULL, zaman TEXT NOT NULL)")
+    iz = hashlib.sha256(veri).hexdigest()
+    r = vt.tek("SELECT * FROM esitle_tablo WHERE k = ?", k)
+    kl = D.tam(TABLO_KLASOR)
+    os.makedirs(kl, exist_ok=True)
+    yol, p = "", ""
+    if r:
+        p = D.tam(r["yol"])
+        if os.path.isfile(p):
+            with open(p, "rb") as f:
+                if hashlib.sha256(f.read()).hexdigest() == r["iz"]:
+                    yol = r["yol"]
+    yeni = ad + ".xlsx"
+    if yol and r["ad"] != ad:      # telefonda adı değişti: bizim dosyamız yeni adı alır
+        h = os.path.join(os.path.dirname(p), D.bos_ad(os.path.dirname(p), yeni))
+        os.replace(p, h)
+        p, yol = h, D.rel(h)
+    if not yol:
+        p = os.path.join(kl, D.bos_ad(kl, yeni))
+        yol = D.rel(p)
+    g = p + ".yaz"
+    with open(g, "wb") as f:
+        f.write(veri)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(g, p)
+    with vt.Islem() as c:
+        c.execute("DELETE FROM esitle_tablo WHERE k = ?", (k,))
+        c.execute("INSERT INTO esitle_tablo (k, ad, yol, iz, zaman) VALUES (?, ?, ?, ?, ?)", (k, ad, yol, iz, vt.simdi()))
+    return yol
+
+
 @J._ana
 def resim(sid, en=1200):
     """Not içindeki resmin telefona göre küçültülmüşü (JPEG)."""

@@ -55,9 +55,13 @@ object Esitleme {
                 h.outputStream.use { it.write(g) }; val kod = h.responseCode
                 if (kod == 200) { val j = JSONObject(h.inputStream.bufferedReader().readText()); anaDa { d.once?.invoke(); d.uygula(giden, j) }; a.esitSon = System.currentTimeMillis(); hata = ""; ok = true; if (d.degisenler().isNotEmpty()) sonra(c, 1500) }
                 else hata = if (kod == 404) "Depo'nun güncellenmesi gerekiyor." else if (kod == 401) "Depo bu telefonu tanımadı; yeniden bağlayın." else "Depo cevap vermedi ($kod)."
-                h.disconnect()
+                h.disconnect(); if (ok) tablolar(c, a, d)
             } catch (e: Exception) { hata = "Depo'ya ulaşılamadı; kendiliğinden yeniden denenecek."; aniIs(c) }
             suruyor = false; haber(); if (bitti != null) ana.post { bitti(ok) } } }
+    /** Değişen tabloların Excel kopyası Depo'da «Tablolar» klasörüne konur; notlardan sonra, biri olmazsa sonraki eşitlemede. */
+    private fun tablolar(c: Context, a: Ayar, d: Defter) { for ((k, ad, g) in d.tabloGidecek()) try { val kt = com.bilgin.tablo.Kitap.coz(d.tabloAl(k)?.second ?: continue); val o = java.io.ByteArrayOutputStream(); com.bilgin.tablo.Xlsx.yaz(kt, o); val b = o.toByteArray(); val q = { m: String -> java.net.URLEncoder.encode(m, "UTF-8") }
+            val h = (URL(a.adres + "/v1/egemen/tablo?istek_id=" + UUID.randomUUID() + "&k=" + q(k) + "&ad=" + q(com.bilgin.cikti.Belge.dosyaAdi(ad))).openConnection() as HttpURLConnection).apply { connectTimeout = 12000; readTimeout = 60000; requestMethod = "POST"; doOutput = true; setRequestProperty("Authorization", "Bearer " + a.anahtar); setRequestProperty("Content-Type", "application/octet-stream"); setFixedLengthStreamingMode(b.size) }
+            h.outputStream.use { it.write(b) }; val kod = h.responseCode; h.disconnect(); if (kod == 200) d.tabloGitti(k, g) else return } catch (e: java.io.IOException) { aniIs(c); return } catch (_: Exception) {} }
     /** Defter ana iplikte değişir; açık not araya girmesin. */
     private fun anaDa(f: () -> Unit) { val k = java.util.concurrent.CountDownLatch(1); var h: Throwable? = null; ana.post { try { f() } catch (e: Throwable) { h = e } finally { k.countDown() } }; k.await(); h?.let { throw it } }
 

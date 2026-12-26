@@ -128,6 +128,7 @@ class EvActivity : Activity() {
     private fun gelen(i: Intent) { dosya(i); val s = i.getStringExtra("ac") ?: return; i.removeExtra("ac"); val k = i.getStringExtra("k"); when (s) { "not" -> { sec(0); if (k != null) notlar().ac(k, false) }; "ara" -> { sec(0); notlar().araAc(k ?: "") }; "yeni" -> { sec(0); notlar().yeni(false) }; "konus" -> { sec(0); notlar().yeni(true) }; "hatirlat_yeni" -> { sec(1); ZamanSayfasi.ac(this, "") }; "notlar" -> { sec(0); notlar().kapatNot() }; "hatirlat" -> sec(1); "tablolar" -> { sec(3); tablo().kapat() }; "tablo" -> { sec(3); if (k != null) tablo().ac(k) }; "caldi" -> { sec(1); Hatirlat.coz(k)?.let { ZamanSayfasi.caldi(this, it) } }; "cop" -> { sec(0); notlar().kapatNot(); notlar().cop() }; "depo" -> { sec(2); if (k != null) depo?.git(k) } } }
     /** Başka uygulamadan gelen Excel dosyası tablo olarak açılır. */
     @Suppress("DEPRECATION") private fun dosya(i: Intent) { val u = when (i.action) { Intent.ACTION_VIEW -> i.data; Intent.ACTION_SEND -> i.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM); else -> null } ?: return; if (u.scheme != "content") return; i.action = Intent.ACTION_MAIN; i.data = null; i.removeExtra(Intent.EXTRA_STREAM); sec(3); tablo().iceAl(u) }
+    fun tabloAc(k: String) { sec(3); tablo().ac(k) }
     fun notAc(k: String) { sec(0); notlar().ac(k, false) }
     fun hatirlatTazele() { hatirlat?.ciz() }
     fun depodaAc(yol: String) { sec(2); depo?.git(yol) }

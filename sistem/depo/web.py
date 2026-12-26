@@ -1374,6 +1374,12 @@ async def v1_egemen(r):
             d = dict(await asyncio.to_thread(ES.esitle, g if isinstance(g, dict) else {}, kim), ok=True)
             _v1_ayni(a_id, "bitti", d)
             return JSONResponse(d, headers=_J0)
+        if ne == "tablo" and r.method == "POST":      # 2.8: telefondaki tablonun Excel kopyası → Dosyalar / Tablolar
+            if int(r.headers.get("content-length") or 0) > 24 << 20:
+                raise ES.Hata("Gönderilen çok büyük.")
+            d = {"ok": True, "yol": await asyncio.to_thread(ES.tablo, r.query_params.get("k"), r.query_params.get("ad"), await r.body(), kim)}
+            _v1_ayni(a_id, "bitti", d)
+            return JSONResponse(d, headers=_J0)
         if ne == "resim" and r.method == "GET":
             return Response(await asyncio.to_thread(ES.resim, r.query_params.get("satir") or 0, r.query_params.get("en") or 1200), media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
         if ne != "hatirlatmalar" and not await asyncio.to_thread(DG.acik, "ekran"):
