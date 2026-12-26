@@ -30,16 +30,20 @@ import com.bilgin.defter.Esitleme
 
 /** Renkler ve yazı tipleri: gündüz kâğıt, gece kömür. */
 class Tema(val c: Context, val koyu: Boolean) {
-    val zemin = if (koyu) 0xFF101317.toInt() else 0xFFFBF9F5.toInt()
+    val zemin = if (koyu) 0xFF101317.toInt() else 0xFFF3F7FB.toInt()
     val yuzey = if (koyu) 0xFF1A1F26.toInt() else 0xFFFFFFFF.toInt()
-    val girinti = if (koyu) 0xFF242B34.toInt() else 0xFFF1EDE5.toInt()
-    val yazi = if (koyu) 0xFFE9ECEF.toInt() else 0xFF1F2328.toInt()
-    val soluk = if (koyu) 0xFF97A1AD.toInt() else 0xFF6E727A.toInt()
-    val cizgi = if (koyu) 0xFF29313B.toInt() else 0xFFE7E1D6.toInt()
-    val vurgu = if (koyu) 0xFF8CC8F5.toInt() else 0xFF1C5F96.toInt()
+    val girinti = if (koyu) 0xFF242B34.toInt() else 0xFFE4ECF4.toInt()
+    val yazi = if (koyu) 0xFFE9ECEF.toInt() else 0xFF1B2530.toInt()
+    val soluk = if (koyu) 0xFF97A1AD.toInt() else 0xFF5F6B78.toInt()
+    val cizgi = if (koyu) 0xFF29313B.toInt() else 0xFFDAE4ED.toInt()
+    val vurgu = if (koyu) 0xFF8CC8F5.toInt() else 0xFF1668B0.toInt()
     val vurguUstu = if (koyu) 0xFF0B1722.toInt() else 0xFFFFFFFF.toInt()
-    val kehribar = if (koyu) 0xFFEDB45C.toInt() else 0xFF9A6208.toInt()
+    val kehribar = if (koyu) 0xFFEDB45C.toInt() else 0xFFA85A00.toInt()
     val tehlike = if (koyu) 0xFFFF8A80.toInt() else 0xFFB3261E.toInt()
+    /** Not kâğıdı renkleri (0: renksiz). Hepsinde yazı rahat okunur. */
+    val kagit = if (koyu) listOf(yuzey, 0xFF3A331C.toInt(), 0xFF3D2C1F.toInt(), 0xFF3B2529.toInt(), 0xFF30283F.toInt(), 0xFF1D2F3E.toInt(), 0xFF20342A.toInt()) else listOf(yuzey, 0xFFFFF2C2.toInt(), 0xFFFFE4CE.toInt(), 0xFFFBDDE1.toInt(), 0xFFE9E1F8.toInt(), 0xFFDAEAFB.toInt(), 0xFFDCF0DD.toInt())
+    val kagitAdi = listOf("Renksiz", "Sarı", "Turuncu", "Pembe", "Mor", "Mavi", "Yeşil")
+    fun kagitKenar(r: Int) = if (r == 0) cizgi else if (koyu) 0x26FFFFFF else 0x14000000
     val yog = c.resources.displayMetrics.density
     fun dp(v: Number) = (v.toFloat() * yog + .5f).toInt()
     private fun font(id: Int, y: Typeface) = try { if (Build.VERSION.SDK_INT >= 26) c.resources.getFont(id) else y } catch (e: Exception) { y }
@@ -56,8 +60,20 @@ class Tema(val c: Context, val koyu: Boolean) {
     fun cip(m: String, secili: Boolean, f: () -> Unit) = TextView(c).apply { text = m; textSize = 14f; includeFontPadding = false; gravity = Gravity.CENTER; minHeight = dp(40); setPadding(dp(14), 0, dp(14), 0); typeface = if (secili) orta else Typeface.DEFAULT; setTextColor(if (secili) vurguUstu else yazi); isHapticFeedbackEnabled = false; background = basilir(if (secili) vurgu else girinti, 20); isSelected = secili; setOnClickListener { f() } }
     fun sutun() = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
     fun satir() = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    /** Aç / kapa düğmesi. */
+    fun anahtar(v: Boolean, ne: String, f: (Boolean) -> Unit): android.widget.CompoundButton = Hap(this, v, ne, f)
     fun cizgiY() = View(c).apply { setBackgroundColor(cizgi) }
     companion object { fun sec(c: Context): Tema { val k = Ayar(c).tema; return Tema(c, if (k == 0) c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES else k == 2) } }
+}
+
+/** Aç / kapa düğmesi: açıkken renkli, topuz sağda. */
+@android.annotation.SuppressLint("ViewConstructor", "AppCompatCustomView")
+class Hap(private val t: Tema, v: Boolean, ne: String, f: (Boolean) -> Unit) : android.widget.CheckBox(t.c) {
+    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    init { buttonDrawable = null; background = null; isChecked = v; contentDescription = ne; isHapticFeedbackEnabled = false; setOnCheckedChangeListener { _, x -> f(x) } }
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(t.dp(50), t.dp(40))
+    override fun onDraw(k: android.graphics.Canvas) { val u = height / 2f - t.dp(14); val r = t.dp(14).toFloat(); val sol = t.dp(1).toFloat(); val sag = width - sol; p.color = if (isChecked) t.vurgu else if (t.koyu) 0xFF46515E.toInt() else 0xFFBCC8D3.toInt(); k.drawRoundRect(sol, u, sag, u + 2 * r, r, r, p)
+        p.color = if (t.koyu && isChecked) 0xFF101317.toInt() else 0xFFFFFFFF.toInt(); k.drawCircle(if (isChecked) sag - r else sol + r, u + r, t.dp(11).toFloat(), p) }
 }
 
 /** Satırlara sığmayan küçük düğmeleri alt satıra geçiren düzen. */
@@ -78,7 +94,7 @@ class EvActivity : Activity() {
     val ana = Handler(Looper.getMainLooper()); private var sekme = -1; private var notlar: NotEkrani? = null; private var hatirlat: HatirlatEkrani? = null; private var depo: DepoEkrani? = null
     private var kuruluTema = false; private var klavye = false
 
-    override fun onCreate(b: Bundle?) { super.onCreate(b); Esitleme.kur(this); kur(b?.getInt("sekme") ?: 0); b?.getString("not")?.let { notlar().ac(it, false) }; gelen(intent) }
+    override fun onCreate(b: Bundle?) { super.onCreate(b); Esitleme.kur(this); Kisayol.kur(this); kur(b?.getInt("sekme") ?: 0); b?.getString("not")?.let { notlar().ac(it, false) }; gelen(intent) }
     private fun kur(s: Int) { t = Tema.sec(this); kuruluTema = t.koyu
         window.decorView.setBackgroundColor(t.zemin); cubuk()
         ust = FrameLayout(this).apply { setBackgroundColor(t.zemin) }; kok = t.sutun(); govde = FrameLayout(this); alt = t.satir().apply { setBackgroundColor(t.zemin) }
@@ -108,7 +124,7 @@ class EvActivity : Activity() {
 
     // ---- dışarıdan açılış
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); gelen(i) }
-    private fun gelen(i: Intent) { val s = i.getStringExtra("ac") ?: return; i.removeExtra("ac"); val k = i.getStringExtra("k"); when (s) { "not" -> { sec(0); if (k != null) notlar().ac(k, false) }; "ara" -> { sec(0); notlar().araAc(k ?: "") }; "yeni" -> { sec(0); notlar().yeni(false) }; "notlar" -> { sec(0); notlar().kapatNot() }; "hatirlat" -> sec(1); "depo" -> { sec(2); if (k != null) depo?.git(k) } } }
+    private fun gelen(i: Intent) { val s = i.getStringExtra("ac") ?: return; i.removeExtra("ac"); val k = i.getStringExtra("k"); when (s) { "not" -> { sec(0); if (k != null) notlar().ac(k, false) }; "ara" -> { sec(0); notlar().araAc(k ?: "") }; "yeni" -> { sec(0); notlar().yeni(false) }; "konus" -> { sec(0); notlar().yeni(true) }; "hatirlat_yeni" -> { sec(1); ZamanSayfasi.ac(this, "") }; "notlar" -> { sec(0); notlar().kapatNot() }; "hatirlat" -> sec(1); "depo" -> { sec(2); if (k != null) depo?.git(k) } } }
     fun hatirlatTazele() { hatirlat?.ciz() }
     fun depodaAc(yol: String) { sec(2); depo?.git(yol) }
 

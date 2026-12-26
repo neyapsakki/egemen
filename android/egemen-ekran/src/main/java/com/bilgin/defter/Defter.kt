@@ -15,7 +15,7 @@ import java.util.Locale
 import java.util.UUID
 
 /** Bir not. [surum] her değişiklikte artar: eşitleme sürerken yazılan ezilmesin. */
-data class Not(val k: String, val id: Int, val baslik: String, val sabit: Boolean, val degisti: Boolean, val olusturma: String, val guncelleme: String, val tabanBaslik: String, val iz: String, val surum: Int, val satirlar: List<Satir>, val silinen: List<Pair<Int, String>>, val silindi: Boolean) {
+data class Not(val k: String, val id: Int, val baslik: String, val sabit: Boolean, val degisti: Boolean, val olusturma: String, val guncelleme: String, val tabanBaslik: String, val iz: String, val surum: Int, val satirlar: List<Satir>, val silinen: List<Pair<Int, String>>, val silindi: Boolean, val renk: Int = 0) {
     val acikIs get() = satirlar.count { it.bicim == "todo" && !it.tamam }
     val ek get() = satirlar.count { it.tur == "dosya" }
     /** Listede başlığın altında görünen kısa yazı. */
@@ -32,7 +32,7 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
         private const val DAMGA = "guncelleme DESC, rowid DESC"
     }
     override fun onConfigure(d: SQLiteDatabase) { d.enableWriteAheadLogging() }
-    override fun onCreate(d: SQLiteDatabase) { d.execSQL("CREATE TABLE notlar (k TEXT PRIMARY KEY, id INTEGER NOT NULL DEFAULT 0, baslik TEXT NOT NULL, sabit INTEGER NOT NULL DEFAULT 0, silindi INTEGER NOT NULL DEFAULT 0, degisti INTEGER NOT NULL DEFAULT 1, olusturma TEXT NOT NULL, guncelleme TEXT NOT NULL, taban_baslik TEXT NOT NULL DEFAULT '', iz TEXT NOT NULL DEFAULT '', surum INTEGER NOT NULL DEFAULT 1, satirlar TEXT NOT NULL, silinen TEXT NOT NULL DEFAULT '[]', ara TEXT NOT NULL DEFAULT '')"); d.execSQL("CREATE INDEX notlar_id ON notlar(id)") }
+    override fun onCreate(d: SQLiteDatabase) { d.execSQL("CREATE TABLE notlar (k TEXT PRIMARY KEY, id INTEGER NOT NULL DEFAULT 0, baslik TEXT NOT NULL, sabit INTEGER NOT NULL DEFAULT 0, silindi INTEGER NOT NULL DEFAULT 0, degisti INTEGER NOT NULL DEFAULT 1, olusturma TEXT NOT NULL, guncelleme TEXT NOT NULL, taban_baslik TEXT NOT NULL DEFAULT '', iz TEXT NOT NULL DEFAULT '', surum INTEGER NOT NULL DEFAULT 1, satirlar TEXT NOT NULL, silinen TEXT NOT NULL DEFAULT '[]', ara TEXT NOT NULL DEFAULT '', renk INTEGER NOT NULL DEFAULT 0)"); d.execSQL("CREATE INDEX notlar_id ON notlar(id)"); d.execSQL("CREATE TABLE eskiler (no INTEGER PRIMARY KEY AUTOINCREMENT, k TEXT NOT NULL, an INTEGER NOT NULL, baslik TEXT NOT NULL, satirlar TEXT NOT NULL)"); d.execSQL("CREATE INDEX eskiler_k ON eskiler(k, an)") }
     override fun onUpgrade(d: SQLiteDatabase, e: Int, y: Int) {}
 
     // ---- dinleyenler (açık ekran tazelensin, açık not önce kaydedilsin)
@@ -43,9 +43,9 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
     var degisince: (() -> Unit)? = null
 
     private fun oku(c: Cursor): Not { val s = { a: String -> c.getString(c.getColumnIndexOrThrow(a)) }; val i = { a: String -> c.getInt(c.getColumnIndexOrThrow(a)) }; val x = JSONArray(s("silinen"))
-        return Not(s("k"), i("id"), s("baslik"), i("sabit") == 1, i("degisti") == 1, s("olusturma"), s("guncelleme"), s("taban_baslik"), s("iz"), i("surum"), Satir.liste(JSONArray(s("satirlar"))), (0 until x.length()).map { x.getJSONObject(it).let { o -> o.getInt("id") to o.getString("taban") } }, i("silindi") == 1) }
+        return Not(s("k"), i("id"), s("baslik"), i("sabit") == 1, i("degisti") == 1, s("olusturma"), s("guncelleme"), s("taban_baslik"), s("iz"), i("surum"), Satir.liste(JSONArray(s("satirlar"))), (0 until x.length()).map { x.getJSONObject(it).let { o -> o.getInt("id") to o.getString("taban") } }, i("silindi") == 1, i("renk")) }
     private fun sec(kosul: String, vararg a: String, sira: String = DAMGA): List<Not> = readableDatabase.query("notlar", null, kosul, a, null, null, sira).use { c -> val l = ArrayList<Not>(); while (c.moveToNext()) l.add(oku(c)); l }
-    private fun yaz(n: Not) { val v = ContentValues().apply { put("k", n.k); put("id", n.id); put("baslik", n.baslik); put("sabit", if (n.sabit) 1 else 0); put("silindi", if (n.silindi) 1 else 0); put("degisti", if (n.degisti) 1 else 0); put("olusturma", n.olusturma); put("guncelleme", n.guncelleme); put("taban_baslik", n.tabanBaslik); put("iz", n.iz); put("surum", n.surum)
+    private fun yaz(n: Not) { val v = ContentValues().apply { put("k", n.k); put("id", n.id); put("baslik", n.baslik); put("sabit", if (n.sabit) 1 else 0); put("silindi", if (n.silindi) 1 else 0); put("degisti", if (n.degisti) 1 else 0); put("olusturma", n.olusturma); put("guncelleme", n.guncelleme); put("taban_baslik", n.tabanBaslik); put("iz", n.iz); put("surum", n.surum); put("renk", n.renk)
         put("satirlar", JSONArray(n.satirlar.map { it.json() }).toString()); put("silinen", JSONArray(n.silinen.map { JSONObject().put("id", it.first).put("taban", it.second) }).toString()); put("ara", Metin.sade(n.baslik + "\n" + n.satirlar.joinToString("\n") { it.metin + " " + it.dosyaAd })) }
         writableDatabase.insertWithOnConflict("notlar", null, v, SQLiteDatabase.CONFLICT_REPLACE) }
 
@@ -58,8 +58,19 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
         val n = Not(kimlik(), 0, baslik, false, true, z, z, "", "", 1, l, emptyList(), false); yaz(n); haber(); if (baslik.isNotBlank() || l.isNotEmpty()) degisince?.invoke(); return n }
     /** Söylenen, seçilen ya da paylaşılan yazıdan not: kısa söz başlıktır, uzun yazı satır satır altına yazılır. */
     fun yazidan(m: String, kaynak: String = "", adres: String = ""): Not { val x = Metin.ilkBuyuk(m); val l = x.lines().map { it.trimEnd() }.dropWhile { it.isBlank() }.dropLastWhile { it.isBlank() }; val b = Metin.baslikCikar(l.firstOrNull() ?: "Not"); return yeni(b, if (l.size <= 1 && b.trimEnd('…').length >= x.trim().trimEnd('.', ',', ';', ':').length) emptyList() else (if (l.first().trim().trimEnd('.', ':') == b) l.drop(1).dropWhile { it.isBlank() } else l).map { Paragraf(it) }, kaynak, adres) }
+    // ---- eski hâller: yazarken 10 dakikada bir, eşitlemeden başka hâli gelince her seferinde; not başına en çok 30, 90 gün
+    data class Eski(val no: Long, val an: Long, val baslik: String, val satirlar: List<Satir>)
+    private fun eskiKoy(n: Not, hemen: Boolean) { val metin = n.satirlar.filter { it.yaziMi }; if (metin.none { it.metin.isNotBlank() } && n.baslik.isBlank()) return; val z = System.currentTimeMillis(); val d = writableDatabase; val y = JSONArray(metin.map { it.json() }).toString()
+        val son = d.rawQuery("SELECT an, satirlar, baslik FROM eskiler WHERE k = ? ORDER BY no DESC LIMIT 1", arrayOf(n.k)).use { if (it.moveToFirst()) Triple(it.getLong(0), it.getString(1), it.getString(2)) else null }
+        if (son != null && (!hemen && z - son.first in 0 until 600_000 || son.second == y && son.third == n.baslik)) return
+        d.insert("eskiler", null, ContentValues().apply { put("k", n.k); put("an", z); put("baslik", n.baslik); put("satirlar", y) }); d.execSQL("DELETE FROM eskiler WHERE an < ? OR (k = ? AND no NOT IN (SELECT no FROM eskiler WHERE k = ? ORDER BY no DESC LIMIT 30))", arrayOf<Any>(z - 90L * 86400_000, n.k, n.k)) }
+    @Synchronized fun eskiler(k: String): List<Eski> = readableDatabase.rawQuery("SELECT no, an, baslik, satirlar FROM eskiler WHERE k = ? ORDER BY no DESC", arrayOf(k)).use { c -> val l = ArrayList<Eski>(); while (c.moveToNext()) l.add(Eski(c.getLong(0), c.getLong(1), c.getString(2), Satir.liste(JSONArray(c.getString(3))))); l }
+    /** Eski hâline döner; şimdiki hâli de eskiler arasında kalır. */
+    @Synchronized fun eskiyeDon(k: String, e: Eski): Not? { al(k)?.let { eskiKoy(it, true) }; return kaydet(k, e.baslik, Metin.paragraflar(e.satirlar)) }
+    @Synchronized fun renkle(k: String, r: Int) { writableDatabase.execSQL("UPDATE notlar SET renk = ? WHERE k = ?", arrayOf<Any>(r, k)); haber() }
     /** Yazı alanından kaydeder. Döner: kaydedilen hâli (değişmediyse eskisi). */
     @Synchronized fun kaydet(k: String, baslik: String, p: List<Paragraf>): Not? { val n = al(k) ?: return null; if (n.silindi) return n; val s = Metin.kaydet(n.satirlar, p) { kimlik() }; if (!s.degisti && baslik == n.baslik) return n
+        eskiKoy(n, false)
         val y = n.copy(baslik = baslik, satirlar = s.satirlar, silinen = n.silinen + s.silinen, degisti = true, guncelleme = simdi(), surum = n.surum + 1); yaz(y); haber(); degisince?.invoke(); return y }
     /** Notun sonuna ekler (kendi biçimiyle: yapılacaklar listesiyse kutucuklu). */
     @Synchronized fun ekle(k: String, metin: String): Not? { val n = al(k) ?: return null; val son = n.satirlar.lastOrNull { it.yaziMi && it.metin.isNotBlank() }?.bicim ?: "p"; val y = n.copy(satirlar = n.satirlar + Metin.ekParagraflar(n.baslik, metin, son).map { Satir(kimlik(), 0, "yazi", it.metin, it.bicim, false, d = true) }, degisti = true, guncelleme = simdi(), surum = n.surum + 1); yaz(y); haber(); degisince?.invoke(); return y }
@@ -84,7 +95,8 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
             val a = c.optJSONArray("notlar") ?: JSONArray()
             for (i in 0 until a.length()) { val o = a.getJSONObject(i); val id = o.getInt("id"); val e = sec("id = ?", id.toString()).firstOrNull(); if (e != null && e.degisti) continue; val ek = e?.satirlar?.filter { it.id > 0 }?.associateBy { it.id } ?: emptyMap()
                 val l = Satir.liste(o.getJSONArray("satirlar")).map { it.copy(k = ek[it.id]?.k ?: "s${it.id}", d = false, taban = null) }
-                yaz(Not(e?.k ?: "d$id", id, o.optString("baslik"), o.optInt("sabit") == 1, false, o.optString("olusturma"), maxOf(o.optString("guncelleme"), if (e != null && e.baslik == o.optString("baslik") && e.satirlar.map { it.metin } == l.map { it.metin }) e.guncelleme else ""), o.optString("baslik"), o.optString("iz"), (e?.surum ?: 0) + 1, l, emptyList(), false)); n++ }
+                if (e != null && (e.baslik != o.optString("baslik") || e.satirlar.filter { it.yaziMi }.map { it.metin } != l.filter { it.yaziMi }.map { it.metin })) eskiKoy(e, true)
+                yaz(Not(e?.k ?: "d$id", id, o.optString("baslik"), o.optInt("sabit") == 1, false, o.optString("olusturma"), maxOf(o.optString("guncelleme"), if (e != null && e.baslik == o.optString("baslik") && e.satirlar.map { it.metin } == l.map { it.metin }) e.guncelleme else ""), o.optString("baslik"), o.optString("iz"), (e?.surum ?: 0) + 1, l, emptyList(), false, e?.renk ?: 0)); n++ }
             val idler = c.optJSONArray("idler"); if (idler != null) { val v = (0 until idler.length()).map { idler.getInt(it) }.toSet(); val yok = sec("id > 0 AND degisti = 0").filter { it.id !in v }
                 // Depo'nun boş ya da yarım cevabı telefondaki notları silmesin
                 if (v.isNotEmpty() || yok.size <= 1) for (x in yok) { d.delete("notlar", "k = ?", arrayOf(x.k)); n++ } }

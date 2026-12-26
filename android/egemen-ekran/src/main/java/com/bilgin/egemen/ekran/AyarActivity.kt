@@ -1,7 +1,6 @@
 package com.bilgin.egemen.ekran
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.TimePickerDialog
@@ -19,7 +18,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.bilgin.defter.Defter
@@ -57,9 +55,7 @@ class AyarActivity : Activity() {
     private fun ekle(v: View) { if (kart.childCount > 0) kart.addView(t.cizgiY(), LinearLayout.LayoutParams(-1, maxOf(1, t.dp(1) / 2)).apply { leftMargin = t.dp(18); rightMargin = t.dp(18) }); kart.addView(v, LinearLayout.LayoutParams(-1, -2)) }
     private fun govde(m: String, ac: String, renk: Int = t.yazi) = t.satir().apply { minimumHeight = t.dp(58); setPadding(t.dp(18), t.dp(12), t.dp(14), t.dp(12)); isHapticFeedbackEnabled = false; addView(t.sutun().apply { addView(t.metin(m, 16f, renk)); if (ac.isNotEmpty()) addView(t.metin(ac, 13f, t.soluk).apply { setPadding(0, t.dp(5), t.dp(8), 0); setLineSpacing(0f, 1.2f) }) }, LinearLayout.LayoutParams(0, -2, 1f)) }
     private fun satir(m: String, ac: String = "", deger: String = "", renk: Int = t.yazi, f: () -> Unit) = ekle(govde(m, ac, renk).apply { background = t.basilir(Color.TRANSPARENT, 0); contentDescription = m; if (deger.isNotEmpty()) addView(t.metin(deger, 14.5f, t.vurgu, t.orta)); setOnClickListener { f() } })
-    @SuppressLint("UseSwitchCompatOrMaterialCode") @Suppress("DEPRECATION")
-    private fun anahtar(m: String, ac: String, v: Boolean, f: (Boolean) -> Unit) = ekle(govde(m, ac).apply { val y = Switch(this@AyarActivity).apply { isChecked = v; contentDescription = m; isHapticFeedbackEnabled = false; trackDrawable = hap(t.vurgu, if (t.koyu) t.cizgi else 0xFFCFC8BB.toInt(), 46, 28, 14); thumbDrawable = hap(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 22, 22, 11).let { android.graphics.drawable.InsetDrawable(it, t.dp(3)) }; setOnCheckedChangeListener { _, x -> f(x) } }; addView(y); setOnClickListener { y.toggle() } })
-    private fun hap(ac: Int, kapali: Int, en: Int, boy: Int, r: Int) = android.graphics.drawable.StateListDrawable().apply { for ((d, k) in listOf(intArrayOf(android.R.attr.state_checked) to ac, intArrayOf() to kapali)) addState(d, t.kutu(k, r).also { (it as android.graphics.drawable.GradientDrawable).setSize(t.dp(en), t.dp(boy)) }) }
+    private fun anahtar(m: String, ac: String, v: Boolean, f: (Boolean) -> Unit) = ekle(govde(m, ac).apply { val y = t.anahtar(v, m, f); addView(y); setOnClickListener { y.toggle() } })
     private fun secenek(m: String, l: List<String>, i: Int, f: (Int) -> Unit) = ekle(t.sutun().apply { setPadding(t.dp(18), t.dp(14), t.dp(18), t.dp(14)); addView(t.metin(m, 16f)); addView(Sarmal(this@AyarActivity, t.dp(8)).apply { l.forEachIndexed { k, x -> addView(t.cip(x, k == i) { f(k) }) } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = t.dp(10) }) })
     /** Geri dönüşü olmayan iş: ilk dokunuş sorar, ikincisi yapar. */
     private fun ikiDokunus(m: String, ac: String, f: () -> Unit) = satir(if (sor == m) "Emin misiniz? Yeniden dokunun" else m, ac, renk = t.tehlike) { if (sor == m) { sor = ""; f() } else sor = m; ciz() }
@@ -72,7 +68,7 @@ class AyarActivity : Activity() {
         satir(if (a.bagli) "Depo" else "Depo bağlı değil", if (a.bagli) (Uri.parse(a.adres).host ?: "") + (if (baglanti.isNotEmpty() && baglanti != "Bağlı") "\n$baglanti" else "") else "Depo'yu bu telefonda açın: Ayarlar → «Telefon bağla» → «Bu telefonu bağla».", if (baglanti == "Bağlı") "Bağlı" else "") { baglantiYaz() }
         if (a.bagli) { anahtar("Mobil veride de eşitle", "Kapalıyken yalnız Wi-Fi'de eşitlenir", a.mobilEsit) { a.mobilEsit = it; Esitleme.ayarDegisti(this); ciz() }
             satir(if (Esitleme.suruyor) "Eşitleniyor…" else "Şimdi eşitle", "$n not" + (if (b > 0) ", $b tanesi bekliyor" else "") + (if (a.esitSon > 0) " · son: " + Hatirlat.saatYaz(a.esitSon) else "") + (if (Esitleme.hata.isNotEmpty()) "\n" + Esitleme.hata else "")) { if (Esitleme.izinli(this)) Esitleme.simdi(this) { if (!isFinishing) ciz() } else soyle("Wi-Fi yok. Mobil veride de eşitlensin isterseniz üstteki ayarı açın.") } }
-        hatirlatma(); mikrofon()
+        hatirlatma(); mikrofon(); kisayollar()
         baslik("Kenar düğmesi"); anahtar("Kenar düğmesi", "Her uygulamada kenarda durur. Dokununca menü açılır, basılı tutunca dinler", a.dugme) { a.dugme = it }; anahtar("Seçtiğim yazıyı nota ekle", "Başka uygulamada yazı seçince «Nota gönder» çıkar", a.secince) { a.secince = it; ciz() }; anahtar("Sesli cevap", "Kapalıyken yalnız yazıyla cevap verir", a.sesli) { a.sesli = it }
         if (!(yeni != null || Guncelleyici.suruyor || intent?.getBooleanExtra("guncelle", false) == true)) guncelleme()
         eskiler() }
@@ -91,7 +87,15 @@ class AyarActivity : Activity() {
 
     private fun hatirlatma() { baslik("Hatırlatma"); val m = a.sabah; anahtar("Sabah özeti", if (m >= 0) "Her sabah " + Isler.saatEki("%02d:%02d".format(m / 60, m % 60)) + " o günü kısaca söyler" else "Kapalı", m >= 0) { a.sabah = if (it) 480 else -1; Sabah.kur(this); ciz() }
         if (m >= 0) satir("Özet saati", "", "%02d:%02d".format(m / 60, m % 60)) { TimePickerDialog(this, ZamanSayfasi.tema(t), { _, h, d -> a.sabah = h * 60 + d; Sabah.kur(this); ciz() }, m / 60, m % 60, true).show() }
+        if (otoBaslat()) satir("Otomatik başlatma", "Telefon Egemen'i kapatsa da hatırlatma çalsın. Açılan sayfada Egemen'i açın", "Aç") { otoBaslatAc() }
         satir("Çalıyor mu, dene", "10 saniye sonra çalar; ekranı kapatıp bekleyin") { Hatirlat.dene(this); soyle("Ekranı kapatın. 10 saniye sonra çalacak.") } }
+
+    /** Bazı telefonlar ayrı bir «otomatik başlatma» izni ister; açık mı diye sorulamaz, o yüzden sayfası açılır. */
+    private fun otoBaslat(): Boolean { val u = Build.MANUFACTURER.lowercase(java.util.Locale.ROOT); return listOf("oppo", "realme", "oneplus", "xiaomi", "redmi", "vivo", "huawei", "honor").any { it in u } }
+    private fun otoBaslatAc() { for ((p, c) in listOf("com.oplus.battery" to "com.oplus.startupapp.view.StartupAppListActivity", "com.coloros.safecenter" to "com.coloros.safecenter.startupapp.StartupAppListActivity", "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity", "com.oppo.safe" to "com.oppo.safe.permission.startup.StartupAppListActivity", "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity", "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity", "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")) try { startActivity(Intent().setClassName(p, c)); return } catch (_: Exception) {}
+        soyle("«Pil kullanımı»na girip «Otomatik başlat»ı açın."); ac(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+    private fun kisayollar() { if (Build.VERSION.SDK_INT < 26) return; baslik("Hızlı not"); satir("Ana ekrana ekle", "Sıradaki hatırlatmalar, konuşarak not ve yeni not düğmesi", "Ekle") { if (!Kisayol.aracEkle(this)) soyle("Ana ekranda boş yere basılı tutun → Araçlar → Egemen.") }
+        if (Build.VERSION.SDK_INT >= 33) satir("Yukarıdan inen düğmelere ekle", "Ekranı üstten indirince «Yeni not» çıkar", "Ekle") { Kisayol.hizliEkle(this) { v -> soyle(if (v) "Eklendi." else "Eklenmedi.") } } }
 
     private fun mikrofon() { baslik("Klavye mikrofonu"); val hz = SesModeli.hazirMi(this); anahtar("Klavyede mikrofon", "Klavye açılınca çıkar; dokunup konuşun, yazıya döker", a.yazMik) { a.yazMik = it; if (it) SesModeli.oto(this); ciz() }; if (!a.yazMik) return
         val bo = listOf(38, 46, 56); secenek("Boyu", listOf("Küçük", "Orta", "Büyük"), bo.indexOf(a.mikBoy).coerceAtLeast(0)) { a.mikBoy = bo[it]; ciz() }; satir("Yerini başa al", "Kaybolursa ya da yanlış yerdeyse. Parmağınızla sürükleyip taşıyabilirsiniz") { a.mikYerSil(); EkranServisi.BU?.mikrofonuYenile(); soyle("İlk yerine alındı.") }

@@ -16,6 +16,12 @@ object ZamanSoz {
     private val BIRLER = mapOf("bir" to 1, "iki" to 2, "üç" to 3, "dört" to 4, "beş" to 5, "altı" to 6, "yedi" to 7, "sekiz" to 8, "dokuz" to 9)
     private const val B9 = "bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz"
     fun kucuk(t: String) = t.replace("I", "ı").replace("İ", "i").lowercase(java.util.Locale.ROOT)
+    /** Türkçe harfsiz yazılan zaman sözleri («yarin aksam uc bucukta») düzeltilir; başka hiçbir sözcüğe dokunulmaz. */
+    private val HARFSIZ = listOf("yarin" to "yarın", "bugun" to "bugün", "obur" to "öbür", "aksam" to "akşam", "ogle" to "öğle", "sali" to "salı", "carsamba" to "çarşamba", "persembe" to "perşembe", "bucuk" to "buçuk", "hatirlat" to "hatırlat", "yarim" to "yarım", "agustos" to "ağustos", "eylul" to "eylül", "kasim" to "kasım", "aralik" to "aralık", "subat" to "şubat", "icinde" to "içinde").map { (a, b) -> Regex("(?<![\\p{L}])$a(?=ki(?![\\p{L}])|(?:[dt][ae]n?|[iıuü]|y?[ae]|n?[iı]n|n|leyin|ti?ci|sana|ma|lar[iı]?)?(?![\\p{L}]))", RegexOption.IGNORE_CASE) to b } +
+        listOf("uc" to "üç", "dort" to "dört", "bes" to "beş", "alti" to "altı", "kirk" to "kırk").flatMap { (a, b) -> listOf(Regex("(?<![\\p{L}])$a(?=[dt][ae](?:n)?(?![\\p{L}])|\\s+(?:dakika|dk|saat|gun|gün|hafta|ay|bu[cç]uk(?:ta)?)(?![\\p{L}]))", RegexOption.IGNORE_CASE) to b, Regex("(?<=saat )$a(?![\\p{L}])", RegexOption.IGNORE_CASE) to b) } +
+        listOf(Regex("(?iu)(?<=(?:her|öbür|bir|iki|üç|dört|beş|\\d) )gun(?=(?:l[ae]r|de|den|u)?(?!\\p{L}))") to "gün")
+    fun harfle(m: String): String { var s = m; for ((r, y) in HARFSIZ) s = r.replace(s) { if (it.value[0].isUpperCase()) buyut(y) else y }; return AYRI_EK.replace(s, "$1'$2") }
+    private val AYRI_EK = Regex("(\\b\\d{1,2}[:.]\\d{2}|(?<=saat )\\d{1,2}) ([dt][ae])(?![\\p{L}])")
     fun buyut(s: String) = if (s.isEmpty()) s else (if (s[0] == 'i') "İ" else if (s[0] == 'ı') "I" else s[0].uppercase()) + s.substring(1)
 
     private val IKILI = rx("\\b(on|yirmi|otuz|kırk|elli)\\s+($B9)\\b(?= (?:dakika|dk|saat|gün|$AY))")
@@ -24,7 +30,7 @@ object ZamanSoz {
     fun sayiDegistir(m: String): String { var t = IKILI.replace(m) { (ONLAR[it[1]!!]!! + BIRLER[it[2]!!]!!).toString() }; for ((r, y) in EKLI) t = r.replace(t, y); for ((r, y) in YALIN) t = r.replace(t, y); return t }
 
     private val SONRA = rx("(\\d+)\\s*(dakika|dk|saat|gün)\\s*(sonra|içinde)"); private val YARIM_SONRA = rx("yarım saat (sonra|içinde)"); private val OBUR = rx("\\b(yarından sonra|öbür gün|öbürgün)\\b"); private val YARIN = rx("\\byarın\\b"); private val BUGUN = rx("\\bbugün\\b")
-    private val GUN_R = GUNLER.map { (ad, no) -> Triple(ad, no, rx("\\b$ad((?:\\s+günü)?|ya|ye|a|e|ı|i)?\\b")) }; private val PZT = rx("\\bpazartesi\\b"); private val DILIM = rx("\\b(sabah|öğlen|öğleden sonra|akşam|gece)\\b")
+    private val GUN_R = GUNLER.map { (ad, no) -> Triple(ad, no, rx("\\b$ad((?:\\s+günü)?|ya|ye|a|e|ı|i)?\\b")) }; private val PZT = rx("\\bpazartesi\\b"); private val DILIM = rx("\\b(sabah|öğlen|öğleden sonra|akşam|gece)(?:ı|si)?\\b")
     private val SD1 = rx("(?:saat\\s*)?\\b(\\d{1,2})[:.](\\d{2})\\b(?:'?(?:de|da|te|ta))?")
     private val SD2 = listOf(rx("(?:saat\\s*)?\\b(\\d{1,2})\\s*(buçu[kğ]a?|yarım)?\\s*(?:'?(?:de|da|te|ta|ye|ya|ğa|ga)|'e|'a)\\b"), rx("\\bsaat\\s*(\\d{1,2})\\s*(buçu[kğ]a?|yarım)?\\b"), rx("\\b(\\d{1,2})\\s*(buçu[kğ]a?|yarım)\\b"), rx("\\b(\\d{1,2})\\s*(buçu[kğ]a?|yarım)?\\s*gibi\\b"))
     private val UYANDIR_SD = rx("uyandır|\\d[:.]\\d\\d")
@@ -207,7 +213,7 @@ object ZamanSoz {
     private const val GUN2 = "pazartesi|salı(?!k|n)|çarşamba|perşembe|cuma|cumartesi|pazar(?!ı|a|lık|cı)"
     val SUPHE = rx("(?:^|(?<=[\\s,.]))(?:her|başla\\w*|itibaren|aralık\\w*|arayla|aralarla|kadar|boyunca|sürekli|durmadan|sık sık|ara ara|arada|birkaç|defa|kere|kez|tekrar\\w*|" +
         "\\d+\\s*(?:saat|dakika|dk|gün|hafta|ay|yıl)(?:de|da|te|ta|lik|lık|ler|lar|dir|dır)?|(?:gün|hafta|ay|saat|dakika|yıl)(?:de|da|te|ta) bir|gün aşırı|sonra|önce|evvel|" +
-        "sabah(?:a|ları|tan)?|akşam(?:a|ları|dan)?|öğle(?:n|ne|yin|ye|den)?|gece(?:ye|leri|yarısı)?|yarın\\w*|bugün\\w*|dün|haftaya|haftalık|günlük|aylık|saatlik|(?:$GUN2)\\w*|" +
+        "sabah(?:a|ı|ları|tan)?|akşam(?:a|ı|ları|dan)?|öğle(?:n|ne|yin|ye|den)?|gece(?:ye|leri|yarısı)?|yarın\\w*|bugün\\w*|dün|haftaya|haftalık|günlük|aylık|saatlik|(?:$GUN2)\\w*|" +
         "kışın|yazın|(?:ilk|son)?bahar\\w*|mevsim\\w*|ramazan\\w*|bayram\\w*|tatil\\w*|iftar\\w*|sahur\\w*|namaz\\w*|ezan\\w*|bu (?:hafta|ay|yıl)|sonraki|öteki|gün\\w*|hafta\\w*|ayın|ayda|(?:gelecek|önümüzdeki|geçen) \\w+|aras[ıi]\\w*|\\d{1,2}(?=\\s+(?:\\d|ile\\b|ve\\b))|\\w{2,}[dt][ıiuü](?:k|kt)[ae]n|hariç|dışında|bitene|olana|gelene|ilk|her\\w*|ya da|yahut|veya|belki|galiba|sanırım|mi desem|mı desem|olsun|erken\\w*|geç\\w*|hatta|yok|değil|hayır|dur|vazgeç\\w*|yani|falan|filan|buçu[kğ]\\w*|çeyrek|geçe|kala|varken|yokken|\\w{2,}(?:ınca|ince|unca|ünce|dığında|diğinde|duğunda|düğünde|tığında|tiğinde|madan|meden|arsa|erse|ırsa|irse|ursa|ürse|mazsa|mezse|madıysa|mediyse)|" +
         "\\d{1,2}[:.]\\d{2}|\\d{1,2}['’]?(?:de|da|te|ta|e|a|ye|ya|den|dan|ten|tan))(?=\$|[\\s,.!?])")
     private val DEGISTI = rx("\\b(?:hatta|yok|dur|daha doğrusu|doğrusu|en iyisi|olmaz|hayır|yanlış|değil)\\b"); private val HATIRLAT_SAY = rx("hatırlat|alarm"); private val AYLI = rx("\\bher ay|\\bayın\\b|\\baylık")

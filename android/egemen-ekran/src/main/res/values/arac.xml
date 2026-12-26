@@ -1,0 +1,4 @@
+<resources>
+    <color name="arac_zemin">#FFFFFF</color><color name="arac_girinti">#E9F0F6</color><color name="arac_yazi">#1B2530</color><color name="arac_soluk">#5F6B78</color><color name="arac_saat">#1668B0</color>
+    <string name="arac_ad">Hatırlatmalar ve hızlı not</string>
+</resources>

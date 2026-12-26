@@ -32,6 +32,9 @@ class Oturum(
         /** Anlık yazı ve imleç konumu; imleç -1 ise yazının sonu kabul edilir. */
         fun oku(): Pair<String, Int>
 
+        /** Kutu şu an okunabiliyor mu; okunamıyorsa «boş» sanılmasın. */
+        fun okunuyor(): Boolean = true
+
         /** Yazıyı ve imleç konumunu birlikte ayarlar. */
         fun yaz(yazi: String, imlec: Int)
     }
@@ -139,6 +142,7 @@ class Oturum(
     private var sonYazilan: String? = null    // son alan yazmamızın TAMAMI
     private var bitirGonderildi = false       // «bitir» bir kez gönderildi mi
     private var iyiBekliyor = false           // «iyi» geldi, kutunun yazıyı bildirmesi bekleniyor
+    private var goruldu = false               // yazdığımız kutuda bir kez görüldü mü
     private var aktif = false                 // oturum sürüyor mu
     private var baglantiKapandiUyarildi = false // M2: «Bağlantı kapandı» uyarısı verildi mi
 
@@ -182,6 +186,7 @@ class Oturum(
         iyiBekliyor = false
         soz = ""
         sonYazilan = null
+        goruldu = false
 
         val (yazi, imlec) = alan.oku()
         saklananYazi = yazi
@@ -209,9 +214,23 @@ class Oturum(
         while (tampon.isNotEmpty()) baglanti.ses(tampon.removeFirst())
     }
 
+    /**
+     * 1.0.26: yazılan söz kutuda görüldükten sonra kutu boşaldıysa mesaj gönderilmiştir (ya da yazı silinmiştir):
+     * dinleme biter, o söz bir daha YAZILMAZ. Kutu yazıyı bildirmekte gecikebildiği için görülmeden «boş» sayılmaz.
+     */
+    private fun gonderildi(): Boolean {
+        val y = sonYazilan; if (!aktif || y.isNullOrBlank() || !alan.okunuyor()) return false
+        val o = alan.oku().first; if (o.isNotBlank()) { if (o == y) goruldu = true; return false }
+        if (!goruldu) return false
+        zaman.iptal(IYI_ZAMANLAYICI); mikrofon.kapat(); baglanti.kapat(); tampon.clear(); oturumuSifirla(); return true
+    }
+
+    /** Arada bir çağrılır: söz gelmeden de gönderildiği anlaşılsın. */
+    fun bak() { gonderildi() }
+
     /** Canlı yazı: her ileti saklanan yazının içine söz olarak yerleşir. */
     fun canli(kesin: String, gecici: String) {
-        if (!aktif || faz == Faz.SONBEKIYOR) return
+        if (!aktif || faz == Faz.SONBEKIYOR || gonderildi()) return
         yerlestir(Yerlestirme.canliGorunum(kesin, gecici))
     }
 
@@ -221,7 +240,7 @@ class Oturum(
      * değiştirdiyse (alan.oku() son yazdığımızdan farklıysa) «iyi» yazılmaz.
      */
     fun son(metin: String) {
-        if (!aktif || faz == Faz.SONBEKIYOR) return
+        if (!aktif || faz == Faz.SONBEKIYOR || gonderildi()) return
         faz = Faz.SONBEKIYOR
         yerlestir(metin)
         // M1: «bitir» gönderilince başlayan aynı sayaç (aynı isim, TEK sayaç)
