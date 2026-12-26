@@ -128,8 +128,8 @@ class EvActivity : Activity() {
     fun hatirlatTazele() { hatirlat?.ciz() }
     fun depodaAc(yol: String) { sec(2); depo?.git(yol) }
 
-    override fun onResume() { super.onResume(); altGoster(); if (Tema.sec(this).koyu != kuruluTema) { yenidenKur(); return }; notlar?.ciz(); hatirlat?.ciz(); Esitleme.izleyen.add(esitIz); Defter.al(this).dinleyen.add(notIz); Defter.al(this).once = { notlar?.kaydetHemen() }; Esitleme.simdi(this); Hatirlat.esitle(this) { ok, _ -> if (ok && !isFinishing) hatirlat?.ciz() }; if (EkranServisi.acik(this)) SesModeli.oto(this) }
-    override fun onPause() { super.onPause(); notAcik = false; notlar?.kaydetHemen(); Esitleme.izleyen.remove(esitIz); Esitleme.sonra(this, 800) }
+    override fun onResume() { super.onResume(); onde = true; EkranServisi.BU?.halkaGor(); altGoster(); if (Tema.sec(this).koyu != kuruluTema) { yenidenKur(); return }; notlar?.ciz(); hatirlat?.ciz(); Esitleme.izleyen.add(esitIz); Defter.al(this).dinleyen.add(notIz); Defter.al(this).once = { notlar?.kaydetHemen() }; Esitleme.simdi(this); Hatirlat.esitle(this) { ok, _ -> if (ok && !isFinishing) hatirlat?.ciz() }; if (EkranServisi.acik(this)) SesModeli.oto(this) }
+    override fun onPause() { super.onPause(); notAcik = false; onde = false; EkranServisi.BU?.halkaGor(); notlar?.kaydetHemen(); Esitleme.izleyen.remove(esitIz); Esitleme.sonra(this, 800) }
     override fun onDestroy() { super.onDestroy(); Defter.al(this).let { it.dinleyen.remove(notIz); it.once = null }; depo?.kapat() }
     override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("sekme", sekme); notlar?.acikNot?.let { b.putString("not", it) } }
     private val esitIz: () -> Unit = { notlar?.durumCiz() }; private val notIz: () -> Unit = { notlar?.ciz() }
@@ -145,7 +145,7 @@ class EvActivity : Activity() {
     fun geri() { if (sayfa != null) sayfaKapat() else if (sekme == 0 && notlar?.geri() == true) {} else if (sekme == 2 && depo?.geri() == true) {} else if (sekme != 0) sec(0) else finish(); geriAyarla() }
     @Deprecated("Deprecated in Java") @Suppress("DEPRECATION") override fun onBackPressed() { if (geriVar()) geri() else super.onBackPressed() }
 
-    companion object { @Volatile var notAcik = false }
+    companion object { @Volatile var notAcik = false; @Volatile var onde = false }
 
     // ---- alttan açılan sayfa
     private var sayfa: View? = null; private var sayfaKapaninca: (() -> Unit)? = null
