@@ -15,7 +15,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** 1.0.10 (24.12.2026, Furkan Bey: «her defasında kabloyla yükleyemem»): uygulama kendini günceller.
+/** 1.0.10: uygulama kendini günceller.
  *  Kaynak SABİTTİR: işletmenin GitHub yayınları. İnen dosyanın SHA-256 özeti yayındakiyle aynı değilse kurulmaz; Android de aynı imzayı şart koşar.
  *  1.0.16: «Kendiliğinden güncellensin» açıksa (kullanıcının isteği) ekran kapalıyken sessizce kurulur; telefon izin isterse ekrana pencere açılmaz, küçük haber çıkar. */
 object Guncelleyici {

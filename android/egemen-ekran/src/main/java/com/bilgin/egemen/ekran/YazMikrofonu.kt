@@ -14,10 +14,10 @@ import kotlin.math.abs
 
 /**
  * 1.0.17 — Klavye açılınca üstünde küçük mikrofon; konuşunca yazı alanına anlık yazar.
- * İşletme sahibi 25.12.2026: «Egemen'de her şeyi güncelleyip bir yerden kullanırım, bir daha güvenlik istemez.» Bu yüzden ayrı uygulama ya da ayrı klavye değil:
+ * Ayrı uygulama ya da ayrı klavye değil:
  * Egemen'in zaten açık olan ekran yardımcısı içinde çalışır, yeni izin istemez. Dinleme akışını (Oturum ve yanındakiler) Egemen yazdı; Android'e bağlayan kısım Claude.
  * Şifre kutusunda hiç çıkmaz. Titreşim yoktur.
- * 1.0.22 (26.12.2026: «gönder butonunla aynı hizadaydı, kapatmak zorunda kaldım… istediğim yere koyabileyim»): düğme basılı tutmadan sürüklenir, bırakılan yerde kalır.
+ * 1.0.22: düğme basılı tutmadan sürüklenir, bırakılan yerde kalır.
  * Yazı («Dinliyorum…») ayrı, dokunulmayan bir penceredir; düğmenin yeri dinlerken kaymaz. Basılı tutunca küçük menü açılır.
  */
 class YazMikrofonu(

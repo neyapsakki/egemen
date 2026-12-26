@@ -14,7 +14,7 @@ CT, SH, ENT, TAB = 113, 59, 66, 61
 def yz(m): sh("input text '%s'" % str(m)); time.sleep(.5)
 def tus(*a): [sh("input keyevent %d" % x) for x in a]; time.sleep(.4)
 try:
-    sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 1; input keyevent 82; wm dismiss-keyguard"); print("SNC not:", adb("install", "-r", "/tmp/deneme.apk")[-80:]); ev(); d("Tablolar bölümü açıldı", bas("Tablolar", tam=True)); time.sleep(1); gor("liste")
+    sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 1; input keyevent 82; wm dismiss-keyguard"); print("SNC not:", adb("install", "-r", "/tmp/deneme.apk")[-80:]); [sh("pm grant %s android.permission.%s" % (PK, i)) for i in ("RECORD_AUDIO", "POST_NOTIFICATIONS", "READ_CONTACTS")]; sh("settings put secure enabled_accessibility_services %s/com.bilgin.egemen.ekran.EkranServisi; settings put secure accessibility_enabled 1" % PK); time.sleep(15); ev(); d("Tablolar bölümü açıldı", bas("Tablolar", tam=True)); time.sleep(1); gor("liste")
     bas("Yeni tablo", tam=True); time.sleep(1); gor("yeni"); bas("Boş tablo", tam=True); time.sleep(1.5); gor("bos"); d("boş tablo açıldı", bul("Tablo alanı"))
     # klavyeden doğrudan yazma: harfe basınca kutu yazılır, Enter alta, Tab sağa
     for m in ("Un", "Maya", "Tuz"): yz(m); tus(ENT)
