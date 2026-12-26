@@ -44,7 +44,7 @@ def turkce():
     for k in kokk:
         if len(k)>2: w.update(k+e for e in EKLER)
     return w
-IZINLI=set('payton autluk barselona vikipedi yutup dekatlon maus vatsapp mercedes'.split())
+IZINLI=set('cemini payton autluk barselona vikipedi yutup dekatlon maus vatsapp mercedes'.split())
 ELLE_SIKI=set('şami dokir ertek fosil filips vort'.split())
 def oku():
     for l in open('adlar.txt'):

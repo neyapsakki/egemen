@@ -45,21 +45,24 @@ object Esitleme {
     private var bekleyen: Runnable? = null
     /** Yazı durulunca eşitler; ağ uygun değilse uygun olur olmaz sistem uyandırır. */
     fun sonra(c: Context, ms: Long = 4000) { ana.post { bekleyen?.let { ana.removeCallbacks(it) }; bekleyen = Runnable { bekleyen = null; if (izinli(c)) simdi(c) else aniIs(c) }.also { ana.postDelayed(it, ms) } } }
-    private fun aniIs(c: Context) { try { (c.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).schedule(JobInfo.Builder(IS_ANI, ComponentName(c, EsitleServisi::class.java)).setRequiredNetworkType(if (Ayar(c).mobilEsit) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED).setPersisted(true).build()) } catch (_: Exception) {} }
+    /** Depo'ya üst üste kaç kez ulaşılamadı; her seferinde daha geç yeniden denenir (30 sn … 30 dk). */
+    @Volatile private var olmadi = 0; private val ARA = longArrayOf(30, 60, 120, 300, 900, 1800)
+    private fun yeniden(c: Context) { val n = olmadi++; aniIs(c, ARA[minOf(n, ARA.size - 1)] * 1000) }
+    private fun aniIs(c: Context, gecikme: Long = 0) { try { (c.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).schedule(JobInfo.Builder(IS_ANI, ComponentName(c, EsitleServisi::class.java)).setRequiredNetworkType(if (Ayar(c).mobilEsit) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED).setPersisted(true).apply { if (gecikme > 0) setMinimumLatency(gecikme) }.build()) } catch (_: Exception) {} }
 
     /** [bitti]: başarılı mı. Aynı anda bir eşitleme sürer. */
     fun simdi(c0: Context, bitti: ((Boolean) -> Unit)? = null) { val c = c0.applicationContext; val a = Ayar(c); val d = Defter.al(c)
         if (!a.bagli || !izinli(c, a)) { bitti?.let { ana.post { it(false) } }; return }
         hv.execute { suruyor = true; haber(); var ok = false
             try {
-                var giden = emptyList<Not>(); anaDa { d.once?.invoke(); giden = d.degisenler().take(200) }
+                var giden = emptyList<Not>(); anaDa { d.once?.invoke(); giden = d.degisenler() }
                 val g = JSONObject().put("notlar", d.paket(giden)).put("bilinen", d.bilinen()).toString().toByteArray()
                 val h = (URL(a.adres + "/v1/egemen/esitle?istek_id=" + UUID.randomUUID()).openConnection() as HttpURLConnection).apply { connectTimeout = 12000; readTimeout = 60000; requestMethod = "POST"; doOutput = true; setRequestProperty("Authorization", "Bearer " + a.anahtar); setRequestProperty("Content-Type", "application/json"); setFixedLengthStreamingMode(g.size) }
                 h.outputStream.use { it.write(g) }; val kod = h.responseCode
-                if (kod == 200) { val j = JSONObject(h.inputStream.bufferedReader().readText()); anaDa { d.once?.invoke(); d.uygula(giden, j) }; a.esitSon = System.currentTimeMillis(); hata = ""; ok = true; if (d.degisenler().isNotEmpty()) sonra(c, 1500) }
-                else hata = if (kod == 404) "Depo'nun güncellenmesi gerekiyor." else if (kod == 401) "Depo bu telefonu tanımadı; yeniden bağlayın." else "Depo cevap vermedi ($kod)."
+                if (kod == 200) { val j = JSONObject(h.inputStream.bufferedReader().readText()); anaDa { d.once?.invoke(); d.uygula(giden, j) }; a.esitSon = System.currentTimeMillis(); hata = ""; ok = true; olmadi = 0; if (d.degisenler().isNotEmpty()) sonra(c, 1500) }
+                else { if (kod != 404 && kod != 401) yeniden(c); hata = if (kod == 404) "Depo'nun güncellenmesi gerekiyor." else if (kod == 401) "Depo bu telefonu tanımadı; yeniden bağlayın." else "Depo cevap vermedi ($kod)." }
                 h.disconnect(); if (ok) { resimler(c, a, d); tablolar(c, a, d) }
-            } catch (e: Exception) { hata = "Depo'ya ulaşılamadı; kendiliğinden yeniden denenecek."; aniIs(c) }
+            } catch (e: Exception) { hata = "Depo'ya ulaşılamadı; kendiliğinden yeniden denenecek."; yeniden(c) }
             suruyor = false; haber(); if (bitti != null) ana.post { bitti(ok) } } }
     private val q = { m: String -> java.net.URLEncoder.encode(m, "UTF-8") }
     /** [yol]a dosyanın kendisini yollar; döner: Depo'nun cevabı ya da null. */
@@ -79,6 +82,6 @@ object Esitleme {
 }
 
 class EsitleServisi : JobService() {
-    override fun onStartJob(p: JobParameters): Boolean { if (!Ayar(this).bagli) return false; Esitleme.kur(this); Esitleme.simdi(this) { ok -> jobFinished(p, !ok && p.jobId == 4026 && Esitleme.izinli(this)) }; return true }
+    override fun onStartJob(p: JobParameters): Boolean { if (!Ayar(this).bagli) return false; Esitleme.kur(this); Esitleme.simdi(this) { jobFinished(p, false) }; return true }
     override fun onStopJob(p: JobParameters) = p.jobId == 4026
 }

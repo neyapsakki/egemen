@@ -1,4 +1,4 @@
-import adkur as K,math,random,re
+import adkur as K,random
 T,S=K.json.load(open('adlar.json')); b=K.Bul3(T,S); V='/home/claude/egemen-repo/android/egemen-ekran/src/main/assets/'
 with open(V+'egemen-adlar.txt','w') as f:
     for k,a in sorted(T.items()): f.write('T\t%s\t%s\n'%(k,a))
@@ -14,5 +14,8 @@ for w in W:
     x=h(w); a=x&0xffffffff; c=(x>>32)|1
     for i in range(7): y=(a+i*c)%m; B[y>>3]|=1<<(y&7)
 open(V+'egemen-sozluk.bin','wb').write(B); print(len(W),len(B))
-random.seed(1); L=[l.strip() for l in open('cumle.txt')]; L=random.sample(L,6000)+[m for *_,m in K.json.load(open('cik.json'))]+open('/tmp/adc-1.2').read().split('\n')+["Peki, şu dönemde ben şaomi telefonunu koyuyorum, Shao mi telefonumu koyuyorum mesela.","Şaominin yanına yugrinin kablosunu al","Vatsaptan yaz","ayfonum bozuldu","Klod'a sor","LAPTOP aldım","Leptop aldım. fiyatı güzel, Nisan'da fiyat düşer","hapı yuttu, hepsi burada mı","ENKIR şarj aleti","blutut'u aç","çet cipitiye sor"]
-open('parite.txt','w').write('\n'.join(L)); open('parite.son','w').write('\n'.join(b.isle(l) for l in L))
+# Kotlin ile karşılaştırma örneği
+import os
+if os.path.exists('cumle.txt'):
+    random.seed(1); L=random.sample([l.strip() for l in open('cumle.txt')],6000)
+    open('parite.txt','w').write('\n'.join(L)); open('parite.son','w').write('\n'.join(b.isle(l) for l in L))

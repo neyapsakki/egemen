@@ -47,8 +47,8 @@ object SesModeli {
     /** 1.0.23: Wi-Fi ya da mobil veri fark etmez; yalnız dolaşımda (yurt dışı) kendiliğinden inmez. */
     fun inebilir(c: Context): Boolean { val m = c.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager; val k = m.getNetworkCapabilities(m.activeNetwork ?: return false) ?: return false; return k.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && (android.os.Build.VERSION.SDK_INT < 28 || k.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)) }
 
-    /** İnternet varken, daha inmediyse kendiliğinden iner. Olmazsa en erken bir saat sonra yeniden dener. */
-    fun oto(c: Context) { val p = c.getSharedPreferences("ses_modeli", 0); val s = System.currentTimeMillis(); if (suruyor || hazirMi(c) || p.getBoolean("istemiyor", false) || !inebilir(c) || s - p.getLong("t", 0) < 3600000) return; p.edit().putLong("t", s).apply(); indir(c) }
+    /** İnternet varken, daha inmediyse kendiliğinden iner. Olmazsa en erken on dakika sonra yeniden dener. */
+    fun oto(c: Context) { val p = c.getSharedPreferences("ses_modeli", 0); val s = System.currentTimeMillis(); if (suruyor || hazirMi(c) || p.getBoolean("istemiyor", false) || !inebilir(c) || s - p.getLong("t", 0) < 600000) return; p.edit().putLong("t", s).apply(); indir(c) }
 
     fun indir(c0: Context) {
         if (suruyor) return

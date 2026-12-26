@@ -14,4 +14,17 @@ class OturumGonderTest {
     @Test fun soz_gelmeden_de_anlasilir() { val k = dinle(); k.alan.yazi = ""; k.o.bak(); bitti(k) }
     @Test fun gec_bildiren_kutu_gonderildi_sanilmaz() { val k = K(""); k.o.dugme(); k.o.hazir(); k.o.canli("bir", ""); k.alan.yazi = ""; k.o.canli("bir iki", ""); assertEquals("daha görülmeden boş bildirildi: yazmaya devam", "bir iki", k.alan.yazi); assertEquals(Oturum.Durum.DINLIYOR, k.o.durum) }
     @Test fun gonderdikten_sonra_yeniden_konusulur() { val k = dinle(); k.alan.yazi = ""; k.o.bak(); k.o.dugme(); k.o.hazir(); k.o.canli("yeni söz", ""); assertEquals("yeni söz", k.alan.yazi) }
+
+    // ---- konuşmadan: elle yazılmış mesaj dururken mikrofona yanlışlıkla dokunulup mesaj gönderilirse
+    private fun elle(m: String = "Yarın otuz ekmek lazım.") = K(m).also { it.o.dugme() }
+    @Test fun yanlislikla_acilan_mikrofon_gonderilen_mesaji_geri_yazmaz() { val k = elle(); k.o.hazir(); k.o.bak(); k.alan.yazi = ""; k.o.canli("", ""); bitti(k); k.o.son(""); k.o.iyi(""); bitti(k) }
+    @Test fun gurultuden_soz_ciksa_da_geri_yazmaz() { val k = elle(); k.o.hazir(); k.alan.yazi = ""; k.o.canli("", "hı hı"); bitti(k) }
+    @Test fun baglanirken_gonderilse_de() { val k = elle(); k.alan.yazi = ""; k.o.bak(); bitti(k); k.o.hazir(); k.o.canli("", ""); bitti(k) }
+    @Test fun soz_yokken_kutuya_dokunulmaz() { val k = elle(); k.o.hazir(); k.alan.yazi = "Yarın otuz ekmek lazım. Bir de"; k.o.canli("", ""); k.o.son(""); assertEquals("elle eklenen durur", "Yarın otuz ekmek lazım. Bir de", k.alan.yazi) }
+    @Test fun gonderince_soluk_yazi_gorunse_de_geri_yazmaz() { for (soluk in listOf("Gemini'a sorun", "Mesaj yazın", "Ask anything")) { val k = dinle(); k.alan.yazi = soluk; k.o.canli("ekmekler hazır", ""); assertEquals(soluk, k.alan.yazi); assertEquals(Oturum.Durum.BOS, k.o.durum); val e = elle(); e.o.hazir(); e.alan.yazi = soluk; e.o.canli("", "tamam"); assertEquals(soluk, e.alan.yazi) } }
+    @Test fun gonderip_yenisini_yazarsa_dokunulmaz() { val k = dinle(); k.alan.yazi = "Başka bir konu"; k.o.dugme(); k.o.son("ekmekler hazır"); assertEquals("Başka bir konu", k.alan.yazi) }
+    @Test fun uygulama_yaziyi_bicimlerse_yazmaya_devam() { val k = dinle(); k.alan.yazi = "Ekmekler  hazır\u00a0"; k.o.canli("ekmekler hazır yarın", ""); assertEquals("ekmekler hazır yarın", k.alan.yazi) }
+    @Test fun eski_soz_gec_bildirilirse_yazmaya_devam() { val k = dinle(); k.o.canli("on beş tepsi", ""); k.alan.yazi = "ekmekler hazır"; k.o.canli("on beş tepsi baklava", ""); assertEquals("on beş tepsi baklava", k.alan.yazi) }
+    @Test fun hic_konusulmazsa_mikrofon_kapanir() { val k = elle(); k.o.hazir(); k.o.canli("", ""); k.zaman.gecsin(19_000); assertEquals(Oturum.Durum.DINLIYOR, k.o.durum); k.zaman.gecsin(21_000); assertEquals(Oturum.Durum.BOS, k.o.durum); assertFalse(k.mik.acik); assertEquals("Yarın otuz ekmek lazım.", k.alan.yazi)
+        val b = K(""); b.o.dugme(); b.o.hazir(); b.o.canli("", "un"); b.zaman.gecsin(60_000); assertEquals("konuşulduysa kapanmaz", Oturum.Durum.DINLIYOR, b.o.durum) }
 }

@@ -31,6 +31,8 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
         fun kimlik(): String = UUID.randomUUID().toString()
         /** «silinen» listesinde resim satırı olduğunu söyler. */
         const val DOSYA = "\u0001dosya"
+        /** Bundan uzun yazı parça parça okunur; eski hâli saklanmaz. */
+        const val KISA = 600_000
         private const val DAMGA = "guncelleme DESC, rowid DESC"
     }
     override fun onConfigure(d: SQLiteDatabase) { d.enableWriteAheadLogging() }
@@ -48,15 +50,21 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
     var degisince: (() -> Unit)? = null
 
     private fun oku(c: Cursor): Not { val s = { a: String -> c.getString(c.getColumnIndexOrThrow(a)) }; val i = { a: String -> c.getInt(c.getColumnIndexOrThrow(a)) }; val x = JSONArray(s("silinen"))
-        return Not(s("k"), i("id"), s("baslik"), i("sabit") == 1, i("degisti") == 1, s("olusturma"), s("guncelleme"), s("taban_baslik"), s("iz"), i("surum"), Satir.liste(JSONArray(s("satirlar"))), (0 until x.length()).map { x.getJSONObject(it).let { o -> o.getInt("id") to o.getString("taban") } }, i("silindi") == 1, i("renk")) }
-    private fun sec(kosul: String, vararg a: String, sira: String = DAMGA): List<Not> = readableDatabase.query("notlar", null, kosul, a, null, null, sira).use { c -> val l = ArrayList<Not>(); while (c.moveToNext()) l.add(oku(c)); l }
+        return Not(s("k"), i("id"), s("baslik"), i("sabit") == 1, i("degisti") == 1, s("olusturma"), s("guncelleme"), s("taban_baslik"), s("iz"), i("surum"), Satir.liste(JSONArray(c.getString(c.getColumnIndexOrThrow("satirlar")) ?: uzun("notlar", "k = ?", s("k"), "satirlar") ?: "[]")), (0 until x.length()).map { x.getJSONObject(it).let { o -> o.getInt("id") to o.getString("taban") } }, i("silindi") == 1, i("renk")) }
+    /** Çok uzun notun yazısı parça parça okunur: tek satırda 2 MB sınırı var. */
+    private val SUTUN = "k, id, baslik, sabit, silindi, degisti, olusturma, guncelleme, taban_baslik, iz, surum, silinen, renk, CASE WHEN length(satirlar) < $KISA THEN satirlar END AS satirlar"
+    private fun sec(kosul: String, vararg a: String, sira: String = DAMGA, en: Int = -1): List<Not> = readableDatabase.rawQuery("SELECT $SUTUN FROM notlar WHERE $kosul ORDER BY $sira LIMIT $en", a).use { c -> val l = ArrayList<Not>(); while (c.moveToNext()) l.add(oku(c)); l }
     private fun yaz(n: Not) { val v = ContentValues().apply { put("k", n.k); put("id", n.id); put("baslik", n.baslik); put("sabit", if (n.sabit) 1 else 0); put("silindi", if (n.silindi) 1 else 0); put("degisti", if (n.degisti) 1 else 0); put("olusturma", n.olusturma); put("guncelleme", n.guncelleme); put("taban_baslik", n.tabanBaslik); put("iz", n.iz); put("surum", n.surum); put("renk", n.renk)
         put("satirlar", JSONArray(n.satirlar.map { it.json() }).toString()); put("silinen", JSONArray(n.silinen.map { JSONObject().put("id", it.first).put("taban", it.second) }).toString()); put("ara", Metin.sade(n.baslik + "\n" + n.satirlar.joinToString("\n") { it.metin + " " + it.dosyaAd })) }
         writableDatabase.insertWithOnConflict("notlar", null, v, SQLiteDatabase.CONFLICT_REPLACE) }
 
     /** Boş açılıp hiçbir şey yazılmamış not listede çıkmaz. */
-    @Synchronized fun liste(ara: String = ""): List<Not> { val s = Metin.sade(ara).split(Regex("\\s+")).filter { it.isNotEmpty() }
-        return sec((listOf("silindi = 0") + s.map { "ara LIKE ? ESCAPE '\\'" }).joinToString(" AND "), *s.map { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" }.toTypedArray(), sira = "sabit DESC, $DAMGA") }
+    @Synchronized fun liste(ara: String = "", en: Int = -1): List<Not> { val (k, a) = kosul(ara); return sec(k, *a, sira = "sabit DESC, $DAMGA", en = en) }
+    private fun kosul(ara: String): Pair<String, Array<String>> { val s = Metin.sade(ara).split(Regex("\\s+")).filter { it.isNotEmpty() }
+        return (listOf("silindi = 0") + s.map { "ara LIKE ? ESCAPE '\\'" }).joinToString(" AND ") to s.map { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" }.toTypedArray() }
+    /** Listede yer ayırmaya yeten kadarı; notun kendisi ekrana gelince okunur. Binlerce notta da hızlıdır. */
+    data class Bas(val k: String, val sabit: Boolean, val guncelleme: String, val surum: Int, val renk: Int)
+    @Synchronized fun basliklar(ara: String = ""): List<Bas> { val (k, a) = kosul(ara); return readableDatabase.rawQuery("SELECT k, sabit, guncelleme, surum, renk FROM notlar WHERE $k AND (trim(baslik) <> '' OR satirlar <> '[]') ORDER BY sabit DESC, $DAMGA", a).use { c -> val l = ArrayList<Bas>(c.count); while (c.moveToNext()) l.add(Bas(c.getString(0), c.getInt(1) == 1, c.getString(2), c.getInt(3), c.getInt(4))); l } }
     @Synchronized fun al(k: String): Not? = sec("k = ?", k).firstOrNull()
     /** Yeni not. Söylenmiş sözse [metin] satırı olur; kısa söz yalnız başlıktır. */
     @Synchronized fun yeni(baslik: String, paragraflar: List<Paragraf> = emptyList(), kaynak: String = "", adres: String = ""): Not { val z = simdi(); val l = paragraflar.map { Satir(kimlik(), 0, "yazi", it.metin, it.bicim, it.tamam, d = true) } + if (kaynak.isEmpty() && adres.isEmpty()) emptyList() else listOf(Satir(kimlik(), 0, "yazi", (kaynak + " " + adres).trim(), "p", d = true))
@@ -65,7 +73,7 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
     fun yazidan(m: String, kaynak: String = "", adres: String = ""): Not { val x = Metin.ilkBuyuk(m); val l = x.lines().map { it.trimEnd() }.dropWhile { it.isBlank() }.dropLastWhile { it.isBlank() }; val b = Metin.baslikCikar(l.firstOrNull() ?: "Not"); return yeni(b, if (l.size <= 1 && b.trimEnd('…').length >= x.trim().trimEnd('.', ',', ';', ':').length) emptyList() else (if (l.first().trim().trimEnd('.', ':') == b) l.drop(1).dropWhile { it.isBlank() } else l).map { Paragraf(it) }, kaynak, adres) }
     // ---- eski hâller: yazarken 10 dakikada bir, eşitlemeden başka hâli gelince her seferinde; not başına en çok 30, 90 gün
     data class Eski(val no: Long, val an: Long, val baslik: String, val satirlar: List<Satir>)
-    private fun eskiKoy(n: Not, hemen: Boolean) { val metin = n.satirlar.filter { it.yaziMi }; if (metin.none { it.metin.isNotBlank() } && n.baslik.isBlank()) return; val z = System.currentTimeMillis(); val d = writableDatabase; val y = JSONArray(metin.map { it.json() }).toString()
+    private fun eskiKoy(n: Not, hemen: Boolean) { val metin = n.satirlar.filter { it.yaziMi }; if (metin.none { it.metin.isNotBlank() } && n.baslik.isBlank()) return; val z = System.currentTimeMillis(); val d = writableDatabase; val y = JSONArray(metin.map { it.json() }).toString(); if (y.length > KISA) return
         val son = d.rawQuery("SELECT an, satirlar, baslik FROM eskiler WHERE k = ? ORDER BY no DESC LIMIT 1", arrayOf(n.k)).use { if (it.moveToFirst()) Triple(it.getLong(0), it.getString(1), it.getString(2)) else null }
         if (son != null && (!hemen && z - son.first in 0 until 600_000 || son.second == y && son.third == n.baslik)) return
         d.insert("eskiler", null, ContentValues().apply { put("k", n.k); put("an", z); put("baslik", n.baslik); put("satirlar", y) }); d.execSQL("DELETE FROM eskiler WHERE an < ? OR (k = ? AND no NOT IN (SELECT no FROM eskiler WHERE k = ? ORDER BY no DESC LIMIT 30))", arrayOf<Any>(z - 90L * 86400_000, n.k, n.k)) }
@@ -84,14 +92,14 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
     data class Cop(val no: Long, val k: String, val an: Long, val baslik: String)
     @Synchronized fun cop(): List<Cop> { writableDatabase.execSQL("DELETE FROM cop WHERE an < ?", arrayOf<Any>(System.currentTimeMillis() - 30L * 86400_000)); return readableDatabase.rawQuery("SELECT no, k, an, baslik FROM cop ORDER BY no DESC", null).use { c -> val l = ArrayList<Cop>(); while (c.moveToNext()) l.add(Cop(c.getLong(0), c.getString(1), c.getLong(2), c.getString(3))); l } }
     /** Çöpten alınan not yeni not olarak döner (Depo'dakine karışmaz); resim ve dosya ekleri Depo'nun çöpünde kalır. */
-    @Synchronized fun coptenAl(no: Long): Not? { val (b, s, r) = readableDatabase.rawQuery("SELECT baslik, satirlar, renk FROM cop WHERE no = ?", arrayOf(no.toString())).use { if (it.moveToFirst()) Triple(it.getString(0), it.getString(1), it.getInt(2)) else null } ?: return null
+    @Synchronized fun coptenAl(no: Long): Not? { val (b, s, r) = readableDatabase.rawQuery("SELECT baslik, renk FROM cop WHERE no = ?", arrayOf(no.toString())).use { if (it.moveToFirst()) it.getString(0) to it.getInt(1) else null }?.let { (b, r) -> Triple(b, uzun("cop", "no = ?", no.toString(), "satirlar") ?: "[]", r) } ?: return null
         val n = yeni(b, Metin.paragraflar(Satir.liste(JSONArray(s)))); if (r > 0) renkle(n.k, r); ekTasi?.invoke(Satir.liste(JSONArray(s)).filter { it.tur == "dosya" })?.takeIf { it.isNotEmpty() }?.let { ekKoy(n.k, it) }; writableDatabase.delete("cop", "no = ?", arrayOf(no.toString())); return n }
     @Synchronized fun copBosalt() { writableDatabase.delete("cop", null, null) }
     /** Siler; Depo'ya gitmiş not Depo'da çöp kutusuna gider. */
     @Synchronized fun sil(k: String) { val n = al(k) ?: return; if (n.id == 0 && n.baslik.isBlank() && n.satirlar.isEmpty()) writableDatabase.delete("notlar", "k = ?", arrayOf(k)) else { writableDatabase.insert("cop", null, ContentValues().apply { put("k", k); put("an", System.currentTimeMillis()); put("baslik", n.baslik); put("satirlar", JSONArray(n.satirlar.map { it.json() }).toString()); put("renk", n.renk) }); yaz(n.copy(silindi = true, degisti = true, surum = n.surum + 1)) }; haber(); degisince?.invoke() }
     @Synchronized fun silmeyiGeriAl(k: String) { val n = al(k) ?: run { cop().firstOrNull { it.k == k }?.let { coptenAl(it.no) }; return }; writableDatabase.delete("cop", "k = ?", arrayOf(k)); yaz(n.copy(silindi = false, degisti = true, surum = n.surum + 1, satirlar = n.satirlar)); haber(); degisince?.invoke() }
     /** Söylenen ada en uygun not: tam ad, sonra adında geçen (en yenisi). */
-    @Synchronized fun bul(ad: String): List<Not> { val s = Metin.sade(ad).trim(); if (s.length < 2) return emptyList(); val l = liste().filter { it.baslik.isNotBlank() }; return l.filter { Metin.sade(it.baslik).trim() == s }.ifEmpty { l.filter { Regex("(?:^|\\W)" + Regex.escape(s)).containsMatchIn(Metin.sade(it.baslik)) } } }
+    @Synchronized fun bul(ad: String): List<Not> { val s = Metin.sade(ad).trim(); if (s.length < 2) return emptyList(); class A(val k: String, val baslik: String); val l = readableDatabase.rawQuery("SELECT k, baslik FROM notlar WHERE silindi = 0 AND trim(baslik) <> '' ORDER BY sabit DESC, $DAMGA", null).use { c -> val x = ArrayList<A>(); while (c.moveToNext()) x.add(A(c.getString(0), c.getString(1))); x }; return ( l.filter { Metin.sade(it.baslik).trim() == s }.ifEmpty { l.filter { Regex("(?:^|\\W)" + Regex.escape(s)).containsMatchIn(Metin.sade(it.baslik)) } }).take(12).mapNotNull { al(it.k) } }
 
     // ---- resimler (dosyası telefonda durur; bkz. Ekler)
     @Synchronized fun ekKoy(k: String, l: List<Satir>) { val n = al(k) ?: return; yaz(n.copy(satirlar = n.satirlar + l, degisti = true, guncelleme = simdi(), surum = n.surum + 1)); haber(); degisince?.invoke() }
@@ -107,7 +115,7 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
     data class Tablo(val k: String, val ad: String, val ozet: String, val sabit: Boolean, val guncelleme: String)
     @Synchronized fun tablolar(ara: String = ""): List<Tablo> { val s = Metin.sade(ara).split(Regex("\\s+")).filter { it.isNotEmpty() }; return readableDatabase.rawQuery("SELECT k, ad, ozet, sabit, guncelleme FROM tablolar WHERE silindi = 0" + s.joinToString("") { " AND ara LIKE ? ESCAPE '\\'" } + " ORDER BY sabit DESC, guncelleme DESC", s.map { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" }.toTypedArray()).use { c -> val l = ArrayList<Tablo>(); while (c.moveToNext()) l.add(Tablo(c.getString(0), c.getString(1), c.getString(2), c.getInt(3) == 1, c.getString(4))); l } }
     /** Büyük içerik parça parça okunur (tek satırda 2 MB sınırı var). */
-    private fun uzun(tablo: String, kosul: String, a: String): String? { val n = readableDatabase.rawQuery("SELECT length(icerik) FROM $tablo WHERE $kosul", arrayOf(a)).use { if (it.moveToFirst()) it.getInt(0) else return null }; val s = StringBuilder(n); var i = 1; while (i <= n) { s.append(readableDatabase.rawQuery("SELECT substr(icerik, $i, 300000) FROM $tablo WHERE $kosul", arrayOf(a)).use { it.moveToFirst(); it.getString(0) }); i += 300000 }; return s.toString() }
+    private fun uzun(tablo: String, kosul: String, a: String, icerik: String = "icerik"): String? { val n = readableDatabase.rawQuery("SELECT length($icerik) FROM $tablo WHERE $kosul", arrayOf(a)).use { if (it.moveToFirst()) it.getInt(0) else return null }; val s = StringBuilder(n); var i = 1; while (i <= n) { s.append(readableDatabase.rawQuery("SELECT substr($icerik, $i, 300000) FROM $tablo WHERE $kosul", arrayOf(a)).use { it.moveToFirst(); it.getString(0) }); i += 300000 }; return s.toString() }
     @Synchronized fun tabloAl(k: String): Pair<String, String>? { val ad = readableDatabase.rawQuery("SELECT ad FROM tablolar WHERE k = ? AND silindi = 0", arrayOf(k)).use { if (it.moveToFirst()) it.getString(0) else null } ?: return null; return ad to (uzun("tablolar", "k = ?", k) ?: return null) }
     /** [ara]: içindeki yazılar, aramada bulunsun. */
     @Synchronized fun tabloYaz(k: String?, ad: String, icerik: String, ozet: String, ara: String): String { val z = simdi(); val ky = k ?: kimlik(); val v = ContentValues().apply { put("ad", ad); put("icerik", icerik); put("ozet", ozet); put("ara", Metin.sade("$ad\n$ara").take(100000)); put("guncelleme", z); put("degisti", 1) }
@@ -126,7 +134,8 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
     @Synchronized fun tabloEski(no: Long): String? = uzun("tablo_eski", "no = ?", no.toString())
 
     // ---- eşitleme
-    @Synchronized fun degisenler(): List<Not> = sec("degisti = 1").filter { it.silindi || it.id > 0 || it.baslik.isNotBlank() || it.satirlar.any { s -> s.metin.isNotBlank() || s.tur == "dosya" } }
+    /** Depo'ya gidecekler; bir seferde en çok 200. */
+    @Synchronized fun degisenler(): List<Not> = sec("degisti = 1 AND (silindi = 1 OR id > 0 OR trim(baslik) <> '' OR satirlar <> '[]')", en = 200).filter { it.silindi || it.id > 0 || it.baslik.isNotBlank() || it.satirlar.any { s -> s.metin.isNotBlank() || s.tur == "dosya" } }
     @Synchronized fun bilinen(): JSONObject { val o = JSONObject(); readableDatabase.rawQuery("SELECT id, iz FROM notlar WHERE id > 0 AND iz <> ''", null).use { c -> while (c.moveToNext()) o.put(c.getInt(0).toString(), c.getString(1)) }; return o }
     fun paket(l: List<Not>): JSONArray = JSONArray(l.map { n -> JSONObject().put("k", n.k).put("id", n.id).apply { if (n.silindi) put("silindi", true) else { put("baslik", n.baslik.ifBlank { Metin.baslikCikar(n.satirlar.firstOrNull { it.metin.isNotBlank() }?.metin ?: "Not") }); put("taban_baslik", n.tabanBaslik); put("sabit", n.sabit); put("satirlar", JSONArray(n.satirlar.filterNot { it.tur == "dosya" && it.id == 0 }.map { it.json() })); put("silinen", JSONArray(n.silinen.map { JSONObject().put("id", it.first).put("taban", it.second).apply { if (it.second == DOSYA) put("dosya", true) } })) } } })
     /** Depo'nun cevabı. [giden]: yollanan notların o anki hâli. */

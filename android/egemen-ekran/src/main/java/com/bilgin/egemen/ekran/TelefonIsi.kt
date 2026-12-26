@@ -49,6 +49,9 @@ class TelefonIsi(private val c: Context) {
         return if (l.any { ac(Intent(it)) }) "$ad sayfası açıldı. Android bunu uygulamalara yaptırmıyor, düğmesine siz dokunun." else "$ad sayfası açılamadı." }
 
     /** Mesajı yazılmış hâlde açar; göndermeyi kullanıcı yapar. */
+    private fun tamNo(no: String): String { val r = no.filter { it.isDigit() || it == '+' }; return when { r.startsWith("+") -> r.drop(1); r.startsWith("00") -> r.drop(2); r.startsWith("0") -> "9$r"; r.length == 10 -> "90$r"; else -> r } }
+    /** Kişiyle sohbeti açar; bir şey yazmaz, göndermez. */
+    fun sohbet(no: String, ad: String): String { for (pk in listOf("com.whatsapp", "com.whatsapp.w4b")) if (ac(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${tamNo(no)}")).setPackage(pk))) return "WhatsApp'ta $ad açıldı."; return "WhatsApp açılamadı." }
     fun mesaj(no: String, metin: String, whatsapp: Boolean): String { val r = no.filter { it.isDigit() || it == '+' }; val tam = when { r.startsWith("+") -> r.drop(1); r.startsWith("00") -> r.drop(2); r.startsWith("0") -> "9$r"; r.length == 10 -> "90$r"; else -> r }
         if (whatsapp) { for (pk in listOf("com.whatsapp", "com.whatsapp.w4b")) if (ac(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$tam?text=" + Uri.encode(metin))).setPackage(pk))) return "WhatsApp'ta yazılı hâlde açıldı. Göndermek için yeşil düğmeye siz basın."; return "WhatsApp açılamadı." }
         return if (ac(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", r, null)).putExtra("sms_body", metin))) "SMS yazılı hâlde açıldı. Göndermek için gönder düğmesine siz basın." else "SMS uygulaması açılamadı." }

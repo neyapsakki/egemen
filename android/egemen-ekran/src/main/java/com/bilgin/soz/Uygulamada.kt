@@ -1,0 +1,128 @@
+package com.bilgin.soz
+
+import com.bilgin.egemen.ekran.Komut
+
+/**
+ * Uygulamanın içinde yapılan işler: «YouTube'da Orhan'ı ara, ilk videoyu aç», «Spotify'da Tarkan çal», «en yakın eczaneye yol tarifi ver», «WhatsApp'ta kardeşimi aç».
+ * Düğme düğme gidilmez; uygulamanın herkese açık adresi varsa doğrudan o açılır. Hiçbir şey göndermez, satın almaz, aramaz.
+ * Model yoktur; tanımadığı söze null der. Android'e bağımlı değildir.
+ */
+object Uygulamada {
+    /** [ara]: %s yerine aranan söz konur. [cal]: «çal» denince müzik uygulamasının kendi aramasıyla başlatılır. */
+    class Uyg(val ad: String, val soz: String, val paket: List<String>, val ara: String, val cal: Boolean = false, val ne: String = "sonuc", val yer: String = "")
+    private val L = listOf(
+        Uyg("YouTube Music", "(?:you ?tube|yutub|yutup) (?:music|muzik)", listOf("com.google.android.apps.youtube.music"), "https://music.youtube.com/search?q=%s", true, "sarki"),
+        Uyg("YouTube", "you ?tube|yutub|yutup", listOf("com.google.android.youtube"), "https://www.youtube.com/results?search_query=%s", ne = "video", yer = "youtube"),
+        Uyg("Spotify", "spotify|sipotifay|spotifay", listOf("com.spotify.music"), "spotify:search:%s", true, "sarki"),
+        Uyg("Haritalar", "(?:google )?(?:harita(?:lar)?|maps)", listOf("com.google.android.apps.maps"), "geo:0,0?q=%s", yer = "harita"),
+        Uyg("Play Store", "(?:google )?play ?(?:store|magaza(?:si)?)", listOf("com.android.vending"), "market://search?q=%s", yer = "play"),
+        Uyg("Trendyol", "trendyol", listOf("trendyol.com"), "https://www.trendyol.com/sr?q=%s"),
+        Uyg("Hepsiburada", "hepsi ?burada", listOf("com.pozitron.hepsiburada"), "https://www.hepsiburada.com/ara?q=%s"),
+        Uyg("Amazon", "amazon", listOf("com.amazon.mShop.android.shopping"), "https://www.amazon.com.tr/s?k=%s"),
+        Uyg("n11", "n ?11|en on bir", listOf("com.dmall.mfandroid"), "https://www.n11.com/arama?q=%s"),
+        Uyg("sahibinden", "sahibinden", listOf("com.sahibinden"), "https://www.sahibinden.com/arama?query_text_mf=%s"),
+        Uyg("X", "twitter|tivitir|x", listOf("com.twitter.android"), "https://x.com/search?q=%s"),
+        Uyg("TikTok", "tik ?tok", listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"), "https://www.tiktok.com/search?q=%s", ne = "video"),
+        Uyg("Netflix", "netflix", listOf("com.netflix.mediaclient"), "https://www.netflix.com/search?q=%s"),
+        Uyg("Vikipedi", "vikipedi|wikipedia", listOf("org.wikipedia"), "https://tr.wikipedia.org/w/index.php?search=%s"),
+        Uyg("Google", "google|gugil|gogil|internet|chrome|krom", emptyList(), "https://www.google.com/search?q=%s", yer = "google"))
+    fun bul(ad: String): Uyg? { val x = Komut.duz(ad).replace(Regex("['’].*$"), "").trim(); return L.firstOrNull { Regex("^(?:${it.soz})$").matches(x) } }
+
+    private const val KIP = "(?:ar mısın|er misin|ır mısın|ir misin|ur musun|ür müsün|r mısın|r misin|abilir misin|ebilir misin|sana|sene|ıver|iver|uver|üver|ayım|eyim|alım|elim|ın|in|un|ün)?"
+    private const val SONRA = "(?:[\\s,.;:!?]+(?:ve|sonra|ondan sonra|ardından|da|de|bir de|oradan|oradaki|orada|içinden|içindeki|şimdi|bana))*[\\s,.;:!?]+"
+    private const val SAYI = "ilk|birinci|ikinci|üçüncü|dördüncü|beşinci|altıncı|sonuncu|son|en üstteki|en üst|en alttaki|en baştaki|baştaki|\\d{1,2}\\."
+    private const val NE = "video|şarkı|parça|sonuç|sonuc|ürün|urun|haber|site|link|sayfa|kanal|film|dizi|bölüm|resim|fotoğraf|kişi|sohbet|mesaj|seçenek|başlık|satır|sıradaki|sıra|olan"
+    /** «ilk videoyu aç», «ikinciye bas», «3. sonuca gir» */
+    private val SIRA = rx("^(?:(?:şu|oradaki|ekrandaki|çıkan|gelen|karşıma çıkan|bana)\\s+)*($SAYI)(?:\\s+(?:çıkan|gelen|sıradaki))?(?:n?[ıiuü]|y[ıiuü]|y?[ae]|n[ae]|s[ıi]n[ıiae])?(?:\\s+($NE)\\p{L}{0,6})?\\s+(?:aç|bas|tıkla|dokun|gir|oynat|başlat|izle|izlet|çal|dinlet|seç|göster)$KIP(?:\\s+(?:bakalım|lütfen|hadi))?[\\s.!?]*$", true)
+    private val NO = mapOf("ilk" to 1, "birinci" to 1, "en üstteki" to 1, "en üst" to 1, "en baştaki" to 1, "baştaki" to 1, "ikinci" to 2, "üçüncü" to 3, "dördüncü" to 4, "beşinci" to 5, "altıncı" to 6, "son" to -1, "sonuncu" to -1, "en alttaki" to -1)
+    fun sira(m: String): Zincir.Adim.Sira? { val x = SIRA.find(m.trim()) ?: return null; val a = ZamanSoz.kucuk(x[1]!!); val n = NO[a] ?: a.trimEnd('.').toIntOrNull() ?: return null; if (n == 0 || n > 20) return null; val ne = x[2]?.let { Komut.duz(it) } ?: ""; return Zincir.Adim.Sira(n, when { ne.startsWith("video") || ne.startsWith("film") || ne.startsWith("dizi") || ne.startsWith("bolum") -> "video"; ne.startsWith("sark") || ne.startsWith("parc") -> "sarki"; else -> "sonuc" }) }
+
+    /** Sondaki sıra sözünü ayırır: (kalan söz, sıra). */
+    private fun ayir(m: String): Pair<String, Zincir.Adim.Sira?> { for (g in Regex(SONRA, RegexOption.IGNORE_CASE).findAll(m).toList().reversed()) { val s = sira(m.substring(g.range.last + 1)) ?: continue; return m.substring(0, g.range.first).trim() to s }; return m to null }
+
+    private const val UE = "['’]?(?:den|dan|ten|tan|de|da|te|ta|nden|ndan|nde|nda|un|ün|ın|in|u|ü|ı|i|yu|yü|yı|yi|ya|ye|a|e)?"
+    private val ACIP = rx("^(?:bana |hemen |şu |benim |telefondan |telefonumdan )*(.{1,24}?)$UE\\s+(?:uygulamasını\\s+|uygulamasına\\s+)?(?:aç$KIP|açıp|gir$KIP|girip|git|gidip|geç|geçip)$SONRA(?:(?:oraya|orada|oradan|içinde|arama kısmına|arama yerine|aramaya)\\s+)?(.{2,120})$", true)
+    private val ICINDE = rx("^(?:bana |hemen |şu |benim |telefondan |telefonumdan )*(.{1,24}?)['’]?(?:nden|ndan|nde|nda|den|dan|ten|tan|de|da|te|ta)\\s+(.{2,120})$", true)
+    private val FIIL = rx("^(?:(?:bana|bir|şunu|şu|hemen|biraz)\\s+)*(.{1,90}?)(?:\\s+(?:diye|kelimesini|yazısını))?\\s+(ara|arat|aratır|bul|bak|yaz|aç|çal|dinlet|dinle|oynat|başlat|izlet|izle|göster|koy)$KIP(?:\\s+(?:bakalım|bakayım|lütfen|hadi|ve ara|ara))?[\\s.!?]*$", true)
+    private val TUR = Regex("\\s+(?:(?:adlı|isimli|diye)\\s+)?(?:şarkısını|şarkısı|şarkılarını|şarkıları|parçasını|parçası|albümünü|türküsünü|ilahisini|müziğini|müzikleri|videosunu|videolarını|videoları|kanalını|filmini|dizisini|klibini)$", RegexOption.IGNORE_CASE)
+    private val BOS = Regex("^(?:müzik|şarkı|bir şey|bişey|video|şey|bunu|şunu|onu|arama|sesi?|uygulama\\p{L}*|ayarlar\\p{L}*|abonelikler\\p{L}*|geçmiş\\p{L}*|ilk.*|son.*|yeni.*|mesaj\\p{L}*|yorum\\p{L}*|bildirim\\p{L}*|sepet\\p{L}*|hesab\\p{L}*)$", RegexOption.IGNORE_CASE)
+    private val KARISIK = Regex("(?<!\\p{L})(?:mesaj at|yorum|gönder|sil|satın|öde|sepete|abone|beğen|paylaş|hatırlat|not al|aç ve|sonra)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    /** «hava durumunu», «kek tariflerini» → «hava durumu», «kek tarifleri» */
+    private val BELIRTILI = Regex("\\s\\p{L}*(?:durumu|tarifi|fiyatı|fiyatları|tarifleri|haberleri|sonuçları|yolu|videoları|listesi|makinesi|kursu|dersi|maçı|programı)n[ıiuü]$", RegexOption.IGNORE_CASE)
+    private fun aranan(s: String): String? { var x = s.trim().trim('"', '«', '»', '“', '”', ',').trim(); x = TUR.replace(x, ""); x = x.replace(Regex("['’](?:y?[ıiuü]|n[ıiuü]|n?[ıiuü]n)$"), "").trim(); if (BELIRTILI.containsMatchIn(x)) x = x.dropLast(2); return x.takeIf { it.length in 2..90 && !BOS.matches(it) && !Regex("[.!?]\\s").containsMatchIn(it) && !KARISIK.containsMatchIn(it) } }
+
+    private fun ara(u: Uyg, s: String): Zincir.Adim = if (u.yer.isNotEmpty()) Zincir.Adim.Yerel(Komut.Ara(u.yer, s)) else Zincir.Adim.Adres(u.ad, u.paket, u.ara.replace("%s", kod(s)), "${u.ad}'${yerEki(u.ad)} «$s» arandı.")
+    private fun kod(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+    private fun yerEki(a: String): String { val h = Komut.duz(a).trimEnd(); val sesli = a.lowercase(java.util.Locale("tr")).lastOrNull { it in "aeıioöuü" } ?: 'e'; return (if (h.last() in "fstkcph") "t" else "d") + if (sesli in "aıou") "a" else "e" }
+
+    // ---- müzik: uygulama adı söylenmese de
+    private val CAL = rx("^(?:(?:bana|bir|biraz|hadi|şu)\\s+)*(.{2,80}?)\\s+(?:çal|dinlet|çalar mısın|dinletir misin|dinleyelim|çalsana|dinletsene)(?:\\s+(?:bakalım|lütfen|hadi|bana))?[\\s.!?]*$", true)
+    private val CAL_DEGIL = Regex("(?<!\\p{L})(?:müziği|müzik|şarkıyı|şarkı|sonraki|önceki|(?:alarm|zil|kapı|telefon|korna|melodi)\\p{L}{0,4}|sesi|kaldığı|devam|neden|niye|ne zaman|kim|saat)(?!\\p{L})", RegexOption.IGNORE_CASE)
+
+    // ---- yol
+    private val YOL = rx("^(?:(?:bana|beni|bizi|hadi|şimdi|haritada|haritadan|haritalarda|navigasyonda|google haritalarda)\\s+)*(.{2,70}?)\\s+(?:(?:kadar|giden|doğru|için)\\s+)?(?:yol tarifi(?:ni)?(?:\\s+(?:ver|al|aç|göster|çiz|bul|lazım|istiyorum)$KIP)?|nasıl (?:giderim|gidilir|gidebilirim|gideriz|gidiyorum)|navigasyon(?:u)?(?:\\s+(?:aç|başlat)$KIP)?|rota (?:çiz|oluştur|aç)$KIP|götür(?:sene|ür müsün|ür misin)?|(?:yolu|yolunu) (?:göster|tarif et|bul)$KIP)[\\s.!?]*$", true)
+    private val YAKIN = rx("^(?:(?:bana|şu|buraya|haritada|haritadan)\\s+)*(?:en yakın(?:ımdaki|daki)?|yakınımdaki|yakındaki|yakınlardaki|yakınımda|yakında|buralarda|çevremdeki|etrafımdaki)\\s+(.{3,40}?)(?:\\s+(?:nerede|neresi|var mı|nerde|bul|ara|göster|hangisi|nerededir)$KIP)?[\\s.!?]*$", true)
+    private val YERINE = Regex("^(?:bura|ora|şura|nere|bunun|onun|ev sahibi)", RegexOption.IGNORE_CASE)
+    private val SESLI_BITEN = Regex("^(?:ankara|antalya|adana|bursa|konya|malatya|amasya|kutahya|sakarya|manisa|isparta|edirne|canakkale|sanliurfa|urfa|rize|nigde|osmaniye|bandirma|alanya|fethiye|sile|kale|almanya|avrupa|istasyon caddesi|.*(?:caddesi|mahallesi|sokagi|hastanesi|kalesi|fabrikasi|lokantasi|camisi|universitesi|eczane|hastane|postane|belediye|lokanta|kafe|okul|banka|adliye|pastane|kutuphane|benzinlik|otopark))$")
+    /** «Korgun'a», «otogara», «hastanesine» → yalın hâli; «Ankara» olduğu gibi kalır. */
+    private fun yalin(s: String): String { val x = s.trim(); if (x.contains(Regex("['’]"))) return x.replace(Regex("['’]\\p{L}{1,5}$"), ""); if (SESLI_BITEN.matches(Komut.duz(x))) return x
+        return x.replace(Regex("(?<=s[ıiuü])n[ae]$|(?<=[aeıioöuü])y[ae]$|(?<=\\p{L}{2}[bcçdfgğhjklmnprsştvyz])[ae]$"), "") }
+
+    // ---- ayar sayfaları (içlerinde bir şey değiştirilmez)
+    private val SAYFA = listOf("Pil" to "pil|batarya|sarj" to "android.intent.action.POWER_USAGE_SUMMARY", "Ses" to "ses|zil sesi|titresim" to "android.settings.SOUND_SETTINGS", "Bildirimler" to "bildirim(?:ler)?" to "android.settings.NOTIFICATION_SETTINGS",
+        "Ekran" to "ekran|goruntu|karanlik (?:mod|kip|tema)|yazi (?:boyutu|tipi)" to "android.settings.DISPLAY_SETTINGS", "Depolama" to "depolama|hafiza|bellek|yer" to "android.settings.INTERNAL_STORAGE_SETTINGS", "Uygulamalar" to "uygulama(?:lar)?(?!sini)" to "android.settings.APPLICATION_SETTINGS",
+        "Tarih ve saat" to "tarih|saat|tarih ve saat|saat dilimi" to "android.settings.DATE_SETTINGS", "Dil" to "dil" to "android.settings.LOCALE_SETTINGS", "Klavye" to "klavye" to "android.settings.INPUT_METHOD_SETTINGS", "Güvenlik" to "guvenlik|parmak izi|ekran kilidi|kilit" to "android.settings.SECURITY_SETTINGS",
+        "Erişilebilirlik" to "erisilebilirlik" to "android.settings.ACCESSIBILITY_SETTINGS", "Hesaplar" to "hesap(?:lar)?|eslesme|senkron" to "android.settings.SYNC_SETTINGS", "Telefon hakkında" to "telefon hakkinda|telefon bilgisi|surum" to "android.settings.DEVICE_INFO_SETTINGS",
+        "Yazıcı" to "yazici|yazdirma" to "android.settings.ACTION_PRINT_SETTINGS", "Varsayılan uygulamalar" to "varsayilan uygulamalar?" to "android.settings.MANAGE_DEFAULT_APPS_SETTINGS", "Wi-Fi" to "wi ?-?fi|kablosuz|internet" to "android.settings.WIFI_SETTINGS", "Bluetooth" to "bluetooth|blutut" to "android.settings.BLUETOOTH_SETTINGS", "Konum" to "konum|gps" to "android.settings.LOCATION_SOURCE_SETTINGS")
+    private const val AF = "(?:ac|goster|gir|bul|ara|bak|git)(?:ar misin|er misin|ir misin|abilir misin|sana|sene|iver|elim|alim)?"
+    private fun ayarSayfa(k: String): Zincir.Adim? { val s = Komut.duz(k).replace(Regex("[,.!?]"), "").replace(Regex("^(?:bana |telefonun |telefonda |su )+"), "")
+        for ((a, uri) in SAYFA) if (Regex("^(?:(?:${a.second})\\p{L}{0,4} ayar\\p{L}*(?: $AF)?|ayarlar['’]?\\p{L}{0,4} (?:(?:ac|gir|girip|acip) )?(?:oradan |ve )?(?:${a.second})\\p{L}{0,4}(?: (?:kismi|bolumu|sayfasi|ayar)\\p{L}*)?(?: $AF))$").matches(s)) return Zincir.Adim.Sayfa(a.first, uri); return null }
+
+    // ---- kişiyle sohbet, kamera, yapay zekâya sorma
+    private val SOHBET = rx("^(?:bana |benim )*(?:whatsapp|vatsap|watsap)['’]?(?:tan|dan|ta|da|ı aç|ı)?[\\s,]+(?:(?:oradan|orada|ve)\\s+)?(.{2,40}?)(?:['’]?(?:n?[ıiuü]n|yl[ae]|l[ae]|y?[ıiuü]|y?[ae]))?(?:\\s+(?:ile|olan))?\\s*(?:sohbetini|sohbetine|sohbeti|mesajlarını|mesajlarına|mesajlaşmasını|konuşmasını|konuşmamızı|yazışmasını|yazışmamızı|kısmını|grubunu)?\\s+(?:aç|gir|göster|bul|bak)$KIP[\\s.!?]*$", true)
+    private val KAMERA = Regex("^(?:bana |hadi |bir |kamerayi ac |kamera ac )*(?:(fotograf|foto|resim|selfie|oz cekim)|(video))(?:imi|umu|mi|i|u|yu)?(?: kaydi)? (?:cek|kaydet|al|baslat)(?:er misin|elim|eyim|sene|iver)?$")
+    private val SOR = rx("^(?:şunu\\s+)?(claude|klod|cloud|chat ?gpt|çet ?cipiti|gemini|cemini|copilot|deepseek|perplexity|grok)['’]?(?:yı|yi|ya|ye|a|e|den|dan)?\\s+(?:şunu\\s+|bunu\\s+|bir\\s+)?(?:sor$KIP|danış|de ki|söyle)\\s*[:,.]?\\s+(.{4,1500}?)[\\s.]*$", true)
+    private val SOR2 = rx("^(claude|klod|cloud|chat ?gpt|çet ?cipiti|gemini|cemini|copilot|deepseek|perplexity|grok)['’]?(?:yı|yi|ya|ye|a|e)\\s+(.{4,1500}?)\\s+(?:diye\\s+)?(?:sor$KIP|danış)[\\s.!?]*$", true)
+    private val SOHBETCI = mapOf("klod" to "Claude", "cloud" to "Claude", "cetcipiti" to "ChatGPT", "cemini" to "Gemini")
+
+    /** Tanınan söz için adımlar; tanınmıyorsa null. [var_]: bu adda uygulama kurulu mu. Birkaç cümle söylendiyse hepsi tanınmalıdır; aynı istek iki kez söylendiyse bir kez yapılır. */
+    fun coz(metin: String, var_: (String) -> Boolean): List<Zincir.Adim>? {
+        val m = Zincir.temizle(metin).trim(); tek(m, var_)?.let { return it }
+        val p = m.split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }; if (p.size !in 2..6) return null; val l = ArrayList<Zincir.Adim>(); var i = 0
+        while (i < p.size) { val j = (p.size downTo i + 1).firstOrNull { tek(p.subList(i, it).joinToString(" "), var_) != null } ?: return null; for (a in tek(p.subList(i, j).joinToString(" "), var_)!!) if (l.lastOrNull() != a) l.add(a); i = j }
+        return l
+    }
+    private fun tek(m: String, var_: (String) -> Boolean): List<Zincir.Adim>? {
+        if (m.length !in 4..400) return null
+        sira(m)?.let { return listOf(it) }
+        val (govde, sonra) = ayir(m); val k = govde.trimEnd('.', '!', '?', ',', ' '); fun son(l: List<Zincir.Adim>) = if (sonra == null) l else l + sonra
+        ayarSayfa(k)?.let { return listOf(it) }
+        SOR.find(m)?.let { return sor(it[1]!!, it[2]!!) }; SOR2.find(m)?.let { return sor(it[1]!!, it[2]!!) }
+        KAMERA.find(Komut.duz(k).replace(Regex("[,.!?]"), ""))?.let { return listOf(Zincir.Adim.Kamera(it.groupValues[2].isNotEmpty())) }
+        SOHBET.find(k)?.let { g -> val kim = g[1]!!.trim(); if (!Regex("(?<!\\p{L})(?:ara|yaz|gönder|mesaj|sor|uygulama\\p{L}*|ayarlar\\p{L}*|durum\\p{L}*|kamera\\p{L}*|web|yeni|ilk|son)(?!\\p{L})", RegexOption.IGNORE_CASE).containsMatchIn(kim)) return son(listOf(Zincir.Adim.Sohbet(kim))) }
+        for (g in listOfNotNull(ACIP.find(k), ICINDE.find(k))) { val u = bul(g[1]!!) ?: continue; if (u.ad == "X" && Komut.duz(g[1]!!) == "x" && !var_("X")) continue
+            val f = FIIL.find(g[2]!!.trim()) ?: continue; val s = aranan(f[1]!!) ?: continue; val fiil = Komut.duz(f[2]!!)
+            if (fiil == "ac" && u.yer == "google") continue      // «Chrome'da yeni sekme aç» arama değildir
+            if (u.cal && fiil in listOf("cal", "dinlet", "dinle", "oynat", "baslat", "ac", "koy")) return son(listOf(Zincir.Adim.Cal(u.ad, u.paket[0], s)))
+            val l = arrayListOf(ara(u, s)); if (sonra == null && u.ne == "video" && fiil in listOf("ac", "oynat", "izlet", "izle", "cal", "dinlet", "baslat", "dinle", "koy")) l.add(Zincir.Adim.Sira(1, "video")); return son(l) }
+        YAKIN.find(k)?.let { g -> val s = aranan(g[1]!!); if (s != null && !YOL.containsMatchIn(k) && !KARISIK.containsMatchIn(s)) return son(listOf(Zincir.Adim.Yerel(Komut.Ara("harita", s)))) }
+        YOL.find(k)?.let { g -> val y = yakini(g[1]!!); if (y.length in 2..70 && !YERINE.containsMatchIn(y) && !KARISIK.containsMatchIn(y)) return listOf(Zincir.Adim.Adres("Haritalar", listOf("com.google.android.apps.maps"), "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + kod(y), "«$y» için yol tarifi açıldı.")) }
+        CAL.find(k)?.let { g -> val s = aranan(g[1]!!); if (s != null && !CAL_DEGIL.containsMatchIn(s) && bul(s) == null) return listOf(Zincir.Adim.Cal("", "", s)) }
+        return null
+    }
+    private fun yakini(s: String) = yalin(s.trim().replace(Regex("^(?:en yakın|yakındaki|yakınımdaki|en yakındaki)\\s+", RegexOption.IGNORE_CASE), ""))
+    private fun sor(ad: String, ne: String): List<Zincir.Adim>? { val a = SOHBETCI[Komut.sade(ad)] ?: ad; return listOf(Zincir.Adim.Ac(a), Zincir.Adim.Yaz(ZamanSoz.buyut(ne.trim().trim('"', '«', '»')), true)) }
+
+    // ================================================================ ekrandaki sıra
+    class Oge(val yazi: String, val sol: Int, val ust: Int, val sag: Int, val alt: Int) { val en get() = sag - sol; val boy get() = alt - ust }
+    private val REKLAM = Regex("(?:^|[\\s·,-])(?:reklam|sponsorlu|sponsored|sponsor|promoted|tanıtım|ad)(?:$|[\\s·,:-])", RegexOption.IGNORE_CASE)
+    private val VIDEO = Regex("\\d+\\s*(?:saniye|dakika|saat|sn|dk|second|minute|hour)|\\b\\d{1,2}:\\d\\d\\b|görüntüleme|izlenme|views|videoyu oynat|play video", RegexOption.IGNORE_CASE); private val KISA_VIDEO = Regex("shorts|kısa video", RegexOption.IGNORE_CASE)
+    /** Ekrandaki listenin [n]. öğesi (-1: sonuncusu); bulunamazsa -1 döner. Üst ve alt çubuk, küçük düğmeler, reklamlar sayılmaz. [kesin]: video denince yalnız videoya benzeyen. */
+    fun sec(l: List<Oge>, n: Int, ne: String, gen: Int, yuk: Int, dp: Float, kesin: Boolean): Int {
+        val a = l.withIndex().filter { (_, o) -> o.yazi.trim().length >= 3 && o.ust >= yuk * .07 && o.ust < yuk * .92 && !REKLAM.containsMatchIn(o.yazi) && (o.en >= gen * .45 && o.boy >= 52 * dp || o.en >= gen * .28 && o.boy >= 96 * dp) && o.boy < yuk * .85 }
+        val v = if (ne == "video") a.filter { VIDEO.containsMatchIn(it.value.yazi) && !KISA_VIDEO.containsMatchIn(it.value.yazi) } else emptyList(); if (ne == "video" && v.isEmpty() && kesin) return -1
+        val b = v.ifEmpty { a }.filter { (_, o) -> o.boy >= (if (ne == "video") 80 else 52) * dp }.ifEmpty { v.ifEmpty { a } }
+        val dis = b.filter { x -> b.none { y -> y.index != x.index && y.value.sol <= x.value.sol && y.value.ust <= x.value.ust && y.value.sag >= x.value.sag && y.value.alt >= x.value.alt && (y.value.en * y.value.boy > x.value.en * x.value.boy || y.index < x.index) } }      // iç içe olanların dıştakisi
+        val s = dis.sortedWith(compareBy({ (it.value.ust / (40 * dp)).toInt() }, { it.value.sol })); return (if (n < 0) s.lastOrNull() else s.getOrNull(n - 1))?.index ?: -1
+    }
+}

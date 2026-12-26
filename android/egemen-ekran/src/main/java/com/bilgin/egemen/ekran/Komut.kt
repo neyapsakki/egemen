@@ -34,8 +34,15 @@ object Komut {
     private const val EKLER = "(?:['’]?(?:y?[iu]|[ae]|y[ae]|d[ae]n?|t[ae]n?|n[iu]n|[iu]n|n[ae]))?"
     private val ARA_BAS = Regex("^(you ?tube|yutub|yutup|haritalar|harita|google maps|maps|play ?store|play magaza|google|gugil|gogil)$EKLER (.+)$")
 
-    /** «YouTube'u aç, oraya Furkan yaz» → YouTube'da «Furkan». Arkasında başka bir iş varsa («ilk videoyu aç») null: o adım adım yapılır. */
-    fun arama(metin: String): Ara? {
+    /** «YouTube'u aç, oraya Orhan yaz» → YouTube'da «Orhan». Arkasında başka bir iş varsa («ilk videoyu aç») null: o adım adım yapılır. */
+    fun arama(metin: String): Ara? { tekArama(metin)?.let { return it }
+        // aynı istek iki kez söylenmişse («YouTube'u aç ve Orhan yaz. YouTube'da Orhan'ı ara.») sonuncusu geçer; arada başka iş varsa adım adım yapılır
+        val p = metin.split(Regex("[.!?;]+\\s+")).map { it.trim() }.filter { it.isNotEmpty() }; if (p.size < 2) return null
+        val l = p.map { x -> tekArama(x) ?: if (ARA_AC.containsMatchIn(yalin(x))) null else return null }; return l.last() ?: l.lastOrNull { it != null } }
+    private val ARA_AC = Regex("^(you ?tube|yutub|yutup|haritalar|harita|google maps|maps|play ?store|play magaza|google|gugil|gogil)$EKLER (ac|gir)$")
+    /** «Orhan'ı», «Çankırı Kalesi'ni» → aranan söz eksiz. */
+    private fun eksiz(s: String) = s.trim().replace(Regex("['’](?:y?[ıiuüIİ]|n[ıiuü])$"), "")
+    private fun tekArama(metin: String): Ara? {
         val h = metin.replace(Regex("[,;.!?]+"), " ").trim().split(Regex("\\s+")); val y = yalin(metin)      // y: ne istendiği, h: kullanıcının yazdığı harfler
         val m = ARA_BAS.find(y) ?: return null
         val yer = when { m.groupValues[1].let { it.startsWith("you") || it.startsWith("yut") } -> "youtube"; Regex("harita|maps").containsMatchIn(m.groupValues[1]) -> "harita"; m.groupValues[1].startsWith("play") -> "play"; else -> "google" }
@@ -44,9 +51,12 @@ object Komut {
         val f = Regex("^(.+?)( diye| kelimesini| yazisini)? (yaz|ara|bul|arat)( (ve )?(ara|arat|gonder|bas))?$").find(k) ?: return null
         val a = f.groupValues[1].trim()
         if (a.isEmpty() || a.length > 80 || ISLER.containsMatchIn(a) || Regex("\\b(sonra|ve|ilk|yorum|mesaj|video|videoyu|videosunu|kanal|kanali|kanalini|not|nota|yol tarifi)$").containsMatchIn(a) || Regex("\\b(ilk|yoruma|yorumlara|mesaj|nota)\\b").containsMatchIn(a)) return null
-        val ist = a.split(" "); for (i in 0..h.size - ist.size) if ((ist.indices).all { sade(h[i + it]) == sade(ist[it]) }) return Ara(yer, h.subList(i, i + ist.size).joinToString(" "))
-        return Ara(yer, a)
+        val ist = a.split(" "); for (i in 0..h.size - ist.size) if ((ist.indices).all { sade(h[i + it]) == sade(ist[it]) }) return Ara(yer, eksiz(h.subList(i, i + ist.size).joinToString(" ")))
+        return Ara(yer, eksiz(a))
     }
+
+    /** Arama sayfası doğrudan açılabilen uygulama: «YouTube» → youtube. */
+    fun aramaYeri(ad: String): String? { val x = sade(ad).replace(" ", ""); return when { x.startsWith("youtube") && "music" !in x || x.startsWith("yutub") || x.startsWith("yutup") -> "youtube"; x == "haritalar" || x == "harita" || x == "maps" || x == "googlemaps" || x == "googleharitalar" -> "harita"; x.startsWith("playstore") || x == "googleplaystore" || x == "playmagaza" -> "play"; x == "google" || x == "chrome" || x == "krom" -> "google"; else -> null } }
 
     private val KISI = Regex("^(?:telefonla |rehberden )?(.{2,40}?) (?:bir )?(?:telefonla |telefondan |cepten )?ara$")
     private val KISI_DEGIL = Regex("\\b(google|gugil|gogil|you ?tube|yutub|yutup|harita\\w*|maps|internet\\w*|tarif\\w*|video\\w*|sarki\\w*|fiyat\\w*|haber\\w*|hava|nerede|bunu|sunu|onu|tekrar|yeniden|not\\w*|ve|sonra|ac|yaz|gir)\\b|['’]?[dt][ae]n?$")

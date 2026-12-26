@@ -10,9 +10,21 @@ object Zincir {
     sealed class Adim {
         data class Ac(val ad: String) : Adim()
         /** [yer] boş değilse önce o yazılı kutu aranır. [gonder]: yazdıktan sonra göndermek istenir (hep sorularak). */
-        data class Yaz(val metin: String, val gonder: Boolean = false) : Adim()
+        /** [ara]: uygulamanın arama yerine yazılıp aratılır. */
+        data class Yaz(val metin: String, val gonder: Boolean = false, val ara: Boolean = false) : Adim()
         data class Yerel(val k: Komut.K) : Adim()
         data class Yap(val i: Is) : Adim()
+        /** Uygulamanın herkese açık adresi doğrudan açılır; [soz] açılınca söylenir. */
+        data class Adres(val ad: String, val paket: List<String>, val uri: String, val soz: String) : Adim()
+        /** Müzik uygulamasında aranıp çalınır; [paket] boşsa kurulu olan kullanılır. */
+        data class Cal(val ad: String, val paket: String, val aranan: String) : Adim()
+        /** Ekrandaki listenin [n]. öğesi (-1 sonuncu): «ilk videoyu aç». */
+        data class Sira(val n: Int, val ne: String) : Adim()
+        /** Kişiyle WhatsApp sohbeti açılır, hiçbir şey yazılmaz. */
+        data class Sohbet(val kim: String) : Adim()
+        /** Telefonun ayar sayfası açılır; hiçbir şey değiştirilmez. */
+        data class Sayfa(val ad: String, val eylem: String) : Adim()
+        data class Kamera(val video: Boolean) : Adim()
         data class Bilinmez(val soz: String) : Adim()
     }
     private const val ILK = "dene(?: bakalım)|bak(?: bakalım| şimdi| hele)?|şimdi|peki|tamam|(?:hadi|haydi)(?: bakalım)?|egemen|alo|hey|şey|yani|e+h?|ya|evet|dinle(?: beni)?|merhaba|selam"
@@ -51,16 +63,28 @@ object Zincir {
         if (l.isEmpty()) { val i = Regex("[.!?,;]\\s+").findAll(k).firstOrNull { val s = k.substring(it.range.last + 1); val x = AC.find(s); x != null && x.range.last + 1 < s.length && uygulama(x[1]!!, uygulamaVar) != null }
             if (i != null && tek(k.substring(0, i.range.first), simdi) == null) return coz(k.substring(i.range.last + 1), simdi, uygulamaVar) }
         if (l.isNotEmpty() && MESAJCI.containsMatchIn((l.last() as Adim.Ac).ad) && KIME.containsMatchIn(k)) Isler.coz(k, simdi)?.let { if (it is Is.Mesaj) { l.add(Adim.Yap(it)); return l } }
-        val y = yaz(k); if (y != null && (l.isNotEmpty() || YERLI.containsMatchIn(k))) { l.add(y); return l }
+        if (l.isEmpty()) icindeAra(k, uygulamaVar)?.let { return it }
+        // YouTube, Google, harita gibi yerlerde «aç ve … yaz / ara» aramadır; mesaj yazılmaz
+        val yer = (l.lastOrNull() as? Adim.Ac)?.let { Komut.aramaYeri(it.ad) }; val y = yaz(k)
+        if (yer != null) { val s = if (y != null && !y.gonder) y.metin else ARAT.find(k)?.get(1)?.let { eksiz(it) }; if (s != null && !DEGILSE.containsMatchIn(s) && s.length <= 80) { l.removeAt(l.size - 1); l.add(Adim.Yerel(Komut.Ara(yer, s))); return l } }
+        else if (l.isNotEmpty() && l.last() is Adim.Ac && y == null && !SOHBET.containsMatchIn((l.last() as Adim.Ac).ad)) ARAT.find(k)?.let { g -> val s = eksiz(g[1]!!); if (s.length in 2..80 && !DEGILSE.containsMatchIn(s)) { l.add(Adim.Yaz(s, ara = true)); return l } }
+        if (y != null && (l.isNotEmpty() || YERLI.containsMatchIn(k))) { l.add(y); return l }
         if (l.isNotEmpty() || YERLI.containsMatchIn(k)) ARADA.find(k)?.let { g -> yaz(g[1]!!)?.let { l.add(it); k = g[2]!! } }
         if (l.isEmpty()) return bol(k, simdi)
         val b = bol(k, simdi); if (b != null) l.addAll(b) else l.add(tek(k, simdi) ?: Adim.Bilinmez(k.trim().trimEnd('.', '!', '?')))
         return l
     }
+    private val ARAT = rx("^(?:$ORAYA\\s*[,:]?\\s+)*(.{2,80}?)\\s+(?:diye\\s+)?(?:ara$KIP|arat$KIP|aratır mısın|bul$KIP)[\\s.!?]*$", true)
+    private val SOHBET = rx("whats|vats|mesaj|telegram|messenger|sms|signal|cl[ao]u?d|klod|gpt|gemini|copilot|deepseek|perplexity|grok|egemen|depo|kasa|korgun|işbaşı|telefon|rehber", true)
+    private val DEGILSE = rx("(?<!\\p{L})(?:yorum\\p{L}*|mesaj\\p{L}*|haber|videoyu|ilk|bana|yaz|aç|gir|ara|sonra)(?!\\p{L})", true)
+    private val ICINDE = rx("^(.{2,30}?)['’]?(?:de|da|te|ta|den|dan|ten|tan)\\s+(.{2,100})$", true)
+    private fun eksiz(s: String) = s.trim().trim('"', '«', '»', '“', '”', ',').replace(Regex("['’](?:y?[ıiuü]|n[ıiuü])$"), "")
+    /** «Trendyol'da powerbank ara»: yüklü uygulama açılır, arama yerine yazılıp aratılır. */
+    private fun icindeAra(k: String, var_: (String) -> Boolean): List<Adim>? { val g = ICINDE.find(k) ?: return null; val ad = g[1]!!.trim(); if (ad.contains(' ') && ad.split(' ').size > 2 || SOHBET.containsMatchIn(ad) || Komut.aramaYeri(ad) != null || !var_(ad)) return null; val s = eksiz(ARAT.find(g[2]!!)?.get(1) ?: return null); return if (DEGILSE.containsMatchIn(s)) null else listOf(Adim.Ac(ad), Adim.Yaz(s, ara = true)) }
     private fun temizle2(s: String) = if (s.length < 3) "" else SONSOZ.replaceFirst(s, "").trim()
     private fun yaz(k: String): Adim.Yaz? { DEKI.find(k)?.let { return Adim.Yaz(ic(it[1]!!)) }; YAZ.find(k)?.let { return Adim.Yaz(ic(it[1]!!), it[2] != null) }; YAZ_ONCE.find(k)?.let { val g = rx("^(.+?)[\\s,.]+(?:ve\\s+|sonra\\s+)?(?:gönder$KIP|yolla$KIP)$", true).find(it[1]!!); return Adim.Yaz(ic(g?.get(1) ?: it[1]!!), g != null) }; return null }
     private fun ic(s: String) = ZamanSoz.buyut(s.trim().trim('"', '«', '»', '“', '”', ',', ':').trim())
-    private fun tek(s0: String, simdi: An): Adim? { val s = temizle(s0); if (s.isEmpty()) return null
+    private fun tek(s0: String, simdi: An): Adim? { val s = temizle(s0); if (s.isEmpty()) return null; Uygulamada.sira(s)?.let { return it }
         Isler.coz(s, simdi)?.let { if (it !is Is.NeZaman) return Adim.Yap(it) }
         return Komut.coz(s).let { if (it is Komut.Yerel || it is Komut.Ara) Adim.Yerel(it) else null } }
     /** «Feneri aç ve sesi kıs», «geri dön, aşağı in»: her parça tek başına bilinen bir iş olmalı. */

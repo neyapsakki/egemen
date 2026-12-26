@@ -148,7 +148,7 @@ class YazMikrofonu(
                 Oturum.Durum.BAGLANIYOR -> yaz("Bağlanıyorum, konuşun", 0xFFC77E12.toInt())
                 Oturum.Durum.DINLIYOR -> if (bitiriliyor) yaz("Düzeltiyorum…", 0xFF5B7F9E.toInt()) else yaz(if (yerel) "Dinliyorum · internetsiz" else "Dinliyorum…", R_.DINLE)
                 Oturum.Durum.BOS -> {
-                    if (yazilamadi && sonSoz.isNotBlank()) { kopyala(sonSoz); yaz("Buraya yazamadım, kopyaladım", R_.VURGU); yazilamadi = false } else yaz(uyari, R_.VURGU)
+                    if (yazilamadi && sonSoz.isNotBlank() && !oturum.kutudaGoruldu) { kopyala(sonSoz); yaz("Buraya yazamadım, kopyaladım", R_.VURGU); yazilamadi = false } else yaz(uyari, R_.VURGU)
                     if (durum.isNotEmpty()) ana.postDelayed({ if (is_?.suruyor != true) yaz("", R_.VURGU) }, 5000)
                 }
             }

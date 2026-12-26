@@ -6,8 +6,8 @@ import android.os.Handler
 /** Sesin yazıya giden yolu: klavye mikrofonu ile Egemen'in kendi ekranındaki mikrofon aynı yolu kullanır. */
 object SesKaynagi {
     @Volatile private var adlar: com.bilgin.yaz.Adlar? = null; private var hazirlaniyor = false; @Volatile private var ekranda: List<String> = emptyList()
-    /** Sık geçen adlar: ses tanımaya her zaman, ekrandakilerden önce söylenir. */
-    private const val SIK = "Xiaomi, Ugreen, Anker, Samsung, iPhone, WhatsApp, YouTube, Claude, ChatGPT, Gemini"
+    /** Sık geçen adlar: ses tanımaya her zaman söylenir; ekrandakiler sığmazsa baştakiler çıkarılır. */
+    private const val SIK = "Trendyol, Type-C, powerbank, Bluetooth, Wi-Fi, Excel, Gmail, Instagram, TikTok, Huawei, Oppo, Redmi, Baseus, Spigen, Gemini, ChatGPT, Claude, YouTube, WhatsApp, iPhone, Samsung, Anker, Ugreen, Xiaomi"
     private fun <T> guvenli(y: T, f: () -> T): T = try { f() } catch (e: Throwable) { android.util.Log.w("Egemen", "adlar", e); y }
     /** Ad listesi bir kez, arkada okunur; hazır olana kadar yazı olduğu gibi geçer. */
     fun hazirla(c: Context) { if (adlar != null || hazirlaniyor) return; hazirlaniyor = true; val u = c.applicationContext; Thread { guvenli(Unit) { adlar = com.bilgin.yaz.Adlar(u.assets.open("egemen-adlar.txt"), u.assets.open("egemen-sozluk.bin")) }; hazirlaniyor = false }.start() }
@@ -21,7 +21,7 @@ object SesKaynagi {
         val geri = object : com.bilgin.yaz.SesYolu.DepoGeri { override fun hazir() = g.hazir(); override fun canli(kesin: String, gecici: String) = g.canli(duz(kesin), duz(gecici)); override fun son(metin: String) = g.son(duz(metin)); override fun iyi(metin: String) = g.iyi(duz(metin)); override fun hata(mesaj: String) = g.hata(mesaj); override fun kapandi() = g.kapandi() }
         val sunucu: ((com.bilgin.yaz.SesYolu.DepoGeri) -> com.bilgin.yaz.Oturum.Baglanti)? = if (!a.bagli || (a.mikTelefonda && SesModeli.hazirMi(c))) null else { x ->
             val k = object : com.bilgin.yaz.DepoBaglansi.GeriCagri { override fun hazir() = x.hazir(); override fun canli(kesin: String, gecici: String) = x.canli(kesin, gecici); override fun son(metin: String) = x.son(metin); override fun iyi(metin: String) = x.iyi(metin); override fun hata(mesaj: String) = x.hata(mesaj); override fun kapandi() = x.kapandi(); override fun sesGonderildi(baytSayisi: Int) {} }
-            val d = com.bilgin.yaz.DepoBaglansi("ws" + a.adres.removePrefix("http"), a.anahtar, k, ana); d.baglam = { bakan?.join(150); "Geçebilecek adlar: " + (listOf(SIK) + ekranda).joinToString(", ") + "." }
+            val d = com.bilgin.yaz.DepoBaglansi("ws" + a.adres.removePrefix("http"), a.anahtar, k, ana); d.baglam = { bakan?.join(150); val l = (SIK.split(", ") + ekranda).toMutableList(); while (l.size > 1 && l.sumOf { it.length + 2 } > 270) l.removeAt(0); "Geçebilecek adlar: " + l.joinToString(", ") + "." }
             object : com.bilgin.yaz.Oturum.Baglanti { override fun baglan() = d.baglan(); override fun ses(pcm: ByteArray) = d.ses(pcm); override fun bitir() = d.bitir(); override fun kapat() = d.kapat() } }
         return com.bilgin.yaz.SesYolu({ SesModeli.internetVar(c) }, sunucu, if (SesModeli.hazirMi(c)) ({ SesModeli.ac(c, ipucu()) }) else null, geri,
             com.bilgin.yaz.AdliZaman({ r, ms -> ana.postDelayed(r, ms) }, { r -> ana.removeCallbacks(r) }), { SesModeli.arka(it) }, { ana.post(it) }, yerel)

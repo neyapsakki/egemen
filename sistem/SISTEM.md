@@ -9,6 +9,7 @@ Parolalar, anahtarlar ve kişisel veriler bu depoda yoktur. Hepsi kullanıcını
 
 **1. Telefon — Egemen uygulaması (`android/`)**
 - 1.0.28'den beri yerli (Kotlin) uygulama; kodu `android/egemen-ekran`. Bölümler: Notlar, Tablolar, Hatırlatmalar, Depo. 1.0.26'ya kadar PocketPal AI (MIT) üzerindeydi.
+- 1.0.30: gönderilen mesaj kutuya geri yazılmaz (`yaz/Oturum.kt`: dinleme başlarken duran yazı da izlenir, söz yokken yazılmaz, 20 sn ses gelmezse kapanır). Uygulama içi işler `soz/Uygulamada.kt` (arama, çalma, yol tarifi, «ilk videoyu aç», ayar sayfaları, WhatsApp sohbeti). Çok notta hızlı liste ve arama; Depo'ya ulaşılamayınca 30 sn–30 dk artan aralıkla denenir.
 - 1.0.29: yazı yerine dokununca önce mikrofon gelir (`ekran/Giris.kt`), aynı yere ikinci dokunuşta klavye; ayarı Ayarlar → Mikrofon. Yabancı adlar okunuşundan yazılır (`yaz/Adlar.kt`, liste `kaynak/adlar`). Word, sunum, PDF, Markdown, Excel dosyaları paylaşınca ya da açınca not / tablo olur (`ekran/Paylasim.kt`).
 - Her şey telefonda durur, internetsiz çalışır; Wi-Fi varken Depo'nun `/v1` kapısından cihaz anahtarıyla eşitlenir.
 - Konuşma telefonda yazıya döner. Titreşim yok.

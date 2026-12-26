@@ -81,6 +81,8 @@ class Oturum(
         /** «son»dan sonra «iyi» beklenen süre (kabul: 15 saniye). */
         const val IYI_BEKLEME_MS = 15_000L
         private const val IYI_ZAMANLAYICI = "iyi"
+        private const val SESSIZ_ZAMANLAYICI = "sessiz"
+        private const val SESSIZ_MS = 20_000L
         private const val IYI_YINE = 3
         private const val IYI_YINE_MS = 250L
 
@@ -186,10 +188,11 @@ class Oturum(
         iyiBekliyor = false
         soz = ""
         sonYazilan = null
-        goruldu = false
+        yazilanlar.clear(); kutudaGoruldu = false
 
         val (yazi, imlec) = alan.oku()
         saklananYazi = yazi
+        goruldu = yazi.isNotBlank(); if (goruldu) yazilanlar.add(sade(yazi))
         saklananImlec = if (imlec < 0) yazi.length else imlec
 
         aktif = true
@@ -203,6 +206,8 @@ class Oturum(
             if (faz == Faz.BAGLANIYOR) tampon.addLast(parca) else baglanti.ses(parca)
         }
         baglanti.baglan()
+        // Yanlışlıkla dokunulmuşsa mikrofon açık kalmasın: hiç söz gelmezse kendiliğinden kapanır.
+        zaman.sonra(SESSIZ_ZAMANLAYICI, SESSIZ_MS) { if (aktif && faz != Faz.SONBEKIYOR && soz.isBlank()) vazgec() }
     }
 
     /** Depo bağlantısı sunucuya ulaştı: tampondakiler sırayla gönderilir. */
@@ -215,15 +220,25 @@ class Oturum(
     }
 
     /**
-     * 1.0.26: yazılan söz kutuda görüldükten sonra kutu boşaldıysa mesaj gönderilmiştir (ya da yazı silinmiştir):
-     * dinleme biter, o söz bir daha YAZILMAZ. Kutu yazıyı bildirmekte gecikebildiği için görülmeden «boş» sayılmaz.
+     * Mesaj gönderildi mi: kutuda gördüğümüz yazı (söylenen söz ya da dinleme başlarken zaten duran yazı) artık yoksa gönderilmiştir (ya da silinmiştir):
+     * dinleme biter, o yazı bir daha YAZILMAZ. Kutu yazıyı bildirmekte gecikebildiği için görülmeden «boş» sayılmaz.
+     * 1.0.30: elle yazılmış mesaj dururken mikrofona yanlışlıkla dokunulup mesaj gönderilince eski yazı kutuya geri geliyordu; yalnız söylenen söze bakılıyordu.
+     * Boş kutunun soluk yazısını gerçek yazı gibi bildiren uygulamalar için: kutudaki yazının bizimkilerle ilgisi yoksa da gönderilmiştir.
      */
     private fun gonderildi(): Boolean {
-        val y = sonYazilan; if (!aktif || y.isNullOrBlank() || !alan.okunuyor()) return false
-        val o = alan.oku().first; if (o.isNotBlank()) { if (o == y) goruldu = true; return false }
-        if (!goruldu) return false
+        if (!aktif || !alan.okunuyor()) return false
+        val o = alan.oku().first; val y = sonYazilan
+        if (o.isNotBlank()) {
+            if (y != null && soz.isNotBlank() && sade(o) == sade(y)) { goruldu = true; kutudaGoruldu = true }
+            if (!goruldu || sade(o) in yazilanlar || yazilanlar.any { ilgili(sade(o), it) }) return false
+        } else if (!goruldu) return false
         zaman.iptal(IYI_ZAMANLAYICI); mikrofon.kapat(); baglanti.kapat(); tampon.clear(); oturumuSifirla(); return true
     }
+    private val yazilanlar = HashSet<String>()      // bu dinlemede kutuda bizim olduğunu bildiğimiz yazılar
+    /** Söylenen söz kutuda görüldü mü (görüldüyse panoya kopyalamaya gerek yoktur). */
+    var kutudaGoruldu = false; private set
+    private fun sade(s: String) = s.lowercase(java.util.Locale("tr")).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { s.trim() }
+    private fun ilgili(a: String, b: String): Boolean { val x = a.split(" ").toSet(); val y = b.split(" ").toSet(); return a.isNotEmpty() && b.isNotEmpty() && x.count { it in y } * 2 >= minOf(x.size, y.size) }
 
     /** Arada bir çağrılır: söz gelmeden de gönderildiği anlaşılsın. */
     fun bak() { gonderildi() }
@@ -231,7 +246,9 @@ class Oturum(
     /** Canlı yazı: her ileti saklanan yazının içine söz olarak yerleşir. */
     fun canli(kesin: String, gecici: String) {
         if (!aktif || faz == Faz.SONBEKIYOR || gonderildi()) return
-        yerlestir(Yerlestirme.canliGorunum(kesin, gecici))
+        val g = Yerlestirme.canliGorunum(kesin, gecici)
+        if (g.isNotBlank()) zaman.iptal(SESSIZ_ZAMANLAYICI)
+        yerlestir(g)
     }
 
     /**
@@ -326,6 +343,7 @@ class Oturum(
     private fun bitir() {
         if (faz != Faz.DINLIYOR) return
         mikrofon.kapat()
+        zaman.iptal(SESSIZ_ZAMANLAYICI)
         if (!bitirGonderildi) {
             bitirGonderildi = true
             baglanti.bitir()
@@ -357,6 +375,7 @@ class Oturum(
     }
 
     private fun oturumuSifirla() {
+        zaman.iptal(SESSIZ_ZAMANLAYICI)
         aktif = false
         faz = Faz.BOS
         durum = Durum.BOS
@@ -370,6 +389,9 @@ class Oturum(
 
     /** Söz alanı doldurur: hep SAKLANAN yazıyla birleştirilir (M1). */
     private fun yerlestir(yeniSoz: String) {
+        // Söz yokken kutuya dokunulmaz; ilk sözden önce elle eklenen yazı da korunur.
+        if (yeniSoz.isBlank() && sonYazilan == null) return
+        if (sonYazilan == null && alan.okunuyor()) { val (o, i) = alan.oku(); if (o != saklananYazi && o.isNotBlank()) { saklananYazi = o; saklananImlec = if (i < 0) o.length else i; yazilanlar.add(sade(o)) } }
         val yeniYazi = birlestir(saklananYazi, saklananImlec, yeniSoz)
         val yeniImlec = if (yeniSoz.isEmpty()) {
             saklananImlec
@@ -378,6 +400,8 @@ class Oturum(
         }
         soz = yeniSoz
         sonYazilan = yeniYazi
+        yazilanlar.add(sade(yeniYazi))
+        if (alan.okunuyor() && alan.oku().first == yeniYazi) return      // zaten orada: boş yere yazılmaz, tam o an gönderilen mesaj da geri gelmez
         alan.yaz(yeniYazi, yeniImlec)
     }
 }

@@ -93,13 +93,16 @@ class NotYazi(c: Context, private val t: Tema, private val boy: Float) : EditTex
         return super.onTouchEvent(o) }
 
     // ---- geri al / yinele
-    private class An(val p: List<Paragraf>, val imlec: Int); private val geri = ArrayList<An>(); private val ileri = ArrayList<An>(); private var sonAn = 0L
+    /** Yazının o anki hâli: düz yazı ve başlık paragraflarının yerleri (uzun notta da çabuk alınır). */
+    private class An(val m: String, val h: IntArray, val imlec: Int); private val geri = ArrayList<An>(); private val ileri = ArrayList<An>(); private var sonAn = 0L
     private var dikte = false; private var sonDikte = -100000L
     /** Konuşarak yazılan söz: cümle uzadıkça değişen yazı tek «Geri al» ile gider. */
     fun dikteYaz(f: () -> Unit) { dikte = true; try { f() } finally { dikte = false } }
-    private fun anla(fark: Int) { val z = android.os.SystemClock.uptimeMillis(); if (dikte) { val surer = z - sonDikte < 20000; sonDikte = z; if (surer) return } else sonDikte = -100000L; if (z - sonAn > 900 || abs(fark) > 1) { geri.add(An(paragraflar(), selectionStart)); if (geri.size > 120) geri.removeAt(0) }; sonAn = z; ileri.clear() }
+    private fun an(): An { val e = text ?: return An("", IntArray(0), 0); return An(e.toString(), e.getSpans(0, e.length, Isaret::class.java).map { e.getSpanStart(it) }.sorted().toIntArray(), selectionStart) }
+    private fun koyYazi(m: String, h: IntArray) { kendim = true; hazir = false; setText(m); val e = text!!; for (a in h) if (a < e.length) { val b = parSon(e, a); if (b > a) e.setSpan(Isaret(), a, b, Spanned.SPAN_INCLUSIVE_INCLUSIVE) }; bicimle(e, 0, e.length, emptySet()); kendim = false; hazir = true; geri.clear(); ileri.clear() }
+    private fun anla(fark: Int) { val z = android.os.SystemClock.uptimeMillis(); if (dikte) { val surer = z - sonDikte < 20000; sonDikte = z; if (surer) return } else sonDikte = -100000L; if (z - sonAn > 900 || abs(fark) > 1) { geri.add(an()); if (geri.size > 120) geri.removeAt(0) }; sonAn = z; ileri.clear() }
     val geriVar get() = geri.isNotEmpty(); val ileriVar get() = ileri.isNotEmpty()
-    private fun don(al: ArrayList<An>, ver: ArrayList<An>) { val x = al.removeLastOrNull() ?: return; val simdi = An(paragraflar(), selectionStart); val g = ArrayList(geri); val i = ArrayList(ileri); koy(x.p); geri.addAll(g); ileri.addAll(i); ver.add(simdi); setSelection(x.imlec.coerceIn(0, text!!.length)); sonAn = 0; degisti?.invoke(); imlecDegisti?.invoke() }
+    private fun don(al: ArrayList<An>, ver: ArrayList<An>) { val x = al.removeLastOrNull() ?: return; val simdi = an(); val g = ArrayList(geri); val i = ArrayList(ileri); koyYazi(x.m, x.h); geri.addAll(g); ileri.addAll(i); ver.add(simdi); setSelection(x.imlec.coerceIn(0, text!!.length)); sonAn = 0; degisti?.invoke(); imlecDegisti?.invoke() }
     fun geriAl() = don(geri, ileri); fun yinele() = don(ileri, geri)
 
     /** «☐», «☑», «•» yerine çizilen kutu / nokta. */

@@ -836,6 +836,7 @@ T	şopify	Shopify
 S	amede	AMD
 S	apollo	Apollo
 S	cebeel	JBL
+S	cemini	Gemini
 S	chery	Chery
 S	dekatlon	Decathlon
 S	disın	Dyson
