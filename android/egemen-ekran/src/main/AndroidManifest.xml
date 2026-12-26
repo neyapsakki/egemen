@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <queries>
         <intent><action android:name="android.intent.action.DIAL" /><data android:scheme="tel" /></intent>
@@ -60,6 +61,7 @@
                 <data android:mimeType="text/comma-separated-values" />
             </intent-filter>
         </activity>
+        <activity android:name=".CalActivity" android:label="Hatırlatma" android:exported="false" android:launchMode="singleTask" android:taskAffinity="" android:excludeFromRecents="true" android:theme="@style/EvTema" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
         <activity android:name=".AyarActivity" android:label="@string/ekran_ad" android:exported="true" android:launchMode="singleTask"
             android:theme="@style/EvTema">
             <intent-filter>
