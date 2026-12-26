@@ -54,19 +54,20 @@ def anr():
     for _ in range(4):
         if "Not Responding" not in sh("dumpsys window | grep -i 'Application Not Responding'"): return
         sh("am force-stop com.google.android.apps.nexuslauncher"); time.sleep(3)
+kutular = lambda: "\n".join(o["yazi"] for o in dokum(True).get("ogeler", []) if o["yaz"])      # yalnız yazı kutularında ne var
 def kutu(k): anr(); sh("am force-stop %s; am start -W -n %s/com.bilgin.egemen.ornekc.KutuActivity" % (OR, OR)); time.sleep(4); sh("input tap 500 %d" % int((60 + 100 * k + 50) * 2.625)); time.sleep(3); return bul("Konuşarak yaz", 8)
 def konus(ad, sure):
     m = kutu(ad[1])
     if not d(ad[0] + ": düğme var", m): return "", []
     bas(m); t0 = time.time(); ara = []; ilk = 0
     while time.time() - t0 < sure:
-        y = dokum(True).get("yazi", ""); ara.append(y)
+        y = kutular(); ara.append(y)
         if not ilk and any(z in y.lower() for z in ("bu bana", "sunucudan")): ilk = time.time() - t0
         time.sleep(.3)
     gor("konusurken"); q = bul("Bitir", 5); t = time.time(); y = ""
     if q: bas(q)
     while time.time() - t < 25:
-        l = [z["m"] for z in dokum()]; y = dokum(True).get("yazi", ""); ara.append(y)
+        l = [z["m"] for z in dokum()]; y = kutular(); ara.append(y)
         if not any("Dinliyorum" in z or "Düzeltiyorum" in z for z in l): break
         time.sleep(.2)
     gor("yazildi"); print("SNC not:", ad[0], "· ilk yazı %.1f sn · bitirince %.1f sn ·" % (ilk, time.time() - t), repr(y[:300]), flush=True); return y, ara
@@ -91,12 +92,12 @@ try:
     SUN.update(gec=4, ses=0, son=UZUN.lower(), iyi=UZUN); y, ara = konus(("Sunucu 4 sn geç", 3), 17); d("beklemeden telefon yazdı", any("mantıklı" in q and "SUNUCU" not in q and "sunucu:" not in q for q in ara), ara[-3:]); d("sonunda Sunucu'nunki yerine kondu, bir kez", y.count("mantıklı gelmedi") == 1 and "SUNUCU: Bu bana" in y and "sunucudan" not in y, y); d("Sunucu sesin tamamını aldı", SUN["ses"] > 400000, SUN["ses"])
     SUN.update(gec=999, ses=0); y, ara = konus(("Sunucu hiç hazır olmaz", 4), 17); d("telefonunki kaldı, ipucu/yazı doğru", "Selam Bu bana mantıklı gelmedi" in y and "SUNUCU" not in y, y); SUN.update(gec=0, son="yarın un gelecek", iyi="Yarın un gelecek.")
     # ---- bir solukta birkaç iş
-    sh("am force-stop %s; input keyevent HOME" % OR); time.sleep(2); c = soyle("Sana bir şey soracağım. Ornek Compose'u aç bakalım. Oraya bugün hava nasıl yaz.", 20); time.sleep(.3); y = dokum(True).get("yazi", ""); gor("ac-yaz"); d("açıp yazdı, göndermedi", "Bugün hava nasıl" in y and "yazdım" in c, (c, y[:200])); d("bilgisayara sorulmadı", not IST, IST); time.sleep(3); gor("sonra")
+    sh("am force-stop %s; input keyevent HOME" % OR); time.sleep(2); c = soyle("Sana bir şey soracağım. Ornek Compose'u aç bakalım. Oraya bugün hava nasıl yaz.", 20); time.sleep(.3); y = kutular(); gor("ac-yaz"); d("açıp yazdı, göndermedi", "Bugün hava nasıl" in y and "yazdım" in c, (c, y[:200])); d("bilgisayara sorulmadı", not IST, IST); time.sleep(3); gor("sonra")
     c = soyle("Hadi bakalım, sesi biraz kıs ve aşağı kaydır.", 8); d("iki kısa iş", "kısıldı" in c, c); panelYok()
     # ---- bilgisayar kapalı
     c = soyle("Bana bu sayfayla ilgili güzel bir fikir ver.", 15); d("dürüst ve kısa söyledi", "bilgisayar kapalı" in c and "beyin" not in c, (c, IST)); l = [x["m"] for x in dokum()]; gor("beyin-yok"); d("düğmeler telefonun yaptıklarına döndü", "Neler yapabilirsin?" in l and "Özetle" not in l, l)
-    c = soyle("Ornek Compose'u aç, oraya selam yaz, sonra bana güzel bir fikir ver.", 20); d("bilgisayar kapalıyken de çökmeden cevap", "CEVAP YOK" not in c, c); c = soyle("Yarın sabah 8'de un siparişini hatırlat.", 10); d("hatırlatma yine çalışır", "Kurdum" in c, c)
+    c = soyle("Ornek Compose'u aç, oraya selam yaz, sonra bana güzel bir fikir ver.", 20); d("bilineni yaptı, bilmediğini söyledi", "«Selam» yazdım" in c and "fikir ver» kısmını anlayamadım" in c, c); c = soyle("Yarın sabah 8'de un siparişini hatırlat.", 10); d("hatırlatma yine çalışır", "Kurdum" in c, c)
     SUN["beyin"] = True; c = soyle("Bana bu sayfayla ilgili güzel bir fikir ver.", 15); d("bilgisayar açılınca yine ona sorar", c == "Sunucu cevabı", c); l = [x["m"] for x in dokum()]; d("düğmeler eskiye döndü", "Özetle" in l, l); gor("beyin-var")
 except Exception: d("beklenmedik", False, traceback.format_exc()[-900:])
 co = adb("logcat", "-d", "-b", "crash"); d("uygulama çökmedi", "com.bilgin" not in co, co[-1200:]); open(O + "/logcat.txt", "w").write(adb("logcat", "-d")[-300000:])
-print("SNC SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata); os._exit(bool(hata))
+print("SNC SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata, flush=True); os._exit(bool(hata))

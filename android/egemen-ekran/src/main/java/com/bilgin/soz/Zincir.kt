@@ -28,6 +28,7 @@ object Zincir {
     private const val ORAYA = "(?:oraya|orada|ordan|oradan|buraya|burada|şuraya|içine|içinde|ona|oradaki|(?:mesaj |yazı |sohbet |arama |yazma )?(?:kutusuna|kutuya|yerine|kısmına|bölümüne|alanına|çubuğuna))"
     private val YAZ = rx("^(?:$ORAYA\\s*[,:]?\\s+)*(?:(?:da|de|şunu|bunu|bir)\\s+)?(.{1,1500}?)\\s*[,.:;]?\\s+(?:diye\\s+)?(?:yaz$KIP|yazıp)(?:$ARA(gönder$KIP|yolla$KIP|enter'?a bas$KIP))?[\\s.!?]*$", true)
     private val YAZ_ONCE = rx("^(?:$ORAYA\\s*[,:]?\\s+)*(?:(?:da|de)\\s+)?(?:şunu\\s+|bunu\\s+|bir\\s+)?yaz$KIP\\s*(?::|,|\\.)?\\s*(?:de ki\\s+|ki\\s+)?(.{2,1500}?)[\\s.]*$", true)
+    private val ARADA = rx("^(.+?\\s(?:yaz$KIP|yazıp))(?:\\s*[,.;]\\s*|\\s+)(?:(?:sonra|ve|ardından|ondan sonra)\\s+)*(.{3,})$", true)
     private val DEKI = rx("^(?:$ORAYA)\\s+(?:de ki|şöyle de|şunu de|şunu sor|sor)\\s*[:,.]?\\s+(.{2,1500}?)[\\s.]*$", true)
     private val MESAJCI = rx("whats|mesaj|telegram|messenger|sms|signal", true); private val KIME = rx("^(?!bana |sana |ona |oraya |buraya |şuraya )(?:\\S+\\s+){0,2}\\S+['’]?(?:y|n)?[ea]\\s", true); private val NOTLA = rx("^(?:(?:bunu|şunu|bir|bana)\\s+)*(?:not al|not et|nota|notlara|notlarıma|hatırlat)(?=[\\s,.:;]|$)", true)
     private val YERLI = rx("^$ORAYA\\b", true); private val BOL = rx("\\s*[.;!?]+\\s+|\\s*,\\s*(?:sonra\\s+|bir de\\s+|ardından\\s+)?|\\s+(?:ve|sonra|ondan sonra|ardından|bir de)\\s+", true)
@@ -51,6 +52,7 @@ object Zincir {
             if (i != null && tek(k.substring(0, i.range.first), simdi) == null) return coz(k.substring(i.range.last + 1), simdi, uygulamaVar) }
         if (l.isNotEmpty() && MESAJCI.containsMatchIn((l.last() as Adim.Ac).ad) && KIME.containsMatchIn(k)) Isler.coz(k, simdi)?.let { if (it is Is.Mesaj) { l.add(Adim.Yap(it)); return l } }
         val y = yaz(k); if (y != null && (l.isNotEmpty() || YERLI.containsMatchIn(k))) { l.add(y); return l }
+        if (l.isNotEmpty() || YERLI.containsMatchIn(k)) ARADA.find(k)?.let { g -> yaz(g[1]!!)?.let { l.add(it); k = g[2]!! } }
         if (l.isEmpty()) return bol(k, simdi)
         val b = bol(k, simdi); if (b != null) l.addAll(b) else l.add(tek(k, simdi) ?: Adim.Bilinmez(k.trim().trimEnd('.', '!', '?')))
         return l

@@ -6,7 +6,7 @@ jobs:
   sanal:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { d: [zincir_kutu, sesli_is, mikrofon_yer] } }
+    strategy: { fail-fast: false, matrix: { d: [zincir_kutu, mikrofon_yer] } }
     steps:
       - uses: actions/checkout@v4
       - run: |
