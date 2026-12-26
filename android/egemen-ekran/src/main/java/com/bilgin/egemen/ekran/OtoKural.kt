@@ -1,7 +1,7 @@
 package com.bilgin.egemen.ekran
 
 /** 1.0.16 — Uygulama ne zaman kendiliğinden güncellenir (Android'siz; OtoKuralTest dener).
- *  1.0.23 (26.12.2026: «Wi-Fi olsun, Wi-Fi'siz olsun direktmen güncellesin»): mobil veride de; yalnız yurt dışı dolaşımında beklenir.
+ *  1.0.23: mobil veride de; yalnız yurt dışı dolaşımında beklenir.
  *  İşletme sahibi 25.12.2026: «Kaç kez dedim, otomatik güncelle. Her zaman başında olamıyorum.» Kullanırken kesmez: ekran kapalıyken yapar. */
 object OtoKural {
     data class Durum(val acik: Boolean, val izin: Boolean, val ekranKapali: Boolean, val ag: Boolean, val panelAcik: Boolean, val gorusmede: Boolean, val pil: Int, val sarjda: Boolean, val siradakiAlarm: Long?, val sonDeneme: Long)

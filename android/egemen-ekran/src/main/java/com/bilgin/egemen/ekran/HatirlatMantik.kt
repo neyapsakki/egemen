@@ -17,8 +17,16 @@ object HatirlatMantik {
     const val ESKI_MS = 12 * 3600_000L       // telefon kapalıyken geçen: en çok 12 saat öncesi söylenir
 
     /** Sunucudan gelen liste + telefondaki ertelemeler. Çalınmış olanlar geri gelmez, aynısı iki kez olmaz. */
-    fun birlestir(gelen: List<Is>, eski: List<Is>, calinan: Set<String>, simdi: Long): List<Is> =
-        (gelen + eski.filter { it.yerel }).filter { it.anahtar !in calinan && it.ms > simdi - ESKI_MS }.distinctBy { it.anahtar }.sortedBy { it.ms }
+    fun birlestir(gelen: List<Is>, eski: List<Is>, calinan: Set<String>, simdi: Long, hepsi: Boolean = false): List<Is> =
+        (gelen + eski.filter { hepsi || it.yerel }).filter { it.anahtar !in calinan && it.ms > simdi - ESKI_MS }.distinctBy { it.anahtar }.sortedBy { it.ms }
+
+    /** Telefonda kurulan tekrarlı hatırlatmanın önümüzdeki çalma anları: iki gün içindekiler (en çok 60), hiç yoksa sıradaki ilk. */
+    fun ac(ilk: Long, tekrar: String, simdi: Long): List<Long> {
+        val s = com.bilgin.soz.An.ms(simdi); val l = ArrayList<Long>(); var z: com.bilgin.soz.An? = com.bilgin.soz.An.ms(ilk).arti(-1)
+        if (tekrar.startsWith("dk:").not()) { val b = com.bilgin.soz.An.ms(ilk); if (b > s) l.add(ilk); z = b }
+        while (l.size < 60) { z = com.bilgin.soz.Tekrar.sonraki(z!!, tekrar, maxOf(z, s)) ?: break; if (l.isNotEmpty() && z.t - s.t > 2880) break; l.add(z.ms()) }
+        return l
+    }
 
     fun zamaniGelen(l: List<Is>, calinan: Set<String>, simdi: Long) = l.filter { it.ms <= simdi + 1500 && it.ms > simdi - ESKI_MS && it.anahtar !in calinan }
 

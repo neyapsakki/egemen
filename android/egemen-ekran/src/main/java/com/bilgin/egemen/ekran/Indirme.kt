@@ -7,7 +7,7 @@ import java.net.HttpURLConnection
 import java.security.MessageDigest
 
 /** 1.0.23 — Büyük dosyayı kaldığı yerden indirir (Android'siz; IndirmeTest dener).
- *  İşletme sahibi 26.12.2026: «Wi-Fi olsun, Wi-Fi'siz olsun direktmen güncellesin.» Mobil veride bağlantı koptukça baştan inmesi internet paketini yerdi. */
+ *  Güncelleme mobil veride de indiği için:  bağlantı koptukça baştan inmesi internet paketini yerdi. */
 object Indirme {
     class Bozuk : IllegalStateException("Dosya bozuk indi, kurulmadı. Yeniden deneyin.")
     /** [ac]: verilen bayttan başlayan bağlantı (200 ya da 206). Bağlantı kopunca en çok [deneme] kez sürdürülür; yine olmazsa inen parça sonraki sefere kalır. */

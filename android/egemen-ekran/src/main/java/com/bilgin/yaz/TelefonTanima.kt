@@ -1,7 +1,7 @@
 package com.bilgin.yaz
 
 /** Tanıma + sayı + noktalama: telefonun içindeki bütün yol. Arka iplikte kullanılır. Android'e bağımlı değildir. */
-class TelefonTanima(private val s: SesTanima, private val n: Noktala?, private val saat: () -> Long = { System.nanoTime() }, private val birakildi: () -> Unit = {}) : SesYolu.Tanima {
+class TelefonTanima(private val s: SesTanima, private val n: Noktala?, private val ipucu: Ipucu? = null, private val saat: () -> Long = { System.nanoTime() }, private val birakildi: () -> Unit = {}) : SesYolu.Tanima {
     private val c = s.canli(); private var ham = ""; private var yazi = ""; private var sureNs = 0L; private var kapandi = false
     private fun duzelt(m: String) = if (m.isBlank()) "" else SayiYaz.isle(n?.isle(SayiYaz.ozel(m)) ?: Noktala.buyut(SayiYaz.ozel(m)))
     /** Uzun konuşmada her seferinde baştan sona noktalama yapmak telefonu yavaşlatır; eski kısım sabitlenir, yalnız son 60 sözcük yeniden düzeltilir. Bitince hepsine yeniden bakılır. */
@@ -19,7 +19,7 @@ class TelefonTanima(private val s: SesTanima, private val n: Noktala?, private v
     override fun iyilestir(dur: () -> Boolean): String? {
         val sn = sureNs / 1e9
         if (c.oz.kare < 30 || sn > 14) return null
-        return s.tamMetin(c.oz, sn < 7, dur)?.let { duzelt(it) }?.ifBlank { null }
+        return s.tamMetin(c.oz, sn < 7, ipucu, dur)?.let { duzelt(it) }?.ifBlank { null }
     }
     override fun kapat() { if (!kapandi) { kapandi = true; c.close(); birakildi() } }
 }

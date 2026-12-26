@@ -1,0 +1,160 @@
+package com.bilgin.soz
+
+import com.bilgin.egemen.ekran.Komut.duz
+
+/** Söylenen iş. İnternet gerekmeyenlerin hepsi burada tanınır; tanınmayan söz null döner. */
+sealed class Is {
+    /** [suphe] boş değilse anlaşılan geri okunup sorulur. */
+    data class Kur(val l: List<ZamanSoz.Hatirlatma>, val suphe: String = "") : Is()
+    /** Zamanı söylenmemiş hatırlatma: sorulur, cevabı [ham] sözüne eklenir. */
+    data class NeZaman(val ham: String, val metin: String) : Is()
+    data class Listele(val gun: Int?) : Is()                       // epoch gün ya da hepsi
+    data class Sil(val aranan: String, val hepsi: Boolean = false, val son: Boolean = false) : Is()
+    data class Sayac(val sn: Int) : Is()
+    data class Not(val metin: String) : Is()
+    object NotListe : Is()
+    data class Mesaj(val kime: String, val metin: String, val kesin: Boolean) : Is()
+    data class Ses(val yon: Int, val yuzde: Int = -1) : Is()       // -1 kıs, +1 aç, 0 sessiz, 2 yüzdeye getir, 3 sesi geri ver
+    data class Fener(val ac: Boolean) : Is()
+    data class Medya(val ne: String) : Is()                        // cal, dur, sonraki, onceki
+    data class Cevap(val soz: String) : Is()                       // saat, gün, hesap: hemen söylenir
+    object Pil : Is()
+    data class AyarSayfasi(val ne: String) : Is()
+    data class Ekran(val ne: String) : Is()                        // resim, kilit, bildirim, oku
+    data class Bas(val yazi: String) : Is()
+    object Yardim : Is()
+}
+
+object Isler {
+    private fun r(s: String) = Regex(s)
+    private val NOKTA = r("[.,;:!?…«»\"]+(?=\\s|$)"); private val HITAP = r("^(?:hey |tamam |peki |ya |hadi |lutfen )*egemen[, ]+|^(?:lutfen|hadi bakalim|hadi|peki|tamam)[, ]+(?=\\S+ \\S)"); private val SON_NEZAKET = r("(?: (?:lutfen|bakalim|hadi|tamam mi|olur mu|ya|egemen))+$")
+    fun sade(m: String): String { var s = NOKTA.replace(duz(m), "").replace(r("\\s+"), " ").trim(); s = HITAP.replace(s, ""); return SON_NEZAKET.replace(s, "").trim() }
+    private const val KIP = "(?:(?:ar|er|ir|ur|r)?(?: ?m[iu]s[iu]n(?:iz)?)?|sana|iver(?:ir m[iu]s[iu]n)?|in|un)?"
+
+    private val HL = "(?:hatirlatma|hatirlatici|alarm)\\w*"
+    private val LISTE = r("^(?:(?:benim |kurulu |kayitli |kalan |butun |tum |siradaki )*)(?:(bugun|yarin|obur gun)\\w* )?(?:icin |kurulu |kac |hangi |ne )*$HL(?: (?:neler|ne|nedir|nelerdir|hangileri|goster\\w*|listele\\w*|soyle\\w*|oku\\w*|say|var mi|ver|var|kacta|ne zaman|bak|kac tane|neydi|kaldi|mi|bana))+$")
+    private val LISTE2 = r("^(?:(?:benim )?(bugun|yarin|obur gun) (?:benim )?(?:ne|neler|programim|isim|islerim|ajandam|ne isim)(?: (?:ne|neler|var|yapacagim|yapacaktim|yapmam lazim|yapmam gerekiyor|isim var|vardi|nedir|vardi ya|neydi|mi))+|(bugun|yarin) (?:bir )?(?:isim|programim|toplantim|randevum|alarmim) var mi(?:ydi)?)$")
+    private val LISTE3 = r("^(bugun|yarin|obur gun)\\w* (?:kac icin|kacta|ne zaman|hangi saat\\w*|saat kacta) (?:$HL|toplanti\\w*|randevu\\w*|isim|uyaniyorum|kalkiyorum)(?: (?:var|kurulu|kurdum|kurdun|mi|calacak))*$")
+    private val GOSTER = r("^(?:bana )?(?:(bugun|yarin)\\w* )?$HL(?:i|u|imi|larimi|lari)? (?:goster|listele|oku|say|soyle)$KIP$")
+    private val SIL = r("^(.*?)\\s*\\b(?:adli |diye |isimli )?((?:hatirlatma|hatirlatici|alarm)\\w*)\\s*(?:hepsini |tamamini )?(?:sil|iptal|kaldir|kapat|temizle|boz|vazgec)\\w*(?: et\\w*| ol\\w*)?$KIP$"); private val SIL2 = r("^(.+?) (?:hatirlatma|hatirlatmayi birak|hatirlatmaktan vazgec)$")
+    private val HEPSI = r("\\b(?:butun|tum|hepsi\\w*|her)\\b"); private val SON = r("^(?:en )?son(?: kurdugum| eklenen| ekledigim)?$|^bu$|^su$|^o$|^az once\\w*( kurdugum)?$|^demin\\w*( kurdugum)?$")
+    private val SAYAC = r("^(?:(?:bana )?)(?:(\\d+|\\w+(?: \\w+)?) (dakika|saniye|saat|dk|sn)(?:lik|luk|ya|ye|a|e|yi)?(?: icin)? (?:bir )?(?:sayac|kronometre|zamanlayici|geri sayim|sure|timer)\\w*(?: (?:kur|baslat|ac|tut|ayarla|say)$KIP)?|(\\d+|\\w+(?: \\w+)?) (dakika|saniye|saat|dk|sn) (?:sure )?(?:tut|say)$KIP|(?:sayac|kronometre|zamanlayici|geri sayim)\\w* (?:kur|baslat|ac|ayarla) (\\d+|\\w+(?: \\w+)?) (dakika|saniye|saat|dk|sn))$")
+    private val NOT_L = r("^(?:(?:bekleyen|telefondaki|kayitli) )?not(?:lar|larim|larimi|lari)(?:i|da)? (?:goster|oku|ac|listele|neler|ne var|soyle|neydi)$KIP$")
+    private val NOT1 = rx("^(?:lütfen\\s+)?(?:bana\\s+|şunu\\s+|bunu\\s+)?(?:bir\\s+)?(not\\s+al(?:ır mısın|sana|ıver)?|not\\s+et(?:er misin)?|nota\\s+ekle|notlar(?:ım)?a\\s+(?:ekle|yaz)|notuma\\s+(?:ekle|yaz)|nota\\s+yaz|not\\s+düş|not\\s+yaz|not\\s+olarak\\s+(?:yaz|ekle|kaydet)|not)\\b\\s*[:,.]?\\s*(.+)$", true)
+    private val NOT2 = rx("^(.+?)\\s*,?\\s*(?:diye\\s+)?(?:bir\\s+)?(?:not\\s+al(?:ır mısın|sana|ıver)?|not\\s+et(?:er misin)?|not\\s+düş|not\\s+olarak\\s+(?:yaz|ekle|kaydet)|not(?:lar)?(?:ım)?a\\s+(?:ekle|yaz|kaydet)|notuma\\s+(?:ekle|yaz))(?:\\s+lütfen)?[.!]*$", true)
+    private val NOT3 = rx("^not(?:um|lar|larım)?a\\s+(.{3,}?)\\s+(?:diye\\s+)?(?:yaz|ekle|kaydet)(?:ar mısın|er misin|sana|ıver)?[.!]*$", true)
+    private val GOSTERME = r("^(?:bunu|sunu|onu|bunlari|sunlari|onlari|bu|su|o|burayi|ekrani|bu ekrani|bu sayfayi|bu yaziyi|bu resmi|buradakileri|az once\\w*.*|son\\w* (?:soyle|dedig|yazdig)\\w*|konus\\w*|sohbet\\w*|cevab\\w*)$")
+    private val DEGIL = r("^(?:ban$|san$|on$|bana|sana|ona|bize|size|onlara|biz|siz|word|excel|not|defter|dosya|google|gogil|youtube|yutub|chrome|claude|cloud|telegram|masa|depo|egemen|ekran|bilgisayar|telefon|bu|su|bura|ora|sura|liste|tablo|sayfa|kagi|grub|nere|arama|arat|internet|harita|adres|kutu|not)")
+    private val MESAJ1 = rx("^(?:(?:whatsapp|sms|mesaj)(?:['’]?(?:tan|ten|dan|den|la|le))?\\s+)?(.{2,40}?)(?:['’][yn]?[ea]|[yn]?[ea])\\s+(?:whatsapp(?:['’]?(?:tan|ten|dan|den))?\\s+)?(?:bir\\s+)?(?:(mesaj|sms|whatsapp mesajı)\\s+)?(?:yaz|at|gönder|yolla)(?:ıver|ar mısın|er misin|sana)?(?:\\s*[:,.]\\s*|\\s+(?:de ki\\s+|ki\\s+)?)(.{2,300})$", true)
+    private val MESAJ2 = rx("^(?:whatsapp(?:['’]?(?:tan|ten|dan|den))?\\s+)?(\\S{2,20}?(?:\\s\\S{2,20}?){0,2}?)(?:['’][yn]?[ea]|[yn]?[ea])\\s+(?:whatsapp(?:['’]?(?:tan|ten|dan|den))?\\s+)?(.{2,300}?)\\s+(diye\\s+)?(?:bir\\s+)?(?:(mesaj|sms|whatsapp mesajı)\\s+)?(?:yaz|at|gönder|yolla|ilet)(?:ıver|ar mısın|er misin|sana)?[.!]*$", true)
+    private val POSTA = r("\\b(?:e ?-?posta|email|e-mail|mail|tweet)\\w*")
+    private fun kisiMi(m0: String, m: MatchResult): Boolean { val g = m.groups[1]!!; return !DEGIL.containsMatchIn(duz(m0.substring(g.range.first).split(" ").take(g.value.split(" ").size).joinToString(" "))) }
+    private val SESSIZ = r("^(?:telefon\\w* |sesi |sesini )?(?:sessiz\\w*(?: (?:al|yap|gec|moda al|mod\\w*(?: ac| gec)?))?$KIP|sustur\\w*|sesi (?:tamamen )?(?:kapat|kes)$KIP|sesini (?:kapat|kes)$KIP)$"); private val SES_GERI = r("^(?:telefon\\w* )?(?:sesli\\w*(?: (?:al|yap|gec|moda al))?|sessiz\\w* (?:cikar|kapat|cik|kaldir)|sesi geri ac)$KIP$")
+    private val SES_K = r("^(?:\\S+ )?(?:telefon\\w* |muzi\\w* |video\\w* )?ses\\w* (?:biraz |iyice |daha |cok |azicik )*(?:kis|azalt|dusur|alcalt)\\w*(?: m[iu]s[iu]n)?$|^(?:biraz |daha )*(?:kis|sesini kis|sessiz ol)$"); private val SES_A = r("^(?:\\S+ )?(?:telefon\\w* |muzi\\w* |video\\w* )?ses\\w* (?:biraz |iyice |daha |cok |azicik |sonuna kadar |en )*(?:ac|yukselt|arttir|artir|fazla)\\w*(?: m[iu]s[iu]n)?$|^(?:biraz |daha )*(?:yuksek sesle|sesi ac)$")
+    private val SES_Y = r("^(?:telefon\\w* |muzi\\w* )?ses\\w* (?:yuzde |%)(\\d{1,3}|\\w+(?: \\w+)?)(?:['’]?\\w{1,3})? ?(?:yap|getir|al|olsun|ayarla)?$KIP$"); private val SES_YARI = r("^(?:telefon\\w* |muzi\\w* )?ses\\w* yari\\w*(?: (?:yap|getir|al|indir|olsun))?$KIP$")
+    private val FENER = r("^(?:el |telefonun )?(?:fener\\w*|flas\\w*|isi[gk]\\w*)(?: (?:ac|yak|kapat|sondur)$KIP)?$"); private val KAPA = r("\\b(?:kapa|sondur)")
+    private val MUZ_D = r("^(?:muzi\\w*|sarki\\w*|calan\\w*|video\\w*|parca\\w*) (?:durdur|duraklat|kapat|kes|sustur)$KIP$"); private val MUZ_S = r("^(?:sonraki|siradaki|oteki|diger) (?:sarki|parca|muzik|video)\\w*(?: (?:gec|cal|ac)$KIP)?$|^(?:sarki|parca)\\w* (?:gec|degistir|atla)$KIP$"); private val MUZ_O = r("^(?:onceki|bir onceki) (?:sarki|parca|muzik|video)\\w*(?: (?:gec|don|cal|ac)$KIP)?$"); private val MUZ_C = r("^(?:muzi\\w*|sarki\\w*|parca\\w*) (?:cal|baslat|devam et|devam ettir|oynat|ac)$KIP$|^kaldigi yerden (?:cal|devam et)$")
+    private val SAAT = r("^(?:su an )?(?:acaba )?saat(?:in)? kac(?: oldu| simdi| su an| soyle| acaba|ti)*(?: soyler misin)?$|^saati (?:soyle|soyler misin)$"); private val GUNSOR = r("^(?:(bugun|yarin|dun|obur gun)\\w* )?(?:ayin kaci|gunlerden (?:ne|hangi gun)|hangi gun\\w*|(?:tarih|gun) (?:ne|kac|nedir)|tarihi soyle|tarih|ne gunu|ayin kaciydi|hangi tarih\\w*)$"); private val KAC_GUN = r("^(.+?)(?:['’]?[yns]?[ea])? (?:daha )?kac gun (?:kaldi|var|kalmis)$"); private val HANGI_GUN = r("^(.+?) (?:hangi gun\\w*|gunlerden ne|ne gunu\\w*)(?: (?:denk )?gel\\w*)?$")
+    private val PIL = r("^(?:telefon\\w* )?(?:pil\\w*|sarj\\w*|batarya\\w*) (?:yuzde )?(?:ne kadar|kac|yuzde kac|ne durumda|kaldi mi|durumu ne|bitiyor mu|var mi|nasil)(?: kaldi| kalmis| var)?$|^(?:ne kadar|kac) (?:pilim|sarjim) (?:kaldi|var)$|^yuzde kac (?:pilim|sarjim) (?:kaldi|var)$")
+    private val AYARLAR = listOf("wifi" to "wi ?-?fi\\w*|kablosuz\\w*|internet\\w*", "bluetooth" to "blu\\w*|bulutut\\w*", "ucak" to "ucak (?:mod|kip)\\w*", "veri" to "mobil veri\\w*|hucresel\\w*", "konum" to "konum\\w*|gps\\w*", "parlaklik" to "(?:ekran\\w* )?parlakli\\w*|ekran\\w* isi[gk]\\w*", "hotspot" to "hotspot\\w*|kisisel erisim\\w*|internet paylas\\w*").map { (a, b) -> a to r("^(?:telefon\\w* )?(?:$b)(?: ayar\\w*)? (?:ac|kapat|goster|kis|azalt|arttir|artir|yukselt|baglan)\\w*(?: m[iu]s[iu]n)?$") }
+    private val RESIM = r("^(?:bir )?(?:ekran\\w* (?:goruntusu|resmi|fotografi)\\w*|ekrani|ekranin (?:resmini|fotografini|goruntusunu)) (?:al|cek|yakala|kaydet)$KIP$"); private val KILIT = r("^(?:telefonu|ekrani) (?:kilitle|kapat)$KIP$"); private val BILDIRIM = r("^bildirim\\w* (?:ac|goster|bak|oku)$KIP$|^bildirim var mi$"); private val OKU = r("^(?:bana )?(?:(?:bu |su )?(?:ekran|sayfa|yazi|mesaj|haber|metin)\\w*(?: yazan\\w*)?|bunu|sunu|burada yazanlari|burayi) (?:sesli )?(?:oku)$KIP$")
+    private val BAS = rx("^(.{1,50}?)['’]?(?:[yn]?[ae])?\\s+(?:düğmesine |tuşuna |butonuna |yazısına |yazana )?(?:bas|tıkla|dokun)(?:ar mısın|sana|ıver|ıp)?[.!]*$", true); private val BAS_DEGIL = r("^(?:bura|ora|sura|bu|su|ona|una|geri|ilk|ikinci|ucuncu|son|en )|\\b(?:ve|sonra)\\b")
+    private val YARDIM = r("^(?:sen )?(?:neler|ne|nasil) (?:yapabil\\w*|yapiyorsun|ise yar\\w*)(?: (?:bana )?(?:soyle|anlat))?$|^(?:bana )?ne(?:ler)? (?:diyebilirim|soyleyebilirim|sorabilirim)$|^yardim(?: et)?$|^internetsiz ne\\w* yap\\w*$")
+    private val HATIR = r("hatirlat|alarm|uyandir"); private val ZAMAN_SORUSU = r("^(?:ne|neden|niye|nasil|kim|neyi|hangi)\\b|\\b(?:hatirlatti|hatirlatmisti|hatirlatacakti|hatirlatmadi|hatirlatiyor)\\w*|\\bhatirlat\\w* m[iu]$|hatirla(?:di|mi|yor|r mi)")
+
+    private val BOL = rx("\\s*(?:[,;]\\s*(?:sonra |bir de |ayrıca )?|\\s(?:ve|bir de|bi de|ayrıca) )", true); private val GUNLU = rx("\\b(?:yarın|bugün|öbür gün|pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar)(?: günü| sabah| akşam)?\\b", true); private val DAHASI = rx("\\bher\\b|\\bkadar\\b|\\bhatta\\b|\\byok\\b|\\bdeğil\\b|doğrusu|arası", true)
+    /** «Sekizde Ahmet'i aramayı, dokuzda depoyu kapatmayı hatırlat» → iki ayrı hatırlatma. Her parçanın kendi saati ve konusu yoksa null. */
+    private fun saatliBol(m: String, simdi: An): List<ZamanSoz.Hatirlatma>? {
+        if (DAHASI.containsMatchIn(m)) return null; val p = BOL.split(m).map { it.trim() }.filter { it.isNotEmpty() }; if (p.size !in 2..5) return null; val g = GUNLU.find(p[0])?.value
+        return p.map { x -> val y = (if (g != null && !GUNLU.containsMatchIn(x)) "$g " else "") + if (ZamanSoz.HATIRLAT.containsMatchIn(ZamanSoz.kucuk(x))) x else x.trimEnd('.', ' ') + " hatırlat"; val h = ZamanSoz.coz(y, simdi)?.singleOrNull() ?: return null
+            if (h.zaman == null || h.metin == "Hatırlatma" || !r("\\d|(?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on)(?:d[ae]|t[ae]|e|a|ye| bucuk)").containsMatchIn(duz(x)) || ZamanSoz.supheli(h, y) !in listOf("", ZamanSoz.TAMAMI)) return null; h }
+    }
+    private val Y_SAAT = rx("(\\b(?:yarın|bugün|öbür gün|sabah|akşam|gece|öğlen|öğleden sonra|saat|(?:pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar)(?: günü|y?[ea])?)\\s+|^)(on bir|on iki|bir|iki|üç|dörd|beş|altı|yedi|sekiz|dokuz|on)(?:y[ea]|[ea])\\b(?!\\s+(?:çeyrek|kadar|böl|\\d|on\\b|yirmi|beş|var|kala))(?=(.*))", true)
+    private val Y_VAR = rx("\\d|buçuk|çeyrek|sonra|\\b(?:bir|iki|altı|yedi)de\\b|\\b(?:üç|dört|beş)te\\b|\\b(?:sekiz)de\\b|\\b(?:dokuz|on)da\\b", true); private val Y_KUR = rx("hatırlat|alarm|uyandır|ayarla|kur\\b", true)
+    /** «Yarın sekize alarm kur» → «Yarın 8'de alarm kur». «İkiye böl», «ona söyle» gibi sözlere dokunmaz. */
+    fun yonelme(m: String): String { if (Y_VAR.containsMatchIn(m) || !Y_KUR.containsMatchIn(m)) return m
+        return Y_SAAT.replace(m) { x -> val on = x[1]!!; val s = ZamanSoz.kucuk(x[2]!!); if (on.isBlank() && !rx("^\\s+(?:bir )?(?:alarm|hatırlatma|hatırlatıcı)").containsMatchIn(x[3] ?: "") || s == "on" && on.trim().lowercase() !in listOf("saat", "sabah", "akşam", "gece")) x.value else on + ZamanSoz.SAYI[s.replace("dörd", "dört")] + "'de" } }
+    private val DUY_H = r("hatirlatt\\w*$")
+    private fun buyuk(s: String) = ZamanSoz.buyut(s.trim().trim('"', '«', '»').trimEnd('.', ',', ':', ' '))
+    private fun sayi(s: String): Int? { s.toIntOrNull()?.let { return it }; val t = s.split(" ").map { mapOf("bir" to 1, "iki" to 2, "uc" to 3, "dort" to 4, "bes" to 5, "alti" to 6, "yedi" to 7, "sekiz" to 8, "dokuz" to 9, "on" to 10, "yirmi" to 20, "otuz" to 30, "kirk" to 40, "elli" to 50, "altmis" to 60, "yetmis" to 70, "seksen" to 80, "doksan" to 90, "yuz" to 100)[it] ?: return null }; return t.sum() }
+    private fun gunu(g: String?, simdi: An) = when (g) { "bugun" -> simdi.gun; "yarin" -> simdi.gun + 1; "obur gun" -> simdi.gun + 2; "dun" -> simdi.gun - 1; else -> null }
+    private fun uzunGun(g: Int): String { val (y, a, d) = An.tarih(g); return "$d ${listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")[a - 1]} $y, ${Tekrar.GUN_AD[Math.floorMod(g + 3, 7)]}" }
+
+    fun coz(metin: String, simdi: An): Is? {
+        val ham = metin.trim(); val s = sade(ham); if (s.isEmpty() || s.length > 400) return null
+        // gürültüde «hatırlat» sonu «hatırlattı» diye duyulabiliyor: zamanı açıksa sorularak kurulur
+        if (DUY_H.containsMatchIn(s) && !r("^(?:ne|neden|niye|nasil|kim|neyi|hangi|dun|gecen)\\b|\\b(?:ne|dun|bana mi)\\b").containsMatchIn(s)) ZamanSoz.coz(rx("hatırlatt\\w*", true).replace(ham, "hatırlat"), simdi)?.let { l -> if (l.all { it.zaman != null && it.metin != "Hatırlatma" }) return Is.Kur(l, "tahmin") }
+        val m0 = yonelme(rx("^(?:hey\\s+)?egemen[,.]?\\s+", true).replace(ham, ""))
+        if (YARDIM.matches(s)) return Is.Yardim
+        if (SAAT.matches(s)) return Is.Cevap("Saat ${simdi.saatYazi}.")
+        GUNSOR.find(s)?.let { val g = gunu(it.groupValues[1].ifEmpty { "bugun" }, simdi)!!; return Is.Cevap((if (it.groupValues[1].isEmpty()) "Bugün" else mapOf("bugun" to "Bugün", "yarin" to "Yarın", "dun" to "Dün", "obur gun" to "Öbür gün")[it.groupValues[1]]!!) + " " + uzunGun(g) + ".") }
+        if (PIL.matches(s)) return Is.Pil
+        // hatırlatmalar
+        LISTE.find(s)?.let { if (!s.contains(r("\\b(?:kur|ekle|ayarla|koy|sil|iptal)"))) return Is.Listele(gunu(it.groupValues[1], simdi)) }
+        LISTE2.find(s)?.let { return Is.Listele(gunu(it.groupValues[1].ifEmpty { it.groupValues[2] }, simdi)) }
+        LISTE3.find(s)?.let { return Is.Listele(gunu(it.groupValues[1], simdi)) }
+        GOSTER.find(s)?.let { return Is.Listele(gunu(it.groupValues[1], simdi)) }
+        SIL.find(s)?.let { m -> val a = m.groupValues[1].trim().removePrefix("bana ").trim(); val hp = HEPSI.containsMatchIn(s) || a.isEmpty() && r("^(?:hatirlatma|hatirlatici|alarm)l[ae]r").containsMatchIn(m.groupValues[2]); return Is.Sil(if (hp || SON.matches(a)) "" else a.replace(r("\\b(?:kurdugum|kurulu|olan|icin|kurulan)\\b"), " ").trim(), hp, SON.matches(a)) }
+        SIL2.find(s)?.let { m -> if (!ZAMAN_SORUSU.containsMatchIn(s) && HATIR.findAll(s).count() == 1) return Is.Sil(m.groupValues[1]) }
+        SAYAC.find(s)?.let { m -> val g = m.groupValues; val (a, b) = if (g[1].isNotEmpty()) g[1] to g[2] else if (g[3].isNotEmpty()) g[3] to g[4] else g[5] to g[6]; val n = if (a == "yarim" && b == "saat") 30 * 60 else (sayi(a) ?: return@let) * if (b.startsWith("sa") && b != "saniye") 3600 else if (b == "saniye" || b == "sn") 1 else 60; if (n in 5..86400) return Is.Sayac(n) }
+        if (!ZAMAN_SORUSU.containsMatchIn(s)) ZamanSoz.coz(m0, simdi)?.let { l0 -> var l = l0; if (l.size == 1 && l[0].zaman == null) return Is.NeZaman(m0, l[0].metin); if (l.size == 1) saatliBol(m0, simdi)?.let { l = it }; return Is.Kur(l, if (l.size > 1) "" else ZamanSoz.supheli(l[0], ZamanSoz.sureSozu(m0))) }
+        // hesap ve tarih
+        SayiSoz.hesap(s)?.let { return Is.Cevap(it) }
+        KAC_GUN.find(s)?.let { m -> gunBul(m.groupValues[1], simdi)?.let { g -> return Is.Cevap(if (g == simdi.gun) "Bugün." else "${g - simdi.gun} gün kaldı: ${uzunGun(g)}.") } }
+        HANGI_GUN.find(s)?.let { m -> gunBul(m.groupValues[1], simdi)?.let { return Is.Cevap(uzunGun(it) + ".") } }
+        // not
+        if (NOT_L.matches(s)) return Is.NotListe
+        NOT1.find(m0)?.let { m -> val x = m[2]!!.trim(); if (r("^(?:defteri|al$|et$)").containsMatchIn(duz(x)) || m[1]!!.trim().equals("not", true) && !m0.contains(':')) return@let; if (!GOSTERME.matches(sade(x)) && x.length > 1) return Is.Not(buyuk(x)) }
+        NOT2.find(m0)?.let { m -> val x = m[1]!!.trim(); if (!GOSTERME.matches(sade(x)) && x.length > 2) return Is.Not(buyuk(x.replace(rx("^(?:şunu|bunu|bana)\\s+(?=\\S+\\s)", true), ""))) }
+        NOT3.find(m0)?.let { m -> if (!GOSTERME.matches(sade(m[1]!!))) return Is.Not(buyuk(m[1]!!)) }
+        // mesaj
+        MESAJ1.find(m0)?.let { m -> if (kisiMi(m0, m) && !POSTA.containsMatchIn(s) && m[1]!!.split(" ").size <= 3) return Is.Mesaj(m[1]!!.trim(), buyuk(m[3]!!), m[2] != null || r("whatsapp|mesaj|sms").containsMatchIn(s)) }
+        MESAJ2.find(m0)?.let { m -> if (kisiMi(m0, m) && !POSTA.containsMatchIn(s) && !r("\\b(?:para|havale|eft|dosya|resim|foto\\w*|konum\\w*)\\b").containsMatchIn(s)) return Is.Mesaj(m[1]!!.trim(), buyuk(m[2]!!), m[3] != null || m[4] != null || r("whatsapp|mesaj|sms").containsMatchIn(s)) }
+        return telefon(s.replace(Regex("['’]"), ""), m0)
+    }
+    /** Telefonun kendisi: ses, fener, müzik, ayar sayfaları, ekran. */
+    private fun telefon(s: String, m0: String): Is? {
+        if (SES_GERI.matches(s)) return Is.Ses(3); if (SESSIZ.matches(s)) return Is.Ses(0)
+        SES_Y.find(s)?.let { m -> sayi(m.groupValues[1])?.let { if (it in 0..100) return Is.Ses(2, it) } }; if (SES_YARI.matches(s)) return Is.Ses(2, 50)
+        if (SES_K.matches(s)) return Is.Ses(-1); if (SES_A.matches(s)) return Is.Ses(1)
+        if (FENER.matches(s)) return Is.Fener(!KAPA.containsMatchIn(s))
+        if (MUZ_D.matches(s)) return Is.Medya("dur"); if (MUZ_S.matches(s)) return Is.Medya("sonraki"); if (MUZ_O.matches(s)) return Is.Medya("onceki"); if (MUZ_C.matches(s)) return Is.Medya("cal")
+        for ((ad, x) in AYARLAR) if (x.matches(s)) return Is.AyarSayfasi(ad)
+        if (RESIM.matches(s)) return Is.Ekran("resim"); if (KILIT.matches(s)) return Is.Ekran("kilit"); if (BILDIRIM.matches(s)) return Is.Ekran("bildirim"); if (OKU.matches(s)) return Is.Ekran("oku")
+        BAS.find(m0)?.let { m -> val x = m[1]!!.trim().trim('"', '«', '»', '\'', '’'); if (!BAS_DEGIL.containsMatchIn(duz(x))) return Is.Bas(x) }
+        return null
+    }
+    private val OZEL = mapOf("yilbasi" to (1 to 1), "yeni yil" to (1 to 1), "cumhuriyet bayrami" to (10 to 29), "23 nisan" to (4 to 23), "19 mayis" to (5 to 19), "30 agustos" to (8 to 30), "15 temmuz" to (7 to 15))
+    private fun gunBul(s: String, simdi: An): Int? {
+        for ((k, v) in OZEL) if (s.startsWith(k)) { val y = An.tarih(simdi.gun).first; return listOf(y, y + 1).map { An.gunNo(it, v.first, v.second) }.first { it >= simdi.gun } }
+        val aylar = listOf("ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik")
+        val m = r("^(\\d{1,2}|\\w+(?: \\w+)?) (${aylar.joinToString("|")})\\b(?: (\\d{4}))?").find(s) ?: return null; val g = sayi(m.groupValues[1]) ?: return null; val a = aylar.indexOf(m.groupValues[2]) + 1
+        if (m.groupValues[3].isNotEmpty()) { val y = m.groupValues[3].toInt(); return if (g in 1..An.ayGun(y, a)) An.gunNo(y, a, g) else null }
+        val y = An.tarih(simdi.gun).first; return listOf(y, y + 1).filter { g in 1..An.ayGun(it, a) }.map { An.gunNo(it, a, g) }.firstOrNull { it >= simdi.gun }
+    }
+
+    /** Zamanı sorulan hatırlatmaya verilen cevap: «yarın sekizde». */
+    fun birlestir(ham: String, cevap: String, simdi: An): Is? {
+        for (x in listOf(cevap.trim().trimEnd('.', '!', '?') + " " + ham, cevap.trim().trimEnd('.', '!', '?') + "'de " + ham, "saat " + cevap.trim().trimEnd('.', '!', '?') + " " + ham)) { val l = ZamanSoz.coz(x, simdi) ?: continue; if (l.all { it.zaman != null }) return Is.Kur(l, if (l.size > 1) "" else ZamanSoz.supheli(l[0], x)) }
+        return null
+    }
+    private val DUY = listOf(rx("\\b(o)n (?=sipariş(?:i|ini|inin|ine|leri|lerini)\\b)", true) to { m: MatchResult -> (if (m[1] == "O") "Un " else "un ") }, rx("\\balan (?=kur\\b)", true) to { _: MatchResult -> "alarm " }, rx("\\bsaya[çc]? çukur\\b", true) to { _: MatchResult -> "sayaç kur" }, rx("\\b(ses(?:i|ini)(?: biraz)?) kız\\b", true) to { m: MatchResult -> m[1] + " kıs" },
+        rx("\\b(bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|on bir|on iki|buçuk) ([dt][ae]) (?=.*hatırlat)", true) to { m: MatchResult -> m[1] + m[2] + " " }, rx("\\bgünlerde anne\\b", true) to { _: MatchResult -> "günlerden ne" }, rx("^not ad (?=\\S+ \\S+)", true) to { _: MatchResult -> "Not al, " }, rx("\\bbıçak (?=mod)", true) to { _: MatchResult -> "uçak " })
+    /** Yalnız konuşulan sözde: tanımanın sık karıştırdığı birkaç söyleyiş düzeltilir («on siparişini» → «un siparişini»). */
+    fun duyus(m: String): String { var s = m; for ((r, f) in DUY) s = r.replace(s, f); return s }
+    /** Söylenen ada / zamana uyan hatırlatmalar: önce sözcükler, «yarınki», «sekizdeki» gibi zamanlar. */
+    fun <T> bul(aranan0: String, l: List<T>, metin: (T) -> String, an: (T) -> An, simdi: An): List<T> {
+        val kok = { x: String -> duz(x).split(r("[^a-z0-9]+")).filter { it.length > 1 } }; val zs = r("^(?:bugun\\w*|yarin\\w*|sabah\\w*|aksam\\w*|saat|ki|de|da|teki|deki)$"); val aranan = r("(\\w+?)['’]?[dt][ae](?:ki)?(?=\\s|$)").replace(duz(aranan0)) { m -> sayi(m.groupValues[1])?.let { "saat $it" } ?: m.value }; val a = kok(aranan); val ad = a.filterNot { zs.matches(it) || r("^\\d+$").matches(it) }
+        var u = l; if (a.any { it.startsWith("yarin") }) u = u.filter { an(it).gun == simdi.gun + 1 } else if (a.any { it.startsWith("bugun") }) u = u.filter { an(it).gun == simdi.gun }
+        val saatli = r("(?:^| )(\\d{1,2})(?:[:.](\\d{2}))?").find(aranan); val saatSozu = r("\\b(?:saat|sabah|aksam)|(?:d[ae]|t[ae])ki\\b").containsMatchIn(duz(aranan))
+        if (saatli != null && saatSozu) { val s = saatli.groupValues[1].toInt(); val d = saatli.groupValues[2].toIntOrNull() ?: 0; val y = u.filter { an(it).dk % 720 == (s * 60 + d) % 720 }; if (y.isNotEmpty()) return y }
+        val g = ad.filterNot { r("d[ae]ki$|t[ae]ki$").containsMatchIn(it) && saatSozu }; if (g.isEmpty()) return if (u.size < l.size) u else emptyList()
+        fun uyar(x: String, y: String): Boolean { var n = 0; while (n < x.length && n < y.length && x[n] == y[n]) n++; return n == minOf(x.length, y.length) && n >= 2 || n >= maxOf(3, minOf(x.length, y.length) - 2) }
+        return u.map { it to g.count { w -> kok(metin(it)).any { uyar(w, it) } } }.let { p -> val en = p.maxOfOrNull { it.second } ?: 0; if (en == 0 || en * 2 < g.size) emptyList() else p.filter { it.second == en }.map { it.first } }
+    }
+    /** «12:40» → «12:40'ta» */
+    fun saatEki(s: String): String { val d = s.takeLast(2).toInt(); val n = if (d == 0) s.take(2).toInt() else d; val son = if (n % 10 != 0) n % 10 else n; return s + when (son) { 3, 4, 5 -> "'te"; 1, 2, 7, 8 -> "'de"; 6, 9, 10, 30 -> "'da"; 40 -> "'ta"; 20, 50, 0 -> if (son == 0) "'da" else "'de"; else -> "'de" } }
+    private val EVET = r("^(?:evet|olur|tamam|dogru|aynen|yap|kur|sil|he|hee|hi hi|tabii?|onayliyorum|oyle|ara|gonder)(?: .{0,18})?$"); private val HAYIR = r("^(?:hayir|yok|vazgec|istemiyorum|dur|iptal|olmaz|yanlis|bosver|kalsin|yapma|silme|kurma|gerek yok).*")
+    /** true evet, false hayır, null başka bir söz. */
+    fun onay(m: String): Boolean? { val s = sade(m); return if (HAYIR.matches(s)) false else if (EVET.matches(s) && s.split(" ").size <= 4) true else null }
+}

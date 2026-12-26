@@ -1,0 +1,60 @@
+package com.bilgin.soz
+
+import java.util.Calendar
+import java.util.regex.Pattern
+
+/** Türkçe harfleri sözcükten sayan düzenli ifade (bilgisayardaki denemede bayrak ister, Android'de kendiliğinden öyledir ve bayrağı kabul etmez). */
+fun rx(s: String, buyukKucuk: Boolean = false): Regex {
+    val f = if (buyukKucuk) Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE else 0
+    return (try { Pattern.compile(s, f or 0x100) } catch (_: IllegalArgumentException) { Pattern.compile(s, f) }).toRegex()
+}
+operator fun MatchResult.get(i: Int): String? = groups[i]?.value
+
+/** Dakika duyarlığında an. [gun]: 1970'ten beri gün, [dk]: günün dakikası. */
+data class An(val gun: Int, val dk: Int) : Comparable<An> {
+    val t get() = gun * 1440L + dk
+    /** 0 = pazartesi */
+    val hafta get() = Math.floorMod(gun + 3, 7)
+    override fun compareTo(other: An) = t.compareTo(other.t)
+    fun arti(d: Int) = (t + d).let { An(Math.floorDiv(it, 1440L).toInt(), Math.floorMod(it, 1440L).toInt()) }
+    val saatYazi get() = "%02d:%02d".format(java.util.Locale.ROOT, dk / 60, dk % 60)
+    fun ms(): Long = Calendar.getInstance().apply { clear(); val (y, a, g) = tarih(gun); set(y, a - 1, g, dk / 60, dk % 60) }.timeInMillis
+    override fun toString() = iso(gun) + " " + saatYazi
+    companion object {
+        fun ms(m: Long): An = Calendar.getInstance().apply { timeInMillis = m }.let { An(gunNo(it.get(Calendar.YEAR), it.get(Calendar.MONTH) + 1, it.get(Calendar.DAY_OF_MONTH)), it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE)) }
+        fun simdi() = ms(System.currentTimeMillis())
+        fun gunNo(y0: Int, a: Int, g: Int): Int { val y = if (a <= 2) y0 - 1 else y0; val c = Math.floorDiv(y, 400); val yo = y - c * 400; val d = (153 * (a + (if (a > 2) -3 else 9)) + 2) / 5 + g - 1; return c * 146097 + yo * 365 + yo / 4 - yo / 100 + d - 719468 }
+        fun tarih(n: Int): Triple<Int, Int, Int> { val z = n + 719468; val c = Math.floorDiv(z, 146097); val d = z - c * 146097; val yo = (d - d / 1460 + d / 36524 - d / 146096) / 365; val gy = d - (365 * yo + yo / 4 - yo / 100); val m = (5 * gy + 2) / 153; val a = if (m < 10) m + 3 else m - 9; return Triple(yo + c * 400 + (if (a <= 2) 1 else 0), a, gy - (153 * m + 2) / 5 + 1) }
+        fun ayGun(y: Int, a: Int) = when (a) { 2 -> if (y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) 29 else 28; 4, 6, 9, 11 -> 30; else -> 31 }
+        fun iso(gun: Int) = tarih(gun).let { "%04d-%02d-%02d".format(java.util.Locale.ROOT, it.first, it.second, it.third) }
+        fun coz(s: String): An { val g = s.substring(0, 10).split("-").map { it.toInt() }; val h = if (s.length > 11) s.substring(11).split(":").map { it.toInt() } else listOf(0, 0); return An(gunNo(g[0], g[1], g[2]), h[0] * 60 + h[1]) }
+    }
+}
+
+/** Tekrarlayan hatırlatmalar: «0,2,4» haftanın günleri, «ay:5» ayın günü, «dk:60@08:00-22:00» gün içinde aralıkla (sonda «#tarih» varsa yalnız o gün). Depo'daki kuralla aynıdır. */
+object Tekrar {
+    val GUN_AD = listOf("pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar")
+    private val DK = rx("^dk:(\\d{1,3})@([0-2]\\d:[0-5]\\d)-([0-2]\\d:[0-5]\\d)(?:#(\\d{4}-\\d\\d-\\d\\d))?$")
+    private fun dk(s: String) = s.substring(0, 2).toInt() * 60 + s.substring(3).toInt()
+
+    /** [z]den ve [simdi]den sonraki ilk an; bittiyse null. */
+    fun sonraki(z0: An, tekrar: String, simdi: An): An? {
+        var z = z0
+        DK.find(tekrar)?.let { m ->
+            val gun = if (m[4] != null) An.coz(m[4]!!).gun else maxOf(z, simdi).gun
+            for (i in 0 until if (m[4] != null) 1 else 2) { var b = An(gun + i, dk(m[2]!!)); val s = An(gun + i, dk(m[3]!!)); while (b <= s) { if (b > z && b > simdi) return b; b = b.arti(m[1]!!.toInt()) } }
+            return null
+        }
+        if (tekrar.startsWith("ay:")) { var (y, a, _) = An.tarih(simdi.gun); while (true) { val k = An(An.gunNo(y, a, minOf(tekrar.substring(3).toInt(), An.ayGun(y, a))), z.dk); if (k > simdi && k > z) return k; if (a == 12) { y++; a = 1 } else a++ } }
+        val g = tekrar.split(",").map { it.toInt() }.toSet()
+        if (z.gun < simdi.gun) z = An(simdi.gun - 1, z.dk)
+        while (true) { z = An(z.gun + 1, z.dk); if (z.hafta in g && z > simdi) return z }
+    }
+    fun yazi(t: String?, kisa: Boolean = false): String {
+        if (t.isNullOrEmpty()) return ""
+        DK.find(t)?.let { m -> val n = m[1]!!.toInt(); val a = if (n == 60 && m[2]!!.endsWith(":00")) "saat başı" else if (n % 60 == 0) "${n / 60} saatte bir" else if (n == 90) "1,5 saatte bir" else "$n dakikada bir"; return if (kisa) a else (if (m[4] != null) "" else "her gün ") + a + " (${m[2]}–${m[3]})" }
+        if (t.startsWith("ay:")) return if (t == "ay:31") "her ayın son günü" else "her ayın ${t.substring(3)}. günü"
+        val g = t.split(",").map { it.toInt() }
+        return if (g.size == 7) "her gün" else if (g == listOf(0, 1, 2, 3, 4)) "hafta içi her gün" else if (g == listOf(5, 6)) "hafta sonu" else "her " + g.joinToString(", ") { GUN_AD[it] }
+    }
+}

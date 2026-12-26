@@ -70,27 +70,27 @@ class SesTanima(yer: File, cekirdek: Int = 2) : AutoCloseable {
     fun canli() = Canli()
 
     /** Sesin tamamına bakan geçiş. [oz] canlı geçişte hesaplanmış olandır, yeniden hesaplanmaz. [dur] true olursa yarıda bırakılır (null). */
-    fun tamMetin(oz: SesOzellik, dilli: Boolean = true, dur: () -> Boolean = { false }): String? {
+    fun tamMetin(oz: SesOzellik, dilli: Boolean = true, ipucu: Ipucu? = null, dur: () -> Boolean = { false }): String? {
         val p = ArrayList<String>(); var b = 0
         while (b < oz.kare) {
             val s = if (oz.kare - b <= PARCA) oz.kare else oz.enSessiz(b + PARCA_EN_AZ, b + PARCA)
             if (s - b >= 10) { if (dur()) return null
                 val x = FloatArray((s - b) * K); for (i in b until s) oz.oku(i, x, (i - b) * K)
-                f(x, 1, (s - b).toLong(), K.toLong()).use { t -> l(longArrayOf((s - b).toLong()), 1).use { n -> tamM.run(mapOf("x" to t, "x_lens" to n)).use { r -> val e = al(r[0]); val m = if (dilli) isin(e, dur) ?: return null else yazi(Hizli().also { it.isle(e) }.h); if (m.isNotEmpty()) p.add(m) } } }
+                f(x, 1, (s - b).toLong(), K.toLong()).use { t -> l(longArrayOf((s - b).toLong()), 1).use { n -> tamM.run(mapOf("x" to t, "x_lens" to n)).use { r -> val e = al(r[0]); val m = if (dilli) isin(e, ipucu, dur) ?: return null else yazi(Hizli().also { it.isle(e) }.h); if (m.isNotEmpty()) p.add(m) } } }
             }
             b = s
         }
         return p.joinToString(" ")
     }
 
-    private class Aday(val h: IntArray, var p: Double, val ds: FloatArray, val h0: FloatArray, val c0: FloatArray)
+    private class Aday(val h: IntArray, var p: Double, val ds: FloatArray, val h0: FloatArray, val c0: FloatArray, val ip: Float = 0f)
     private fun lsm(y: FloatArray, b: Int) { var m = -1e30f; for (i in b until b + V) if (y[i] > m) m = y[i]; var t = 0.0; for (i in b until b + V) t += exp((y[i] - m).toDouble()); val g = m + ln(t).toFloat(); for (i in b until b + V) y[i] -= g }
     private fun dilAdim(tok: LongArray, h: FloatArray, c: FloatArray): Triple<FloatArray, FloatArray, FloatArray> { val n = tok.size.toLong(); val kat = h.size / (tok.size * 768L)
         l(tok, n, 1).use { x -> f(h, kat, n, 768).use { a -> f(c, kat, n, 768).use { b -> dil.run(mapOf("x" to x, "h0" to a, "c0" to b)).use { r -> dilAcik = true; return Triple(al(r[0]), al(r[1]), al(r[2])) } } } } }
     private val dilKat by lazy { ((dil.inputInfo["h0"]!!.info as TensorInfo).shape[0]).toInt().coerceAtLeast(1) }
 
     /** Işın araması + küçük dil modeli (aynı yayının önerdiği düzen: dil 0.45, iç dil -0.2). */
-    private fun isin(e: FloatArray, dur: () -> Boolean): String? {
+    private fun isin(e: FloatArray, ipucu: Ipucu?, dur: () -> Boolean): String? {
         val s0 = dilAdim(longArrayOf(1), FloatArray(dilKat * 768), FloatArray(dilKat * 768)); val d0 = cozucu(listOf(intArrayOf(-1, BOS))); val b = d0.size; val bosE = FloatArray(b)
         var l = listOf(Aday(intArrayOf(-1, BOS), 0.0, s0.first, s0.second, s0.third)); val onb = HashMap<Long, Pair<FloatArray, FloatArray>>()      // aynı iki hece hep aynı sonucu verir
         for (t in 0 until e.size / b) {
@@ -106,8 +106,9 @@ class SesTanima(yer: File, cekirdek: Int = 2) : AutoCloseable {
             val dr = if (yeniI.isEmpty()) null else { val m = yeniI.size; val hh = FloatArray(dilKat * m * 768); val cc = FloatArray(hh.size); for (k in 0 until dilKat) yeniI.forEachIndexed { j, q -> val a = l[en[q] / V]; System.arraycopy(a.h0, k * 768, hh, (k * m + j) * 768, 768); System.arraycopy(a.c0, k * 768, cc, (k * m + j) * 768, 768) }; dilAdim(LongArray(m) { (en[yeniI[it]] % V).toLong() }, hh, cc) }
             val yeni = LinkedHashMap<List<Int>, Aday>()
             for (q in en.indices) { if (en[q] < 0) continue; val a = l[en[q] / V]; val v = en[q] % V; val j = yeniI.indexOf(q)
-                val ad = if (j < 0) Aday(a.h, enP[q], a.ds, a.h0, a.c0) else { val m = yeniI.size; val hh = FloatArray(dilKat * 768); val cc = FloatArray(dilKat * 768); for (k in 0 until dilKat) { System.arraycopy(dr!!.second, (k * m + j) * 768, hh, k * 768, 768); System.arraycopy(dr.third, (k * m + j) * 768, cc, k * 768, 768) }
-                    Aday(a.h + v, enP[q] + DIL * a.ds[v] + IC * ic[en[q] / V]!![v], dr!!.first.copyOfRange(j * V, (j + 1) * V), hh, cc) }
+                val ad = if (j < 0) Aday(a.h, enP[q], a.ds, a.h0, a.c0, a.ip) else { val m = yeniI.size; val hh = FloatArray(dilKat * 768); val cc = FloatArray(dilKat * 768); for (k in 0 until dilKat) { System.arraycopy(dr!!.second, (k * m + j) * 768, hh, k * 768, 768); System.arraycopy(dr.third, (k * m + j) * 768, cc, k * 768, 768) }
+                    val yh = a.h + v; val ip = ipucu?.puan(yazi(yh)) ?: 0f
+                    Aday(yh, enP[q] + DIL * a.ds[v] + IC * ic[en[q] / V]!![v] + ip - a.ip, dr!!.first.copyOfRange(j * V, (j + 1) * V), hh, cc, ip) }
                 val an = ad.h.asList(); val es = yeni[an]; if (es == null) yeni[an] = ad else { val bu = maxOf(es.p, ad.p); es.p = bu + ln(exp(es.p - bu) + exp(ad.p - bu)) } }
             l = yeni.values.toList()
         }

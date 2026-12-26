@@ -43,6 +43,7 @@ import android.widget.Toast
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.bilgin.soz.Is
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
@@ -68,7 +69,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         a.izle(this); BU = this; halkaKur(); ana.postDelayed(bakici, 60000); ekraniDinle(); hatirlatBak()
     }
     /** 1.0.15: hatırlatmalar 5 dakikada bir telefona alınır; söylendiği anda ayrıca hemen alınır (bitir). */
-    private fun hatirlatBak() { if (BU !== this) return; Hatirlat.kur(this); Hatirlat.esitle(this); ana.postDelayed({ hatirlatBak() }, 300000) }
+    private fun hatirlatBak() { if (BU !== this) return; Hatirlat.kur(this); Hatirlat.esitle(this); NotKuyruk.gonder(this); ana.postDelayed({ hatirlatBak() }, 300000) }
     /** Yeni sürüme bakar. «Kendiliğinden güncellensin» açıksa ekran kapalıyken sessizce kurar; kapalıysa ya da telefon dokunuş isterse bir kez haber verir. */
     private fun surumeBak() {
         if (BU !== this) return
@@ -122,13 +123,15 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         val (gen, yuk) = boy(); val b = cz.dp(46)
         val p = lp(b, b).apply { x = if (a.sagda) gen - b - cz.dp(2) else cz.dp(2); y = if (a.y < 0) yuk * 2 / 5 else a.y.coerceIn(cz.dp(30), yuk - b - cz.dp(60)) }
         val v = HalkaGorunum(this, cz).apply { alpha = .82f }
-        var bx = 0f; var by = 0f; var ox = 0; var oy = 0; var tas = false
+        var bx = 0f; var by = 0f; var ox = 0; var oy = 0; var tas = false; var uzun = false
+        val dinlet = Runnable { uzun = true; v.alpha = .82f; panelAc(); panel?.dinleBasla() }      // 1.0.24: basılı tutunca menüye uğramadan dinler
         v.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { bx = e.rawX; by = e.rawY; ox = p.x; oy = p.y; tas = false; v.alpha = 1f }
-                MotionEvent.ACTION_MOVE -> if (tas || abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(10)) { if (!tas) menuKapat(); tas = true; p.x = ox + (e.rawX - bx).toInt(); p.y = oy + (e.rawY - by).toInt(); try { wm.updateViewLayout(v, p) } catch (_: Exception) {} }
-                MotionEvent.ACTION_UP -> {
-                    v.alpha = .82f
+                MotionEvent.ACTION_DOWN -> { uzun = false; ana.postDelayed(dinlet, 450); bx = e.rawX; by = e.rawY; ox = p.x; oy = p.y; tas = false; v.alpha = 1f }
+                MotionEvent.ACTION_CANCEL -> ana.removeCallbacks(dinlet)
+                MotionEvent.ACTION_MOVE -> if (!uzun) if (tas || abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(10)) { if (!tas) menuKapat(); tas = true; ana.removeCallbacks(dinlet); p.x = ox + (e.rawX - bx).toInt(); p.y = oy + (e.rawY - by).toInt(); try { wm.updateViewLayout(v, p) } catch (_: Exception) {} }
+                MotionEvent.ACTION_UP -> if (uzun) v.alpha = .82f else {
+                    ana.removeCallbacks(dinlet); v.alpha = .82f
                     if (tas) { val (g2, y2) = boy(); a.sagda = p.x + b / 2 > g2 / 2; p.x = if (a.sagda) g2 - b - cz.dp(2) else cz.dp(2); p.y = p.y.coerceIn(cz.dp(30), y2 - b - cz.dp(60)); a.y = p.y; try { wm.updateViewLayout(v, p) } catch (_: Exception) {} } else v.performClick()
                 }
             }
@@ -145,7 +148,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             setPadding(cz.dp(12), cz.dp(8), cz.dp(12), cz.dp(8)); isClickable = true; background = cz.kutu(Color.TRANSPARENT, 10); contentDescription = m
             addView(cz.yazi(m, 16f)); addView(cz.yazi(ac, 12f, R_.SOLUK)); setOnClickListener { menuKapat(); f() }
         }, LinearLayout.LayoutParams(cz.dp(228), -2))
-        ek("Konuş / sor", "Ekranı görerek cevap verir, işi yapar") { panelAc() }
+        ek("Konuş / sor", "Düğmeye basılı tutunca hemen dinler") { panelAc() }
         ek("Yazı seç", "Resmin, videonun içindeki yazı da olur") { secAc() }
         ek("Kalem", "Ekranın üstüne yazın, çizin") { kalemAc() }
         ek("Ekranı nota al", "Resmi ve yazısıyla " + notAdi()) { ekraniNotaAl() }
@@ -185,6 +188,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
 
     // ------------------------------------------------------------------ nota gönderme
     fun notaGonder(metin: String, resim: Bitmap?, e: JSONObject? = null, sonra: () -> Unit = {}) {
+        if (resim == null && metin.isNotBlank() && a.bagli && !SesModeli.internetVar(this)) { val k = NotKuyruk.ekle(this, metin, a.notId); sonra(); cipGoster("İnternet yok. Not telefonda duruyor, internet gelince yazılacak.", "Geri al", 7000) { NotKuyruk.sil(this, k); cipGoster("Geri alındı", null) {} }; return }
         val j = JSONObject().put("metin", metin); if (a.notId > 0) j.put("not_id", a.notId)
         for (k in listOf("uygulama", "baslik", "adres")) e?.optString(k)?.takeIf { it.isNotEmpty() }?.let { j.put(k, it) }
         ag.yolla("not", j, resim, { c ->
@@ -436,25 +440,37 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         }
 
         // ---- ses
-        private fun dinleBasla(beklemeSn: Int = 8) {
+        fun dinleBasla(beklemeSn: Int = 8) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { startActivity(Intent(this@EkranServisi, AyarActivity::class.java).putExtra("mikrofon", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
             okuyucu?.sus(); odak(false); mik.text = "■"; durumY.text = "Dinliyorum… Susunca kendim bitiririm."
-            dinle = Dinleyici({ s -> mik.alpha = .6f + .4f * s }) { ses, h ->
+            var tel: com.bilgin.yaz.SesYolu.Tanima? = null; val yerel = SesModeli.hazirMi(this@EkranServisi)      // 1.0.24: söz telefonda yazıya dökülür; işi telefon biliyorsa internete hiç çıkılmaz
+            sesBirak = false; var sonCanli = ""; if (yerel) SesModeli.arka { tel = SesModeli.ac(this@EkranServisi, ipucu()) }
+            dinle = Dinleyici({ s -> mik.alpha = .6f + .4f * s }, dosya = if (packageName.endsWith(".deneme")) java.io.File(filesDir, "soz.pcm").takeIf { it.exists() } else null, parca = if (!yerel) null else { b -> SesModeli.arka { tel?.ses(b)?.let { y -> if (y.isNotBlank() && y != sonCanli) { sonCanli = y; dinle?.duyuldu(); ana.post { if (dinle != null && panel === this) durumY.text = y } } } } }) { ses, h ->
                 dinle = null; mik.text = "🎤"; mik.alpha = 1f
-                if (panel !== this) return@Dinleyici
-                if (ses == null) { durumY.text = h.ifEmpty { "Bir şey duymadım." }; return@Dinleyici }
-                durumY.text = "Yazıya çevriliyor…"
-                ag.ham("ses", ses, { j -> kisi = j.optJSONObject("kim"); val m = j.optString("metin").trim(); if (m.isEmpty()) durumY.text = "Anlayamadım, bir daha söyler misiniz?" else gonder(m, true) }, { durumY.text = it })
+                if (panel !== this || ses == null || sesBirak) { SesModeli.arka { tel?.kapat() }; if (panel === this && !sesBirak) durumY.text = h.ifEmpty { "Bir şey duymadım." }; return@Dinleyici }
+                if (yerel) { val d = AtomicBoolean(false); dur = d
+                    SesModeli.arka { val m = try { val x = tel; if (x == null) "" else { val c = x.bitir(); com.bilgin.soz.Isler.duyus(x.iyilestir { d.get() } ?: c) } } catch (e: Exception) { "" }.trim(); tel?.kapat()
+                        ana.post { if (panel === this && !d.get()) { if (m.isNotEmpty() && (!cevrimici() || telefonBilir(m))) gonder(m, true) else if (cevrimici()) sunucuyaCevir(ses, m) else durumY.text = "Anlayamadım, bir daha söyler misiniz?" } } }
+                } else sunucuyaCevir(ses, "")
             }.also { it.basla(beklemeSn) }
+        }
+        private fun cevrimici() = a.bagli && SesModeli.internetVar(this@EkranServisi)
+        /** [yedek]: telefonun kendi yazdığı; bilgisayara ulaşılamazsa onunla sürer. */
+        private fun sunucuyaCevir(ses: ByteArray, yedek: String) {
+                durumY.text = "Yazıya çevriliyor…"
+                ag.ham("ses", ses, { j -> kisi = j.optJSONObject("kim"); val m = j.optString("metin").trim(); if (m.isEmpty()) durumY.text = "Anlayamadım, bir daha söyler misiniz?" else gonder(m, true) }, { if (yedek.isNotEmpty()) gonder(yedek, true) else durumY.text = it })
         }
 
         // ---- soru / iş
+        private var bekleyenHayir = "Aramadım."; private var zamanBekle: String? = null; private var onayKutu: View? = null; private var sesBirak = false
+        private fun dinlemeyiBirak() { if (dinle != null) { sesBirak = true; dinle?.dur() }; okuyucu?.sus() }      // düğmeye dokunulduysa söz beklenmez
         private var bekleyen: (() -> Unit)? = null      // 1.0.10: yalnız telefon aramasında «evet» sözüyle de onay verilir
         fun gonder(m: String, sesle: Boolean = false) {
             if (mesgul) return
-            bekleyen?.let { b -> bekleyen = null; val y = Komut.duz(m); if (Regex("^(evet|ara|olur|tamam|yap)( .{0,12})?$").matches(y)) { b(); return }; if (Regex("^(hayir|vazgec|istemiyorum|dur|iptal).*").matches(y)) { bitir("Aramadım.", sesle, m); return } }
+            bekleyen?.let { b -> bekleyen = null; val y = Komut.duz(m); if (Regex("^(evet|ara|olur|tamam|yap)( .{0,12})?$").matches(y) || com.bilgin.soz.Isler.onay(m) == true) { balon("Siz: $m", true); b(); return }; onayKutu?.let { akis.removeView(it) }; onayKutu = null; if (com.bilgin.soz.Isler.onay(m) == false) { bitir(bekleyenHayir, sesle, m); return } }
             val ad = kisi?.optString("ad")?.takeIf { it.isNotEmpty() && it != "null" }
             balon((ad ?: "Siz") + ": " + m, true)
+            if (telefondaYap(m, sesle)) return
             when (val k = Komut.coz(m)) {
                 Komut.Kapat -> { okuyucu?.sus(); if (Komut.kucuk(m) in listOf("sus", "dur")) durumY.text = "Tamam." else kapat() }
                 is Komut.Yerel -> if (k.eylem == "ac" && !Komut.varMi(k.deger, uygulamalar())) { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim(m, ArrayList(), sesle, 0, "") } else bitir(yerel(k), sesle, m)      // uygulama adı değilse ekrandaki bir şeydir
@@ -465,6 +481,87 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
                 Komut.Soru -> sor(m, sesle)
             }
         }
+        // ---- 1.0.24: internetsiz sesle iş. İşi telefon biliyorsa internet varken de telefonda yapılır (bekletmez).
+        /** Bu sözü telefon tek başına, emin olarak yapabilir mi (yapmaz, yalnız bakar). */
+        private fun telefonBilir(m: String): Boolean {
+            if (bekleyen != null && com.bilgin.soz.Isler.onay(m) != null || zamanBekle != null) return true
+            return when (val i = com.bilgin.soz.Isler.coz(m, com.bilgin.soz.An.simdi())) { null -> Komut.coz(m).let { it is Komut.Kapat || it is Komut.Ara || it is Komut.KisiAra && izinliKisi(it.ad) || it is Komut.Yerel && (it.eylem != "ac" || Komut.varMi(it.deger, uygulamalar())) }
+                is Is.Kur -> i.suphe.isEmpty(); is Is.Mesaj -> izinliKisi(i.kime); is Is.Bas -> basilacak(i.yazi) != null; else -> true }
+        }
+        private fun izinliKisi(ad: String) = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED && Komut.kisiBul(ad, rehber()).isNotEmpty()
+        private fun basilacak(y: String): Pair<EkranOku.Oge, EkranOku>? { val e = EkranOku(this@EkranServisi); val s = Komut.sade(y); if (s.length < 2) return null; val l = e.ogeler.filter { it.tikla && !it.sifre }; return (l.filter { Komut.sade(it.yazi) == s }.ifEmpty { l.filter { Komut.sade(it.yazi).startsWith(s) } }).singleOrNull()?.let { it to e } }
+
+        /** Söz telefonun kendi işiyse yapar ve true döner; değilse eski yoldan sürer. */
+        private fun telefondaYap(m: String, sesle: Boolean): Boolean {
+            val simdi = com.bilgin.soz.An.simdi()
+            zamanBekle?.let { h -> zamanBekle = null; if (com.bilgin.soz.Isler.onay(m) == false) { bitir("Peki, kurmadım.", sesle, m); return true }
+                com.bilgin.soz.Isler.birlestir(h, m, simdi)?.let { return isYap(it, m, sesle) }
+                if (com.bilgin.soz.Isler.coz(m, simdi) == null && Komut.coz(m) == Komut.Soru) { zamanBekle = h; sorSoz("Zamanı anlayamadım. «Yarın sekizde» ya da «yarım saat sonra» gibi söyleyin.", m, sesle); return true } }
+            return com.bilgin.soz.Isler.coz(m, simdi)?.let { isYap(it, m, sesle) } ?: false
+        }
+        private fun sorSoz(c: String, m: String, sesle: Boolean) { mesgul = false; durD.visibility = View.GONE; durumY.text = c; balon(c, false); gecmis.add(JSONObject().put("role", "user").put("content", m)); gecmis.add(JSONObject().put("role", "assistant").put("content", c)); val yine = { if (sesle && panel === this && dinle == null) dinleBasla(8) }; if (a.sesli && sesle) okuyucu?.oku(c) { yine() } else yine() }
+        /** Anladığını geri okur, «evet» sözü ya da dokunuş bekler. */
+        private fun onayla(soz: String, evetYazi: String, hayirSoz: String, m: String, sesle: Boolean, evet: () -> Unit) {
+            var k: LinearLayout? = null; bekleyenHayir = hayirSoz; val yap = { bekleyen = null; onayKutu = null; k?.let { akis.removeView(it) }; dinlemeyiBirak(); evet() }; bekleyen = yap
+            sorSoz(soz, m, sesle); k = cz.satir(cz.dugme(evetYazi, true) { yap() }, cz.dugme("Vazgeç") { dinlemeyiBirak(); bekleyen = null; onayKutu = null; akis.removeView(k); bitir(hayirSoz, false, m) }).apply { setPadding(0, cz.dp(4), 0, cz.dp(4)) }
+            onayKutu = k; akis.addView(k); kay.post { kay.fullScroll(View.FOCUS_DOWN) }
+        }
+        private fun geriAl(f: () -> Unit) { val s = cz.dugme("Geri al") {}; s.setOnClickListener { akis.removeView(s); f(); durumY.text = "Geri alındı." }; akis.addView(s, LinearLayout.LayoutParams(-2, -2)); kay.post { kay.fullScroll(View.FOCUS_DOWN) } }
+        private fun kurUyari() = if (Hatirlat.izinVar(this@EkranServisi)) "" else " Ama bildirim izni kapalı, çalamaz: Egemen ayarlarından «Bildirime izin ver»e dokunun."
+        private fun hatirlatKur(l: List<com.bilgin.soz.ZamanSoz.Hatirlatma>, m: String, sesle: Boolean) { val s = com.bilgin.soz.An.simdi(); for (h in l) Hatirlat.ekle(this@EkranServisi, h.metin, h.zaman!!.ms(), h.tekrar)
+            bitir((if (l.size == 1) "Kurdum: " else "${l.size} hatırlatma kurdum: ") + l.joinToString("; ") { com.bilgin.soz.ZamanSoz.tarif(it, s) } + "." + kurUyari(), sesle, m); geriAl { val g = Hatirlat.gruplar(this@EkranServisi); for (h in l) g.filter { it.metin == h.metin && it.id == 0 && it.tekrar == com.bilgin.soz.Tekrar.yazi(h.tekrar) && (h.tekrar != null || it.ms == h.zaman!!.ms()) }.forEach { Hatirlat.sil(this@EkranServisi, it) } } }
+        private fun satir(i: HatirlatMantik.Is) = "${Hatirlat.saatYaz(i.ms)} «${i.metin}»" + if (i.tekrar.isEmpty()) "" else ", ${i.tekrar}"
+
+        private fun isYap(i: Is, m: String, sesle: Boolean): Boolean {
+            val c = this@EkranServisi; val ti = TelefonIsi(c); val simdi = com.bilgin.soz.An.simdi()
+            when (i) {
+                is Is.Kur -> if (i.suphe.isEmpty()) hatirlatKur(i.l, m, sesle) else { if (cevrimici()) return false; if (i.l.any { it.zaman == null }) return false; onayla("Şöyle anladım: " + i.l.joinToString("; ") { com.bilgin.soz.ZamanSoz.tarif(it, simdi) } + ". Kurayım mı?", "Evet, kur", "Peki, kurmadım.", m, sesle) { hatirlatKur(i.l, m, sesle) } }
+                is Is.NeZaman -> { zamanBekle = i.ham; sorSoz(if (i.metin == "Hatırlatma") "Neyi, ne zaman hatırlatayım?" else "«${i.metin}» için ne zaman hatırlatayım?", m, sesle); if (i.metin == "Hatırlatma") zamanBekle = null }
+                is Is.Listele -> { val l = Hatirlat.gruplar(c).filter { i.gun == null || com.bilgin.soz.An.ms(it.ms).gun == i.gun }; val g = when (i.gun) { null -> ""; simdi.gun -> "Bugün için "; simdi.gun + 1 -> "Yarın için "; else -> "O gün için " }
+                    bitir(if (l.isEmpty()) (g + "kurulu hatırlatma yok.").replaceFirstChar { it.uppercase() } else (g + "${l.size} hatırlatma var:\n").replaceFirstChar { it.uppercase() } + l.take(12).joinToString("\n") { "• " + satir(it) } + if (l.size > 12) "\nve ${l.size - 12} tane daha." else "", sesle, m) }
+                is Is.Sil -> { val h = Hatirlat.gruplar(c); if (h.isEmpty()) { bitir("Kurulu hatırlatma yok.", sesle, m); return true }
+                    val l = if (i.hepsi) h else if (i.son) listOf(h.filter { it.id == 0 }.ifEmpty { h }.last()) else if (i.aranan.isEmpty()) h else com.bilgin.soz.Isler.bul(i.aranan, h, { it.metin }, { com.bilgin.soz.An.ms(it.ms) }, simdi)
+                    if (l.isEmpty()) bitir("«${i.aranan}» diye bir hatırlatma bulamadım.", sesle, m)
+                    else if (l.size == 1 || i.hepsi) onayla((if (l.size == 1) satir(l[0]) else "Kurulu ${l.size} hatırlatmanın hepsi") + " silinsin mi?", "Evet, sil", "Silmedim.", m, sesle) { l.forEach { Hatirlat.sil(c, it) }; bitir(if (l.size == 1) "Silindi." else "${l.size} hatırlatma silindi.", sesle, m) }
+                    else secTir("Hangisi silinsin?", l.take(6).map { x -> satir(x) to { Hatirlat.sil(c, x); bitir("Silindi: «${x.metin}».", false, m) } }, "Silmedim.", m, sesle) }
+                is Is.Sayac -> { val ad = if (i.sn % 3600 == 0) "${i.sn / 3600} saat" else if (i.sn % 60 == 0) "${i.sn / 60} dakika" else "${i.sn} saniye"; val ms = System.currentTimeMillis() + i.sn * 1000L; Hatirlat.ekle(c, "Süre doldu: $ad", ms); bitir("$ad başladı, ${com.bilgin.soz.An.ms(ms).saatYazi}'de haber veririm.".replace(Regex("(\\d\\d:\\d\\d)'de")) { com.bilgin.soz.Isler.saatEki(it.groupValues[1]) } + kurUyari(), sesle, m); geriAl { Hatirlat.gruplar(c).filter { it.ms == ms && it.id == 0 }.forEach { Hatirlat.sil(c, it) } } }
+                is Is.Not -> { val k = NotKuyruk.ekle(c, i.metin, a.notId)
+                    if (!cevrimici()) { bitir("Not aldım: «${i.metin}». Telefonda duruyor, internet gelince notlarınıza yazılacak.", sesle, m); geriAl { NotKuyruk.sil(c, k) } }
+                    else { mesgul = true; durumY.text = "Nota yazılıyor…"; NotKuyruk.gonder(c) { j -> if (panel === this) { if (j == null) { bitir("Not aldım: «${i.metin}». Depo'ya ulaşamadım, ulaşınca yazılacak.", sesle, m); geriAl { NotKuyruk.sil(c, k) } } else { bitir("Nota yazdım: «${i.metin}».", sesle, m); val s = j.optJSONArray("satirlar"); if (s != null && s.length() > 0) geriAl { ag.yolla("geri", JSONObject().put("satirlar", s), null, {}, { durumY.text = it }) } } } } } }
+                Is.NotListe -> { val l = NotKuyruk.liste(c); if (l.isEmpty()) { if (cevrimici()) return false; bitir("Telefonda bekleyen not yok. Depo'daki notları görmek için internet gerekiyor.", sesle, m) } else bitir("Telefonda bekleyen ${l.size} not var:\n" + l.takeLast(12).joinToString("\n") { "• " + it.second }, sesle, m) }
+                is Is.Mesaj -> { if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) { if (!i.kesin) return false; bitir("Kişiyi bulmak için rehbere bakma izni gerekiyor. Açılan sayfada izin verip yeniden söyleyin.", false, m); startActivity(Intent(c, AyarActivity::class.java).putExtra("rehber", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true }
+                    val l = Komut.kisiBul(i.kime, rehber()); if (l.isEmpty()) { if (!i.kesin) return false; bitir("Rehberde «${i.kime}» diye birini bulamadım.", sesle, m); return true }
+                    fun nereye(ad: String, no: String) = secTir("$ad için: «${i.metin}». Nereden gönderelim?", listOf("WhatsApp" to { bitir(ti.mesaj(no, i.metin, true), false, m); ana.postDelayed({ if (panel === this) kapat() }, 1500); Unit }, "SMS" to { bitir(ti.mesaj(no, i.metin, false), false, m); ana.postDelayed({ if (panel === this) kapat() }, 1500); Unit }), "Göndermedim.", m, sesle)
+                    if (l.size == 1) nereye(l[0].first, l[0].second) else secTir("Hangisine?", l.take(5).map { (ad, no) -> "$ad · $no" to { nereye(ad, no) } }, "Göndermedim.", m, sesle) }
+                is Is.Ses -> bitir(ti.ses(i), sesle && i.yon != 0, m); is Is.Fener -> bitir(ti.fener(i.ac), sesle, m); is Is.Medya -> bitir(ti.medya(i.ne), false, m); is Is.Cevap -> bitir(i.soz, sesle, m); Is.Pil -> bitir(ti.pil(), sesle, m)
+                is Is.AyarSayfasi -> { bitir(ti.ayar(i.ne), false, m); ana.postDelayed({ if (panel === this) kapat() }, 2500) }
+                is Is.Ekran -> when (i.ne) {
+                    "resim" -> { if (Build.VERSION.SDK_INT < 28) return false; kapat(); ana.postDelayed({ performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) }, 500) }
+                    "kilit" -> { if (Build.VERSION.SDK_INT < 28) return false; kapat(); ana.postDelayed({ performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) }, 300) }
+                    "bildirim" -> { kapat(); performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) }
+                    else -> { val e = EkranOku(c); if (Komut.yasak(e.paket)) { bitir("Bu ekranı okumam.", false, m); return true }; val y = e.yazi; if (y.isBlank()) bitir("Bu ekranda okuyacak yazı bulamadım.", sesle, m) else { bitir("Okuyorum. Susturmak için «Durdur» ya da ✕.", false, m); durD.visibility = View.VISIBLE; okuyucu?.oku(y) { if (panel === this) durD.visibility = View.GONE } } }
+                }
+                is Is.Bas -> { val (o, e) = basilacak(i.yazi) ?: run { if (cevrimici()) return false; bitir("Ekranda «${i.yazi}» yazan tek bir düğme bulamadım.", sesle, m); return true }
+                    fun bas() = bitir(if (uygula(JSONObject().put("eylem", "tikla"), o, e)) "«${o.yazi.take(50)}» düğmesine bastım." else "Basamadım; buradan siz devam edin.", sesle, m)
+                    if (Komut.riskli(o.yazi, e.paket)) onaySor("«${o.yazi.take(50)}» düğmesine basayım mı?", { bas() }, { bitir("Dokunmadım.", false, m) }) else bas() }
+                Is.Yardim -> bitir("İnternet olmadan şunları yaparım:\n• «Yarın sekizde un siparişini hatırlat»\n• «Hatırlatmalarım neler», «un hatırlatmasını sil»\n• «10 dakikalık sayaç kur»\n• «Not al, Mehmet Bey 30 ekmek istedi»\n• «Ahmet'i ara», «Ahmet'e geç kalacağım yaz»\n• «WhatsApp'ı aç», «geri dön», «Devam'a bas»\n• «Sesi kıs», «feneri aç», «müziği durdur»\n• «480'e yüzde 20 zam», «saat kaç», «pilim ne kadar»", false, m)
+            }
+            return true
+        }
+        /** Birkaç seçenek düğmesi; hepsi alt alta. */
+        private fun secTir(soz: String, l: List<Pair<String, () -> Unit>>, hayir: String, m: String, sesle: Boolean) {
+            val kt = cz.sutun(); bekleyen = null; durumY.text = soz; balon(soz, false); mesgul = false; if (a.sesli && sesle) okuyucu?.oku(soz)
+            for ((ad, f) in l) kt.addView(cz.dugme(ad, true) { dinlemeyiBirak(); akis.removeView(kt); f() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = cz.dp(6) })
+            kt.addView(cz.dugme("Vazgeç") { akis.removeView(kt); bitir(hayir, false, m) }, LinearLayout.LayoutParams(-2, -2)); akis.addView(kt)
+            kay.post { kay.layoutParams = kay.layoutParams.apply { height = minOf(akis.height, boy().second * 38 / 100) }; kay.post { kay.fullScroll(View.FOCUS_DOWN) } }
+        }
+        /** İnternet (ya da Depo bağlantısı) yok ve hazır kurallar tanımadı: küçük model ne istendiğini tahmin eder; o da bilmezse dürüstçe söylenir. */
+        private fun cevrimdisi(m: String, sesle: Boolean) {
+            mesgul = false; durD.visibility = View.GONE; val n = niyet
+            if (n != null) com.bilgin.soz.Niyet.isle(n, m, com.bilgin.soz.An.simdi())?.let { if (isYap(it, m, sesle)) return }
+            bitir((if (!SesModeli.internetVar(this@EkranServisi)) "İnternet yok; bunu" else "Depo'ya bağlı değilim; bunu") + " telefonda tek başıma yapamıyorum.", sesle, m)
+            val s = cz.dugme("Not olarak sakla") {}; s.setOnClickListener { akis.removeView(s); isYap(Is.Not(m), m, false) }; akis.addView(s, LinearLayout.LayoutParams(-2, -2)); kay.post { kay.fullScroll(View.FOCUS_DOWN) }
+        }
         // ---- 1.0.10: «Ahmet'i ara»: rehberden bulur, sorar, arar
         private fun kisiAra(k: Komut.KisiAra, m: String, sesle: Boolean, konu: String? = null) {
             if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
@@ -474,7 +571,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             val l = Komut.kisiBul(k.ad, rehber())
             fun olur(ad: String, no: String) = if (konu == null) telefonAc(ad, no, m) else { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; sor("$ad, $no numarasını ara, $konu", sesle) }      // görüşmeyi Asıl bilgisayardaki ekip yapar
             if (l.isEmpty()) { if (konu != null || Regex("['’]").containsMatchIn(m) || k.ad.split(" ").size == 1) bitir("Rehberde «${k.ad}» diye birini bulamadım.", sesle, m) else { mesgul = true; dur = AtomicBoolean(false); durD.visibility = View.VISIBLE; adim((k.degilse as Komut.Yonet).istek, ArrayList(), sesle, 0, "") }; return }
-            val tek = l.size == 1; val soz = (if (tek) "${l[0].first} aransın mı?" else "Hangisi aransın?") + if (konu != null) " Ben konuşacağım; yapay zekâ olduğumu söylerim." else ""
+            bekleyenHayir = "Aramadım."; val tek = l.size == 1; val soz = (if (tek) "${l[0].first} aransın mı?" else "Hangisi aransın?") + if (konu != null) " Ben konuşacağım; yapay zekâ olduğumu söylerim." else ""
             balon(soz, false); durumY.text = soz
             val kt = cz.sutun(); fun sil() { bekleyen = null; akis.removeView(kt) }
             for ((ad, no) in l.take(5)) kt.addView(cz.dugme("📞 $ad · $no", true) { sil(); olur(ad, no) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = cz.dp(6) })
@@ -508,6 +605,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             if (a.sesli && sesle || a.sesli && a.sohbet) okuyucu?.oku(c) { yine() } else yine()
         }
         private fun sor(m: String, sesle: Boolean, buluta: Boolean = false) {
+            if (!cevrimici()) { cevrimdisi(m, sesle); return }
             mesgul = true; dur = AtomicBoolean(false); val d = dur; durD.visibility = View.VISIBLE; durumY.text = "Ekrana bakıyorum…"
             val e = EkranOku(this@EkranServisi).json().put("soru", m).put("secili", secili).put("gecmis", JSONArray(gecmis.takeLast(6))).put("konusma", JSONArray(gecmis)).put("yonet_olur", true).put("resim_olur", true).put("telefon", telefonum()); if (a.notId > 0) e.put("not_id", a.notId); if (buluta) e.put("buluta", true); kisi?.let { e.put("kim", it) }
             fun git(b: Bitmap?) = ag.akis("ekran", e, b, d, { durumY.text = it }, { j ->
@@ -532,6 +630,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
 
         private fun adim(istek: String, yapilan: ArrayList<String>, sesle: Boolean, bos: Int, son: String) {
             val d = dur; if (d.get() || panel !== this) return
+            if (yapilan.isEmpty() && !cevrimici()) { cevrimdisi(istek, sesle); return }
             durumY.text = if (yapilan.isEmpty()) "Ekrana bakıyorum…" else yapilan.last()
             val e = EkranOku(this@EkranServisi)
             val j = JSONObject().put("istek", istek).put("paket", e.paket).put("uygulama", e.uygulama).put("ogeler", e.ogelerJson()).put("yapilan", JSONArray(yapilan)).put("gecmis", JSONArray(gecmis.takeLast(6)))
@@ -569,6 +668,14 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         }
     }
 
+    /** Tanımaya ipucu: komut sözleri, rehberdeki adlar, yüklü uygulamalar. Yalnız telefonun içinde kullanılır; on dakikada bir tazelenir. */
+    private var ipucuSon: Pair<Long, com.bilgin.yaz.Ipucu>? = null
+    private fun ipucu(): com.bilgin.yaz.Ipucu { val t = android.os.SystemClock.elapsedRealtime(); ipucuSon?.let { if (t - it.first < 600000) return it.second }
+        val l = LinkedHashSet<String>()
+        try { if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) for ((ad, _) in rehber().take(4000)) { val w = ad.split(Regex("[^\\p{L}]+")).filter { it.length > 2 }; w.take(3).forEach { l.add("$it*") }; if (w.size > 1) l.add(w.take(2).joinToString(" ") + "*") } } catch (_: Exception) {}
+        try { uygulamalar().forEach { l.add(it.first + "*") } } catch (_: Exception) {}
+        return com.bilgin.yaz.Ipucu(com.bilgin.yaz.Ipucu.KOMUT, l).also { ipucuSon = t to it } }
+    private val niyet: com.bilgin.soz.Niyet? by lazy { try { com.bilgin.soz.Niyet(assets.open("egemen-niyet.bin")) } catch (e: Exception) { null } }
     /** Adı ve numarası olan rehber kayıtları (yalnız «… ara» denince okunur, hiçbir yere gönderilmez). */
     private fun rehber(): List<Pair<String, String>> { val l = ArrayList<Pair<String, String>>()
         try { val t = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI
@@ -638,6 +745,9 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         }
         else -> false
     }
+
+    /** Yalnız deneme kabuğu: söz panele yazılmış gibi verilir. */
+    fun denemeSoz(m: String) { if (!packageName.endsWith(".deneme")) return; if (panel == null) panelAc(); if (m == "DINLE") panel?.dinleBasla() else panel?.gonder(m) }
 
     /** Deneme için: açık olan kendi pencerelerimizdeki yazılar ve yerleri. */
     fun dokum(): String { val a_ = JSONArray(); fun g(v: View) { if (!v.isShown) return; val m = (v.contentDescription ?: (v as? TextView)?.text ?: "").toString(); if (m.isNotEmpty()) { val o = IntArray(2); v.getLocationOnScreen(o); a_.put(JSONObject().put("m", m).put("t", (v as? TextView)?.text?.toString() ?: "").put("x", o[0] + v.width / 2).put("y", o[1] + v.height / 2)) }; if (v is ViewGroup) for (i in 0 until v.childCount) g(v.getChildAt(i)) }

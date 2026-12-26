@@ -56,8 +56,35 @@ object Hatirlat {
     private fun niyet(c: Context, eylem: String, i: Is? = null, no: Int = 0): PendingIntent = PendingIntent.getBroadcast(c, no, Intent(c, HatirlatAlici::class.java).setAction(eylem).apply { if (i != null) { data = Uri.parse("egemen-hatirlat://" + eylem.hashCode() + "/" + i.ms + "/" + i.metin.hashCode()); putExtra("is", yaz(listOf(i))) } }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun ac(c: Context): PendingIntent = PendingIntent.getActivity(c, 7, Intent(c, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
+    // ---- 1.0.24: telefonda söylenip telefonda kurulanlar (Depo bilmez, internet gerekmez)
+    data class Kural(val no: Long, val metin: String, val ilk: Long, val tekrar: String, val atla: Long)
+    private fun kurallar(c: Context): List<Kural> = try { val a = JSONArray(p(c).getString("kurallar", "[]")); (0 until a.length()).map { val o = a.getJSONObject(it); Kural(o.getLong("no"), o.getString("metin"), o.getLong("ilk"), o.getString("tekrar"), o.optLong("atla")) } } catch (e: Exception) { emptyList() }
+    private fun kurallarYaz(c: Context, l: List<Kural>) = p(c).edit().putString("kurallar", JSONArray(l.map { JSONObject().put("no", it.no).put("metin", it.metin).put("ilk", it.ilk).put("tekrar", it.tekrar).put("atla", it.atla) }).toString()).commit()
+    /** Tekrarlayanların önümüzdeki günlerini listeye açar; biten kural silinir. */
+    private fun kurallariAc(c: Context) {
+        val k = kurallar(c); if (k.isEmpty()) return; val s = System.currentTimeMillis(); val kalan = ArrayList<Kural>(); val yeni = ArrayList<Is>()
+        for (x in k) { val l = HatirlatMantik.ac(x.ilk, x.tekrar, maxOf(s, x.atla)); if (l.isNotEmpty()) kalan.add(x); val yz = com.bilgin.soz.Tekrar.yazi(x.tekrar); l.forEach { yeni.add(Is(0, x.metin, it, yz, true)) } }
+        if (kalan.size != k.size) kurallarYaz(c, kalan)
+        p(c).edit().putString("liste", yaz(HatirlatMantik.birlestir(yeni, liste(c).filterNot { it.yerel && it.id == 0 && it.tekrar.isNotEmpty() && it.ms > s }, calinan(c), s, true))).commit()
+    }
+    /** Kurar; döner: çalacağı ilk an. */
+    fun ekle(c: Context, metin: String, ms: Long, tekrar: String? = null): Long { synchronized(kilit) {
+        if (tekrar.isNullOrEmpty()) p(c).edit().putString("liste", yaz((liste(c).filterNot { it.metin == metin && it.ms == ms } + Is(0, metin, ms, "", true)).sortedBy { it.ms })).commit()
+        else kurallarYaz(c, kurallar(c).filterNot { it.metin == metin && it.tekrar == tekrar && it.ilk == ms } + Kural(System.nanoTime(), metin, ms, tekrar, 0))
+        }; kur(c); return ms }
+    /** Aynı metinli, birbirinin tekrarı olanlar tek satır: silme ve gösterme bunlarla yapılır. */
+    fun gruplar(c: Context): List<Is> = liste(c).filter { it.ms > System.currentTimeMillis() }.groupBy { it.metin + "|" + it.tekrar + (if (it.tekrar.isEmpty()) "|" + it.ms else "") }.map { (_, l) -> l.minBy { it.ms } }.sortedBy { it.ms }
+    /** Telefondan siler. Depo'da kayıtlı olan da telefonda bir daha çalmaz; tek seferlikse Depo'ya bildirilir. */
+    fun sil(c: Context, i: Is) { synchronized(kilit) {
+        kurallarYaz(c, kurallar(c).filterNot { it.metin == i.metin && com.bilgin.soz.Tekrar.yazi(it.tekrar) == i.tekrar })
+        val ayni: (Is) -> Boolean = { it.metin == i.metin && it.tekrar == i.tekrar && (i.tekrar.isNotEmpty() || it.ms == i.ms) }
+        val e = p(c).edit().putString("liste", yaz(liste(c).filterNot(ayni))); if (i.id > 0) e.putStringSet("silinen", (p(c).getStringSet("silinen", emptySet())!! + i.id.toString()).toSet()); e.commit()
+        (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel("hatirlat", no(i)); if (i.id > 0 && i.tekrar.isEmpty()) kuyrugaKoy(c, i, "tamam")
+        }; kur(c); esitle(c) }
+
     /** Sıradakine alarm kurar. Her değişiklikte, açılışta ve her çalmadan sonra çağrılır. Döner: kurulan an ya da null. */
     fun kur(c: Context): Long? = synchronized(kilit) {
+        try { kurallariAc(c) } catch (_: Exception) {}
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager; val pi = niyet(c, CAL)
         val t = HatirlatMantik.siradaki(liste(c), calinan(c), bekleyen(c), System.currentTimeMillis())
         if (t == null) { am.cancel(pi); return null }
@@ -99,7 +126,7 @@ object Hatirlat {
         (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel("hatirlat", no(i)); val b = bekleyen(c); b.keys.filter { it.substringAfter('|') == i.metin }.forEach { b.remove(it) }; bekleyenYaz(c, b); val s = System.currentTimeMillis()
         when (ne) {
             ERTELE -> { p(c).edit().putString("liste", yaz((liste(c) + Is(0, i.metin, s + HatirlatMantik.ERTELE_MS, "", true)).sortedBy { it.ms })).commit(); kuyrugaKoy(c, i, "tamam") }
-            YETER -> { val g = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59) }.timeInMillis; p(c).edit().putString("liste", yaz(HatirlatMantik.bugunYeter(liste(c), i.metin, s, g))).commit(); kuyrugaKoy(c, i, "bitir") }
+            YETER -> { val g = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59) }.timeInMillis; p(c).edit().putString("liste", yaz(HatirlatMantik.bugunYeter(liste(c), i.metin, s, g))).commit(); kurallarYaz(c, kurallar(c).map { if (it.metin == i.metin) it.copy(atla = g) else it }); kuyrugaKoy(c, i, "bitir") }
             else -> kuyrugaKoy(c, i, "tamam")
         }
         kur(c); esitle(c)
@@ -118,7 +145,7 @@ object Hatirlat {
                     if (h.responseCode == 200) {
                         val l = oku(JSONObject(h.inputStream.bufferedReader().readText()).getJSONArray("hatirlatmalar").toString())
                         synchronized(kilit) {
-                            val eski = liste(c); val s = System.currentTimeMillis(); val y = HatirlatMantik.birlestir(l, eski, calinan(c), s)
+                            val eski = liste(c); val s = System.currentTimeMillis(); val sil = p(c).getStringSet("silinen", emptySet())!!; val y = HatirlatMantik.birlestir(l.filter { it.id.toString() !in sil }, eski, calinan(c), s); if (sil.isNotEmpty()) p(c).edit().putStringSet("silinen", sil.filter { x -> l.any { it.id.toString() == x } }.toSet()).commit()
                             yeni = y.firstOrNull { i -> eski.none { it.metin == i.metin && it.ms == i.ms } && i.ms > s }
                             val simdiki = p(c).getString("kuyruk", "[]") ?: "[]"; val e = p(c).edit().putString("liste", yaz(y)).putLong("esit", s)
                             if (kuyruk.length > 2) { val n = JSONArray(simdiki); val g = JSONArray(kuyruk).length(); e.putString("kuyruk", JSONArray((g until n.length()).map { n.get(it) }).toString()) }      // giderken basılanlar kaybolmasın

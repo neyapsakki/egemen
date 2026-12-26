@@ -85,10 +85,10 @@ object SesModeli {
     private var tanima: SesTanima? = null; private var nokta: Noktala? = null; private var kullanan = 0; private var sayac = 0
     private fun kapatHemen() { if (kullanan > 0) return; tanima?.close(); nokta?.close(); tanima = null; nokta = null }
     /** Yalnız [arka] içinden. İki dakika kullanılmayınca belleği boşaltır. */
-    fun ac(c: Context): SesYolu.Tanima {
+    fun ac(c: Context, ipucu: com.bilgin.yaz.Ipucu? = null): SesYolu.Tanima {
         val y = yer(c); val s = tanima ?: SesTanima(y, 2).also { tanima = it }
         val n = nokta ?: try { Noktala(y).also { nokta = it } } catch (e: Exception) { null }
         kullanan++; sayac++
-        return TelefonTanima(s, n) { kullanan--; val k = ++sayac; ana.postDelayed({ arka { if (k == sayac) kapatHemen() } }, 120000) }
+        return TelefonTanima(s, n, ipucu) { kullanan--; val k = ++sayac; ana.postDelayed({ arka { if (k == sayac) kapatHemen() } }, 120000) }
     }
 }

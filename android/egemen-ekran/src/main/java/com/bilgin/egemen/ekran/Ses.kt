@@ -18,38 +18,44 @@ import kotlin.math.log10
 import kotlin.math.sqrt
 
 /** Dinleme: konuşma bitince kendiliğinden durur. Sonuç 16 kHz tek kanal ham ses. */
-class Dinleyici(private val seviye: (Float) -> Unit, private val bitti: (ByteArray?, String) -> Unit) {
+class Dinleyici(private val seviye: (Float) -> Unit, private val parca: ((ByteArray) -> Unit)? = null, private val dosya: java.io.File? = null, private val bitti: (ByteArray?, String) -> Unit) {
     @Volatile private var sur = true
     private val ana = Handler(Looper.getMainLooper())
     fun dur() { sur = false }
+    @Volatile private var yazilan = false; @Volatile private var sonYazi = 0
+    /** Telefon söz yakaladı: alçak sesle ya da gürültüde konuşulduğunda yalnız ses yüksekliğine bakmak yetmiyordu. */
+    fun duyuldu() { yazilan = true; sonYazi = 0 }
 
     @SuppressLint("MissingPermission")
     fun basla(beklemeSn: Int = 8, enCokSn: Int = 60) = Thread {
         val hz = 16000; val n = 480      // 30 ms
-        var r: AudioRecord? = null
+        var r: AudioRecord? = null; var kayit = dosya?.readBytes(); var ki = 0      // [dosya] yalnız deneme kabuğunda: mikrofon yerine kayıt
         var ses: ByteArray? = null; var hata = ""
         try {
-            r = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, hz, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(AudioRecord.getMinBufferSize(hz, 16, 2), hz))
+            if (kayit == null) { r = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, hz, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(AudioRecord.getMinBufferSize(hz, 16, 2), hz))
             if (r.state != AudioRecord.STATE_INITIALIZED) throw IllegalStateException("Mikrofon açılamadı.")
             r.startRecording()
-            if (Build.VERSION.SDK_INT >= 29 && r.activeRecordingConfiguration?.isClientSilenced == true) hata = "Android bu an mikrofonu vermedi."
+            if (Build.VERSION.SDK_INT >= 29 && r.activeRecordingConfiguration?.isClientSilenced == true) hata = "Android bu an mikrofonu vermedi." }
             val o = ByteArrayOutputStream(); val b = ShortArray(n); val bb = ByteArray(n * 2)
-            var taban = -50f; var konus = 0; var sessiz = 0; var t = 0; var basladi = false
+            val yig = ByteArrayOutputStream(); var taban = -50f; var konus = 0; var sessiz = 0; var t = 0; var basladi = false
             while (sur && t < enCokSn * 1000 / 30) {
-                val k = r.read(b, 0, n); if (k <= 0) break
+                val k = if (kayit != null) { for (i in 0 until n) { b[i] = if (ki + 1 < kayit.size) ((kayit[ki].toInt() and 255) or (kayit[ki + 1].toInt() shl 8)).toShort() else (i % 7 - 3).toShort(); ki += 2 }; Thread.sleep(30); n } else r!!.read(b, 0, n); if (k <= 0) break
                 var e = 0.0
                 for (i in 0 until k) { e += b[i] * b[i].toDouble(); bb[2 * i] = b[i].toInt().toByte(); bb[2 * i + 1] = (b[i].toInt() shr 8).toByte() }
-                o.write(bb, 0, k * 2)
+                o.write(bb, 0, k * 2); if (parca != null) { yig.write(bb, 0, k * 2); if (yig.size() >= 9600) { parca.invoke(yig.toByteArray()); yig.reset() } }      // telefon konuşurken de yazıya döker (300 ms)
                 val db = (20 * log10(sqrt(e / k) / 32768 + 1e-6)).toFloat()
                 if (t < 10) taban = if (t == 0) db else minOf(taban, db) else if (db < taban) taban = db else taban += 0.02f      // ortam gürültüsü yavaşça izlenir
                 val ko = db > maxOf(taban + 12, -48f)
                 if (ko) { konus++; sessiz = 0 } else sessiz++
                 if (konus >= 6) basladi = true
                 if (t % 3 == 0) ana.post { seviye(((db + 55) / 45).coerceIn(0f, 1f)) }
-                if (basladi && sessiz * 30 > 950) break
-                if (!basladi && t * 30 > beklemeSn * 1000) break
+                if (yazilan) sonYazi++      // söz bitti: ses kesildi ve yazı durdu; gürültü sürse de yazı iki buçuk saniyedir değişmiyorsa biter
+                if (basladi && sessiz * 30 > 950 && (!yazilan || sonYazi * 30 > 700)) break
+                if (yazilan && sonYazi * 30 > (if (basladi) 2500 else 1700)) { basladi = true; break }
+                if (!basladi && !yazilan && t * 30 > beklemeSn * 1000) break
                 t++
             }
+            if (yig.size() > 0) parca?.invoke(yig.toByteArray())
             if (basladi) ses = o.toByteArray()
         } catch (e: Exception) { hata = e.message ?: "Mikrofon açılamadı." } finally { try { r?.stop() } catch (_: Exception) {}; r?.release() }
         ana.post { bitti(ses, hata) }
