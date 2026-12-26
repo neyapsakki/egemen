@@ -6,7 +6,7 @@ jobs:
   sanal:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { d: [mikrofon_don] } }
+    strategy: { fail-fast: false, matrix: { d: [gecis] } }
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -21,6 +21,12 @@ jobs:
           COMPOSE=1 $G :compose:assembleDebug -q; cp compose/build/outputs/apk/debug/compose-debug.apk /tmp/ornekc.apk
           $G :app:assembleDebug -q -Pad=com.bilgin.egemen.ornek; cp app/build/outputs/apk/debug/app-debug.apk /tmp/ornek.apk
           $G :app:assembleDebug -q; cp app/build/outputs/apk/debug/app-debug.apk /tmp/deneme.apk; ls -l /tmp/*.apk
+      - if: matrix.d == 'gecis'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download -R "$GITHUB_REPOSITORY" -p '*.apk' -O /tmp/eski-h.apk; gh release view -R "$GITHUB_REPOSITORY" --json tagName; (cd android && /tmp/gradle-8.14.3/bin/gradle :app:assembleRelease -q) || true; cp android/app/build/outputs/apk/release/*.apk /tmp/yeni-h.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); keytool -genkeypair -keystore /tmp/k.jks -alias k -keyalg RSA -keysize 2048 -validity 999 -storepass 123456 -keypass 123456 -dname CN=d
+          for x in eski yeni; do $BT/zipalign -f -p 4 /tmp/$x-h.apk /tmp/$x-g.apk; $BT/apksigner sign --ks /tmp/k.jks --ks-pass pass:123456 --key-pass pass:123456 /tmp/$x-g.apk; done; ls -l /tmp/*-g.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
