@@ -1,7 +1,5 @@
-pluginManagement { includeBuild("../node_modules/@react-native/gradle-plugin") }
-plugins { id("com.facebook.react.settings") }
-extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
-rootProject.name = 'PocketPal'
-include ':app'
-include ':egemen-ekran'      // Egemen: ekran yardımcısı (22.12.2026)
-includeBuild('../node_modules/@react-native/gradle-plugin')
+// Egemen — notlar, hatırlatmalar, Depo. Yerli Android; 26.12.2026'ya kadar PocketPal AI (React Native) üstüne kuruluydu, o bölümler kaldırıldı.
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = 'Egemen'
+include ':app', ':egemen-ekran'

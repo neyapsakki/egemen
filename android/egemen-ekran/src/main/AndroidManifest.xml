@@ -34,6 +34,9 @@
             </intent-filter>
         </receiver>
         <provider android:name=".HatirlatBaslat" android:authorities="${applicationId}.hatirlat" android:exported="false" />
+        <service android:name="com.bilgin.defter.EsitleServisi" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <activity android:name=".EvActivity" android:label="Egemen" android:exported="true" android:launchMode="singleTask" android:theme="@style/EvTema"
+            android:windowSoftInputMode="adjustResize|stateHidden" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" />
         <activity android:name=".AyarActivity" android:label="@string/ekran_ad" android:exported="true" android:launchMode="singleTask"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
             <intent-filter>

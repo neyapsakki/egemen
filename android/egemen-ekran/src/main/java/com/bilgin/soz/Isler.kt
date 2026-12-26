@@ -13,6 +13,11 @@ sealed class Is {
     data class Sayac(val sn: Int) : Is()
     data class Not(val metin: String) : Is()
     object NotListe : Is()
+    /** Adı söylenen nota ekleme, açma; notlarda arama. */
+    data class NotaEkle(val ad: String, val metin: String) : Is()
+    data class NotAc(val ad: String) : Is()
+    data class NotAra(val aranan: String) : Is()
+    object NotYeni : Is()
     data class Mesaj(val kime: String, val metin: String, val kesin: Boolean) : Is()
     data class Ses(val yon: Int, val yuzde: Int = -1) : Is()       // -1 kıs, +1 aç, 0 sessiz, 2 yüzdeye getir, 3 sesi geri ver
     data class Fener(val ac: Boolean) : Is()
@@ -43,6 +48,13 @@ object Isler {
     private val NOT1 = rx("^(?:lütfen\\s+)?(?:bana\\s+|şunu\\s+|bunu\\s+)?(?:bir\\s+)?(not\\s+al(?:ır mısın|sana|ıver)?|not\\s+et(?:er misin)?|nota\\s+ekle|notlar(?:ım)?a\\s+(?:ekle|yaz)|notuma\\s+(?:ekle|yaz)|nota\\s+yaz|not\\s+düş|not\\s+yaz|not\\s+olarak\\s+(?:yaz|ekle|kaydet)|not)\\b\\s*[:,.]?\\s*(.+)$", true)
     private val NOT2 = rx("^(.+?)\\s*,?\\s*(?:diye\\s+)?(?:bir\\s+)?(?:not\\s+al(?:ır mısın|sana|ıver)?|not\\s+et(?:er misin)?|not\\s+düş|not\\s+olarak\\s+(?:yaz|ekle|kaydet)|not(?:lar)?(?:ım)?a\\s+(?:ekle|yaz|kaydet)|notuma\\s+(?:ekle|yaz))(?:\\s+lütfen)?[.!]*$", true)
     private val NOT3 = rx("^not(?:um|lar|larım)?a\\s+(.{3,}?)\\s+(?:diye\\s+)?(?:yaz|ekle|kaydet)(?:ar mısın|er misin|sana|ıver)?[.!]*$", true)
+    private const val DEFTER = "notuna|notuma|notumuza|listesine|listeme|listemize|defterine|defterime"
+    private val EKLE1 = rx("^(?:lütfen\\s+)?((?:\\S+\\s+){0,3}?\\S+)\\s+($DEFTER)\\s+(?:şunu\\s+|şunları\\s+|bir de\\s+|bir\\s+)?(.+?)\\s+(?:diye\\s+|da\\s+|de\\s+)?(?:ekle|yaz|koy|kaydet|at)(?:r mısın|r misin|ar mısın|er misin|sana|sene|ıver|iver|yelim|alım|elim)?[.!?]*$", true)
+    private val EKLE2 = rx("^(?:lütfen\\s+)?((?:\\S+\\s+){0,3}?\\S+)\\s+($DEFTER)\\s+(?:şunu\\s+|şunları\\s+)?(?:ekle|yaz|koy|kaydet)(?:sana|sene)?\\s*[:,.]?\\s+(.+)$", true)
+    private val NOT_AC = rx("^(?:bana\\s+)?((?:\\S+\\s+){0,3}?\\S+)\\s+(notunu|notumu|listesini|listemi|listemizi)\\s+(?:aç|göster|getir|oku)(?:ar mısın|er misin|ir misin|r musun|sana|sene|ıver|iver)?[.!?]*$", true)
+    private val NOT_ARA = r("^not(?:larim|larimiz|lar)(?:da|in icinde|dan)? (.{2,40}?) (?:ara|bul|var mi|geciyor mu)$KIP$"); private val NOT_YENI = r("^(?:yeni (?:bir )?not (?:ac|yaz|olustur|baslat)|yeni not)$KIP$"); private val NOT_L2 = r("^(?:notlarim|notlar|not defterim?|notlarima (?:gir|git|bak)|notlari? (?:ac|goster))$KIP$")
+    private val ADSIZ = r("^(?:bu|su|o|son|benim|bunu|sunu|telefon\\w*|hatirlat\\w*|alarm\\w*)$")
+    private fun notAdi(a: String, tur: String): String? { val x = a.trim().replace(rx("^(?:benim|şu|bizim|bana)\\s+", true), ""); if (ADSIZ.matches(sade(x)) || rx("\\b(?:aç|al|hatırlat\\S*|yarın|bugün)\\b", true).containsMatchIn(x)) return null; return buyuk(x + if (tur.startsWith("list", true)) " listesi" else "") }
     private val GOSTERME = r("^(?:bunu|sunu|onu|bunlari|sunlari|onlari|bu|su|o|burayi|ekrani|bu ekrani|bu sayfayi|bu yaziyi|bu resmi|buradakileri|az once\\w*.*|son\\w* (?:soyle|dedig|yazdig)\\w*|konus\\w*|sohbet\\w*|cevab\\w*)$")
     private val DEGIL = r("^(?:ban$|san$|on$|bana|sana|ona|bize|size|onlara|biz|siz|word|excel|not|defter|dosya|google|gogil|youtube|yutub|chrome|claude|cloud|telegram|masa|depo|egemen|ekran|bilgisayar|telefon|bu|su|bura|ora|sura|liste|tablo|sayfa|kagi|grub|nere|arama|arat|internet|harita|adres|kutu|not)")
     private val MESAJ1 = rx("^(?:(?:whatsapp|sms|mesaj)(?:['’]?(?:tan|ten|dan|den|la|le))?\\s+)?(.{2,40}?)(?:['’][yn]?[ea]|[yn]?[ea])\\s+(?:whatsapp(?:['’]?(?:tan|ten|dan|den))?\\s+)?(?:bir\\s+)?(?:(mesaj|sms|whatsapp mesajı)\\s+)?(?:yaz|at|gönder|yolla)(?:ıver|ar mısın|er misin|sana)?(?:\\s*[:,.]\\s*|\\s+(?:de ki\\s+|ki\\s+)?)(.{2,300})$", true)
@@ -103,7 +115,11 @@ object Isler {
         KAC_GUN.find(s)?.let { m -> gunBul(m.groupValues[1], simdi)?.let { g -> return Is.Cevap(if (g == simdi.gun) "Bugün." else "${g - simdi.gun} gün kaldı: ${uzunGun(g)}.") } }
         HANGI_GUN.find(s)?.let { m -> gunBul(m.groupValues[1], simdi)?.let { return Is.Cevap(uzunGun(it) + ".") } }
         // not
-        if (NOT_L.matches(s)) return Is.NotListe
+        if (NOT_L.matches(s) || NOT_L2.matches(s)) return Is.NotListe
+        if (NOT_YENI.matches(s)) return Is.NotYeni
+        NOT_ARA.find(s)?.let { m -> val h = rx("^not\\S*\\s+(.+?)\\s+(?:ara|bul|var|geçiyor)", true).find(m0)?.get(1) ?: m.groupValues[1]; return Is.NotAra(h) }
+        (EKLE2.find(m0)?.takeIf { it[3]!!.trim().split(' ').size > 0 && !rx("\\s(?:ekle|yaz|koy|kaydet)[.!?]*$", true).containsMatchIn(it[3]!!) } ?: EKLE1.find(m0))?.let { m -> notAdi(m[1]!!, m[2]!!)?.let { return Is.NotaEkle(it, m[3]!!.trim().trimEnd('.', '!', '?')) } }
+        NOT_AC.find(m0)?.let { m -> notAdi(m[1]!!, m[2]!!)?.let { return Is.NotAc(it) } }
         NOT1.find(m0)?.let { m -> val x = m[2]!!.trim(); if (r("^(?:defteri|al$|et$)").containsMatchIn(duz(x)) || m[1]!!.trim().equals("not", true) && !m0.contains(':')) return@let; if (!GOSTERME.matches(sade(x)) && x.length > 1) return Is.Not(buyuk(x)) }
         NOT2.find(m0)?.let { m -> val x = m[1]!!.trim(); if (!GOSTERME.matches(sade(x)) && x.length > 2) return Is.Not(buyuk(x.replace(rx("^(?:şunu|bunu|bana)\\s+(?=\\S+\\s)", true), ""))) }
         NOT3.find(m0)?.let { m -> if (!GOSTERME.matches(sade(m[1]!!))) return Is.Not(buyuk(m[1]!!)) }

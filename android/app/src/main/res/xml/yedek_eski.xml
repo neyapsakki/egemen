@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content><include domain="database" path="defter.db" requireFlags="clientSideEncryption" /><include domain="database" path="defter.db-wal" requireFlags="clientSideEncryption" /><include domain="sharedpref" path="egemen_hatirlat.xml" requireFlags="clientSideEncryption" /></full-backup-content>

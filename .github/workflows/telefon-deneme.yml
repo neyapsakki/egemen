@@ -20,7 +20,6 @@ jobs:
           curl -sL -o /tmp/g.zip https://services.gradle.org/distributions/gradle-8.14.3-bin.zip; unzip -q /tmp/g.zip -d /tmp; cd android/ekran-deneme; G=/tmp/gradle-8.14.3/bin/gradle
           COMPOSE=1 $G :compose:assembleDebug -q; cp compose/build/outputs/apk/debug/compose-debug.apk /tmp/ornekc.apk
           $G :app:assembleDebug -q -Pad=com.bilgin.egemen.ornek; cp app/build/outputs/apk/debug/app-debug.apk /tmp/ornek.apk
-          git -C "$GITHUB_WORKSPACE" fetch -q --depth=1 origin main; git -C "$GITHUB_WORKSPACE" worktree add -q /tmp/eskiwt FETCH_HEAD; (cd /tmp/eskiwt/android/ekran-deneme; $G :app:assembleDebug -q; cp app/build/outputs/apk/debug/app-debug.apk /tmp/eski.apk)
           $G :app:assembleDebug -q; cp app/build/outputs/apk/debug/app-debug.apk /tmp/deneme.apk; ls -l /tmp/*.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:

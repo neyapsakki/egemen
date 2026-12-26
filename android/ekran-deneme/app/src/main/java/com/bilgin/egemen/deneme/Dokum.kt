@@ -16,9 +16,13 @@ class Dokum : BroadcastReceiver() {
         i.getStringExtra("qr")?.let { setResultData("bagla " + a.bagla(it)); return }
         if (i.hasExtra("hatirlat")) { Hatirlat.dene(c); setResultData("ok"); return }
         i.getStringExtra("soz")?.let { EkranServisi.BU?.denemeSoz(String(Base64.decode(it, 0))); setResultData("ok"); return }
+        i.getStringExtra("defter")?.let { val d = com.bilgin.defter.Defter.al(c); val j = org.json.JSONArray(d.liste().map { n -> org.json.JSONObject().put("k", n.k).put("id", n.id).put("baslik", n.baslik).put("degisti", n.degisti).put("sabit", n.sabit).put("satirlar", org.json.JSONArray(n.satirlar.map { it.json() })) }); setResultData(Base64.encodeToString(j.toString().toByteArray(), Base64.NO_WRAP)); return }
         if (i.hasExtra("boy")) { setResultData(EkranServisi.BU?.denemeBoy() ?: "YOK"); return }
+        if (i.hasExtra("sabah")) { Sabah.goster(c); setResultData("ok"); return }
+        if (i.hasExtra("agac")) { val l = org.json.JSONArray(); fun gez(n: android.view.accessibility.AccessibilityNodeInfo?) { if (n == null) return; val r = android.graphics.Rect(); n.getBoundsInScreen(r); val m = n.contentDescription?.toString() ?: ""; val y = n.text?.toString() ?: ""; if ((m.isNotEmpty() || y.isNotEmpty()) && n.isVisibleToUser) l.put(org.json.JSONObject().put("m", m).put("t", y).put("x", r.centerX()).put("y", r.centerY()).put("sol", r.left).put("ust", r.top).put("yaz", n.isEditable)); for (k in 0 until n.childCount) gez(n.getChild(k)) }
+            gez(EkranServisi.BU?.rootInActiveWindow); setResultData(Base64.encodeToString(l.toString().toByteArray(), Base64.NO_WRAP)); return }
         i.getStringExtra("yayin")?.let { c.getSharedPreferences("deneme", 0).edit().putString("yayin", it).commit(); setResultData("ok"); return }
-        i.getStringExtra("ayar")?.let { val v = i.getBooleanExtra("v", true); when (it) { "hemen" -> a.hemen = v; "sesli" -> a.sesli = v; "sohbet" -> a.sohbet = v; "dugme" -> a.dugme = v; "secince" -> a.secince = v }; setResultData("ok"); return }
+        i.getStringExtra("ayar")?.let { val v = i.getBooleanExtra("v", true); when (it) { "hemen" -> a.hemen = v; "sesli" -> a.sesli = v; "sohbet" -> a.sohbet = v; "dugme" -> a.dugme = v; "secince" -> a.secince = v; "beyin" -> { a.beyin = v; a.beyinYok = 0 }; "mobil" -> { a.mobilEsit = v; com.bilgin.defter.Esitleme.ayarDegisti(c) } }; setResultData("ok"); return }
         val s = EkranServisi.BU
         setResultData(if (s == null) "YOK" else Base64.encodeToString((if (i.hasExtra("ekran")) EkranOku(s).let { it.json().put("ogeler", it.ogelerJson()).toString() } else s.dokum()).toByteArray(), Base64.NO_WRAP))
     }
