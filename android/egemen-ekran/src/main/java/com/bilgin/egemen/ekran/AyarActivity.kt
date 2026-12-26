@@ -75,10 +75,10 @@ class AyarActivity : Activity() {
             val bo = listOf(38 to "Küçük", 46 to "Orta", 56 to "Büyük"); val bi = bo.indexOfFirst { it.first == a.mikBoy }.coerceAtLeast(0)
             l.add(cz.satir(cz.dugme("Boyu: ${bo[bi].second}") { a.mikBoy = bo[(bi + 1) % 3].first; ciz() }, cz.dugme("Yerini başa al") { a.mikYerSil(); android.widget.Toast.makeText(this, "İlk yerine alındı.", android.widget.Toast.LENGTH_SHORT).show() }))
             if (a.mikGizli.isNotEmpty()) l.add(cz.dugme("Gizlenen ${a.mikGizli.size} uygulamada yeniden göster") { a.mikGizli = emptySet(); ciz() })
-            l.add(cz.yazi(if (hz) "✓ İnternetsiz çalışma hazır. İnternet yokken ya da kesilince telefon kendisi yazar." else if (SesModeli.suruyor) "İnternetsiz çalışma: ${SesModeli.durum}" else "İnternetsiz çalışma için bir kez ${SesModeli.BOYUT / 1000000} MB inmesi gerekiyor. Wi-Fi'de kendiliğinden iner." + (if (SesModeli.durum.isNotEmpty()) "\n${SesModeli.durum}" else ""), 14f, if (hz) R_.YAZI else R_.KEHRIBAR).apply { setPadding(0, cz.dp(6), 0, cz.dp(2)) })
+            l.add(cz.yazi(if (hz) "✓ İnternetsiz çalışma hazır. İnternet yokken ya da kesilince telefon kendisi yazar." else if (SesModeli.suruyor) "İnternetsiz çalışma: ${SesModeli.durum}" else "İnternetsiz çalışma için bir kez ${SesModeli.BOYUT / 1000000} MB inmesi gerekiyor. İnternet varken kendiliğinden iner." + (if (SesModeli.durum.isNotEmpty()) "\n${SesModeli.durum}" else ""), 14f, if (hz) R_.YAZI else R_.KEHRIBAR).apply { setPadding(0, cz.dp(6), 0, cz.dp(2)) })
             if (hz) { l.add(anahtar("Hep telefonda yaz", "İnternet olsa da sesiniz telefondan çıkmaz. Kapalıyken internet varken daha doğru yazar", a.mikTelefonda) { a.mikTelefonda = it })
                 l.add(cz.dugme(if (silSor) "Emin misiniz? Silmek için yeniden dokunun" else "İnternetsiz dosyaları sil", renk = if (silSor) R_.TEHLIKE else 0) { if (silSor) { silSor = false; SesModeli.sil(this) } else silSor = true; ciz() }) }
-            else if (SesModeli.suruyor) l.add(cz.dugme("Durdur") { SesModeli.durdur() }) else l.add(cz.dugme("Şimdi indir", true) { if (SesModeli.wifide(this)) SesModeli.indir(this) else AlertDialog.Builder(this).setTitle("Wi-Fi yok").setMessage("Mobil internetinizden ${SesModeli.BOYUT / 1000000} MB harcanır.").setPositiveButton("İndir") { _, _ -> SesModeli.indir(this) }.setNegativeButton("Vazgeç", null).show() })
+            else if (SesModeli.suruyor) l.add(cz.dugme("Durdur") { SesModeli.durdur() }) else l.add(cz.dugme("Şimdi indir", true) { SesModeli.indir(this) })
         }
         kart("Klavye mikrofonu", if (a.yazMik) "Yerini beğenmezseniz parmağınızla sürükleyin, bıraktığınız yerde kalır. Basılı tutunca küçük menü açılır." else "", *l.toTypedArray())
     }
@@ -96,7 +96,7 @@ class AyarActivity : Activity() {
     private fun guncelleKarti() {
         val y = yeni; val m = Guncelleyici.durum.ifEmpty { gunYazi }
         val yz = "Kurulu: ${Guncelleyici.surumum(this)}" + (if (y != null) " · Yeni: ${y.ad} (${y.boyut / 1000000} MB)" else "") + if (m.isNotEmpty()) "\n$m" else ""
-        val ka = anahtar("Kendiliğinden güncellensin", if (Guncelleyici.izinVar(this)) "Ekran kapalıyken, Wi-Fi'de, siz uğraşmadan kurulur" else "Bir kereliğine izin gerekiyor: aşağıdan güncelleyin", Guncelleyici.oto(this)) { Guncelleyici.otoYaz(this, it) }
+        val ka = anahtar("Kendiliğinden güncellensin", if (Guncelleyici.izinVar(this)) "Ekran kapalıyken siz uğraşmadan kurulur; Wi-Fi ya da mobil veri fark etmez" else "Bir kereliğine izin gerekiyor: aşağıdan güncelleyin", Guncelleyici.oto(this)) { Guncelleyici.otoYaz(this, it) }
         kart("Uygulama sürümü", yz, ka, *(if (Guncelleyici.suruyor) arrayOf() else arrayOf<View>(if (y != null) cz.dugme("Güncelle", true) { guncelle(y) } else cz.dugme("Yeni sürüm var mı, bak") { sor() })))
     }
     private fun sor() { Guncelleyici.unut(); gunYazi = "Bakılıyor…"; ciz(); Guncelleyici.bak(this) { s, h -> yeni = s; gunYazi = if (h.isNotEmpty()) h else if (s == null) "En yeni sürüm kurulu." else ""; if (!isFinishing) ciz() } }

@@ -17,7 +17,7 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
- * İnternetsiz mikrofonun dosyaları (ses tanıma + noktalama, 98 MB). Bir kez, Wi-Fi'de iner; sonra internet gerekmez.
+ * İnternetsiz mikrofonun dosyaları (ses tanıma + noktalama, 98 MB). Bir kez iner; sonra internet gerekmez.
  * Kaynak sabittir (projenin kendi deposu, tek bir sürüm) ve her dosyanın SHA-256 özeti burada yazılıdır; tutmayan dosya kullanılmaz.
  */
 object SesModeli {
@@ -44,10 +44,11 @@ object SesModeli {
 
     private fun yaz(m: String) { durum = m; ana.post { izle?.invoke() } }
     fun internetVar(c: Context): Boolean { val m = c.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager; val a = m.activeNetwork ?: return false; return m.getNetworkCapabilities(a)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
-    fun wifide(c: Context): Boolean { val m = c.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager; return m.activeNetwork != null && !m.isActiveNetworkMetered }
+    /** 1.0.23: Wi-Fi ya da mobil veri fark etmez; yalnız dolaşımda (yurt dışı) kendiliğinden inmez. */
+    fun inebilir(c: Context): Boolean { val m = c.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager; val k = m.getNetworkCapabilities(m.activeNetwork ?: return false) ?: return false; return k.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && (android.os.Build.VERSION.SDK_INT < 28 || k.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)) }
 
-    /** Wi-Fi varken, daha inmediyse kendiliğinden iner. Olmazsa en erken bir saat sonra yeniden dener. */
-    fun oto(c: Context) { val p = c.getSharedPreferences("ses_modeli", 0); val s = System.currentTimeMillis(); if (suruyor || hazirMi(c) || p.getBoolean("istemiyor", false) || !wifide(c) || s - p.getLong("t", 0) < 3600000) return; p.edit().putLong("t", s).apply(); indir(c) }
+    /** İnternet varken, daha inmediyse kendiliğinden iner. Olmazsa en erken bir saat sonra yeniden dener. */
+    fun oto(c: Context) { val p = c.getSharedPreferences("ses_modeli", 0); val s = System.currentTimeMillis(); if (suruyor || hazirMi(c) || p.getBoolean("istemiyor", false) || !inebilir(c) || s - p.getLong("t", 0) < 3600000) return; p.edit().putLong("t", s).apply(); indir(c) }
 
     fun indir(c0: Context) {
         if (suruyor) return

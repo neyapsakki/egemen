@@ -85,8 +85,8 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         if (BU !== this || Guncelleyici.suruyor) return
         try {
             val p = getSharedPreferences("guncelle", 0); val s = System.currentTimeMillis()
-            val pw = getSystemService(POWER_SERVICE) as android.os.PowerManager; val bm = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager; val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-            val d = OtoKural.Durum(Guncelleyici.oto(this), Guncelleyici.izinVar(this), !pw.isInteractive, cm.activeNetwork != null && !cm.isActiveNetworkMetered, panel != null, (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).mode != android.media.AudioManager.MODE_NORMAL,
+            val pw = getSystemService(POWER_SERVICE) as android.os.PowerManager; val bm = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
+            val d = OtoKural.Durum(Guncelleyici.oto(this), Guncelleyici.izinVar(this), !pw.isInteractive, SesModeli.inebilir(this), panel != null, (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).mode != android.media.AudioManager.MODE_NORMAL,
                 bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY), bm.isCharging, Hatirlat.kur(this), p.getLong("oto_t", 0))
             if (!OtoKural.simdiMi(d, s)) return
             p.edit().putLong("oto_t", s).apply()
