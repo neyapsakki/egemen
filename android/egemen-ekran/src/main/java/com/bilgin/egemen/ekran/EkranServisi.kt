@@ -76,7 +76,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         otoGuncelle(); if (a.yazMik) SesModeli.oto(this)
         val p = getSharedPreferences("guncelle", 0); val s = System.currentTimeMillis(); val oto = Guncelleyici.oto(this) && Guncelleyici.izinVar(this)
         if (s - p.getLong("bak", 0) > (if (oto) 3 else 20) * 3600000L || (p.getString("onay", "") != "" && p.getString("onay", "") != p.getString("soylendi", ""))) { p.edit().putLong("bak", s).apply()
-            Guncelleyici.bak(this) { y, _ -> if (y != null && panel == null && p.getString("soylendi", "") != y.ad && (!oto || p.getString("onay", "") == y.ad)) { p.edit().putString("soylendi", y.ad).apply(); cipGoster("Egemen ${y.ad} hazır", "Güncelle", 15000) { startActivity(Intent(this, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } } }
+            Guncelleyici.bak(this) { y, _ -> if (y != null && panel == null && p.getString("soylendi", "") != y.ad && (!oto || p.getString("onay", "") == y.ad)) { if (EvActivity.onde) return@bak; p.edit().putString("soylendi", y.ad).apply(); cipGoster("Egemen ${y.ad} hazır", "Güncelle", 15000) { startActivity(Intent(this, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } } }
         ana.removeCallbacks(bakici); ana.postDelayed(bakici, 3600000)
     }
     private val bakici = Runnable { surumeBak() }

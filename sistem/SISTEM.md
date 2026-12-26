@@ -7,11 +7,10 @@ Parolalar, anahtarlar ve kişisel veriler bu depoda yoktur. Hepsi kullanıcını
 
 ## Üç katman
 
-**1. Telefon — Egemen uygulaması (bu deponun kökü)**
-- Temeli PocketPal AI (MIT) üzerinden türetildi.
-- İnternet yokken telefondaki küçük modelle (Qwen 0.6B–2B) çalışır.
-- İnternet varken Depo'nun `/v1` kapısına bağlanır. Bağlantı cihaz anahtarıyla yapılır; QR okutmak yeterli.
-- Konuşma yazıya döner (whisper.cpp), cevap Türkçe sesle okunur. Titreşim yok.
+**1. Telefon — Egemen uygulaması (`android/`)**
+- 1.0.28'den beri yerli (Kotlin) uygulama; kodu `android/egemen-ekran`. Bölümler: Notlar, Tablolar, Hatırlatmalar, Depo. 1.0.26'ya kadar PocketPal AI (MIT) üzerindeydi.
+- Her şey telefonda durur, internetsiz çalışır; Wi-Fi varken Depo'nun `/v1` kapısından cihaz anahtarıyla eşitlenir.
+- Konuşma telefonda yazıya döner. Titreşim yok.
 
 **2. Sunucu (7/24 açık dizüstü, Windows) — `sistem/depo`**
 - Bilgin Depo (Python / Starlette). İçinde şunlar var:
