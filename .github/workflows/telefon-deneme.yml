@@ -6,7 +6,7 @@ jobs:
   sanal:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { d: [tablo_test, depo_giris] } }
+    strategy: { fail-fast: false, matrix: { d: [tablo_test, calar_mi] } }
     steps:
       - uses: actions/checkout@v4
       - run: |

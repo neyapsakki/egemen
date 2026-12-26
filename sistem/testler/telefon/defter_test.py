@@ -56,6 +56,15 @@ def anr():      # sanal telefonun kendi ana ekranı donarsa penceresi her şeyi 
 def ev(): anr(); sh("am start -W -n %s/com.bilgin.egemen.ekran.EvActivity --es ac notlar" % PK); time.sleep(2.5); anr()
 def ana(): sh("input keyevent HOME"); time.sleep(1.5)
 def ag(wifi, mobil): sh("svc wifi %s; svc data %s" % ("enable" if wifi else "disable", "enable" if mobil else "disable")); time.sleep(12 if wifi or mobil else 4)
+def yardimci():
+    """Uygulama bir kez açılır, sonra ekran yardımcısı bağlanana kadar açılıp kapatılır (sanal telefonda bazen geç bağlanıyor)."""
+    a = PK + "/com.bilgin.egemen.ekran.EkranServisi"; sh("am start -W -n %s/com.bilgin.egemen.ekran.EvActivity" % PK); time.sleep(3)
+    for i in range(6):
+        sh("settings put secure accessibility_enabled 0; settings delete secure enabled_accessibility_services"); time.sleep(1); sh("settings put secure enabled_accessibility_services %s; settings put secure accessibility_enabled 1" % a)
+        for _ in range(12):
+            time.sleep(1)
+            if agac(): print("SNC not: yardımcı bağlandı,", i + 1, flush=True); return
+    print("SNC not: yardımcı bağlanmadı", flush=True)
 # ---- Depo
 def depo():
     shutil.rmtree(W, ignore_errors=True); shutil.copytree(KOK + "/depo", W + "/depo")
@@ -75,7 +84,7 @@ try:
     sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 1; input keyevent 82; wm dismiss-keyguard"); adb("install", "-r", "/tmp/deneme.apk")
     for i in ("RECORD_AUDIO", "POST_NOTIFICATIONS", "READ_CONTACTS"): sh("pm grant %s android.permission.%s" % (PK, i))
     ag(True, False); yay("--es qr '%s'" % QR); yay("--es ayar sesli --ez v false"); adb("push", B + "/ses.pcm", "/data/local/tmp/ses.pcm"); sh("chmod 644 /data/local/tmp/ses.pcm; run-as %s sh -c 'mkdir -p files; cat /data/local/tmp/ses.pcm > files/mik.pcm'" % PK)
-    sh("settings put secure enabled_accessibility_services %s/com.bilgin.egemen.ekran.EkranServisi; settings put secure accessibility_enabled 1" % PK); time.sleep(20); ev(); gor("ilk")
+    yardimci(); ev(); gor("ilk")
     # ---- Depo'dan gelir, telefonda yazılan gider
     d("Depo'daki not telefona geldi", olunca(lambda: nott("Depodan gelen not")), defter()); time.sleep(1); gor("liste"); d("alt bölümler var", all(bul(x, 2, True) for x in ("Notlar", "Hatırlatmalar", "Depo")))
     d("yeni not açıldı", bas("Yeni not", tam=True)); time.sleep(1.5); yaz("Alisveris"); sh("input keyevent 66"); time.sleep(.5); bas("Yapılacak"); yaz("Sut"); sh("input keyevent 66"); yaz("Ekmek"); time.sleep(1); gor("yaziyor"); n = nott("Alisveris"); d("yazdıkça kaydediliyor, kutular sürüyor", n and [(s["bicim"], s["metin"]) for s in n["satirlar"]] == [("todo", "Sut"), ("todo", "Ekmek")], n)
@@ -120,7 +129,7 @@ try:
     sh("input tap 540 995"); time.sleep(1.5); yaz("deneme"); gor("depo-yazi"); sh("input keyevent 61"); time.sleep(1); yaz("deneme.parola1"); gor("depo-parola"); sh("input keyevent 66"); time.sleep(8); gor("depo-ici"); sh("uiautomator dump --compressed /sdcard/u.xml"); x = sh("cat /sdcard/u.xml"); d("Depo açıldı", "Dosyalar" in x, re.findall(r'(?:text|content-desc)="([^"]+)"', x)[:30]); d("Dosyalar bölümünden açıldı", "Notlarım" not in x); d("Asistan, Araçlar yok", '"Asistan"' not in x and '"Araçlar"' not in x)
     ana(); ev(); bas("Depo", tam=True); time.sleep(5); gor("depo-yeniden"); sh("uiautomator dump --compressed /sdcard/u.xml"); d("yeniden parola sormadı", "Dosyalar" in sh("cat /sdcard/u.xml"))
     # ---- 2.8: tablonun Excel kopyası Depo'ya gider
-    ev(); bas("Tablolar", tam=True); time.sleep(1); bas("Yeni tablo", tam=True); time.sleep(1); bas("Liste ve tutar", tam=True); time.sleep(2); sh("input keyevent 20"); yaz("Un"); sh("input keyevent 61"); yaz("3"); sh("input keyevent 61"); yaz("100"); sh("input keyevent 66"); time.sleep(1.5); gor("depo-tablo"); f = W + "/v/BilginDepo/Dosyalar/Tablolar/Liste ve tutar.xlsx"; d("tablonun Excel'i Depo'da", olunca(lambda: os.path.exists(f), 30), os.listdir(W + "/v/BilginDepo/Dosyalar")); time.sleep(3)
+    ev(); bas("Tablolar", tam=True); time.sleep(1); bas("Yeni tablo", tam=True); time.sleep(1); bas("Liste ve tutar", tam=True); time.sleep(2); sh("input keyevent 20"); yaz("Un"); sh("input keyevent 61"); yaz("3"); sh("input keyevent 61"); yaz("100"); sh("input keyevent 66"); time.sleep(1.5); gor("depo-tablo"); f = W + "/v/BilginDepo/Dosyalar/Tablolar/Liste ve tutar.xlsx"; d("tablonun Excel'i Depo'da", olunca(lambda: os.path.exists(f), 30), os.listdir(W + "/v/BilginDepo/Dosyalar")); time.sleep(12)
     if os.path.exists(f): shutil.copy(f, O + "/depo-tablo.xlsx"); import openpyxl; v = openpyxl.load_workbook(f, data_only=True).active; d("içeriği doğru", (v["A2"].value, v["D2"].value, v["D22"].value) == ("Un", 300, 300), (v["A2"].value, v["D2"].value, v["D22"].value))
     sh("input keyevent BACK"); time.sleep(1)
     ana(); sh("cmd uimode night yes"); time.sleep(1); ev(); time.sleep(1.5); gor("gece"); bas("Depodan gelen not"); time.sleep(1); gor("gece-not"); sh("cmd uimode night no"); time.sleep(1.5); gor("gunduz-not"); d("görünüm değişince açık not kaldı", bul("Çıktı al", 3))

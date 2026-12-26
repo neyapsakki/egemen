@@ -46,8 +46,17 @@ def dugmeye(m):
 def ileri(t): sh("date @%d" % t); time.sleep(1); return simdi()
 def basla():
     adb("root"); time.sleep(4); adb("wait-for-device"); sh("settings put global window_animation_scale 0; settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 1; settings put global auto_time 0; setprop persist.sys.timezone Europe/Istanbul; input keyevent 82; wm dismiss-keyguard")
+def yardimci():
+    """Uygulama bir kez açılır, sonra ekran yardımcısı bağlanana kadar açılıp kapatılır (sanal telefonda bazen geç bağlanıyor)."""
+    a = PK + "/com.bilgin.egemen.ekran.EkranServisi"; sh("am start -W -n %s/com.bilgin.egemen.ekran.EvActivity" % PK); time.sleep(3)
+    for i in range(6):
+        sh("settings put secure accessibility_enabled 0; settings delete secure enabled_accessibility_services"); time.sleep(1); sh("settings put secure enabled_accessibility_services %s; settings put secure accessibility_enabled 1" % a)
+        for _ in range(12):
+            time.sleep(1)
+            if agac(): print("SNC not: yardımcı bağlandı,", i + 1, flush=True); return
+    print("SNC not: yardımcı bağlanmadı", flush=True)
 try:
-    basla(); adb("install", "-r", "/tmp/deneme.apk"); sh("pm grant %s android.permission.POST_NOTIFICATIONS; svc wifi disable; svc data disable; settings put secure enabled_accessibility_services %s/com.bilgin.egemen.ekran.EkranServisi; settings put secure accessibility_enabled 1" % (PK, PK)); time.sleep(20)
+    basla(); adb("install", "-r", "/tmp/deneme.apk"); sh("pm grant %s android.permission.POST_NOTIFICATIONS; svc wifi disable; svc data disable" % PK); yardimci()
     g = int(sh("date -d '%s 10:00:00' +%%s" % sh("date +%F").strip()).split()[0]); ileri(g); ev(); gor("ilk")
     # 1: kur, ekranı kapat, uykudayken çalsın
     t = kur("firini kapat", 2); d("listede", bul("Firini kapat", 4), [x["m"] or x["t"] for x in agac()][:12]); uyu(); z = bekle("Firini kapat", 170); d("ekran kapalı, telefon uykuda, internetsiz: çaldı", z, saat(t)); z and d("zamanında (en çok 5 sn)", abs(z - t) <= 5, z - t); uyan(); d("ses kanalı alarm, titreşim yok", "mVibrationEnabled=false" in sh("dumpsys notification --noredact | grep egemen_hatirlatma"))
