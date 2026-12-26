@@ -1,0 +1,13 @@
+Telefonun içindeki Türkçe ses tanıma dosyaları
+
+1) canli.onnx, tam.onnx, cozucu.onnx, birlestirici.onnx, dil.onnx, heceler.txt
+   zipformer-asr-turkish-v1 — oayk (aynası: turkishai), Apache License 2.0
+   https://huggingface.co/turkishai/zipformer-asr-turkish-v1  (9f1fd530)
+   Değişiklik yok; yalnız dosya adları değişti.
+
+2) nokta.onnx, noktaheceler.txt
+   punct_cap_seg_47_language — 1-800-BAD-CODE, Apache License 2.0
+   https://huggingface.co/1-800-BAD-CODE/punct_cap_seg_47_language  (1b9d51fc)
+   Değişiklik: 8 bite küçültüldü; hece listesinden ve modelin sözlüğünden yalnız Latin harfli olanlar alındı.
+
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
