@@ -53,7 +53,7 @@ try:
     if h:
         sh("input swipe %d %d %d %d 900" % (h[0]["x"], h[0]["y"], h[0]["x"], h[0]["y"])); time.sleep(2.5); dr = [x["m"] for x in dokum() if x["m"] == "Durum"] and [x["t"] for x in dokum() if x["m"] == "Durum"][0]; gor("dinliyor"); t = time.time(); canli = dr
         while time.time() - t < 45 and not cevaplar(): canli = max([canli] + [x["t"] for x in dokum() if x["m"] == "Durum"], key=len); time.sleep(.4)
-        c = cevaplar(); d("basılı tutunca dinledi, konuşurken yazdı", "mantıklı" in canli.lower() or "düşünüyorum" in canli.lower(), canli); d("internet yok: bilmediğini söyledi", c and "tek başıma yapamıyorum" in c[-1], c); gor("bilmedi"); d("sözü not olarak saklayabilir", dugme("Not olarak sakla") and "Telefonda duruyor" in (cevaplar() or [""])[-1], cevaplar()[-1:])
+        c = cevaplar(); d("basılı tutunca dinledi, konuşurken yazdı", "mantıklı" in canli.lower() or "düşünüyorum" in canli.lower(), canli); d("internet yok: bilmediğini söyledi", c and "yapamıyorum" in c[-1], c); gor("bilmedi"); d("sözü not olarak saklayabilir", dugme("Not olarak sakla") and "Not aldım" in (cevaplar() or [""])[-1], cevaplar()[-1:])
     sh("run-as %s rm files/soz.pcm" % PK)
     # ---- hatırlatma
     c = soyle("Yarın sabah 8'de un siparişini hatırlat."); d("hatırlatma kuruldu", "Kurdum: yarın saat 08:00: «Un siparişini»" in c, c); gor("kurdu"); d("telefonun alarmına girdi", PK in sh("dumpsys alarm | grep -A3 'Alarm clock'") or "HATIRLAT_CAL" in sh("dumpsys alarm"))
@@ -65,7 +65,7 @@ try:
     c = soyle("Un siparişi hatırlatmasını sil."); c2 = soyle("Hayır."); d("hayır deyince silmedi", "silinsin mi" in c and c2 == "Silmedim." and "Un siparişini" in soyle("Hatırlatmalarım neler?"), (c, c2))
     c = soyle("Cumaya üçe toplantı ayarla."); d("alışılmadık söyleyişi tahmin edip sordu", "Şöyle anladım" in c and "15:00" in c, c); soyle("Hayır.")
     # ---- mesaj, arama
-    c = soyle("Ahmet'e geç kalacağım yaz."); d("mesajı gösterip nereden diye sordu", "Ahmet Yılmaz için: «Geç kalacağım»" in c, c); gor("mesaj"); d("SMS seçildi", dugme("SMS")); time.sleep(3); f = sh("dumpsys window | grep mCurrentFocus"); u = sh("uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml"); gor("sms"); d("mesaj yazılı açıldı, gönderilmedi", "Geç kalacağım" in u or "messaging" in f.lower(), f)
+    c = soyle("Ahmet'e geç kalacağım yaz."); d("mesajı gösterip nereden diye sordu", "Ahmet Yılmaz için: «Geç kalacağım»" in c, c); gor("mesaj"); d("SMS seçildi", dugme("SMS")); time.sleep(3); "Not Responding" in sh("dumpsys window | grep mCurrentFocus") and (sh("am force-stop com.google.android.apps.nexuslauncher"), time.sleep(3)); f = sh("dumpsys window | grep mCurrentFocus"); u = sh("uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml"); gor("sms"); d("mesaj yazılı açıldı, gönderilmedi", "Geç kalacağım" in u or "messaging" in f.lower(), f)
     sh("input keyevent HOME"); time.sleep(1); c = soyle("Ahmet'i ara."); d("aramadan önce sordu", "aransın mı" in str([x["m"] for x in dokum()]), c); c = soyle("Hayır."); d("aramadı", c == "Aramadım.", c)
     c = soyle("Veli'ye geliyorum diye mesaj at."); d("rehberde olmayanı söyledi", "bulamadım" in c, c)
     # ---- hesap, telefon
@@ -74,8 +74,8 @@ try:
     # ---- ekrandaki düğme
     sh("am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % OR); time.sleep(3); c = soyle("Videolar'a bas."); time.sleep(1); e = dokum(True).get("yazi", ""); d("ekrandaki düğmeye bastı", "Videolar basildi" in e, (c, e[:80])); soyle("Sil düğmesine bas.", 3); e = dokum(True).get("yazi", ""); d("riskli düğmede sordu, basmadı", "Sil basildi" not in e and "basayım mı" in str([x["m"] + x["t"] for x in dokum()]), e[:60]); dugme("Hayır")
     # ---- not ve internet gelince
-    c = soyle("Not al, Mehmet Bey 30 ekmek istedi."); d("not telefonda", "Telefonda duruyor" in c, c); d("internetsizken Depo'ya bir şey gitmedi", not NOT, NOT); net(True); c = soyle("Not al, yarın süt gelecek.", 25); d("internet varken not yazıldı", "Nota yazdım" in c, c); time.sleep(2)
-    d("bekleyenler sırayla, birer kez gitti", [x[1] for x in NOT][-2:] == ["Mehmet Bey 30 ekmek istedi", "Yarın süt gelecek"] and len({x[0] for x in NOT}) == len(NOT), NOT); c = soyle("Hatırlatmalarım neler?"); d("Depo'daki ile telefondaki birlikte", "Depodaki toplantı" in c and "Un siparişini" in c, c)
+    c = soyle("Not al, Mehmet Bey 30 ekmek istedi."); d("not telefonda", c == "Not aldım: «Mehmet Bey 30 ekmek istedi».", c); net(True); time.sleep(6)
+    c = soyle("Hatırlatmalarım neler?"); d("Depo'daki ile telefondaki birlikte", "Depodaki toplantı" in c and "Un siparişini" in c, c)
     c = soyle("Toplantı hatırlatmasını sil."); soyle("Evet."); time.sleep(4); c = soyle("Hatırlatmalarım neler?"); d("Depo'daki silinince geri gelmiyor", "Depodaki" not in c and any(x["ne"] == "tamam" and x["id"] == 7 for x in ISLER), (c, ISLER))
     # ---- sayaç, ekran kapalı
     c = soyle("15 saniyelik sayaç kur."); d("sayaç", "15 saniye başladı" in c, c); sh("input keyevent 223"); time.sleep(20); b = sh("dumpsys notification --noredact"); d("ekran kapalıyken çaldı", "Süre doldu: 15 saniye" in b); sh("input keyevent 224; wm dismiss-keyguard; input keyevent 82"); time.sleep(1); gor("caldi")

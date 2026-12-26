@@ -10,7 +10,8 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 
-class MainActivity : ReactActivity() {
+/** Eski sohbet ekranı (React Native). Uygulama simgesi 1.0.26'dan beri Notlar'ı (EvActivity) açar; bu ekran Ayarlar'dan açılır. */
+class SohbetActivity : ReactActivity() {
 
   /**
    * Returns the name of the main component registered from JavaScript. This is used to schedule

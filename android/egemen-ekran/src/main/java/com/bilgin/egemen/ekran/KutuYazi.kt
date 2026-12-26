@@ -6,7 +6,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 
 /**
  * Yazı kutusunda gerçekten yazılı olan. Kutunun soluk ipucu («Mesaj», «Ara») yazı sayılmaz.
- * 1.0.25: WhatsApp ipucuyu gerçek yazı gibi bildiriyor («ipucu gösteriliyor» demiyor); söylenen söz «Mesaj Anne ne yapıyorsun» diye yazılıyordu.
+ * 1.0.25: WhatsApp ipucuyu gerçek yazı gibi bildiriyor («ipucu gösteriliyor» demiyor); söylenen söz «Mesaj Yarın un gelecek» diye yazılıyordu.
  */
 object KutuYazi {
     private val BILINEN = Regex("^(?:bir )?(?:mesaj|ileti|message|yorum|cevap|yanit|ara|arama yap|search|reply|comment|aciklama|not|yaz|sor)(?: ?(?:yaz|yazin|ekle|ekleyin|gonder|gir|girin|at|a message|here|with google|a comment|et|sor|sorun))?(?: ?[.…]+)?$|^(?:type|write|enter|send|add) an? .{3,20}$|.{2,25} (?:ile sohbet et|ile sohbet|a yanit ver|e yanit ver|yanitla)$")

@@ -1,0 +1,148 @@
+package com.bilgin.egemen.ekran
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.bilgin.defter.Defter
+import com.bilgin.defter.Esitleme
+
+/** Renkler ve yazı tipleri: gündüz kâğıt, gece kömür. */
+class Tema(val c: Context, val koyu: Boolean) {
+    val zemin = if (koyu) 0xFF101317.toInt() else 0xFFFBF9F5.toInt()
+    val yuzey = if (koyu) 0xFF1A1F26.toInt() else 0xFFFFFFFF.toInt()
+    val girinti = if (koyu) 0xFF242B34.toInt() else 0xFFF1EDE5.toInt()
+    val yazi = if (koyu) 0xFFE9ECEF.toInt() else 0xFF1F2328.toInt()
+    val soluk = if (koyu) 0xFF97A1AD.toInt() else 0xFF6E727A.toInt()
+    val cizgi = if (koyu) 0xFF29313B.toInt() else 0xFFE7E1D6.toInt()
+    val vurgu = if (koyu) 0xFF8CC8F5.toInt() else 0xFF1C5F96.toInt()
+    val vurguUstu = if (koyu) 0xFF0B1722.toInt() else 0xFFFFFFFF.toInt()
+    val kehribar = if (koyu) 0xFFEDB45C.toInt() else 0xFF9A6208.toInt()
+    val tehlike = if (koyu) 0xFFFF8A80.toInt() else 0xFFB3261E.toInt()
+    val yog = c.resources.displayMetrics.density
+    fun dp(v: Number) = (v.toFloat() * yog + .5f).toInt()
+    private fun font(id: Int, y: Typeface) = try { if (Build.VERSION.SDK_INT >= 26) c.resources.getFont(id) else y } catch (e: Exception) { y }
+    val baslikYazi: Typeface by lazy { font(R.font.defter_baslik, Typeface.create(Typeface.SERIF, Typeface.BOLD)) }
+    val orta: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+
+    fun kutu(renk: Int, r: Int, kenar: Int = 0): Drawable = GradientDrawable().apply { setColor(renk); cornerRadius = dp(r).toFloat(); if (kenar != 0) setStroke(maxOf(1, dp(1)), kenar) }
+    fun basilir(renk: Int, r: Int, kenar: Int = 0): Drawable = RippleDrawable(ColorStateList.valueOf(if (koyu) 0x22FFFFFF else 0x14000000), kutu(renk, r, kenar), kutu(Color.WHITE, r))
+    fun metin(m: CharSequence, boy: Float, renk: Int = yazi, tip: Typeface? = null) = TextView(c).apply { text = m; textSize = boy; setTextColor(renk); if (tip != null) typeface = tip; includeFontPadding = false }
+    fun simge(id: Int, renk: Int = yazi, ne: String = "", boy: Int = 48, ic: Int = 12, f: (() -> Unit)? = null) = ImageView(c).apply { setImageResource(id); imageTintList = ColorStateList.valueOf(renk); setPadding(dp(ic), dp(ic), dp(ic), dp(ic)); contentDescription = ne; isHapticFeedbackEnabled = false
+        layoutParams = LinearLayout.LayoutParams(dp(boy), dp(boy)); if (f != null) { background = basilir(Color.TRANSPARENT, 24); setOnClickListener { f() } } else importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+    fun dugme(m: String, ana: Boolean = false, renk: Int = 0, simge: Int = 0, f: (TextView) -> Unit) = TextView(c).apply { text = m; textSize = 15f; typeface = orta; includeFontPadding = false; gravity = Gravity.CENTER; minHeight = dp(46); setPadding(dp(if (simge != 0) 14 else 18), 0, dp(18), 0); val y = if (ana) vurguUstu else if (renk != 0) renk else yazi; setTextColor(y); isHapticFeedbackEnabled = false
+        background = basilir(if (ana) vurgu else girinti, 23); if (simge != 0) { val s = c.getDrawable(simge)!!.mutate(); s.setTint(y); s.setBounds(0, 0, dp(20), dp(20)); setCompoundDrawables(s, null, null, null); compoundDrawablePadding = dp(8) }; setOnClickListener { f(this) } }
+    fun cip(m: String, secili: Boolean, f: () -> Unit) = TextView(c).apply { text = m; textSize = 14f; includeFontPadding = false; gravity = Gravity.CENTER; minHeight = dp(40); setPadding(dp(14), 0, dp(14), 0); typeface = if (secili) orta else Typeface.DEFAULT; setTextColor(if (secili) vurguUstu else yazi); isHapticFeedbackEnabled = false; background = basilir(if (secili) vurgu else girinti, 20); isSelected = secili; setOnClickListener { f() } }
+    fun sutun() = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+    fun satir() = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    fun cizgiY() = View(c).apply { setBackgroundColor(cizgi) }
+    companion object { fun sec(c: Context): Tema { val k = Ayar(c).tema; return Tema(c, if (k == 0) c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES else k == 2) } }
+}
+
+/** Satırlara sığmayan küçük düğmeleri alt satıra geçiren düzen. */
+class Sarmal(c: Context, private val ara: Int) : ViewGroup(c) {
+    override fun onMeasure(w: Int, h: Int) { val en = MeasureSpec.getSize(w); var x = 0; var y = 0; var sh = 0
+        for (i in 0 until childCount) { val v = getChildAt(i); v.measure(MeasureSpec.makeMeasureSpec(en, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED); if (x > 0 && x + v.measuredWidth > en) { x = 0; y += sh + ara; sh = 0 }; x += v.measuredWidth + ara; sh = maxOf(sh, v.measuredHeight) }
+        setMeasuredDimension(en, y + sh) }
+    override fun onLayout(d: Boolean, l: Int, t: Int, r: Int, b: Int) { val en = r - l; var x = 0; var y = 0; var sh = 0
+        for (i in 0 until childCount) { val v = getChildAt(i); if (x > 0 && x + v.measuredWidth > en) { x = 0; y += sh + ara; sh = 0 }; v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight); x += v.measuredWidth + ara; sh = maxOf(sh, v.measuredHeight) } }
+}
+
+/**
+ * Egemen'in ana ekranı: Notlar, Hatırlatmalar, Depo. İlk ikisi telefonun içinde durur, internetsiz çalışır.
+ * React Native'e bağlı değildir; hemen açılır.
+ */
+class EvActivity : Activity() {
+    lateinit var t: Tema; private lateinit var kok: LinearLayout; private lateinit var govde: FrameLayout; private lateinit var alt: LinearLayout; private lateinit var ust: FrameLayout
+    val ana = Handler(Looper.getMainLooper()); private var sekme = -1; private var notlar: NotEkrani? = null; private var hatirlat: HatirlatEkrani? = null; private var depo: DepoEkrani? = null
+    private var kuruluTema = false; private var klavye = false
+
+    override fun onCreate(b: Bundle?) { super.onCreate(b); Esitleme.kur(this); kur(b?.getInt("sekme") ?: 0); b?.getString("not")?.let { notlar().ac(it, false) }; gelen(intent) }
+    private fun kur(s: Int) { t = Tema.sec(this); kuruluTema = t.koyu
+        window.decorView.setBackgroundColor(t.zemin); cubuk()
+        ust = FrameLayout(this).apply { setBackgroundColor(t.zemin) }; kok = t.sutun(); govde = FrameLayout(this); alt = t.satir().apply { setBackgroundColor(t.zemin) }
+        kok.addView(govde, LinearLayout.LayoutParams(-1, 0, 1f)); kok.addView(t.cizgiY(), LinearLayout.LayoutParams(-1, maxOf(1, t.dp(1) / 2))); kok.addView(alt, LinearLayout.LayoutParams(-1, t.dp(60))); ust.addView(kok, FrameLayout.LayoutParams(-1, -1)); setContentView(ust)
+        ust.setOnApplyWindowInsetsListener { _, i -> bosluk(i); i }; sekme = -1; sec(s) }
+    @Suppress("DEPRECATION")
+    fun cubukTazele() = cubuk()
+    @Suppress("DEPRECATION")
+    private fun cubuk() { if (Build.VERSION.SDK_INT < 35) { window.statusBarColor = t.zemin; window.navigationBarColor = if (t.koyu || Build.VERSION.SDK_INT >= 26) t.zemin else Color.BLACK }
+        if (Build.VERSION.SDK_INT >= 30) { val m = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS; window.insetsController?.setSystemBarsAppearance(if (t.koyu) 0 else m, m) }
+        else window.decorView.systemUiVisibility = if (t.koyu) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or (if (Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0) }
+    @Suppress("DEPRECATION")
+    private fun bosluk(i: WindowInsets) {
+        if (Build.VERSION.SDK_INT >= 30) { val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); val k = i.getInsets(WindowInsets.Type.ime()); klavye = k.bottom > s.bottom; ust.setPadding(s.left, s.top, s.right, if (Build.VERSION.SDK_INT >= 35 || k.bottom > 0) maxOf(s.bottom, k.bottom) else s.bottom); if (Build.VERSION.SDK_INT < 35) ust.setPadding(0, 0, 0, 0) }
+        else klavye = i.systemWindowInsetBottom > t.dp(120)
+        altGoster() }
+    /** Yazarken ve not açıkken alttaki üç bölüm yer kaplamasın. */
+    fun altGoster() { val g = if (klavye || notlar?.acikNot != null && sekme == 0) View.GONE else View.VISIBLE; if (alt.visibility != g) { alt.visibility = g; kok.getChildAt(1).visibility = g } }
+
+    private fun notlar() = notlar ?: NotEkrani(this).also { notlar = it }
+    fun sec(s: Int) { if (sekme == s) { if (s == 0) notlar?.basaDon(); return }; klavyeKapat(); notlar?.kaydetHemen(); sekme = s; govde.removeAllViews()
+        govde.addView(when (s) { 0 -> notlar().kok; 1 -> (hatirlat ?: HatirlatEkrani(this).also { hatirlat = it }).kok; else -> (depo ?: DepoEkrani(this).also { depo = it }).kok }, FrameLayout.LayoutParams(-1, -1))
+        if (s == 1) hatirlat?.ciz(); if (s == 2) depo?.gorundu(); altCiz(); altGoster(); geriAyarla() }
+    private fun altCiz() { alt.removeAllViews(); for ((i, x) in listOf(Triple(R.drawable.eg_not, "Notlar", 0), Triple(R.drawable.eg_zil, "Hatırlatmalar", 1), Triple(R.drawable.eg_depo, "Depo", 2)).withIndex()) { val v = i == sekme; val r = if (v) t.vurgu else t.soluk
+        alt.addView(t.sutun().apply { gravity = Gravity.CENTER; background = t.basilir(Color.TRANSPARENT, 14); contentDescription = x.second; isSelected = v; isHapticFeedbackEnabled = false; setOnClickListener { sec(i) }
+            addView(t.simge(x.first, r, boy = 26, ic = 1)); addView(t.metin(x.second, 12f, r, if (v) t.orta else null).apply { setPadding(0, t.dp(3), 0, 0); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }) }, LinearLayout.LayoutParams(0, -1, 1f)) } }
+
+    // ---- dışarıdan açılış
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); gelen(i) }
+    private fun gelen(i: Intent) { val s = i.getStringExtra("ac") ?: return; i.removeExtra("ac"); val k = i.getStringExtra("k"); when (s) { "not" -> { sec(0); if (k != null) notlar().ac(k, false) }; "ara" -> { sec(0); notlar().araAc(k ?: "") }; "yeni" -> { sec(0); notlar().yeni(false) }; "notlar" -> { sec(0); notlar().kapatNot() }; "hatirlat" -> sec(1); "depo" -> { sec(2); if (k != null) depo?.git(k) } } }
+    fun hatirlatTazele() { hatirlat?.ciz() }
+    fun depodaAc(yol: String) { sec(2); depo?.git(yol) }
+
+    override fun onResume() { super.onResume(); if (Tema.sec(this).koyu != kuruluTema) { yenidenKur(); return }; notlar?.ciz(); hatirlat?.ciz(); Esitleme.izleyen.add(esitIz); Defter.al(this).dinleyen.add(notIz); Defter.al(this).once = { notlar?.kaydetHemen() }; Esitleme.simdi(this); Hatirlat.esitle(this) { ok, _ -> if (ok && !isFinishing) hatirlat?.ciz() }; if (EkranServisi.acik(this)) SesModeli.oto(this) }
+    override fun onPause() { super.onPause(); notlar?.kaydetHemen(); Esitleme.izleyen.remove(esitIz); Esitleme.sonra(this, 800) }
+    override fun onDestroy() { super.onDestroy(); Defter.al(this).let { it.dinleyen.remove(notIz); it.once = null }; depo?.kapat() }
+    override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("sekme", sekme); notlar?.acikNot?.let { b.putString("not", it) } }
+    private val esitIz: () -> Unit = { notlar?.durumCiz() }; private val notIz: () -> Unit = { notlar?.ciz() }
+    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); if (Tema.sec(this).koyu != kuruluTema) yenidenKur() }
+    /** Görünüm değişince ekran baştan kurulur; açık not ve bölüm korunur. */
+    fun yenidenKur() { notlar?.kaydetHemen(); val s = sekme; val n = notlar?.acikNot; notlar = null; hatirlat = null; depo?.kapat(); depo = null; kur(maxOf(0, s)); if (n != null) notlar().ac(n, false) }
+
+    // ---- geri tuşu
+    private var geriCb: Any? = null
+    private fun geriVar() = sekme != 0 || notlar?.geriVar() == true || sayfa != null
+    fun geriAyarla() { if (Build.VERSION.SDK_INT < 33) return; val v = geriVar() || depo?.let { sekme == 2 } == true
+        if (v && geriCb == null) { val c = android.window.OnBackInvokedCallback { geri() }; onBackInvokedDispatcher.registerOnBackInvokedCallback(0, c); geriCb = c } else if (!v && geriCb != null) { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(geriCb as android.window.OnBackInvokedCallback); geriCb = null } }
+    fun geri() { if (sayfa != null) sayfaKapat() else if (sekme == 0 && notlar?.geri() == true) {} else if (sekme == 2 && depo?.geri() == true) {} else if (sekme != 0) sec(0) else finish(); geriAyarla() }
+    @Deprecated("Deprecated in Java") @Suppress("DEPRECATION") override fun onBackPressed() { if (geriVar()) geri() else super.onBackPressed() }
+
+    // ---- alttan açılan sayfa
+    private var sayfa: View? = null; private var sayfaKapaninca: (() -> Unit)? = null
+    fun sayfaAc(v: View, kapaninca: (() -> Unit)? = null) { sayfaKapat(); val p = FrameLayout(this).apply { setBackgroundColor(if (t.koyu) 0x99000000.toInt() else 0x66000000); setOnClickListener { sayfaKapat() }; contentDescription = "Kapat" }
+        val s = android.widget.ScrollView(this).apply { background = GradientDrawable().apply { setColor(t.yuzey); val r = t.dp(22).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }; isClickable = true; clipToOutline = false; addView(v) }
+        p.addView(s, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { topMargin = t.dp(48) }); ust.addView(p, FrameLayout.LayoutParams(-1, -1)); sayfa = p; sayfaKapaninca = kapaninca; p.alpha = 0f; s.translationY = t.dp(60).toFloat(); p.animate().alpha(1f).setDuration(140).start(); s.animate().translationY(0f).setDuration(200).start(); geriAyarla() }
+    fun sayfaKapat() { val s = sayfa ?: return; sayfa = null; klavyeKapat(); ust.removeView(s); val f = sayfaKapaninca; sayfaKapaninca = null; f?.invoke(); geriAyarla() }
+
+    // ---- altta kısa bilgi
+    private var bilgi: View? = null
+    fun bilgi(m: String, dugme: String? = null, ms: Long = 5000, f: () -> Unit = {}) { bilgi?.let { ust.removeView(it) }; val s = t.satir().apply { background = t.kutu(if (t.koyu) 0xFF2A313B.toInt() else 0xFF2B2F36.toInt(), 14); setPadding(t.dp(16), t.dp(4), t.dp(6), t.dp(4)); minimumHeight = t.dp(48); addView(t.metin(m, 14.5f, 0xFFF3F5F7.toInt()).apply { setLineSpacing(0f, 1.15f); setPadding(0, t.dp(8), t.dp(10), t.dp(8)) }, LinearLayout.LayoutParams(0, -2, 1f)) }
+        if (dugme != null) s.addView(TextView(this).apply { text = dugme; textSize = 14.5f; typeface = t.orta; setTextColor(0xFF9BD0FA.toInt()); setPadding(t.dp(12), t.dp(12), t.dp(12), t.dp(12)); isHapticFeedbackEnabled = false; setOnClickListener { bilgi?.let { ust.removeView(it) }; bilgi = null; f() } })
+        bilgi = s; ust.addView(s, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { leftMargin = t.dp(12); rightMargin = t.dp(12); bottomMargin = t.dp(if (alt.visibility == View.VISIBLE) 72 else 16) }); ana.postDelayed({ if (bilgi === s) { ust.removeView(s); bilgi = null } }, ms) }
+    fun klavyeKapat() { currentFocus?.let { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0); it.clearFocus() } }
+    fun klavyeAc(v: View) { v.requestFocus(); ana.postDelayed({ if (v.isAttachedToWindow) (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(v, InputMethodManager.SHOW_IMPLICIT) }, 120) }
+    override fun onActivityResult(k: Int, s: Int, i: Intent?) { super.onActivityResult(k, s, i); depo?.dosyaGeldi(k, s, i) }
+    override fun onRequestPermissionsResult(k: Int, p: Array<out String>, g: IntArray) { super.onRequestPermissionsResult(k, p, g); depo?.izinGeldi(k, g); hatirlat?.ciz() }
+}

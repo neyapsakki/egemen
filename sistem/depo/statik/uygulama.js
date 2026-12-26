@@ -184,8 +184,8 @@
   // ------------------------------------------------------------ görünüm (gizle / göster) ve tema
   var GORUNUM = { gizli: [] };
   var GIZLENEBILIR = [
-    ['ekip-yapilanlar', 'Asistan: Yapılanlar satırı'], ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['ayar-ozellik', 'Ayarlar: Egemen özellikleri kartı'], ['dosya-telefon', 'Dosyalar: Telefonu yedekle düğmesi'], ['ayar-telefon', 'Ayarlar: Telefonu yedekle kartı'], ['ayar-kim', 'Ayarlar: Kimin sesi kartı'], ['ekip-karsi', 'Asistan: Karşı görüş düğmesi'], ['ekip-gece', 'Asistan: Geceye bırak düğmesi'], ['ekip-dinle', 'Asistan: Dinle düğmesi'], ['ekip-uygulama', 'Asistan: Uygulama olarak ekle düğmesi'], ['gez-egemen', 'Menü: Egemen'], ['egemen-durum', 'Egemen: üstteki durum şeridi'], ['egemen-hizli', 'Egemen: hızlı düğmeler'], ['egemen-mik', 'Egemen: mikrofon düğmesi'], ['ayar-tanitim', 'Ayarlar: Asistan tanıtımı kartı'], ['ekip-tanitim', 'Asistan: «Neler yapabilir?» bağlantısı'], ['ekip-komut', 'Asistan menüsü: uyut / ekran kartını boşalt'], ['ekip-mikrofon', 'Asistan: mikrofon düğmesi'], ['ekip-ek', 'Asistan: dosya / fotoğraf ekleme düğmesi'], ['ekip-kritik', 'Asistan: «Kritik» düğmesi'], ['ekip-kabul', 'Asistan işi: kabul listesi kartı'], ['ekip-kabul-duzelt', 'Asistan işi: kabul listesini düzelt düğmesi'], ['ekip-sonuc-kabul', 'Asistan işi: «Kabul ediyorum» düğmesi'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-ekip', 'Menü: Asistan (yapay zekâ)'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
-    ['gez-araclar', 'Menü: Araçlar'], ['ara', 'Üstteki arama kutusu'], ['tema', 'Tema düğmesi'], ['yolrozet', 'Bağlantı yolu işareti (Ev ağı / İnternet)'],
+    ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['dosya-telefon', 'Dosyalar: Telefonu yedekle düğmesi'], ['ayar-telefon', 'Ayarlar: Telefonu yedekle kartı'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
+    ['ara', 'Üstteki arama kutusu'], ['tema', 'Tema düğmesi'], ['yolrozet', 'Bağlantı yolu işareti (Ev ağı / İnternet)'],
     ['yazma-mikrofon', 'Yazma kutusu: mikrofon'], ['yazma-ek', 'Yazma kutusu: dosya ekle'], ['yazma-bicim', 'Yazma kutusu: «Aa» yazı biçimi'],
     ['satir-tasi', 'Satır menüsü: başka nota taşı'], ['satir-kopyala', 'Satır menüsü: kopyala'], ['satir-blog', 'Satır menüsü: blogda yayımla'],
     ['satir-neden', 'Satır menüsü: neden ekle'], ['satir-yukari', 'Satır menüsü: yukarı / aşağı'], ['not-sec', 'Not: seçme düğmesi'],
@@ -193,7 +193,8 @@
   ];
   // 1.6: üye (yöneticinin eklediği kullanıcı) blog ve yedekleri görmez; kendi notları, kendi klasörü
   var ROL = 'yonetici', UYE_GIZLI = ['gez-blog', 'gez-yedek', 'gez-video', 'gez-ekip', 'gez-egemen', 'satir-blog'];
-  function gizli(k) { return GORUNUM.gizli.indexOf(k) >= 0 || (ROL === 'uye' && UYE_GIZLI.indexOf(k) >= 0); }
+  var KALKTI = ['ayar-tanitim', 'ayar-ozellik', 'ayar-kim'];
+  function gizli(k) { return KALKTI.indexOf(k) >= 0 || GORUNUM.gizli.indexOf(k) >= 0 || (ROL === 'uye' && UYE_GIZLI.indexOf(k) >= 0); }
   function gizlilikUygula(kok) { (kok || document).querySelectorAll('[data-g]').forEach(function (e) { e.hidden = gizli(e.dataset.g); }); }
   function temaDugme() { var t = document.documentElement.dataset.tema || (matchMedia('(prefers-color-scheme: dark)').matches ? 'koyu' : 'acik'); $('#temaD').innerHTML = ikon(t === 'koyu' ? 'gunes' : 'ay'); }
   $('#temaD').onclick = function () {
@@ -203,7 +204,9 @@
   };
 
   // ------------------------------------------------------------ gezinme
-  var SAYFALAR = [['notlar', 'Notlar', 'not'], ['dosyalar', 'Dosyalar', 'dosya'], ['egemen', 'Egemen', 'egemen'], ['ekip', 'Asistan', 'ekip'], ['video', 'Video', 'video'], ['araclar', 'Araçlar', 'arac'], ['blog', 'Blog', 'blog'], ['yedek', 'Yedekler', 'yedek'], ['ayarlar', 'Ayarlar', 'ayar']];
+  // 2.7: Egemen, Asistan ve Araçlar sayfaları kaldırıldı (kayıtlar durur; yalnız ekrandan kalktı)
+  var KALKAN = ['egemen', 'jarvis', 'ekip', 'araclar', 'tanitim'];
+  var SAYFALAR = [['notlar', 'Notlar', 'not'], ['dosyalar', 'Dosyalar', 'dosya'], ['video', 'Video', 'video'], ['blog', 'Blog', 'blog'], ['yedek', 'Yedekler', 'yedek'], ['ayarlar', 'Ayarlar', 'ayar']];
   function gezCiz(aktif) {
     var y = $('#yanGez'), a = $('#altGez'); y.innerHTML = ''; a.innerHTML = '';
     SAYFALAR.forEach(function (s) {
@@ -238,6 +241,7 @@
     SAYFA_NO++; menuKapat(); egKapat();
     var hs = decodeURIComponent(location.hash.slice(1) || 'notlar'), p = hs.split('/'), s = p[0];
     var gezS = { not: 'notlar', yazi: 'blog', ara: 'notlar', hatirlatmalar: 'notlar', cikti: 'notlar', tanitim: 'ayarlar', takip: 'araclar', celiski: 'araclar', kanun: 'araclar', fisler: 'araclar', fis: 'araclar', uygulamalar: 'araclar', uygulama: 'araclar', sozler: 'araclar', telefon: 'araclar', olcer: 'araclar', ogren: 'araclar', asildisk: 'ayarlar' }[s] || s;
+    if (KALKAN.indexOf(s) >= 0) { location.hash = '#notlar'; return; }
     if (ROL === 'uye' && (gezS === 'blog' || gezS === 'yedek' || gezS === 'video' || gezS === 'ekip' || gezS === 'egemen')) { location.hash = '#notlar'; return; }
     gezCiz(gezS);
     yazmaKapat();

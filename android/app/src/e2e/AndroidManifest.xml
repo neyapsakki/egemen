@@ -17,7 +17,7 @@
           xmlns:tools="http://schemas.android.com/tools">
     <application>
         <activity
-            android:name=".MainActivity"
+            android:name=".SohbetActivity"
             tools:node="merge">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

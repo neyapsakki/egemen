@@ -19,7 +19,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, fis as F, kanun as KN, guncelle as GU, kesin as KE, ogren as OG, olcer as OL, telefon as TE, telefon_yap as TY, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, esitle as ES, fis as F, kanun as KN, guncelle as GU, kesin as KE, ogren as OG, olcer as OL, telefon as TE, telefon_yap as TY, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -1367,7 +1367,16 @@ async def v1_egemen(r):
         else:
             _v1_ayni(a_id, "suruyor")
     try:
-        if not await asyncio.to_thread(DG.acik, "ekran"):
+        if ne == "esitle" and r.method == "POST":      # 2.7: telefondaki notlar (yardımcı kapalı olsa da çalışır)
+            if int(r.headers.get("content-length") or 0) > 24 << 20:
+                raise ES.Hata("Gönderilen çok büyük.")
+            g = await govde(r)
+            d = dict(await asyncio.to_thread(ES.esitle, g if isinstance(g, dict) else {}, kim), ok=True)
+            _v1_ayni(a_id, "bitti", d)
+            return JSONResponse(d, headers=_J0)
+        if ne == "resim" and r.method == "GET":
+            return Response(await asyncio.to_thread(ES.resim, r.query_params.get("satir") or 0, r.query_params.get("en") or 1200), media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+        if ne != "hatirlatmalar" and not await asyncio.to_thread(DG.acik, "ekran"):
             raise ER.Hata("Ekran yardımcısı kapalı. Depo → Ayarlar → Egemen özellikleri'nden açılır.")
         if r.method == "GET" and ne == "notlar":
             return JSONResponse({"ok": True, "notlar": await asyncio.to_thread(ER.not_listesi)}, headers=_J0)
@@ -1406,7 +1415,7 @@ async def v1_egemen(r):
         else:
             _v1_ayni_sil(a_id)                     # 219 M4: 404 dalında da «sürüyor» işareti kalmasın
             return JSONResponse({"error": {"message": "Bulunamadı."}}, status_code=404)
-    except (ER.Hata, KS.Hata, N.Hata, D.Hata, ValueError, TypeError) as e:
+    except (ER.Hata, ES.Hata, KS.Hata, N.Hata, D.Hata, ValueError, TypeError) as e:
         _v1_ayni_sil(a_id)                         # 219 M4: hata veren dalda da işaret silinsin; aynı istek yeniden yapılabilsin
         return JSONResponse({"error": {"message": str(e)[:300]}}, status_code=400)
     except Exception as e:      # noqa: BLE001      219 M4: beklenmedik hata; işaret silinsin, 400 dön

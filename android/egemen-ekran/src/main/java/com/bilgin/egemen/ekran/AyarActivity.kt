@@ -47,10 +47,11 @@ class AyarActivity : Activity() {
     }
 
     private fun ciz() {
-        s.removeAllViews(); s.addView(cz.yazi("Egemen ekran yardımcısı", 21f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(cz.dp(2), cz.dp(4), 0, cz.dp(14)) })
+        s.removeAllViews(); s.addView(cz.yazi("Egemen ayarları", 21f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(cz.dp(2), cz.dp(4), 0, cz.dp(14)) })
         val ustte = yeni != null || Guncelleyici.suruyor || intent?.getBooleanExtra("guncelle", false) == true      // 1.0.19: yeni sürüm varken en üstte (25.12: «Güncelleme ekranı yok ki Egemen'de»)
         if (ustte) guncelleKarti()
         val ac = EkranServisi.acik(this); val mk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        defterKarti()
         mikrofonKarti()
         kart("1. Depo", if (a.bagli) (baglanti.ifEmpty { "Kayıtlı" }) + " · " + (Uri.parse(a.adres).host ?: "") else "Telefonda Depo'yu açın: Ayarlar → Egemen → Telefon bağla → «Bu telefonu bağla».",
             cz.dugme(if (a.bagli) "Bağlantıyı değiştir" else "Bağlantı yazısını yapıştır") { val g = EditText(this).apply { hint = "https://…/v1#anahtar=…" }; AlertDialog.Builder(this).setTitle("Bağlantı yazısı").setView(g).setPositiveButton("Bağla") { _, _ -> bagla(g.text.toString()) }.setNegativeButton("Vazgeç", null).show() }, *sohbet())
@@ -63,9 +64,13 @@ class AyarActivity : Activity() {
         if (!ustte) guncelleKarti()
         kart("Nasıl çalışsın", "", anahtar("Kenar düğmesi", "Her uygulamada kenarda durur; sürükleyip taşıyın, basılı tutunca hemen dinler", a.dugme) { a.dugme = it }, anahtar("Yazı seçince sor", "Elle yazı seçince «Nota gönder» çıkar", a.secince) { a.secince = it; ciz() },
             anahtar("Sormadan hemen gönder", "Seçtiğiniz yazı bekletmeden nota gider; «Geri al» çıkar", a.hemen) { a.hemen = it; if (it) a.secince = true; ciz() }, anahtar("Sesli cevap", "Kapalıyken yalnız yazıyla cevap verir", a.sesli) { a.sesli = it }, anahtar("Sohbet sürsün", "Cevaptan sonra yine dinler; siz susunca biter", a.sohbet) { a.sohbet = it })
-        kart("Notlar nereye gitsin?", "«" + a.notAd.ifEmpty { "Telefondan" } + "»", cz.dugme("Başka not seç") { notSec() })
-        kart("Neyi görür?", "Yalnız siz çağırınca ekrana bakar. Şifre kutularını okumaz, banka ekranlarına dokunmaz. Mesajlaşma ve kişisel bilgi olan ekranlar internetteki yapay zekâya gitmez; yalnız sizin bilgisayarınız bakar.")
+        kart("Neyi görür?", "Yalnız siz çağırınca ekrana bakar. Şifre kutularını okumaz, banka ekranlarına dokunmaz. Ekrandaki yazı telefondan dışarı gönderilmez.")
     }
+    /** 1.0.26: notların görünüşü ve eşitlenmesi. */
+    private fun defterKarti() { val (n, b) = com.bilgin.defter.Defter.al(this).say(); val tm = listOf("Telefona uyar", "Açık", "Koyu"); val yb = listOf("Küçük", "Orta", "Büyük")
+        kart("Notlar", "$n not telefonda." + (if (!a.bagli) " Depo bağlanınca eşitlenir." else if (b > 0) " $b not eşitlenmeyi bekliyor." else if (a.esitSon > 0) " Son eşitleme: " + Hatirlat.saatYaz(a.esitSon) else "") + com.bilgin.defter.Esitleme.hata.let { if (it.isEmpty()) "" else "\n$it" },
+            anahtar("Mobil veride de eşitle", "Kapalıyken notlar yalnız Wi-Fi'de eşitlenir", a.mobilEsit) { a.mobilEsit = it; com.bilgin.defter.Esitleme.ayarDegisti(this); ciz() },
+            cz.satir(cz.dugme("Görünüm: ${tm[a.tema]}") { a.tema = (a.tema + 1) % 3; ciz() }, cz.dugme("Yazı: ${yb[a.yaziBoy.coerceIn(0, 2)]}") { a.yaziBoy = (a.yaziBoy + 1) % 3; ciz() }), *(if (a.bagli) arrayOf<View>(cz.dugme("Şimdi eşitle") { if (com.bilgin.defter.Esitleme.izinli(this)) com.bilgin.defter.Esitleme.simdi(this) { if (!isFinishing) ciz() } else android.widget.Toast.makeText(this, "Wi-Fi yok. Mobil veride de eşitlensin isterseniz yukarıdan açın.", android.widget.Toast.LENGTH_LONG).show() }) else arrayOf())) }
     /** 1.0.22: klavye mikrofonunun hepsi tek yerde. */
     private var silSor = false
     private fun mikrofonKarti() {
@@ -83,15 +88,8 @@ class AyarActivity : Activity() {
         kart("Klavye mikrofonu", if (a.yazMik) "Yerini beğenmezseniz parmağınızla sürükleyin, bıraktığınız yerde kalır. Basılı tutunca küçük menü açılır." else "", *l.toTypedArray())
     }
     /** 1.0.15: hatırlatmalar telefonun içinde. */
-    private var acikListe = false; private var silinecek = ""
     private fun hatirlatKarti() {
-        val iz = Hatirlat.izinVar(this); val l = Hatirlat.liste(this).filter { it.ms > System.currentTimeMillis() }; val se = Hatirlat.sonEsitleme(this)
-        val yz = (if (iz) "" else "Bildirim izni kapalı: hatırlatmalar ÇALAMAZ.\n\n") + (if (l.isEmpty()) "Kurulu hatırlatma yok." else "Telefonda kurulu: ${l.size}\n" + l.take(4).joinToString("\n") { "• " + Hatirlat.saatYaz(it.ms) + " — " + it.metin } + if (l.size > 4) "\n…" else "") +
-            "\n\nİnternet ve bilgisayar kapalıyken de çalar. Titreşim yoktur." + if (se > 0) "\nSon güncelleme: " + Hatirlat.saatYaz(se) else ""
-        val sl = ArrayList<View>(); for (i in Hatirlat.gruplar(this).take(30)) { val ek = i.ms.toString() + i.metin; if (acikListe) sl.add(cz.satir(cz.dugme(if (silinecek == ek) "Emin misiniz?" else "Sil", renk = if (silinecek == ek) R_.TEHLIKE else 0) { if (silinecek == ek) { silinecek = ""; Hatirlat.sil(this, i) } else silinecek = ek; ciz() }, cz.yazi(Hatirlat.saatYaz(i.ms) + " — " + i.metin + if (i.tekrar.isEmpty()) "" else " · " + i.tekrar, 14f).apply { maxWidth = cz.dp(230) })) }
-        if (l.isNotEmpty()) sl.add(cz.dugme(if (acikListe) "Listeyi kapat" else "Hepsini göster / sil") { acikListe = !acikListe; silinecek = ""; ciz() })
-        val nt = NotKuyruk.liste(this); if (nt.isNotEmpty()) sl.add(cz.yazi("İnternet bekleyen ${nt.size} not telefonda duruyor.", 14f, R_.KEHRIBAR))
-        kart("5. Hatırlatmalar", yz, *sl.toTypedArray(), *(if (iz) arrayOf<View>(cz.dugme("Dene: 10 saniye sonra çalsın") { Hatirlat.dene(this); android.widget.Toast.makeText(this, "Ekranı kapatıp bekleyin; 10 saniye sonra çalacak.", android.widget.Toast.LENGTH_LONG).show() })
+        val iz = Hatirlat.izinVar(this); kart("5. Hatırlatmalar", if (iz) "✓ Bildirim izni açık. İnternet ve bilgisayar kapalıyken de çalar. Titreşim yoktur." else "Bildirim izni kapalı: hatırlatmalar ÇALAMAZ.", *(if (iz) arrayOf<View>(cz.dugme("Dene: 10 saniye sonra çalsın") { Hatirlat.dene(this); android.widget.Toast.makeText(this, "Ekranı kapatıp bekleyin; 10 saniye sonra çalacak.", android.widget.Toast.LENGTH_LONG).show() })
             else arrayOf<View>(cz.dugme("Bildirime izin ver", true) { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS).let { true }) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3) else bildirimAyari() }, cz.dugme("Bildirim ayarlarını aç") { bildirimAyari() })))
     }
     private fun bildirimAyari() = startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
@@ -113,11 +111,7 @@ class AyarActivity : Activity() {
     override fun onStop() { super.onStop(); if (Guncelleyici.izle === izleyen) Guncelleyici.izle = null; if (SesModeli.izle === izleyen) SesModeli.izle = null }      // 1.0.11: sayfa yeniden açılınca ESKİ sayfa kapanırken yenisinin izlemesini siliyordu («İniyor…»da kalıyordu)
 
     /** 1.0.8: bağlantı sohbete de geçer; bağlandıktan sonra tek dokunuşla sohbete gidilir. */
-    private fun sohbet(): Array<View> { val i = packageManager.getLaunchIntentForPackage(packageName); return if (a.bagli && i != null) arrayOf(cz.dugme("Sohbeti aç", true) { startActivity(i) }) else arrayOf() }
+    private fun sohbet(): Array<View> { val i = Intent().setClassName(packageName, "com.pocketpal.SohbetActivity"); return if (packageManager.resolveActivity(i, 0) != null) arrayOf(cz.dugme("Eski sohbet ekranı") { startActivity(i) }) else arrayOf() }
     private fun izin() = startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-    private fun notSec() = DepoAg(a).al("notlar", { j ->
-        val l = j.getJSONArray("notlar"); val n = (0 until l.length()).map { l.getJSONObject(it) }; val ad = arrayOf("Telefondan (kendiliğinden)") + n.map { it.optString("baslik") }
-        AlertDialog.Builder(this).setTitle("Notlar nereye gitsin?").setItems(ad) { _, i -> if (i == 0) { a.notId = 0; a.notAd = "" } else { a.notId = n[i - 1].getInt("id"); a.notAd = n[i - 1].optString("baslik") }; ciz() }.show()
-    }, { AlertDialog.Builder(this).setMessage(it).setPositiveButton("Tamam", null).show() })
     override fun onRequestPermissionsResult(k: Int, p: Array<out String>, g: IntArray) { super.onRequestPermissionsResult(k, p, g); ciz() }
 }

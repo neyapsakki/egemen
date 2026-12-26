@@ -43,17 +43,27 @@
       android:networkSecurityConfig="@xml/network_security_config"
       android:theme="@style/AppTheme"
       android:supportsRtl="true">
+      <!-- Simge bunu açar. Takma ad eski etkinliğin adını taşır ki ana ekrandaki simge yerinde kalsın; hedefi kendinden önce yazılmalıdır. -->
       <activity
+        android:name="com.bilgin.egemen.ekran.EvActivity"
+        android:exported="true" />
+      <activity-alias
         android:name=".MainActivity"
+        android:targetActivity="com.bilgin.egemen.ekran.EvActivity"
         android:label="@string/app_name"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
-        android:launchMode="singleTask"
-        android:windowSoftInputMode="adjustResize"
         android:exported="true">
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+      </activity-alias>
+      <activity
+        android:name=".SohbetActivity"
+        android:label="@string/app_name"
+        android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
+        android:launchMode="singleTask"
+        android:windowSoftInputMode="adjustResize"
+        android:exported="true">
         <!-- Host-scoped deep link for the Hugging Face "Use this model" flow.
              Scoped to host=hub so this is not a bare-scheme handler. -->
         <intent-filter>
