@@ -96,6 +96,7 @@ android {
             abiFilters "arm64-v8a"      // Egemen: telefon arm64; x86_64 yalnız indirmeyi büyütüyordu
         }
     }
+    packagingOptions { jniLibs { pickFirsts += ['**/libonnxruntime.so'] } }      // 1.0.22: aynı kitaplık iki modülden geliyor (aynı sürüm, android/build.gradle sabitler)
     externalNativeBuild {
         cmake {
             // Replace RN's auto-injected default-app-setup CMakeLists so
