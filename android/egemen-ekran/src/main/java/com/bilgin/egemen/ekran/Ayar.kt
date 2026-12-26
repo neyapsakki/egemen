@@ -55,6 +55,9 @@ class Ayar(c: Context) {
     var mikBoy: Int get() = p.getInt("mik_boy", 46).coerceIn(36, 64); set(v) { p.edit().putInt("mik_boy", v).apply() }
     var mikGizli: Set<String> get() = p.getStringSet("mik_gizli", emptySet())!!.toSet(); set(v) { p.edit().putStringSet("mik_gizli", v).apply() }
     var mikTelefonda: Boolean get() = b("mik_telefonda", false); set(v) { p.edit().putBoolean("mik_telefonda", v).apply() }
+    /** Depo'nun «düşünecek beyin yok» dediği son an; 6 saat boyunca telefonun kendi yolu öne geçer. */
+    var beyinYok: Long get() = p.getLong("beyin_yok", 0); set(v) { p.edit().putLong("beyin_yok", v).apply() }
+    fun beyinKapali() = System.currentTimeMillis() - beyinYok in 0..6 * 3600000L
     var notId: Int get() = p.getInt("not_id", 0); set(v) { p.edit().putInt("not_id", v).apply() }
     var notAd: String get() = p.getString("not_ad", "") ?: ""; set(v) { p.edit().putString("not_ad", v).apply() }
     var y: Int get() = p.getInt("y", -1); set(v) { p.edit().putInt("y", v).apply() }

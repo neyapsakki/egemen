@@ -3,6 +3,7 @@ package com.bilgin.yaz
 /**
  * Söz nereden yazıya dönecek: internet varken Sunucu (bugünkü kalite), yokken telefonun içi.
  * Karar bir kez verilip bırakılmaz: Sunucu cevap vermezse ya da konuşurken bağlantı koparsa, baştan beri söylenenler telefonda yeniden okunur, söz kaybolmaz.
+ * 1.0.25: Sunucu geç kalırsa telefon hemen yazmaya başlar ama Sunucu bırakılmaz, arkada ([golge]) dinlemeyi sürdürür; bitince ondan gelen yazı telefonunkinin yerine konur: hız telefondan, kalite Sunucu'dan.
  * Android'e bağımlı değildir (birim denemesi: SesYoluTest).
  */
 class SesYolu(
@@ -23,7 +24,12 @@ class SesYolu(
     /** Telefonun içindeki tanıma. Bütün çağrılar arka iplikten, sırayla gelir. */
     interface Tanima { fun ses(pcm: ByteArray): String; fun bitir(): String; fun iyilestir(dur: () -> Boolean): String?; fun kapat() }
 
-    companion object { const val HAZIR_MS = 3500L; const val SON_MS = 8000L; private const val Z = "yol" }
+    companion object { const val HAZIR_MS = 1500L; const val SON_MS = 3500L; const val GOLGE_MS = 7000L; /** Sunucu'nun ilk yazısından sonra daha doğrusu için beklenen süre. */ const val GOLGE_IYI_MS = 3000L; private const val Z = "yol"; private const val ZG = "golge"
+        /** Sunucu'nun yazısı telefonunkinin yerine konur mu: boşsa ya da sözün yarısından azsa konmaz. */
+        fun yerine(sunucu: String, telefon: String): Boolean { val x = sozcuk(sunucu); return x > 0 && x * 2 >= sozcuk(telefon) }
+        private fun sozcuk(s: String) = s.split(' ').count { it.isNotBlank() }
+    }
+    private var golge: Oturum.Baglanti? = null; private var golgeHazir = false; private var golgeSon: String? = null; private var bekleyenIyi: String? = null
     private enum class Yol { YOK, SUNUCU, TELEFON }
     private var yol = Yol.YOK; private var bag: Oturum.Baglanti? = null; private var hazirDendi = false; private var sonGeldi = false; private var bitirildi = false
     private val hepsi = ArrayList<ByteArray>()
@@ -32,31 +38,36 @@ class SesYolu(
     @Volatile private var nesil = 0
 
     override fun baglan() {
-        kapat(); yol = Yol.YOK; hazirDendi = false; sonGeldi = false; bitirildi = false; sonYazi = ""
+        kapat(); yol = Yol.YOK; golgeHazir = false; golgeSon = null; bekleyenIyi = null; hazirDendi = false; sonGeldi = false; bitirildi = false; sonYazi = ""
         if (sunucu != null && (netVar() || telefon == null)) {
             yol = Yol.SUNUCU
-            if (telefon != null) zaman.sonra(Z, HAZIR_MS) { if (yol == Yol.SUNUCU && !hazirDendi) telefona("") }
+            if (telefon != null) zaman.sonra(Z, HAZIR_MS) { if (yol == Yol.SUNUCU && !hazirDendi) telefona("", true) }
             bag = sunucu.invoke(Dinle(nesil)); bag!!.baglan()
         } else telefona("İnternet yok; telefonun içindeki ses tanıma da daha inmemiş")
     }
 
     private inner class Dinle(private val n: Int) : DepoGeri {
         private fun benim() = yol == Yol.SUNUCU && n == nesil
-        override fun hazir() { if (!benim()) return; zaman.iptal(Z); hazirDendi = true; geri.hazir() }
+        private fun arkada() = yol == Yol.TELEFON && golge != null && n == nesil
+        override fun hazir() { if (arkada()) { golgeHazir = true; if (bitirildi) zaman.sonra(ZG + "b", 200) { golge?.bitir() }; return }; if (!benim()) return; zaman.iptal(Z); hazirDendi = true; geri.hazir() }
         override fun canli(kesin: String, gecici: String) { if (benim()) geri.canli(kesin, gecici) }
-        override fun son(metin: String) { if (!benim()) return; zaman.iptal(Z); sonGeldi = true; hepsi.clear(); geri.son(metin) }
-        override fun iyi(metin: String) { if (benim()) geri.iyi(metin) }
-        override fun hata(mesaj: String) { if (!benim()) return; if (sonGeldi) geri.kapandi() else telefona(mesaj) }
-        override fun kapandi() { if (!benim()) return; if (sonGeldi) geri.kapandi() else telefona("Bağlantı kapandı") }
+        override fun son(metin: String) { if (arkada()) { golgeSon = metin; zaman.sonra(ZG + "i", GOLGE_IYI_MS) { golgeBitti() }; return }; if (!benim()) return; zaman.iptal(Z); sonGeldi = true; hepsi.clear(); geri.son(metin) }
+        override fun iyi(metin: String) { if (arkada()) { if (metin.isNotBlank()) golgeSon = metin; golgeBitti(); return }; if (benim()) geri.iyi(metin) }
+        override fun hata(mesaj: String) { if (arkada()) { golgeBitti(); return }; if (!benim()) return; if (sonGeldi) geri.kapandi() else telefona(mesaj) }
+        override fun kapandi() { if (arkada()) { golgeBitti(); return }; if (!benim()) return; if (sonGeldi) geri.kapandi() else telefona("Bağlantı kapandı") }
     }
 
     /** Telefona geçiş: o ana kadarki ses baştan verilir. Telefonda model yoksa [mesaj] ile biter. */
-    private fun telefona(mesaj: String) {
+    private fun golgeBitti() { golgeyiBirak(); bekleyenIyi?.let { iyiVer(it) } }
+    private fun golgeyiBirak() { zaman.iptal(ZG); zaman.iptal(ZG + "i"); zaman.iptal(ZG + "b"); golge?.kapat(); golge = null }
+    /** Son söz: Sunucu'nunki geldiyse o, gelmediyse telefonunki. */
+    private fun iyiVer(tel: String) { bekleyenIyi = null; golgeyiBirak(); val s = golgeSon; geri.iyi(if (s != null && yerine(s, tel)) s else tel) }
+    private fun telefona(mesaj: String, arkadaKalsin: Boolean = false) {
         if (yol == Yol.TELEFON) return
         val n = nesil
-        zaman.iptal(Z); val eski = bag; bag = null
-        val ac = telefon ?: run { yol = Yol.YOK; eski?.kapat(); geri.hata(mesaj); return }
-        yol = Yol.TELEFON; eski?.kapat(); yerelOldu()
+        zaman.iptal(Z); val eski = if (arkadaKalsin) null else bag; if (arkadaKalsin) { golge = bag; golgeHazir = hazirDendi }; bag = null
+        val ac = telefon ?: run { yol = Yol.YOK; eski?.kapat(); golgeyiBirak(); geri.hata(mesaj); return }
+        yol = Yol.TELEFON; eski?.kapat(); if (!arkadaKalsin) yerelOldu()
         arka { if (n == nesil) try { t = ac() } catch (e: Throwable) { ana { if (n == nesil) geri.hata("telefondaki ses tanıma açılamadı") } } }
         val l = hepsi.toList(); hepsi.clear(); l.forEach { oku(it) }
         if (!hazirDendi) { hazirDendi = true; geri.hazir() }
@@ -65,17 +76,17 @@ class SesYolu(
     @Volatile private var sonYazi = ""
     private fun oku(p: ByteArray) { val n = nesil; arka { val x = t; if (n == nesil && x != null) { val m = x.ses(p); if (n == nesil && m != sonYazi) { sonYazi = m; ana { if (n == nesil) geri.canli(m, "") } } } } }
 
-    override fun ses(pcm: ByteArray) { when (yol) { Yol.TELEFON -> oku(pcm); Yol.SUNUCU -> { if (telefon != null) hepsi.add(pcm); bag?.ses(pcm) }; Yol.YOK -> {} } }
+    override fun ses(pcm: ByteArray) { when (yol) { Yol.TELEFON -> { golge?.ses(pcm); oku(pcm) }; Yol.SUNUCU -> { if (telefon != null) hepsi.add(pcm); bag?.ses(pcm) }; Yol.YOK -> {} } }
 
     override fun bitir() {
         if (bitirildi) return
         bitirildi = true
-        when (yol) { Yol.TELEFON -> bitirYerel(); Yol.SUNUCU -> { if (telefon != null) zaman.sonra(Z, SON_MS) { if (!sonGeldi) telefona("") }; bag?.bitir() }; Yol.YOK -> {} }
+        when (yol) { Yol.TELEFON -> { if (golgeHazir) golge?.bitir(); bitirYerel() }; Yol.SUNUCU -> { if (telefon != null) zaman.sonra(Z, SON_MS) { if (!sonGeldi) telefona("", true) }; bag?.bitir() }; Yol.YOK -> {} }
     }
     private fun bitirYerel() { val n = nesil; arka { val x = t; if (n == nesil && x != null) {
         val m = x.bitir(); ana { if (n == nesil) geri.son(m) }
         val i = try { x.iyilestir { n != nesil } } catch (e: Exception) { null }
-        ana { if (n == nesil) geri.iyi(if (i.isNullOrBlank()) m else i) } } } }
+        ana { if (n == nesil) { val y = if (i.isNullOrBlank()) m else i; if (golge == null) iyiVer(y) else { bekleyenIyi = y; zaman.sonra(ZG, GOLGE_MS) { bekleyenIyi?.let { iyiVer(it) } } } } } } } }
 
-    override fun kapat() { nesil++; zaman.iptal(Z); bag?.kapat(); bag = null; hepsi.clear(); arka { t?.kapat(); t = null } }
+    override fun kapat() { nesil++; zaman.iptal(Z); golgeyiBirak(); bekleyenIyi = null; bag?.kapat(); bag = null; hepsi.clear(); arka { t?.kapat(); t = null } }
 }

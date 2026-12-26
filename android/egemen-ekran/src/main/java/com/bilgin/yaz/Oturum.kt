@@ -78,6 +78,8 @@ class Oturum(
         /** «son»dan sonra «iyi» beklenen süre (kabul: 15 saniye). */
         const val IYI_BEKLEME_MS = 15_000L
         private const val IYI_ZAMANLAYICI = "iyi"
+        private const val IYI_YINE = 3
+        private const val IYI_YINE_MS = 250L
 
         /**
          * Bir ileti alanı nasıl doldurulur: saklanan yazının imleçten
@@ -136,6 +138,7 @@ class Oturum(
     private var soz = ""                      // şu ana kadar yerleşen söz
     private var sonYazilan: String? = null    // son alan yazmamızın TAMAMI
     private var bitirGonderildi = false       // «bitir» bir kez gönderildi mi
+    private var iyiBekliyor = false           // «iyi» geldi, kutunun yazıyı bildirmesi bekleniyor
     private var aktif = false                 // oturum sürüyor mu
     private var baglantiKapandiUyarildi = false // M2: «Bağlantı kapandı» uyarısı verildi mi
 
@@ -176,6 +179,7 @@ class Oturum(
         tampon.clear()
         bitirGonderildi = false
         baglantiKapandiUyarildi = false
+        iyiBekliyor = false
         soz = ""
         sonYazilan = null
 
@@ -246,10 +250,22 @@ class Oturum(
         zaman.iptal(IYI_ZAMANLAYICI)
         if (!aktif || faz != Faz.SONBEKIYOR) return
         // kullanıcı araya yazmışsa (alan.oku() ile karşılaştırma) iyi yazılmaz
-        if (alan.oku().first == sonYazilan) yerlestir(metin)
-        // sonra bağlantı tamamen kapatılır
+        iyiBekliyor = true
         mikrofon.kapat()
         baglanti.kapat()
+        iyiYaz(metin, IYI_YINE)
+    }
+
+    /**
+     * Kutu az önce yazdığımızı bildirmekte gecikebilir; eskiden o an okunan yazı tutmayınca
+     * daha doğru yazı sessizce atılıyordu. Kısa aralıklarla yeniden bakılır; hâlâ tutmuyorsa
+     * kullanıcı araya yazmıştır, dokunulmaz.
+     */
+    private fun iyiYaz(metin: String, kalan: Int) {
+        if (!aktif || faz != Faz.SONBEKIYOR) return
+        if (alan.oku().first != sonYazilan && kalan > 0) { zaman.sonra(IYI_ZAMANLAYICI, IYI_YINE_MS) { iyiYaz(metin, kalan - 1) }; return }
+        if (alan.oku().first == sonYazilan) yerlestir(metin)
+        iyiBekliyor = false
         oturumuSifirla()
     }
 
@@ -271,7 +287,7 @@ class Oturum(
      * oturumu bitirdiyse) ikinci kez uyarma.
      */
     fun kapandi() {
-        if (!aktif) return
+        if (!aktif || iyiBekliyor) return
         val sonGelmedi = faz != Faz.SONBEKIYOR
         zaman.iptal(IYI_ZAMANLAYICI)
         mikrofon.kapat()
