@@ -1,0 +1,66 @@
+package com.bilgin.soz
+
+import com.bilgin.egemen.ekran.Komut
+
+/**
+ * Bir solukta söylenen birkaç iş: «Sana şunu soracağım. Claude'u aç bakalım. Oraya merhaba yaz.» → aç, sonra yaz.
+ * Dolgu sözler atılır; her parça telefonun bildiği bir iş olmalıdır. Bilinmeyen parça [Adim.Bilinmez] olarak döner, uydurulmaz.
+ */
+object Zincir {
+    sealed class Adim {
+        data class Ac(val ad: String) : Adim()
+        /** [yer] boş değilse önce o yazılı kutu aranır. [gonder]: yazdıktan sonra göndermek istenir (hep sorularak). */
+        data class Yaz(val metin: String, val gonder: Boolean = false) : Adim()
+        data class Yerel(val k: Komut.K) : Adim()
+        data class Yap(val i: Is) : Adim()
+        data class Bilinmez(val soz: String) : Adim()
+    }
+    private const val ILK = "dene(?: bakalım)|bak(?: bakalım| şimdi| hele)?|şimdi|peki|tamam|(?:hadi|haydi)(?: bakalım)?|egemen|alo|hey|şey|yani|e+h?|ya|evet|dinle(?: beni)?|merhaba|selam"
+    private const val NIYET = "(?:(?:ben |şimdi |senden |sana |bi |bir |bak )*(?:şunu|bunu|bir şey|bi şey|birşey|bişey|şöyle bir şey|bir iş|bir soru|şöyle)?\\s*(?:daha )?(?:soracağım|sorucam|söyleyeceğim|söylicem|diyeceğim|dicem|isteyeceğim|isticem|rica edeceğim|vereceğim|vericem|yaptıracağım|yapmanı istiyorum|yapar mısın|sorayım|söyleyeyim|diyeyim|deneyeceğim|deneyelim))"
+    private val ONSOZ = rx("^(?:(?:$ILK)(?:[\\s,.!;:]+)|(?=\\S+\\s*\\S*\\s*\\S*\\s*\\S*\\s*\\S*\\s*\\S*[,.:;])$NIYET\\s*[,.:;]+\\s*)+", true)
+    private val SONSOZ = rx("(?:[\\s,.]+(?:tamam mı|olur mu|oldu mu|anladın mı|anlaştık mı|hadi|haydi|hadi bakalım|bakalım|bakayım|lütfen|bir zahmet|sana zahmet|egemen))+[\\s.!?]*$", true)
+    /** Baştaki ve sondaki dolgu sözleri atar; geriye söz kalmazsa olduğu gibi bırakır. */
+    fun temizle(m: String): String { var s = m.trim(); s = ONSOZ.replaceFirst(s, "").trim(); s = SONSOZ.replaceFirst(s, "").trim(); return if (s.length < 3) m.trim() else s }
+
+    private const val KIP = "(?:ar mısın|er misin|ır mısın|ir misin|ur musun|ür müsün|r mısın|r misin|abilir misin|ebilir misin|sana|sene|ıver|iver|uver|üver|ın|in|un|ün)?"
+    private const val ARA = "(?:[\\s,.;:!?]+(?:bakalım|bakayım|hadi|lütfen|bir|tamam mı|sonra|ondan sonra|ardından|ve|da|de|bir de|şimdi|hemen))*[\\s,.;:!?]*"
+    private val AC = rx("^(.{2,48}?)\\s+(?:uygulamasını\\s+|uygulamasına\\s+|programını\\s+)?(?:aç$KIP|açıp|gir$KIP|girip|git|gidip|gider misin|geç|geçip)(?=[\\s,.;:!?]|$)$ARA", true)
+    private const val ORAYA = "(?:oraya|orada|ordan|oradan|buraya|burada|şuraya|içine|içinde|ona|oradaki|(?:mesaj |yazı |sohbet |arama |yazma )?(?:kutusuna|kutuya|yerine|kısmına|bölümüne|alanına|çubuğuna))"
+    private val YAZ = rx("^(?:$ORAYA\\s*[,:]?\\s+)*(?:(?:da|de|şunu|bunu|bir)\\s+)?(.{1,1500}?)\\s*[,.:;]?\\s+(?:diye\\s+)?(?:yaz$KIP|yazıp)(?:$ARA(gönder$KIP|yolla$KIP|enter'?a bas$KIP))?[\\s.!?]*$", true)
+    private val YAZ_ONCE = rx("^(?:$ORAYA\\s*[,:]?\\s+)*(?:(?:da|de)\\s+)?(?:şunu\\s+|bunu\\s+|bir\\s+)?yaz$KIP\\s*(?::|,|\\.)?\\s*(?:de ki\\s+|ki\\s+)?(.{2,1500}?)[\\s.]*$", true)
+    private val DEKI = rx("^(?:$ORAYA)\\s+(?:de ki|şöyle de|şunu de|şunu sor|sor)\\s*[:,.]?\\s+(.{2,1500}?)[\\s.]*$", true)
+    private val MESAJCI = rx("whats|mesaj|telegram|messenger|sms|signal", true); private val KIME = rx("^(?!bana |sana |ona |oraya |buraya |şuraya )(?:\\S+\\s+){0,2}\\S+['’]?(?:y|n)?[ea]\\s", true); private val NOTLA = rx("^(?:(?:bunu|şunu|bir|bana)\\s+)*(?:not al|not et|nota|notlara|notlarıma|hatırlat)(?=[\\s,.:;]|$)", true)
+    private val YERLI = rx("^$ORAYA\\b", true); private val BOL = rx("\\s*[.;!?]+\\s+|\\s*,\\s*(?:sonra\\s+|bir de\\s+|ardından\\s+)?|\\s+(?:ve|sonra|ondan sonra|ardından|bir de)\\s+", true)
+    private val DURUM = rx("^(?:şu an |şimdi |bana |benim |bir |hemen |telefonda |telefondan |hadi )+", true)
+    private val KENDI = Regex("(?:^| )(?:not al|nota|notlar\\w*|not et|hatirlat\\w*|alarm\\w*|mesaj at\\w*)(?: |$)")
+
+    /** Uygulama adı: sözün sonundaki 1-4 sözcükten yüklü bir uygulamaya uyanı. */
+    private fun uygulama(s: String, var_: (String) -> Boolean): String? { val w = DURUM.replace(s, "").split(Regex("[\\s,.;:!?]+")).filter { it.isNotEmpty() }
+        for (n in minOf(3, w.size) downTo 1) { val ad = w.takeLast(n).joinToString(" "); for (x in listOf(ad.replace(Regex("['’]\\p{L}{1,4}$"), ""), ad.replace(Regex("(?:y?[ıiuüae])$"), ""), ad).distinct()) if (x.length > 1 && var_(x)) return x }
+        return null }
+
+    /** İki ya da daha çok iş varsa (ya da yalnız «oraya … yaz») adımlar; tek işse null, o zaten kendi yolundan yapılır. */
+    fun coz(metin: String, simdi: An, uygulamaVar: (String) -> Boolean): List<Adim>? {
+        val m = temizle(metin); val l = ArrayList<Adim>(); var k = m
+        if (KENDI.containsMatchIn(Komut.duz(m)) && !rx("^.{2,40}\\s+(?:aç|gir)", true).containsMatchIn(m)) return bol(m, simdi)
+        if (NOTLA.containsMatchIn(m)) return null; var sade = true
+        while (true) { val x = AC.find(k) ?: break; val ad = uygulama(x[1]!!, uygulamaVar) ?: break; if (DURUM.containsMatchIn(x[1]!!)) sade = false; l.add(Adim.Ac(ad)); k = temizle2(k.substring(x.range.last + 1)); if (k.isEmpty()) break }
+        if (k.isEmpty()) return if (l.size > 1 || !sade) l else null
+        // baştaki söz iş değilse ve arkasında açılacak bir uygulama varsa atlanır («Sana şunu soracağım. Claude'u aç …»)
+        if (l.isEmpty()) { val i = Regex("[.!?,;]\\s+").findAll(k).firstOrNull { val s = k.substring(it.range.last + 1); val x = AC.find(s); x != null && x.range.last + 1 < s.length && uygulama(x[1]!!, uygulamaVar) != null }
+            if (i != null && tek(k.substring(0, i.range.first), simdi) == null) return coz(k.substring(i.range.last + 1), simdi, uygulamaVar) }
+        if (l.isNotEmpty() && MESAJCI.containsMatchIn((l.last() as Adim.Ac).ad) && KIME.containsMatchIn(k)) Isler.coz(k, simdi)?.let { if (it is Is.Mesaj) { l.add(Adim.Yap(it)); return l } }
+        val y = yaz(k); if (y != null && (l.isNotEmpty() || YERLI.containsMatchIn(k))) { l.add(y); return l }
+        if (l.isEmpty()) return bol(k, simdi)
+        val b = bol(k, simdi); if (b != null) l.addAll(b) else l.add(tek(k, simdi) ?: Adim.Bilinmez(k.trim().trimEnd('.', '!', '?')))
+        return l
+    }
+    private fun temizle2(s: String) = if (s.length < 3) "" else SONSOZ.replaceFirst(s, "").trim()
+    private fun yaz(k: String): Adim.Yaz? { DEKI.find(k)?.let { return Adim.Yaz(ic(it[1]!!)) }; YAZ.find(k)?.let { return Adim.Yaz(ic(it[1]!!), it[2] != null) }; YAZ_ONCE.find(k)?.let { val g = rx("^(.+?)[\\s,.]+(?:ve\\s+|sonra\\s+)?(?:gönder$KIP|yolla$KIP)$", true).find(it[1]!!); return Adim.Yaz(ic(g?.get(1) ?: it[1]!!), g != null) }; return null }
+    private fun ic(s: String) = ZamanSoz.buyut(s.trim().trim('"', '«', '»', '“', '”', ',', ':').trim())
+    private fun tek(s0: String, simdi: An): Adim? { val s = temizle(s0); if (s.isEmpty()) return null
+        Isler.coz(s, simdi)?.let { if (it !is Is.NeZaman) return Adim.Yap(it) }
+        return Komut.coz(s).let { if (it is Komut.Yerel || it is Komut.Ara) Adim.Yerel(it) else null } }
+    /** «Feneri aç ve sesi kıs», «geri dön, aşağı in»: her parça tek başına bilinen bir iş olmalı. */
+    private fun bol(k: String, simdi: An): List<Adim>? { val p = BOL.split(k).map { it.trim().trimEnd('.', '!', '?') }.filter { it.isNotEmpty() }; if (p.size !in 2..6) return null; return p.map { tek(it, simdi) ?: return null } }
+}
