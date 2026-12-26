@@ -41,4 +41,13 @@ def isle(w):
         for q in range(8): es([{"k": "b5", "id": hn, "baslik": "Not 5", "satirlar": [S("w%d-%d" % (w, q), "tel %d-%d" % (w, q))]}])
     except Exception as x: hata.append(repr(x))
 th = [threading.Thread(target=isle, args=(w,)) for w in range(6)]; [x.start() for x in th]; [x.join() for x in th]; m = [x[2] for x in say(hn)]; d("aynı anda 6 telefon × 8 satır: hepsi bir kez", not hata and all(m.count("tel %d-%d" % (w, q)) == 1 for w in range(6) for q in range(8)) and len(m) == 68, (hata[:2], len(m)))
+# 2.8: tabloların Excel kopyası
+TK = D.tam("Dosyalar") + "/Tablolar"; T = lambda k, ad, v: E.tablo(k, ad, b"PK" + v, "Telefon"); ic = lambda a: open(TK + "/" + a, "rb").read()
+y1 = T("t1", "Gelir gider", b"1"); d("tablo dosyası oluştu", y1 == "Dosyalar/Tablolar/Gelir gider.xlsx" and ic("Gelir gider.xlsx") == b"PK1", y1); T("t1", "Gelir gider", b"2"); d("aynı dosya yenilenir", os.listdir(TK) == ["Gelir gider.xlsx"] and ic("Gelir gider.xlsx") == b"PK2", os.listdir(TK))
+T("t2", "Gelir gider", b"b"); T("t2", "Gelir gider", b"b2"); T("t2", "Gelir gider", b"b3"); d("aynı adlı iki tablo karışmaz", sorted(os.listdir(TK)) == ["Gelir gider (2).xlsx", "Gelir gider.xlsx"] and ic("Gelir gider (2).xlsx") == b"PKb3" and ic("Gelir gider.xlsx") == b"PK2", os.listdir(TK))
+T("t2", "Kasım", b"b4"); d("ad değişince dosyanın adı değişir", sorted(os.listdir(TK)) == ["Gelir gider.xlsx", "Kasım.xlsx"], os.listdir(TK)); open(TK + "/Kasım.xlsx", "wb").write(b"PKbilgisayarda"); T("t2", "Kasım", b"b5"); d("bilgisayarda değişen ezilmez, yanına konur", ic("Kasım.xlsx") == b"PKbilgisayarda" and ic("Kasım (2).xlsx") == b"PKb5", os.listdir(TK)); T("t2", "Kasım", b"b6"); d("sonraki yeniler yenisine yazar", ic("Kasım (2).xlsx") == b"PKb6" and len(os.listdir(TK)) == 3, os.listdir(TK))
+y = T("t3", "../../kötü/ad", b"x"); d("ad klasörden çıkamaz", y.startswith("Dosyalar/Tablolar/") and y.count("/") == 2, y)
+for kt in (("", "a", b"PK"), ("t9", "a", b"MZ")):
+    try: E.tablo(*kt, "Telefon"); d("bozuk istek geçti", False)
+    except E.Hata: d("bozuk istek reddedildi", True)
 print("SONUÇ", "HATASIZ" if not h else "HATA %d" % h); sys.exit(bool(h))
