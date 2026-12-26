@@ -1,7 +1,6 @@
 package com.bilgin.egemen.ekran
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.TimePickerDialog
@@ -19,7 +18,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.bilgin.defter.Defter
@@ -57,9 +55,7 @@ class AyarActivity : Activity() {
     private fun ekle(v: View) { if (kart.childCount > 0) kart.addView(t.cizgiY(), LinearLayout.LayoutParams(-1, maxOf(1, t.dp(1) / 2)).apply { leftMargin = t.dp(18); rightMargin = t.dp(18) }); kart.addView(v, LinearLayout.LayoutParams(-1, -2)) }
     private fun govde(m: String, ac: String, renk: Int = t.yazi) = t.satir().apply { minimumHeight = t.dp(58); setPadding(t.dp(18), t.dp(12), t.dp(14), t.dp(12)); isHapticFeedbackEnabled = false; addView(t.sutun().apply { addView(t.metin(m, 16f, renk)); if (ac.isNotEmpty()) addView(t.metin(ac, 13f, t.soluk).apply { setPadding(0, t.dp(5), t.dp(8), 0); setLineSpacing(0f, 1.2f) }) }, LinearLayout.LayoutParams(0, -2, 1f)) }
     private fun satir(m: String, ac: String = "", deger: String = "", renk: Int = t.yazi, f: () -> Unit) = ekle(govde(m, ac, renk).apply { background = t.basilir(Color.TRANSPARENT, 0); contentDescription = m; if (deger.isNotEmpty()) addView(t.metin(deger, 14.5f, t.vurgu, t.orta)); setOnClickListener { f() } })
-    @SuppressLint("UseSwitchCompatOrMaterialCode") @Suppress("DEPRECATION")
-    private fun anahtar(m: String, ac: String, v: Boolean, f: (Boolean) -> Unit) = ekle(govde(m, ac).apply { val y = Switch(this@AyarActivity).apply { isChecked = v; contentDescription = m; isHapticFeedbackEnabled = false; trackDrawable = hap(t.vurgu, if (t.koyu) t.cizgi else 0xFFCFC8BB.toInt(), 46, 28, 14); thumbDrawable = hap(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 22, 22, 11).let { android.graphics.drawable.InsetDrawable(it, t.dp(3)) }; setOnCheckedChangeListener { _, x -> f(x) } }; addView(y); setOnClickListener { y.toggle() } })
-    private fun hap(ac: Int, kapali: Int, en: Int, boy: Int, r: Int) = android.graphics.drawable.StateListDrawable().apply { for ((d, k) in listOf(intArrayOf(android.R.attr.state_checked) to ac, intArrayOf() to kapali)) addState(d, t.kutu(k, r).also { (it as android.graphics.drawable.GradientDrawable).setSize(t.dp(en), t.dp(boy)) }) }
+    private fun anahtar(m: String, ac: String, v: Boolean, f: (Boolean) -> Unit) = ekle(govde(m, ac).apply { val y = t.anahtar(v, m, f); addView(y); setOnClickListener { y.toggle() } })
     private fun secenek(m: String, l: List<String>, i: Int, f: (Int) -> Unit) = ekle(t.sutun().apply { setPadding(t.dp(18), t.dp(14), t.dp(18), t.dp(14)); addView(t.metin(m, 16f)); addView(Sarmal(this@AyarActivity, t.dp(8)).apply { l.forEachIndexed { k, x -> addView(t.cip(x, k == i) { f(k) }) } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = t.dp(10) }) })
     /** Geri dönüşü olmayan iş: ilk dokunuş sorar, ikincisi yapar. */
     private fun ikiDokunus(m: String, ac: String, f: () -> Unit) = satir(if (sor == m) "Emin misiniz? Yeniden dokunun" else m, ac, renk = t.tehlike) { if (sor == m) { sor = ""; f() } else sor = m; ciz() }

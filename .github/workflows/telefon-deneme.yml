@@ -1,12 +1,12 @@
 name: Telefon deneme
 on: { push: { branches: [telefon-deneme] } }
 permissions: { contents: read, actions: read }
-concurrency: { group: telefon-deneme, cancel-in-progress: true }
+concurrency: { group: "telefon-deneme-${{ github.sha }}", cancel-in-progress: true }
 jobs:
   sanal:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { d: [mikrofon_don] } }
+    strategy: { fail-fast: false, matrix: { d: [defter_test, calar_mi] } }
     steps:
       - uses: actions/checkout@v4
       - run: |

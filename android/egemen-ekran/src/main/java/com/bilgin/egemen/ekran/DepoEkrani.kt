@@ -32,7 +32,7 @@ class DepoEkrani(private val e: EvActivity) {
     private var secilen: ValueCallback<Array<Uri>>? = null; private var izinIstek: PermissionRequest? = null
     private val adres get() = a.adres; private val ev get() = Uri.parse(a.adres).host ?: ""
 
-    fun gorundu() { if (!a.bagli) { bosCiz("Depo bağlı değil", "Depo'yu telefonun tarayıcısında açın: Ayarlar → Egemen → Telefon bağla → «Bu telefonu bağla».", "Ayarlar") { e.startActivity(Intent(e, AyarActivity::class.java)) }; return }; if (w == null) kur(); if (hataV != null && SesModeli.internetVar(e)) yenile() }
+    fun gorundu() { if (!a.bagli) { bosCiz("Depo bağlı değil", "Depo'yu telefonun tarayıcısında açın: Ayarlar → «Telefon bağla» → «Bu telefonu bağla».", "Ayarlar") { e.startActivity(Intent(e, AyarActivity::class.java)) }; return }; if (w == null) kur(); if (hataV != null && SesModeli.internetVar(e)) yenile() }
     fun git(yol: String) { if (w == null) { bekleyen = yol; gorundu() } else if (hataV != null) { bekleyen = yol; yenile() } else w!!.evaluateJavascript("location.hash=" + org.json.JSONObject.quote(yol), null) }
     @SuppressLint("SetJavaScriptEnabled")
     private fun kur() { val v = WebView(e); w = v; v.setBackgroundColor(t.zemin); v.isHapticFeedbackEnabled = false; kok.removeAllViews(); kok.addView(v, FrameLayout.LayoutParams(-1, -1))

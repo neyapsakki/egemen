@@ -24,8 +24,8 @@ import kotlin.math.min
 
 /** Başka uygulamaların üstünde açılan pencerelerin renkleri: beyaz kart, lacivert vurgu (Egemen ekranlarıyla aynı). */
 object R_ {
-    const val ZEMIN = 0xFFFFFFFF.toInt(); const val YUZEY = 0xFFF1EDE5.toInt(); const val YAZI = 0xFF1F2328.toInt(); const val SOLUK = 0xFF6E727A.toInt(); const val KENAR = 0xFFE0D9CC.toInt()
-    const val VURGU = 0xFF1C5F96.toInt(); const val KOYU = 0xFFFFFFFF.toInt(); const val TEHLIKE = 0xFFB3261E.toInt(); const val KEHRIBAR = 0xFF9A6208.toInt(); const val DINLE = 0xFFD5483B.toInt()
+    const val ZEMIN = 0xFFFFFFFF.toInt(); const val YUZEY = 0xFFE9F0F6.toInt(); const val YAZI = 0xFF1B2530.toInt(); const val SOLUK = 0xFF5F6B78.toInt(); const val KENAR = 0xFFD3DEE8.toInt()
+    const val VURGU = 0xFF1668B0.toInt(); const val KOYU = 0xFFFFFFFF.toInt(); const val TEHLIKE = 0xFFB3261E.toInt(); const val KEHRIBAR = 0xFF9A6208.toInt(); const val DINLE = 0xFFD5483B.toInt()
 }
 
 class Cizer(val c: Context) {
