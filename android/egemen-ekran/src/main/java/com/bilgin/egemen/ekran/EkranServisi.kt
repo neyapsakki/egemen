@@ -294,7 +294,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     private var mikUst = 0; private var mikLp: LP? = null; private var mikTasiniyor = false; private var mikBas = 0 to 0; private var mikYazi: TextView? = null; private var mikYaziLp: LP? = null; private var mikMenu: View? = null
     private fun mikBoy() = cz.dp(a.mikBoy)
     private fun yatay() = boy().let { it.first > it.second }
-    private fun mikYeri(): Pair<Int, Int> { val (g, y) = boy(); val (x, u) = com.bilgin.yaz.MikrofonYeri.koy(com.bilgin.yaz.MikrofonYeri.coz(a.mikYer(yatay())), g, y, mikUst, mikBoy(), cz.y, cz.dp(30)); return if (u + mikBoy() / 2 > mikUst) x to u else com.bilgin.yaz.MikrofonYeri.kac(x, u, mikBoy(), engel, g, cz.dp(30), cz.dp(6), cz.dp(260)) }
+    private fun mikYeri(): Pair<Int, Int> { val (g, y) = boy(); val (x, u) = com.bilgin.yaz.MikrofonYeri.koy(com.bilgin.yaz.MikrofonYeri.coz(a.mikYer(yatay())), g, y, mikUst, mikBoy(), cz.y, cz.dp(30)); return if (u + mikBoy() / 2 > mikUst) x to u else com.bilgin.yaz.MikrofonYeri.kac(x, u, mikBoy(), engel + listOfNotNull(halka?.let { val b = cz.dp(46); val (hx, hy) = halkaNokta(g, y); com.bilgin.yaz.MikrofonYeri.Alan(hx, hy, hx + b, hy + b) }), g, cz.dp(30), cz.dp(6), cz.dp(260)) }
     /** Yazılan uygulamanın düğmeleri ve yazı kutuları: mikrofon bunların üstünde durmaz. Ayrı işte toplanır, ekranı bekletmez. */
     @Volatile private var engel: List<com.bilgin.yaz.MikrofonYeri.Alan> = emptyList(); private var engelZaman = 0L; @Volatile private var engelSuruyor = false
     private fun engelBak() { val z = android.os.SystemClock.uptimeMillis(); if (engelSuruyor || z - engelZaman < 600) return; engelSuruyor = true; engelZaman = z
