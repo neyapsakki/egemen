@@ -47,6 +47,8 @@ class YazMikrofonu(
         fun kapat(dugme: View)
         /** Düğmenin yanındaki yazı; boşsa kaldırılır. */
         fun yazi(m: String)
+        /** Parmağın ekranda değdiği yer: düğmenin yan kalıp kalmadığı buradan da anlaşılır. */
+        fun degdi(x: Int, y: Int) {}
         /** Parmak ilk değdiği yerden bu kadar uzakta (piksel). */
         fun surukle(dx: Int, dy: Int)
         fun birak()
@@ -97,7 +99,7 @@ class YazMikrofonu(
         val menu = Runnable { if (!tas) { uzun = true; cerceve.menu() } }
         v.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { bx = e.rawX; by = e.rawY; tas = false; uzun = false; v.isPressed = true; ana.postDelayed(menu, 600) }
+                MotionEvent.ACTION_DOWN -> { bx = e.rawX; by = e.rawY; cerceve.degdi(bx.toInt(), by.toInt()); tas = false; uzun = false; v.isPressed = true; ana.postDelayed(menu, 600) }
                 MotionEvent.ACTION_MOVE -> if (!uzun && (tas || abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(10))) { if (!tas) { tas = true; v.isPressed = false; ana.removeCallbacks(menu) }; cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()) }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { ana.removeCallbacks(menu); v.isPressed = false; if (tas) { if (e.actionMasked == MotionEvent.ACTION_UP) cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()); cerceve.birak() } else if (!uzun && e.actionMasked == MotionEvent.ACTION_UP) v.performClick() }
             }
