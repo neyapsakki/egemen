@@ -45,7 +45,7 @@ def dugmeye(m):
     sh("cmd statusbar collapse"); time.sleep(1); return bool(k)
 def ileri(t): sh("date @%d" % t); time.sleep(1); return simdi()
 def basla():
-    adb("root"); time.sleep(4); adb("wait-for-device"); sh("settings put global window_animation_scale 0; settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 1; settings put global auto_time 0; setprop persist.sys.timezone Europe/Istanbul; input keyevent 82; wm dismiss-keyguard")
+    adb("root"); time.sleep(4); adb("wait-for-device"); sh("settings put global window_animation_scale 0; settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 1; settings put global auto_time 0; cmd alarm set-timezone Europe/Istanbul; input keyevent 82; wm dismiss-keyguard")
 def yardimci():
     """Uygulama bir kez açılır, sonra ekran yardımcısı bağlanana kadar açılıp kapatılır (sanal telefonda bazen geç bağlanıyor)."""
     a = PK + "/com.bilgin.egemen.ekran.EkranServisi"; sh("am start -W -n %s/com.bilgin.egemen.ekran.EvActivity" % PK); time.sleep(3)
@@ -70,12 +70,12 @@ try:
     t = kur("doktoru ara", 6); print("SNC not: yeniden başlatılıyor", flush=True); adb("reboot"); time.sleep(20); adb("wait-for-device", s=300)
     b = time.time()
     while time.time() - b < 240 and sh("getprop sys.boot_completed").strip() != "1": time.sleep(3)
-    time.sleep(15); basla(); time.sleep(10); print("SNC not: açıldı, saat", saat(simdi()), "çalacağı", saat(t), flush=True); b = sh("dumpsys alarm | grep -c HATIRLAT_CAL"); d("yeniden başlayınca alarm kurulu (uygulama açılmadan)", int(b.strip() or 0) > 0 or bildirim("Doktoru ara"), b)
+    time.sleep(15); basla(); time.sleep(10); print("SNC not: açıldı, saat", saat(simdi()), "çalacağı", saat(t), flush=True); b = sh("dumpsys alarm | grep -c HATIRLAT_CAL"); d("yeniden başlayınca alarm kurulu (uygulama açılmadan)", int(b.strip() or 0) > 0 or bildirim("⏰ Doktoru ara"), b)
     if simdi() < t - 15: ileri(t - 15)
-    z = bekle("Doktoru ara", 60); d("yeniden başladıktan sonra çaldı", z, saat(t)); gor("son")
+    z = bekle("⏰ Doktoru ara", 60); d("yeniden başladıktan sonra çaldı", z, saat(t)); gor("son")
     # 6: bildirime dokununca açılan sayfa, «Yarın sabah»
-    sh("cmd statusbar expand-notifications"); time.sleep(2); sh("uiautomator dump /sdcard/u.xml"); k = re.search(r'text="[^"]*Doktoru ara"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("cat /sdcard/u.xml")); d("bildirim gölgede", k); a = [int(q) for q in k.groups()]; sh("input tap %d %d" % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)); time.sleep(3); gor("caldi"); d("çalan hatırlatmanın sayfası açıldı", bul("Sonra hatırlat", 5))
-    bas("Yarın sabah 09:00", tam=True); time.sleep(1); gor("yarin-sabah"); d("yarın sabaha ertelendi", bul("09:00 Doktoru ara", 4)); d("bildirim gitti", not bildirim("Doktoru ara"))
+    sh("cmd statusbar expand-notifications"); time.sleep(2); sh("uiautomator dump /sdcard/u.xml"); k = re.search(r'text="⏰ Doktoru ara"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("cat /sdcard/u.xml")); d("bildirim gölgede", k); d("saat dilimi doğru", sh("date +%z").strip() == "+0300", sh("date")); a = [int(q) for q in k.groups()]; sh("input tap %d %d" % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)); time.sleep(3); gor("caldi"); d("çalan hatırlatmanın sayfası açıldı", bul("Sonra hatırlat", 5))
+    bas("Yarın sabah 09:00", tam=True); time.sleep(1); gor("yarin-sabah"); d("yarın sabaha ertelendi", bul("09:00 Doktoru ara", 4)); d("bildirim gitti", not bildirim("⏰ Doktoru ara"))
     # 7: «Kapatana kadar çal»: kilitli ekranda tam sayfa, ses sürer, iki dakikada susar, Tamam deyince kapanır
     ev(); t = (simdi() // 60 + 3) * 60; bas("Yeni hatırlatma", tam=True); time.sleep(1); sh("input text '%s'" % ("bugun saat %s de ilacini al" % saat(t)).replace(" ", "%s")); time.sleep(1.6); sh("input keyevent 111"); time.sleep(.6); bas("Kapatana kadar çal", tam=True); gor("israr-kur"); bas("Kur", tam=True); time.sleep(1); d("listede yazıyor", bul("Kapatana kadar çalar", 3)); uyu(); ileri(t - 10); z = bekle("Ilacini al", 40); time.sleep(6); gor("israr"); print("SNC not: tam sayfa izni", sh("cmd appops get %s USE_FULL_SCREEN_INTENT" % PK).strip(), re.findall(r"flags=[^\n]{0,120}|fullScreenIntent=[^\n]{0,80}", sh("dumpsys notification --noredact | grep -A40 'NotificationRecord.*%s'" % PK))[:4], flush=True); d("ekran açıldı, tam sayfa geldi", "CalActivity" in sh("dumpsys activity activities | grep -i resumed"), sh("dumpsys activity activities | grep -i resumed"))
     d("ses sürüyor (ısrarlı)", "INSISTENT" in sh("dumpsys notification --noredact | grep -A40 'NotificationRecord.*%s'" % PK)); bas("Tamam", tam=True); time.sleep(1.5); d("Tamam deyince kapandı", not bildirim("Ilacini al") and "CalActivity" not in sh("dumpsys activity activities | grep -i resumed")); uyan()
