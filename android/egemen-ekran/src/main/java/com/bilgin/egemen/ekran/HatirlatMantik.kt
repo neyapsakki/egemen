@@ -30,9 +30,10 @@ object HatirlatMantik {
 
     fun zamaniGelen(l: List<Is>, calinan: Set<String>, simdi: Long) = l.filter { it.ms <= simdi + 1500 && it.ms > simdi - ESKI_MS && it.anahtar !in calinan }
 
+    /** 1.0.26: zamanı gelmek üzere olan (ya da geçip çalmamış) da sayılır. Önceden çalmasına 1,5 saniye kala liste tazelenirse o hatırlatma atlanıyordu. */
     /** Sıradaki çalma anı: listedeki ilk gelecek hatırlatma ya da basılmamış birinin yeniden çalması. */
     fun siradaki(l: List<Is>, calinan: Set<String>, bekleyen: Map<String, Pair<Long, Int>>, simdi: Long): Long? =
-        (l.filter { it.ms > simdi + 1500 && it.anahtar !in calinan }.map { it.ms } + bekleyen.values.filter { it.second < EN_COK_CALMA }.map { maxOf(it.first + YINE_MS, simdi + 2000) }).minOrNull()
+        (l.filter { it.ms > simdi - ESKI_MS && it.anahtar !in calinan }.map { maxOf(it.ms, simdi + 300) } + bekleyen.values.filter { it.second < EN_COK_CALMA }.map { maxOf(it.first + YINE_MS, simdi + 2000) }).minOrNull()
 
     /** «Bugünlük yeter»: aynı metnin o gün kalanları çıkar. [gunSonu] o günün son anı. */
     fun bugunYeter(l: List<Is>, metin: String, simdi: Long, gunSonu: Long) = l.filterNot { it.metin == metin && it.ms in simdi - ESKI_MS..gunSonu }

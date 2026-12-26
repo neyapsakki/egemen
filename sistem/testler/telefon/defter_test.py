@@ -36,6 +36,7 @@ def bul(m, s=8, tam=False):
             if (m in (x["m"], x["t"])) if tam else (m in x["m"] or m in x["t"]): return x
         time.sleep(.3)
 def bas(m, s=8, tam=False, bekle=.8):
+    anr()
     x = bul(m, s, tam)
     if x: sh("input tap %d %d" % (x["x"], x["y"])); time.sleep(bekle)
     return x
@@ -48,7 +49,11 @@ def olunca(f, s=25):
         x = f()
         if x: return x
         time.sleep(.5)
-def ev(): sh("am start -W -n %s/com.bilgin.egemen.ekran.EvActivity --es ac notlar" % PK); time.sleep(2.5)
+def anr():      # sanal telefonun kendi ana ekranı donarsa penceresi her şeyi örtüyor
+    for _ in range(5):
+        if "Not Responding" not in sh("dumpsys window | grep -i 'Application Not Responding'"): return
+        sh("am force-stop com.google.android.apps.nexuslauncher"); time.sleep(3)
+def ev(): anr(); sh("am start -W -n %s/com.bilgin.egemen.ekran.EvActivity --es ac notlar" % PK); time.sleep(2.5); anr()
 def ana(): sh("input keyevent HOME"); time.sleep(1.5)
 def ag(wifi, mobil): sh("svc wifi %s; svc data %s" % ("enable" if wifi else "disable", "enable" if mobil else "disable")); time.sleep(12 if wifi or mobil else 4)
 # ---- Depo
@@ -70,7 +75,7 @@ try:
     sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 1; input keyevent 82; wm dismiss-keyguard"); adb("install", "-r", "/tmp/deneme.apk")
     for i in ("RECORD_AUDIO", "POST_NOTIFICATIONS", "READ_CONTACTS"): sh("pm grant %s android.permission.%s" % (PK, i))
     ag(True, False); yay("--es qr '%s'" % QR); yay("--es ayar sesli --ez v false"); adb("push", B + "/ses.pcm", "/data/local/tmp/ses.pcm"); sh("chmod 644 /data/local/tmp/ses.pcm; run-as %s sh -c 'mkdir -p files; cat /data/local/tmp/ses.pcm > files/mik.pcm'" % PK)
-    sh("settings put secure enabled_accessibility_services %s/com.bilgin.egemen.ekran.EkranServisi; settings put secure accessibility_enabled 1" % PK); time.sleep(8); ev(); gor("ilk")
+    sh("settings put secure enabled_accessibility_services %s/com.bilgin.egemen.ekran.EkranServisi; settings put secure accessibility_enabled 1" % PK); time.sleep(20); ev(); gor("ilk")
     # ---- Depo'dan gelir, telefonda yazılan gider
     d("Depo'daki not telefona geldi", olunca(lambda: nott("Depodan gelen not")), defter()); time.sleep(1); gor("liste"); d("alt bölümler var", all(bul(x, 2, True) for x in ("Notlar", "Hatırlatmalar", "Depo")))
     d("yeni not açıldı", bas("Yeni not", tam=True)); time.sleep(1.5); yaz("Alisveris"); sh("input keyevent 66"); time.sleep(.5); bas("Yapılacak"); yaz("Sut"); sh("input keyevent 66"); yaz("Ekmek"); time.sleep(1); gor("yaziyor"); n = nott("Alisveris"); d("yazdıkça kaydediliyor, kutular sürüyor", n and [(s["bicim"], s["metin"]) for s in n["satirlar"]] == [("todo", "Sut"), ("todo", "Ekmek")], n)

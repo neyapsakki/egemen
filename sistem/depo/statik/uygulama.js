@@ -520,20 +520,10 @@
   }
   /* Ayarlar → Egemen kartı: ücretsiz bulut adresi / anahtarı, telefon bağlama (QR), bağlı telefonlar */
   function egemenKarti() {
-    var k = el('<div class="kart ic" data-g="ayar-egemen"><h2 style="font-size:16px;margin:0 0 6px">Egemen</h2>' +
-      '<p class="soluk kucuk">Genel sorular ücretsiz buluta (Sunucu\'daki FreeLLMAPI) gider; kişisel bilgi içerenler yalnız Asıl bilgisayarda işlenir.</p>' +
-      '<div class="anahtar"><span>Ücretsiz bulut</span><span id="egBulDurum" class="rozet">bakılıyor…</span></div>' +
-      '<div class="anahtar"><span>Kullanılsın</span><label class="dugme-sw"><input type="checkbox" id="egBulAcik"><span></span></label></div>' +
-      '<label class="kucuk soluk">Adres</label><input class="girdi" id="egBulAdres" autocomplete="off" spellcheck="false">' +
-      '<label class="kucuk soluk">Birleşik anahtar (FreeLLMAPI panelindeki)</label><input class="girdi" id="egBulAnahtar" type="password" autocomplete="off" placeholder="değiştirmek için yazın">' +
-      '<div class="dugmeler"><button class="dugme ana-d" id="egBulKaydet">Kaydet ve dene</button></div><hr>' +
-      '<div class="anahtar"><span>Telefon uygulaması (Egemen)</span><button class="dugme" id="egTelBagla">Telefon bağla</button></div>' +
+    var k = el('<div class="kart ic" data-g="ayar-egemen"><h2 style="font-size:16px;margin:0 0 6px">Telefondaki Egemen</h2>' +
+      '<p class="soluk kucuk">Bağlı telefondaki notlar Depo ile eşitlenir.</p>' +
+      '<div class="anahtar"><span>Egemen uygulaması</span><button class="dugme" id="egTelBagla">Telefon bağla</button></div>' +
       '<div id="egCihazlar"></div></div>');
-    function bulYaz(b) {
-      var d = k.querySelector('#egBulDurum'); d.className = 'rozet ' + (b.acik ? 'yesil' : 'kirmizi'); d.textContent = b.acik ? 'çalışıyor' : (b.etkin ? 'ulaşılamıyor' : 'kapalı');
-      k.querySelector('#egBulAcik').checked = !!b.etkin; k.querySelector('#egBulAdres').value = b.adres || '';
-      k.querySelector('#egBulAnahtar').placeholder = b.anahtar_var ? 'kayıtlı (değiştirmek için yazın)' : 'yok';
-    }
     function cihazYaz(l) {
       var c = k.querySelector('#egCihazlar'); c.innerHTML = '';
       if (!l.length) { c.appendChild(el('<p class="soluk kucuk">Bağlı telefon yok.</p>')); return; }
@@ -543,20 +533,13 @@
         c.appendChild(s);
       });
     }
-    api('GET', '/api/jarvis/ayar').then(function (j) { bulYaz(j.bulut); }).catch(function () {});
     api('GET', '/api/egemen/cihaz').then(function (j) { cihazYaz(j.cihazlar); }).catch(function () {});
-    k.querySelector('#egBulKaydet').onclick = function () {
-      var b = this; b.disabled = true;
-      api('POST', '/api/jarvis/ayar', { etkin: k.querySelector('#egBulAcik').checked, adres: k.querySelector('#egBulAdres').value, anahtar: k.querySelector('#egBulAnahtar').value })
-        .then(function (j) { k.querySelector('#egBulAnahtar').value = ''; bulYaz(j.bulut); bildir(j.bulut.acik ? 'Bulut çalışıyor.' : 'Kaydedildi ama buluta ulaşılamadı.', !j.bulut.acik); })
-        .catch(hataGoster).then(function () { b.disabled = false; });
-    };
     k.querySelector('#egTelBagla').onclick = function () {
       sor('Telefonun adı', 'Telefonum').then(function (ad) {
         if (ad === null) return;
         return Promise.all([api('POST', '/api/egemen/cihaz', { ad: ad }), qrYukle()]).then(function (r) {
           var j = r[0]; cihazYaz(j.cihazlar);
-          pencere('<h3>Telefonu bağla</h3><p class="kucuk">Bu sayfa bağlayacağınız telefondaysa aşağıdaki düğmeye basın. Başka telefonsa Egemen uygulamasında <b>Modeller → + → Uzak sunucu</b> → QR simgesiyle bu kodu okutun.</p>' +
+          pencere('<h3>Telefonu bağla</h3><p class="kucuk">Bu sayfa bağlayacağınız telefondaysa aşağıdaki düğmeye basın. Başka telefonsa Depo\'yu o telefonda açıp yine buradan bağlayın.</p>' +
             (/Android/i.test(navigator.userAgent) ? '<div class="dugmeler"><a class="dugme ana-d" data-bu>Bu telefonu bağla</a><a class="dugme" data-yaz>Egemen Yaz\'ı bağla</a></div>' : '') +
             '<div class="eg-qr"></div><p class="soluk kucuk">Bu kod yalnız şimdi görünür. Telefon kaybolursa Ayarlar → Egemen\'den «Kaldır».</p>' +
             '<div class="dugmeler"><button class="dugme" data-k>Adresi kopyala</button><button class="dugme ana-d" data-t>Tamam</button></div>', function (p, kapat) {
@@ -2768,7 +2751,7 @@
       $('#sesKaydet').onclick = function () { api('POST', '/api/ses', { cihaz: $('#sesCihaz').value, sozluk: $('#sesSozluk').value, duzelt: $('#sesDuzelt').value, bellekte: $('#sesBellek').checked, kaydet: $('#sesKayit').checked }).then(function () { bildir('Kaydedildi. Değişiklik bir sonraki kayıtta geçerli.'); }).catch(hataGoster); };
       iz.appendChild(bildirimKarti());
       var tyk = el('<div class="kart ic" data-g="ayar-telefon"><h2 style="font-size:16px;margin:0 0 6px">Telefonu yedekle</h2><p class="soluk kucuk">iPhone\'un tamamı; Android\'in dosyaları, kişileri, mesajları 10 TB diske. Telefon Sunucu\'ya kabloyla takılır.</p><div class="dugmeler"><button class="dugme ana-d">Aç</button></div></div>'); tyk.querySelector('button').onclick = function () { location.hash = '#telefon'; }; tyk.hidden = gizli('ayar-telefon'); iz.appendChild(tyk);
-      if (!uye) { iz.appendChild(guncelleKarti()); iz.appendChild(guncelleKarti(true)); }
+      if (!uye) { iz.appendChild(guncelleKarti()); }
       if (!uye) iz.appendChild(sesKimKarti());
       if (!uye) iz.appendChild(egemenKarti());
       if (!uye) iz.appendChild(tanitimKarti());
