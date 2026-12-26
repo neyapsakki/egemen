@@ -84,6 +84,9 @@ object ZamanSayfasi {
 
 /** «Kapatana kadar çal» hatırlatması: kilitli ekranda da görünen sayfa. Yalnız hatırlatmanın kendisi görünür. */
 class CalActivity : android.app.Activity() {
+    companion object { @Volatile var acik = false }
+    override fun onStart() { super.onStart(); acik = true }
+    override fun onStop() { super.onStop(); acik = false }
     @Suppress("DEPRECATION") override fun onCreate(b: android.os.Bundle?) { super.onCreate(b); if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) } else window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON); window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); ciz() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); ciz() }
     private fun ciz() { val i = Hatirlat.coz(intent.getStringExtra("k")) ?: run { finish(); return }; val t = Tema.sec(this); window.decorView.setBackgroundColor(t.zemin); val TR = Locale("tr")

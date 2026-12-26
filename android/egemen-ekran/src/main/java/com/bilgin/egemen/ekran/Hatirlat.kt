@@ -130,6 +130,8 @@ object Hatirlat {
         if (!i.sikMi) b.addAction(Notification.Action.Builder(null, "1 saat sonra", niyet(c, ERTELE1, i)).build()) else b.addAction(Notification.Action.Builder(null, "Bugünlük yeter", niyet(c, YETER, i)).build())
         val israr = !sessiz && !i.sikMi && israrli(c, i.metin); if (israr) { b.setFullScreenIntent(PendingIntent.getActivity(c, no(i), Intent(c, CalActivity::class.java).setData(Uri.parse("egemen-hatirlat://cal/" + i.ms + "/" + i.metin.hashCode())).putExtra("k", yaz(listOf(i))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true); susKur(c, i) }
         (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify("hatirlat", no(i), b.build().apply { if (israr) flags = flags or Notification.FLAG_INSISTENT })
+        // tam sayfayı bildirim açmazsa (bazı telefonlar kısıyor) ekran kapalıyken / kilitliyken doğrudan açılır
+        if (israr) try { val kilitli = !(c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive || (c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked; if (kilitli) ana.postDelayed({ try { if (!CalActivity.acik && (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).activeNotifications.any { it.tag == "hatirlat" && it.id == no(i) }) c.startActivity(Intent(c, CalActivity::class.java).putExtra("k", yaz(listOf(i))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }, 1200) } catch (_: Exception) {}
     }
     private fun no(i: Is) = i.metin.hashCode()      // aynı hatırlatmanın yenisi eskisinin yerine geçer, ekran dolmaz
 
