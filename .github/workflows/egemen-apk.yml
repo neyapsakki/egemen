@@ -84,7 +84,8 @@ jobs:
 
       - name: APK derle
         working-directory: android
-        run: /tmp/gradle-8.14.3/bin/gradle :app:assembleRelease --console=plain 2>&1 | tee android-build.log | grep -E "BUILD|FAILURE|e: " || true; test -f app/build/outputs/apk/release/app-release.apk
+        run: |
+          /tmp/gradle-8.14.3/bin/gradle :app:assembleRelease --console=plain 2>&1 | tee android-build.log | grep -E "BUILD|FAILURE|e: " || true; test -f app/build/outputs/apk/release/app-release.apk
 
       - name: APK'yı adlandır
         run: cp android/app/build/outputs/apk/release/app-release.apk "Egemen-${EGEMEN_SURUM}.apk" && ls -l Egemen-*.apk
