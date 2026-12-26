@@ -1374,6 +1374,12 @@ async def v1_egemen(r):
             d = dict(await asyncio.to_thread(ES.esitle, g if isinstance(g, dict) else {}, kim), ok=True)
             _v1_ayni(a_id, "bitti", d)
             return JSONResponse(d, headers=_J0)
+        if ne == "ek" and r.method == "POST":      # 2.8: telefonda nota eklenen resim
+            if int(r.headers.get("content-length") or 0) > 24 << 20:
+                raise ES.Hata("Gönderilen çok büyük.")
+            d = {"ok": True, "id": await asyncio.to_thread(ES.ek, r.query_params.get("not"), r.query_params.get("k"), r.query_params.get("ad"), await r.body(), kim)}
+            _v1_ayni(a_id, "bitti", d)
+            return JSONResponse(d, headers=_J0)
         if ne == "tablo" and r.method == "POST":      # 2.8: telefondaki tablonun Excel kopyası → Dosyalar / Tablolar
             if int(r.headers.get("content-length") or 0) > 24 << 20:
                 raise ES.Hata("Gönderilen çok büyük.")

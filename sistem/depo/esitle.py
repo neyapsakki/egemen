@@ -99,7 +99,7 @@ def _not_isle(g, kim, es):
         once = y
     for s in list(g.get("silinen") or [])[:EN_COK_SATIR]:
         r = vt.tek("SELECT * FROM satir WHERE id = ? AND not_id = ? AND silindi IS NULL", int(s.get("id") or 0), nid)
-        if r and r["tur"] in METINLI and r["metin"] == _y(s.get("taban")):
+        if r and (s.get("dosya") is True and r["tur"] == "dosya" or r["tur"] in METINLI and r["metin"] == _y(s.get("taban"))):
             N.satir_sil(r["id"], kim)
 
 
@@ -133,6 +133,34 @@ def esitle(g, kim):
         if b.get(str(n["id"])) != n["iz"]:
             l.append(n)
     return {"eslesme": es, "notlar": l, "idler": idler, "hatalar": hata}
+
+
+@J._ana
+def ek(nid, k, ad, veri, kim):
+    """Telefonda nota eklenen resim: notun klasörüne konur, notun sonuna satır olur. Aynı kimlik iki kez gelirse iki kez eklenmez."""
+    _tablo()
+    k, nid = _y(k, 80), int(nid or 0)
+    if not k or not veri.startswith(b"\xff\xd8\xff"):
+        raise Hata("Resim anlaşılmadı.")
+    sid = _bul(k)
+    if sid and vt.tek("SELECT 1 FROM satir WHERE id = ?", sid):
+        return sid
+    n = vt.tek("SELECT * FROM not_ WHERE id = ? AND silindi IS NULL", nid)
+    if not n:
+        raise Hata("Not bulunamadı.")
+    kl = D.tam(n["klasor"])
+    os.makedirs(kl, exist_ok=True)
+    ad = D.temiz_ad(_y(ad, 80).strip() or "Fotoğraf.jpg")
+    p = os.path.join(kl, D.bos_ad(kl, N.not_dosya_adi(ad)))
+    with open(p + ".yaz", "wb") as f:
+        f.write(veri)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(p + ".yaz", p)
+    son = vt.tek("SELECT id FROM satir WHERE not_id = ? AND silindi IS NULL ORDER BY sira DESC, id DESC LIMIT 1", nid)
+    sid = N.satir_ekle(nid, kim, "dosya", "", "", son["id"] if son else None, D.rel(p), ad, len(veri), "image/jpeg")
+    _yaz(k, sid)
+    return sid
 
 
 TABLO_KLASOR = "Dosyalar/Tablolar"

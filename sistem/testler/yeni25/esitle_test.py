@@ -50,4 +50,11 @@ y = T("t3", "../../kötü/ad", b"x"); d("ad klasörden çıkamaz", y.startswith(
 for kt in (("", "a", b"PK"), ("t9", "a", b"MZ")):
     try: E.tablo(*kt, "Telefon"); d("bozuk istek geçti", False)
     except E.Hata: d("bozuk istek reddedildi", True)
+# 2.8: telefonda eklenen resim
+r = es([{"k": "rn", "baslik": "Fişler", "satirlar": [S("rs", "Kasım")]}]); rn = r["eslesme"]["rn"]; b = io.BytesIO(); Image.new("RGB", (40, 60), "white").save(b, "JPEG"); s1 = E.ek(rn, "ek1", "Belge.jpg", b.getvalue(), "Telefon"); s2 = E.ek(rn, "ek1", "Belge.jpg", b.getvalue(), "Telefon"); l = N.not_al(rn)["satirlar"]
+d("resim notun sonuna bir kez eklendi", s1 == s2 and [x["tur"] for x in l] == ["yazi", "dosya"] and l[1]["dosya_ad"] == "Belge.jpg" and E.resim(s1)[:2] == b"\xff\xd8", l)
+n1 = [n for n in es([])["notlar"] if n["id"] == rn][0]; d("telefona geri gelen notta resim satırı", [x.get("mime") for x in n1["satirlar"]][1] == "image/jpeg", n1)
+es([{"k": "rn", "id": rn, "baslik": "Fişler", "satirlar": [], "silinen": [{"id": s1, "taban": "x"}]}]); d("yazı gibi istenince resim silinmez", len(N.not_al(rn)["satirlar"]) == 2); es([{"k": "rn", "id": rn, "baslik": "Fişler", "satirlar": [], "silinen": [{"id": s1, "taban": "", "dosya": True}]}]); d("telefondan çıkarılan resim silinir", [x["tur"] for x in N.not_al(rn)["satirlar"]] == ["yazi"])
+try: E.ek(rn, "ek2", "a.jpg", b"MZ", "Telefon"); d("resim olmayan geçti", False)
+except E.Hata: d("resim olmayan reddedildi", True)
 print("SONUÇ", "HATASIZ" if not h else "HATA %d" % h); sys.exit(bool(h))
