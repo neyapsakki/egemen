@@ -22,7 +22,7 @@ jobs:
           $G :app:assembleDebug -q -Pad=com.bilgin.egemen.ornek; cp app/build/outputs/apk/debug/app-debug.apk /tmp/ornek.apk
           $G :app:assembleDebug -q; cp app/build/outputs/apk/debug/app-debug.apk /tmp/deneme.apk; ls -l /tmp/*.apk
       - if: matrix.d == 'gecis'
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env: { GH_TOKEN: "${{ github.token }}", EGEMEN_SURUM: 1.0.99, EGEMEN_SURUM_KODU: 99 }
         run: |
           gh release download -R "$GITHUB_REPOSITORY" -p '*.apk' -O /tmp/eski-h.apk; gh release view -R "$GITHUB_REPOSITORY" --json tagName; (cd android && /tmp/gradle-8.14.3/bin/gradle :app:assembleRelease -q) || true; cp android/app/build/outputs/apk/release/*.apk /tmp/yeni-h.apk
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); keytool -genkeypair -keystore /tmp/k.jks -alias k -keyalg RSA -keysize 2048 -validity 999 -storepass 123456 -keypass 123456 -dname CN=d

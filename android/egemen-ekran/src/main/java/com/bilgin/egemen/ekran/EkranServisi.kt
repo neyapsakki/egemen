@@ -318,6 +318,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             val t = cz.yazi(m, 13f).apply { maxLines = 1; background = cz.kutu(R_.ZEMIN, 16, R_.KENAR); setPadding(cz.dp(12), cz.dp(7), cz.dp(12), cz.dp(7)) }; mikYazi = t
             mikYaziLp = lp(-2, -2, ek = LP.FLAG_NOT_TOUCHABLE); mikYaziKoy(); koy(t, mikYaziLp!!)
         }
+        override fun degdi(x: Int, y: Int) { val p = mikLp ?: return; val (g, b) = boy(); val yn = com.bilgin.yaz.MikrofonYeri.yon(p.x + p.width / 2, p.y + p.height / 2, x, y, g, b, p.width * 3 / 4) ?: return; if (yn != donuk) { donuk = yn; ana.postDelayed({ if (!mikTasiniyor) { halkaYer(); mikKoy() } }, 400) } }
         override fun surukle(dx: Int, dy: Int) { val v = yazMik?.gorunum ?: return; val p = mikLp ?: return; if (!mikTasiniyor) { mikTasiniyor = true; mikBas = mikSol to mikUs; mikMenuKapat() }
             val (g, y) = boy(); val b = mikBoy(); mikSol = (mikBas.first + dx).coerceIn(0, maxOf(0, g - b)); mikUs = (mikBas.second + dy).coerceIn(cz.dp(30), maxOf(cz.dp(30), y - b)); if (yerlestir(p, v, mikSol, mikUs)) try { wm.updateViewLayout(v, p) } catch (_: Exception) {}; mikYaziKoy() }
         override fun birak() { val p = mikLp ?: return; mikTasiniyor = false; klavyeUst()?.let { mikUst = it }; a.mikYerYaz(yatay(), com.bilgin.yaz.MikrofonYeri.yaz(com.bilgin.yaz.MikrofonYeri.oku(mikSol, mikUs, boy().first, mikUst, mikBoy(), cz.y))); mikKoy(); engelZaman = 0; engelBak() }
