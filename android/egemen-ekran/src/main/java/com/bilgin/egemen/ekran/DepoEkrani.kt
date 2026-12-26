@@ -35,13 +35,13 @@ class DepoEkrani(private val e: EvActivity) {
     fun gorundu() { if (!a.bagli) { bosCiz("Depo bağlı değil", "Depo'yu telefonun tarayıcısında açın: Ayarlar → «Telefon bağla» → «Bu telefonu bağla».", "Ayarlar") { e.startActivity(Intent(e, AyarActivity::class.java)) }; return }; if (w == null) kur(); if (hataV != null && SesModeli.internetVar(e)) yenile() }
     fun git(yol: String) { if (w == null) { bekleyen = yol; gorundu() } else if (hataV != null) { bekleyen = yol; yenile() } else w!!.evaluateJavascript("location.hash=" + org.json.JSONObject.quote(yol), null) }
     @SuppressLint("SetJavaScriptEnabled")
-    private fun kur() { val v = WebView(e); w = v; v.setBackgroundColor(t.zemin); v.isHapticFeedbackEnabled = false; kok.removeAllViews(); kok.addView(v, FrameLayout.LayoutParams(-1, -1))
+    private fun kur() { if (bekleyen == null) bekleyen = "dosyalar"; val v = WebView(e); w = v; v.setBackgroundColor(t.zemin); v.isHapticFeedbackEnabled = false; kok.removeAllViews(); kok.addView(v, FrameLayout.LayoutParams(-1, -1))
         v.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false; allowFileAccess = false; allowContentAccess = false; mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW; builtInZoomControls = false; userAgentString = "$userAgentString EgemenTelefon" }
         CookieManager.getInstance().setAcceptCookie(true)
         v.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(x: WebView, r: WebResourceRequest): Boolean { val u = r.url; if (u.host == ev && (u.scheme == "https" || u.scheme == "http")) return false; try { e.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}; return true }
             override fun onPageStarted(x: WebView, u: String?, b: Bitmap?) { hataKapat() }
-            override fun onPageFinished(x: WebView, u: String?) { if (a.tema != 0) x.evaluateJavascript("document.documentElement.dataset.tema='" + (if (t.koyu) "koyu" else "acik") + "'", null); bekleyen?.let { bekleyen = null; x.evaluateJavascript("location.hash=" + org.json.JSONObject.quote(it), null) }; CookieManager.getInstance().flush() }
+            override fun onPageFinished(x: WebView, u: String?) { if (a.tema != 0) x.evaluateJavascript("document.documentElement.dataset.tema='" + (if (t.koyu) "koyu" else "acik") + "'", null); bekleyen?.takeIf { u?.contains("/giris") != true }?.let { bekleyen = null; x.evaluateJavascript("location.hash=" + org.json.JSONObject.quote(it), null) }; CookieManager.getInstance().flush() }
             override fun onReceivedError(x: WebView, r: WebResourceRequest, h: WebResourceError) { if (r.isForMainFrame) hata() }
             override fun onRenderProcessGone(x: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { kok.removeView(x); x.destroy(); w = null; hata(); return true }
         }

@@ -64,6 +64,9 @@ try:
     time.sleep(15); basla(); time.sleep(10); print("SNC not: açıldı, saat", saat(simdi()), "çalacağı", saat(t), flush=True); b = sh("dumpsys alarm | grep -c HATIRLAT_CAL"); d("yeniden başlayınca alarm kurulu (uygulama açılmadan)", int(b.strip() or 0) > 0 or bildirim("Doktoru ara"), b)
     if simdi() < t - 15: ileri(t - 15)
     z = bekle("Doktoru ara", 60); d("yeniden başladıktan sonra çaldı", z, saat(t)); gor("son")
+    # 6: bildirime dokununca açılan sayfa, «Yarın sabah»
+    sh("cmd statusbar expand-notifications"); time.sleep(2); sh("uiautomator dump /sdcard/u.xml"); k = re.search(r'text="[^"]*Doktoru ara"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("cat /sdcard/u.xml")); d("bildirim gölgede", k); a = [int(q) for q in k.groups()]; sh("input tap %d %d" % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)); time.sleep(3); gor("caldi"); d("çalan hatırlatmanın sayfası açıldı", bul("Sonra hatırlat", 5))
+    bas("Yarın sabah 09:00", tam=True); time.sleep(1); gor("yarin-sabah"); d("yarın sabaha ertelendi", bul("09:00 Doktoru ara", 4)); d("bildirim gitti", not bildirim("Doktoru ara"))
 except Exception: d("beklenmedik", False, traceback.format_exc()[-900:])
 co = adb("logcat", "-d", "-b", "crash"); d("uygulama çökmedi", "com.bilgin" not in co, co[-1500:]); open(O + "/logcat.txt", "w").write(adb("logcat", "-d")[-400000:])
 print("SNC SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata, flush=True); os._exit(bool(hata))
