@@ -47,7 +47,7 @@ def ileri(t): sh("date @%d" % t); time.sleep(1); return simdi()
 def basla():
     adb("root"); time.sleep(4); adb("wait-for-device"); sh("settings put global window_animation_scale 0; settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 1; settings put global auto_time 0; setprop persist.sys.timezone Europe/Istanbul; input keyevent 82; wm dismiss-keyguard")
 try:
-    basla(); adb("install", "-r", "/tmp/deneme.apk"); sh("pm grant %s android.permission.POST_NOTIFICATIONS; svc wifi disable; svc data disable" % PK); time.sleep(15)
+    basla(); adb("install", "-r", "/tmp/deneme.apk"); sh("pm grant %s android.permission.POST_NOTIFICATIONS; svc wifi disable; svc data disable; settings put secure enabled_accessibility_services %s/com.bilgin.egemen.ekran.EkranServisi; settings put secure accessibility_enabled 1" % (PK, PK)); time.sleep(20)
     g = int(sh("date -d '%s 10:00:00' +%%s" % sh("date +%F").strip()).split()[0]); ileri(g); ev(); gor("ilk")
     # 1: kur, ekranı kapat, uykudayken çalsın
     t = kur("firini kapat", 2); d("listede", bul("Firini kapat", 4), [x["m"] or x["t"] for x in agac()][:12]); uyu(); z = bekle("Firini kapat", 170); d("ekran kapalı, telefon uykuda, internetsiz: çaldı", z, saat(t)); z and d("zamanında (en çok 5 sn)", abs(z - t) <= 5, z - t); uyan(); d("ses kanalı alarm, titreşim yok", "mVibrationEnabled=false" in sh("dumpsys notification --noredact | grep egemen_hatirlatma"))
