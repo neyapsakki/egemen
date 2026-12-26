@@ -8,4 +8,4 @@ android {
     testOptions { unitTests { includeAndroidResources = true } }
 }
 dependencies { implementation project(':egemen-ekran'); testImplementation 'junit:junit:4.13.2'; testImplementation('org.robolectric:robolectric:4.18.1') { if (!System.getenv('GORUNTU')) exclude module: 'nativeruntime-dist-compat' } }
-tasks.withType(Test).configureEach { if (!System.getenv('GORUNTU')) exclude '**/GorunumTest*' }      // yalnız göz denetimi; ayrı istenir
+tasks.withType(Test).configureEach { if (!System.getenv('GORUNTU')) exclude '**/GorunumTest*', '**/CiktiTest*' }      // yalnız göz denetimi; ayrı istenir

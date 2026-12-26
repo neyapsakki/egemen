@@ -124,7 +124,7 @@ class EvActivity : Activity() {
 
     // ---- dışarıdan açılış
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); gelen(i) }
-    private fun gelen(i: Intent) { val s = i.getStringExtra("ac") ?: return; i.removeExtra("ac"); val k = i.getStringExtra("k"); when (s) { "not" -> { sec(0); if (k != null) notlar().ac(k, false) }; "ara" -> { sec(0); notlar().araAc(k ?: "") }; "yeni" -> { sec(0); notlar().yeni(false) }; "konus" -> { sec(0); notlar().yeni(true) }; "hatirlat_yeni" -> { sec(1); ZamanSayfasi.ac(this, "") }; "notlar" -> { sec(0); notlar().kapatNot() }; "hatirlat" -> sec(1); "depo" -> { sec(2); if (k != null) depo?.git(k) } } }
+    private fun gelen(i: Intent) { val s = i.getStringExtra("ac") ?: return; i.removeExtra("ac"); val k = i.getStringExtra("k"); when (s) { "not" -> { sec(0); if (k != null) notlar().ac(k, false) }; "ara" -> { sec(0); notlar().araAc(k ?: "") }; "yeni" -> { sec(0); notlar().yeni(false) }; "konus" -> { sec(0); notlar().yeni(true) }; "hatirlat_yeni" -> { sec(1); ZamanSayfasi.ac(this, "") }; "notlar" -> { sec(0); notlar().kapatNot() }; "hatirlat" -> sec(1); "cop" -> { sec(0); notlar().kapatNot(); notlar().cop() }; "depo" -> { sec(2); if (k != null) depo?.git(k) } } }
     fun hatirlatTazele() { hatirlat?.ciz() }
     fun depodaAc(yol: String) { sec(2); depo?.git(yol) }
 
