@@ -11,6 +11,7 @@ import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import com.bilgin.egemen.ekran.Ayar
+import com.bilgin.egemen.ekran.Ekler
 import com.bilgin.egemen.ekran.NotKuyruk
 import org.json.JSONObject
 import java.io.File
@@ -34,7 +35,9 @@ object Esitleme {
     /** Uygulama açılışında bir kez: eski bekleyen notlar deftere alınır, saatlik eşitleme kurulur. */
     fun kur(c0: Context) { val c = c0.applicationContext; val d = Defter.al(c)
         for ((k, m, _) in NotKuyruk.liste(c)) { d.yazidan(m); NotKuyruk.sil(c, k) }
-        d.degisince = { sonra(c) }; isKur(c) }
+        d.degisince = { sonra(c) }; isKur(c)
+        d.ekTasi = { l -> l.mapNotNull { s -> val f = Ekler.dosya(c, s.k); if (f.length() > 0) { val k = Defter.kimlik(); f.copyTo(Ekler.dosya(c, k), true); s.copy(k = k, id = 0, d = false) } else null } }
+        hv.execute { try { val v = d.ekKullanilan().map { Ekler.dosya(c, it).name }.toSet(); val z = System.currentTimeMillis() - 2 * 86400_000L; File(c.filesDir, "ekler").listFiles()?.forEach { if (it.name !in v && it.lastModified() < z) it.delete() } } catch (_: Exception) {} } }
     private fun isKur(c: Context) { val s = c.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler; val ag = if (Ayar(c).mobilEsit) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED
         try { val b = JobInfo.Builder(IS_SAAT, ComponentName(c, EsitleServisi::class.java)).setRequiredNetworkType(ag).setPeriodic(3600_000L).setPersisted(true).build(); if (s.allPendingJobs.none { it.id == IS_SAAT && it.networkType == ag }) s.schedule(b) } catch (_: Exception) {} }
     fun ayarDegisti(c: Context) { isKur(c.applicationContext); sonra(c.applicationContext) }
@@ -55,13 +58,17 @@ object Esitleme {
                 h.outputStream.use { it.write(g) }; val kod = h.responseCode
                 if (kod == 200) { val j = JSONObject(h.inputStream.bufferedReader().readText()); anaDa { d.once?.invoke(); d.uygula(giden, j) }; a.esitSon = System.currentTimeMillis(); hata = ""; ok = true; if (d.degisenler().isNotEmpty()) sonra(c, 1500) }
                 else hata = if (kod == 404) "Depo'nun güncellenmesi gerekiyor." else if (kod == 401) "Depo bu telefonu tanımadı; yeniden bağlayın." else "Depo cevap vermedi ($kod)."
-                h.disconnect(); if (ok) tablolar(c, a, d)
+                h.disconnect(); if (ok) { resimler(c, a, d); tablolar(c, a, d) }
             } catch (e: Exception) { hata = "Depo'ya ulaşılamadı; kendiliğinden yeniden denenecek."; aniIs(c) }
             suruyor = false; haber(); if (bitti != null) ana.post { bitti(ok) } } }
+    private val q = { m: String -> java.net.URLEncoder.encode(m, "UTF-8") }
+    /** [yol]a dosyanın kendisini yollar; döner: Depo'nun cevabı ya da null. */
+    private fun yolla(a: Ayar, yol: String, b: ByteArray): JSONObject? { val h = (URL(a.adres + "/v1/egemen/" + yol + "&istek_id=" + UUID.randomUUID()).openConnection() as HttpURLConnection).apply { connectTimeout = 12000; readTimeout = 60000; requestMethod = "POST"; doOutput = true; setRequestProperty("Authorization", "Bearer " + a.anahtar); setRequestProperty("Content-Type", "application/octet-stream"); setFixedLengthStreamingMode(b.size) }
+        h.outputStream.use { it.write(b) }; val r = if (h.responseCode == 200) JSONObject(h.inputStream.bufferedReader().readText()) else null; h.disconnect(); return r }
+    /** Nota telefonda eklenen resimler; not gittikten sonra. Aynı satır iki kez gitse de Depo'da bir kez durur. */
+    private fun resimler(c: Context, a: Ayar, d: Defter) { for ((id, k, s) in d.ekGidecek()) try { val f = Ekler.dosya(c, s.k); if (f.length() == 0L) continue; val r = yolla(a, "ek?not=$id&k=" + q(s.k) + "&ad=" + q(s.dosyaAd), f.readBytes()) ?: return; anaDa { d.ekGitti(k, s.k, r.getInt("id")) } } catch (e: java.io.IOException) { aniIs(c); return } catch (_: Exception) {} }
     /** Değişen tabloların Excel kopyası Depo'da «Tablolar» klasörüne konur; notlardan sonra, biri olmazsa sonraki eşitlemede. */
-    private fun tablolar(c: Context, a: Ayar, d: Defter) { for ((k, ad, g) in d.tabloGidecek()) try { val kt = com.bilgin.tablo.Kitap.coz(d.tabloAl(k)?.second ?: continue); val o = java.io.ByteArrayOutputStream(); com.bilgin.tablo.Xlsx.yaz(kt, o); val b = o.toByteArray(); val q = { m: String -> java.net.URLEncoder.encode(m, "UTF-8") }
-            val h = (URL(a.adres + "/v1/egemen/tablo?istek_id=" + UUID.randomUUID() + "&k=" + q(k) + "&ad=" + q(com.bilgin.cikti.Belge.dosyaAdi(ad))).openConnection() as HttpURLConnection).apply { connectTimeout = 12000; readTimeout = 60000; requestMethod = "POST"; doOutput = true; setRequestProperty("Authorization", "Bearer " + a.anahtar); setRequestProperty("Content-Type", "application/octet-stream"); setFixedLengthStreamingMode(b.size) }
-            h.outputStream.use { it.write(b) }; val kod = h.responseCode; h.disconnect(); if (kod == 200) d.tabloGitti(k, g) else return } catch (e: java.io.IOException) { aniIs(c); return } catch (_: Exception) {} }
+    private fun tablolar(c: Context, a: Ayar, d: Defter) { for ((k, ad, g) in d.tabloGidecek()) try { val kt = com.bilgin.tablo.Kitap.coz(d.tabloAl(k)?.second ?: continue); val o = java.io.ByteArrayOutputStream(); com.bilgin.tablo.Xlsx.yaz(kt, o); if (yolla(a, "tablo?k=" + q(k) + "&ad=" + q(com.bilgin.cikti.Belge.dosyaAdi(ad)), o.toByteArray()) != null) d.tabloGitti(k, g) else return } catch (e: java.io.IOException) { aniIs(c); return } catch (_: Exception) {} }
     /** Defter ana iplikte değişir; açık not araya girmesin. */
     private fun anaDa(f: () -> Unit) { val k = java.util.concurrent.CountDownLatch(1); var h: Throwable? = null; ana.post { try { f() } catch (e: Throwable) { h = e } finally { k.countDown() } }; k.await(); h?.let { throw it } }
 

@@ -1,0 +1,87 @@
+package com.bilgin.egemen.ekran
+
+import android.app.Activity
+import android.app.Dialog
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.View
+import android.view.WindowInsets
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import com.bilgin.defter.Defter
+import com.bilgin.defter.Esitleme
+import com.bilgin.defter.Satir
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.File
+import java.util.concurrent.Executors
+
+/** Nota fotoğraf, taranmış belge ya da galeriden resim ekleme. Resim telefonda durur; Wi-Fi varken Depo'ya da gider. */
+object Ekler {
+    private const val CEK = 62; private const val SEC = 63; private const val TARA = 64; private val hv = Executors.newSingleThreadExecutor()
+    private fun p(c: Context) = c.getSharedPreferences("ekler", Context.MODE_PRIVATE)
+    fun dosya(c: Context, k: String) = File(File(c.filesDir, "ekler").apply { mkdirs() }, k.replace(Regex("[^A-Za-z0-9-]"), "_") + ".jpg")
+    private fun cekim(c: Context) = File(File(c.cacheDir, "cikti").apply { mkdirs() }, "cekim.jpg")
+    /** Satırın resmi: telefondaysa hemen, değilse Depo'dan bir kez iner. */
+    fun resim(c: Context, s: Satir, sonra: (File?) -> Unit) { val f = dosya(c, s.k); if (f.length() > 0) sonra(f) else if (s.id > 0) Esitleme.resim(c, s.id, sonra) else sonra(null) }
+
+    fun ac(e: EvActivity, not: String) { val t = e.t; val s = t.sutun().apply { setPadding(t.dp(10), t.dp(18), t.dp(10), t.dp(18)) }; s.addView(t.metin("Nota ekle", 21f, tip = t.baslikYazi).apply { setPadding(t.dp(14), 0, t.dp(14), t.dp(8)) }); p(e).edit().putString("not", not).commit()
+        fun ek(r: Int, m: String, ac: String, f: () -> Unit) = s.addView(t.satir().apply { background = t.basilir(0, 14); setPadding(t.dp(4), t.dp(6), t.dp(14), t.dp(6)); minimumHeight = t.dp(60); isHapticFeedbackEnabled = false; contentDescription = m; addView(t.simge(r, t.vurgu, boy = 46, ic = 11)); addView(t.sutun().apply { addView(t.metin(m, 16f)); addView(t.metin(ac, 13f, t.soluk).apply { setPadding(0, t.dp(4), 0, 0) }) }, LinearLayout.LayoutParams(0, -2, 1f)); setOnClickListener { e.sayfaKapat(); f() } })
+        ek(R.drawable.eg_tara, "Belge ya da fiş tara", "Kenarları bulur, düzeltir; birkaç sayfa olur") { tara(e) }; ek(R.drawable.eg_foto, "Fotoğraf çek", "Kamera açılır") { cek(e) }; ek(R.drawable.eg_resim, "Galeriden seç", "Birden çok resim seçilebilir") { sec(e) }; e.sayfaAc(s) }
+    private fun dene(e: EvActivity, i: Intent, no: Int, hata: String) { try { @Suppress("DEPRECATION") e.startActivityForResult(i, no) } catch (_: Exception) { e.bilgi(hata) } }
+    private fun cek(e: EvActivity) { val f = cekim(e); f.delete(); f.createNewFile(); val u = CiktiSayfasi.adres(e, f); dene(e, Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = android.content.ClipData.newRawUri("", u) }, CEK, "Kamera açılamadı.") }
+    private fun sec(e: EvActivity) = dene(e, if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 20) else Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), SEC, "Galeri açılamadı.")
+    /** Google'ın telefondaki belge tarayıcısı; ilk seferinde bir kez iner. Yoksa kamera açılır. */
+    private fun tara(e: EvActivity) { val o = GmsDocumentScannerOptions.Builder().setGalleryImportAllowed(true).setPageLimit(20).setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG).setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL).build()
+        try { GmsDocumentScanning.getClient(o).getStartScanIntent(e).addOnSuccessListener { try { @Suppress("DEPRECATION") e.startIntentSenderForResult(it, TARA, null, 0, 0, 0) } catch (_: Exception) { cek(e) } }.addOnFailureListener { e.bilgi("Tarayıcı bu telefonda hazır değil; kamera açılıyor.", ms = 3000); cek(e) } } catch (_: Throwable) { cek(e) } }
+
+    /** Seçilen / çekilen resimler küçültülüp notun sonuna eklenir. */
+    fun geldi(e: EvActivity, no: Int, sonuc: Int, i: Intent?): Boolean { if (no !in CEK..TARA) return false; val not = p(e).getString("not", null) ?: return true; if (sonuc != Activity.RESULT_OK) return true
+        val l = when (no) { CEK -> listOf(Uri.fromFile(cekim(e))); TARA -> GmsDocumentScanningResult.fromActivityResultIntent(i)?.pages?.map { it.imageUri } ?: emptyList(); else -> i?.clipData?.let { c -> (0 until c.itemCount).map { c.getItemAt(it).uri } } ?: listOfNotNull(i?.data) }; if (l.isEmpty()) return true; ekle(e, not, l, if (no == TARA) "Belge" else "Fotoğraf"); return true }
+    fun ekle(e: EvActivity, not: String, l: List<Uri>, ad: String) { e.bilgi(if (l.size == 1) "Ekleniyor…" else "${l.size} resim ekleniyor…", ms = 15000); val d = Defter.al(e)
+        hv.execute { val s = ArrayList<Satir>(); for ((n, u) in l.withIndex()) try { val k = Defter.kimlik(); val f = dosya(e, k); if (kucult(e, u, f)) s.add(Satir(k, 0, "dosya", dosyaAd = ad + (if (l.size > 1) " ${n + 1}" else "") + ".jpg", boyut = f.length(), mime = "image/jpeg")) } catch (_: Throwable) {}
+            cekim(e).delete(); e.ana.post { if (s.isNotEmpty()) d.ekKoy(not, s); if (e.isFinishing) return@post; e.ekGeldi(not); e.bilgi(if (s.isEmpty()) "Resim açılamadı." else if (s.size == 1) "Nota eklendi." else "${s.size} resim nota eklendi.", ms = 2500) } } }
+    /** En çok 2200 nokta, dik çevrilmiş JPEG. */
+    fun kucult(c: Context, u: Uri, h: File): Boolean { val ac = { c.contentResolver.openInputStream(u)!! }; val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; ac().use { BitmapFactory.decodeStream(it, null, o) }; if (o.outWidth <= 0) return false; var n = 1; while (maxOf(o.outWidth, o.outHeight) / (n * 2) >= 2200) n *= 2
+        var b = ac().use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = n }) } ?: return false; val y = try { ac().use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) } } catch (_: Exception) { 1 }; val m = Matrix(); val q = 2200f / maxOf(b.width, b.height); if (q < 1) m.postScale(q, q); when (y) { 3 -> m.postRotate(180f); 6 -> m.postRotate(90f); 8 -> m.postRotate(270f) }
+        if (!m.isIdentity) b = Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true); if (b.hasAlpha()) { val z = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.RGB_565); Canvas(z).apply { drawColor(-1); drawBitmap(b, 0f, 0f, null) }; b = z }; val g = File(h.path + ".y"); g.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }; return g.renameTo(h) }
+
+    /** Resmin tam ekranı: iki parmakla büyür. Altında paylaş, yazısını al, sil. */
+    fun goster(e: EvActivity, not: String, s: Satir, f: File) { val b = try { BitmapFactory.decodeFile(f.path) } catch (_: Throwable) { null } ?: return; val g = Dialog(e, android.R.style.Theme_Black_NoTitleBar); val t = Tema(e, true); val kok = FrameLayout(e).apply { setBackgroundColor(0xFF000000.toInt()) }; kok.addView(Buyuten(e, b), FrameLayout.LayoutParams(-1, -1))
+        kok.addView(t.simge(R.drawable.eg_geri, -1, "Geri") { g.dismiss() }.apply { background = t.basilir(0x66000000, 24) }, FrameLayout.LayoutParams(t.dp(48), t.dp(48), Gravity.TOP or Gravity.START).apply { setMargins(t.dp(12), t.dp(12), 0, 0) }); var sor = false
+        val alt = t.satir().apply { setBackgroundColor(0x99000000.toInt()); setPadding(t.dp(12), t.dp(10), t.dp(12), t.dp(12)) }; alt.addView(t.dugme("Yazısını al", simge = R.drawable.eg_tara) { g.dismiss(); yaziAl(e, not, f) }, LinearLayout.LayoutParams(0, -2, 1.3f).apply { rightMargin = t.dp(8) }); alt.addView(t.dugme("Paylaş") { g.dismiss(); val y = File(File(e.cacheDir, "cikti").apply { mkdirs() }, s.dosyaAd.ifEmpty { "Resim.jpg" }); f.copyTo(y, true); CiktiSayfasi.paylas(e, y, "image/jpeg") }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = t.dp(8) })
+        alt.addView(t.dugme("Sil", renk = t.tehlike) { y -> if (!sor) { sor = true; y.text = "Emin misiniz?" } else { g.dismiss(); Defter.al(e).ekSil(not, s.k); e.ekGeldi(not); e.bilgi("Resim nottan çıkarıldı.", "Geri al", 6000) { Defter.al(e).ekKoy(not, listOf(s.copy(id = 0, k = Defter.kimlik().also { k -> f.copyTo(dosya(e, k), true) }))); e.ekGeldi(not) } } }, LinearLayout.LayoutParams(0, -2, 1f)); kok.addView(alt, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        kok.setOnApplyWindowInsetsListener { v, i -> if (Build.VERSION.SDK_INT >= 30) { val z = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); v.setPadding(z.left, z.top, z.right, z.bottom) }; i }; g.setContentView(kok); g.show() }
+    /** Fişteki, belgedeki yazı telefonda okunur, notun altına eklenir. */
+    private fun yaziAl(e: EvActivity, not: String, f: File) { e.bilgi("Yazı okunuyor…", ms = 15000); val c = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS); val b = BitmapFactory.decodeFile(f.path) ?: return; c.process(InputImage.fromBitmap(b, 0)).addOnSuccessListener { r -> c.close(); val m = satirla(r.textBlocks.flatMap { it.lines }.filter { it.boundingBox != null }.map { Triple(it.text, it.boundingBox!!.left, android.graphics.Point(it.boundingBox!!.top, it.boundingBox!!.bottom)) })
+            if (m.isBlank()) e.bilgi("Resimde okunur yazı bulamadım.") else { e.notAc(not); val d = Defter.al(e); val n = d.al(not) ?: return@addOnSuccessListener; val eski = com.bilgin.defter.Metin.paragraflar(n.satirlar); d.kaydet(not, n.baslik, eski + (if (eski.any { it.metin.isNotBlank() }) listOf(com.bilgin.defter.Paragraf("")) else emptyList()) + m.lines().map { com.bilgin.defter.Paragraf(it) }); e.ekGeldi(not); e.bilgi("Yazı nota eklendi. Rakamları bir kez gözden geçirin.", "Geri al", 8000) { d.al(not)?.let { d.kaydet(not, it.baslik, eski) }; e.ekGeldi(not) } } }.addOnFailureListener { c.close(); e.bilgi("Yazı okunamadı.") } }
+    /** Aynı hizadaki parçalar tek satır olur (fişte ürün solda, tutar sağdadır). (yazı, sol, üst–alt) */
+    fun satirla(l: List<Triple<String, Int, android.graphics.Point>>): String { val s = ArrayList<ArrayList<Triple<String, Int, android.graphics.Point>>>(); for (x in l.sortedBy { (it.third.x + it.third.y) / 2 }) { val o = (x.third.x + x.third.y) / 2; val g = s.lastOrNull()?.takeIf { y -> val a = y[0].third; o in (a.x + (a.y - a.x) / 5)..(a.y - (a.y - a.x) / 5) }; if (g != null) g.add(x) else s.add(arrayListOf(x)) }; return s.joinToString("\n") { y -> y.sortedBy { it.second }.joinToString("  ") { it.first.trim() } } }
+}
+
+/** İki parmakla büyüyen, sürüklenen resim. */
+@android.annotation.SuppressLint("ViewConstructor", "ClickableViewAccessibility")
+class Buyuten(c: Context, private val b: Bitmap) : View(c) {
+    private var o = 1f; private var x = 0f; private var y = 0f; private var sx = 0f; private var sy = 0f; private var ilk = 0L; private val p = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+    private val taban get() = minOf(width / b.width.toFloat(), height / b.height.toFloat())
+    private val el = ScaleGestureDetector(c, object : ScaleGestureDetector.SimpleOnScaleGestureListener() { override fun onScale(d: ScaleGestureDetector): Boolean { val e = o; o = (o * d.scaleFactor).coerceIn(1f, 6f); val q = o / e; x = (x - (d.focusX - width / 2f)) * q + (d.focusX - width / 2f); y = (y - (d.focusY - height / 2f)) * q + (d.focusY - height / 2f); sinir(); return true } })
+    private fun sinir() { val g = maxOf(0f, (b.width * taban * o - width) / 2); val h = maxOf(0f, (b.height * taban * o - height) / 2); x = x.coerceIn(-g, g); y = y.coerceIn(-h, h); invalidate() }
+    init { contentDescription = "Resim"; isHapticFeedbackEnabled = false }
+    override fun onDraw(k: Canvas) { val q = taban * o; k.save(); k.translate(width / 2f + x, height / 2f + y); k.scale(q, q); k.drawBitmap(b, -b.width / 2f, -b.height / 2f, p); k.restore() }
+    override fun onTouchEvent(e: MotionEvent): Boolean { el.onTouchEvent(e); when (e.actionMasked) { MotionEvent.ACTION_DOWN -> { if (e.eventTime - ilk < 300) { o = if (o > 1.2f) 1f else 2.5f; sinir() }; ilk = e.eventTime }; MotionEvent.ACTION_MOVE -> if (!el.isInProgress && e.pointerCount == 1) { x += e.x - sx; y += e.y - sy; sinir() } }; sx = e.x; sy = e.y; return true }
+}

@@ -129,6 +129,7 @@ class EvActivity : Activity() {
     /** Başka uygulamadan gelen Excel dosyası tablo olarak açılır. */
     @Suppress("DEPRECATION") private fun dosya(i: Intent) { val u = when (i.action) { Intent.ACTION_VIEW -> i.data; Intent.ACTION_SEND -> i.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM); else -> null } ?: return; if (u.scheme != "content") return; i.action = Intent.ACTION_MAIN; i.data = null; i.removeExtra(Intent.EXTRA_STREAM); sec(3); tablo().iceAl(u) }
     fun tabloAc(k: String) { sec(3); tablo().ac(k) }
+    fun ekGeldi(k: String) { notlar?.ekGeldi(k) }
     fun notAc(k: String) { sec(0); notlar().ac(k, false) }
     fun hatirlatTazele() { hatirlat?.ciz() }
     fun depodaAc(yol: String) { sec(2); depo?.git(yol) }
@@ -166,7 +167,7 @@ class EvActivity : Activity() {
         bilgi = s; ust.addView(s, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { leftMargin = t.dp(12); rightMargin = t.dp(12); bottomMargin = t.dp(if (alt.visibility == View.VISIBLE) 72 else 16) }); ana.postDelayed({ if (bilgi === s) { ust.removeView(s); bilgi = null } }, ms) }
     fun klavyeKapat() { currentFocus?.let { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0); it.clearFocus() } }
     fun klavyeAc(v: View) { v.requestFocus(); ana.postDelayed({ if (v.isAttachedToWindow) (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(v, InputMethodManager.SHOW_IMPLICIT) }, 120) }
-    override fun onActivityResult(k: Int, s: Int, i: Intent?) { super.onActivityResult(k, s, i); if (k == 61) { if (s == RESULT_OK) { sec(3); tablo().dosyaGeldi(k, i) } } else depo?.dosyaGeldi(k, s, i) }
+    override fun onActivityResult(k: Int, s: Int, i: Intent?) { super.onActivityResult(k, s, i); if (Ekler.geldi(this, k, s, i)) return; if (k == 61) { if (s == RESULT_OK) { sec(3); tablo().dosyaGeldi(k, i) } } else depo?.dosyaGeldi(k, s, i) }
     override fun dispatchKeyEvent(o: android.view.KeyEvent): Boolean = sekme == 3 && sayfa == null && tablo?.acik?.tus(o) == true || super.dispatchKeyEvent(o)
     val sayfaAcik get() = sayfa != null
     override fun onRequestPermissionsResult(k: Int, p: Array<out String>, g: IntArray) { super.onRequestPermissionsResult(k, p, g); depo?.izinGeldi(k, g); hatirlat?.ciz() }
