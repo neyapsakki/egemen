@@ -154,9 +154,11 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             true
         }
         v.setOnClickListener { if (menu != null) menuKapat() else menuAc() }
-        yerlestir(p, v, hx, hy); halka = v; halkaLp = p; koy(v, p)
+        yerlestir(p, v, hx, hy); halka = v; halkaLp = p; koy(v, p); halkaGor()
     }
     private fun halkaNokta(gen: Int, yuk: Int): Pair<Int, Int> { val b = cz.dp(46); return (if (a.sagda) gen - b - cz.dp(2) else cz.dp(2)) to (if (a.y < 0) yuk * 2 / 5 else a.y.coerceIn(cz.dp(30), maxOf(cz.dp(30), yuk - b - cz.dp(60)))) }
+    /** Kenar düğmesi: panel açıkken ve Egemen'in kendi ekranında gizlenir. */
+    fun halkaGor() { halka?.visibility = if (panel != null || sec != null || EvActivity.onde) View.GONE else View.VISIBLE }
     private fun halkaYer() { val v = halka ?: return; val p = halkaLp ?: return; val (g, y) = boy(); val (x, u) = halkaNokta(g, y); if (yerlestir(p, v, x, u)) try { wm.updateViewLayout(v, p) } catch (_: Exception) {} }
 
     private fun menuKapat() { at(menu); menu = null }
@@ -380,7 +382,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     }
 
     // ------------------------------------------------------------------ yazı seç (resmin içindeki de)
-    fun secKapat() { at(sec); at(secCubuk); sec = null; secCubuk = null; halka?.visibility = View.VISIBLE }
+    fun secKapat() { at(sec); at(secCubuk); sec = null; secCubuk = null; halkaGor() }
     fun secAc() {
         hepsiniKapat(); val e = EkranOku(this).json()
         resimAl { b, h ->
@@ -418,7 +420,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     inner class Panel(private var secili: String) {
         lateinit var kok: LinearLayout; private lateinit var p: LP
         private val gecmis = ArrayList<JSONObject>(); private lateinit var akis: LinearLayout; private lateinit var kay: ScrollView
-        private lateinit var giris: EditText; private lateinit var mik: TextView; private lateinit var durumY: TextView; private lateinit var durD: TextView
+        private lateinit var giris: EditText; private lateinit var mik: MikDugme; private lateinit var durumY: TextView; private lateinit var durD: TextView
         private var dinle: Dinleyici? = null; private var dur = AtomicBoolean(false); private var kisi: JSONObject? = null; private var mesgul = false
 
         fun ac() {
@@ -429,7 +431,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
             val kapD = cz.dugme("✕") { kapat() }.apply { textSize = 18f; minWidth = cz.dp(48); contentDescription = "Paneli kapat" }      // 1.0.9: hep görünür; önceden kaydırılan sıranın en sonundaydı
             val sesD = cz.dugme(sesYazi()) {}; sesD.setOnClickListener { a.sesli = !a.sesli; sesD.text = sesYazi(); if (!a.sesli) okuyucu?.sus() }
             cipler = cz.satir(); cipSes = sesD; cipleriKur()
-            mik = cz.dugme("🎤", true) { if (dinle != null) dinle?.dur() else dinleBasla() }.apply { textSize = 20f; contentDescription = "Konuş"; minWidth = cz.dp(54) }
+            mik = MikDugme(this@EkranServisi, cz).apply { contentDescription = "Konuş"; setOnClickListener { if (dinle != null) dinle?.dur() else dinleBasla() } }
             giris = EditText(this@EkranServisi).apply {
                 hint = "Yazın…"; setHintTextColor(R_.SOLUK); setTextColor(R_.YAZI); textSize = 16f; maxLines = 4; background = cz.kutu(R_.YUZEY, 12); setPadding(cz.dp(12), cz.dp(10), cz.dp(12), cz.dp(10)); contentDescription = "Soru kutusu"
                 imeOptions = EditorInfo.IME_ACTION_SEND; setRawInputType(android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
@@ -437,17 +439,19 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
                 setOnKeyListener { _, k, e -> if (k == KeyEvent.KEYCODE_BACK && e.action == KeyEvent.ACTION_UP) { kapat(); true } else false }
                 setOnEditorActionListener { _, k, _ -> if (k == EditorInfo.IME_ACTION_SEND) { yolla(); true } else false }
             }
-            val alt = LinearLayout(this@EkranServisi).apply { gravity = Gravity.CENTER_VERTICAL; addView(mik); addView(giris, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = cz.dp(8); rightMargin = cz.dp(8) }); addView(cz.dugme("Gönder", true) { yolla() }) }
+            val alt = LinearLayout(this@EkranServisi).apply { gravity = Gravity.CENTER_VERTICAL; addView(mik, LinearLayout.LayoutParams(cz.dp(58), cz.dp(58))); addView(giris, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = cz.dp(4); rightMargin = cz.dp(8) }); addView(cz.dugme("Gönder", true) { yolla() }) }
             kok = cz.sutun().apply {
                 background = cz.kutu(R_.ZEMIN, 18, R_.KENAR); setPadding(cz.dp(12), cz.dp(12), cz.dp(12), cz.dp(12))
                 addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(durumY, LinearLayout.LayoutParams(0, -2, 1f)); addView(durD); addView(kapD) }); addView(kay, LinearLayout.LayoutParams(-1, -2))
                 addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(cipler); setPadding(0, cz.dp(6), 0, cz.dp(8)) }); addView(alt)
                 var by = 0f      // paneli aşağı çekmek de kapatır
-                setOnTouchListener { _, e -> when (e.action) { MotionEvent.ACTION_OUTSIDE -> { odak(false); false }; MotionEvent.ACTION_DOWN -> { by = e.rawY; true }; MotionEvent.ACTION_UP -> { if (e.rawY - by > cz.dp(60)) kapat(); true }; else -> false } }
+                setOnTouchListener { _, e -> when (e.action) { MotionEvent.ACTION_OUTSIDE -> { odak(false); if (bosta()) ana.postDelayed({ if (panel === this@Panel && bosta()) kapat() }, 200); false }; MotionEvent.ACTION_DOWN -> { by = e.rawY; true }; MotionEvent.ACTION_UP -> { if (e.rawY - by > cz.dp(60)) kapat(); true }; else -> false } }
             }
             p = lp(g.first.coerceAtMost(cz.dp(560)) - cz.dp(12), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, LP.FLAG_WATCH_OUTSIDE_TOUCH).apply { y = cz.dp(24); softInputMode = LP.SOFT_INPUT_ADJUST_RESIZE }
             koy(kok, p); halka?.visibility = View.GONE
         }
+        /** Sorulan, yazılan, dinlenen bir şey yoksa dışarı dokununca panel kapanır. */
+        private fun bosta() = dinle == null && !mesgul && giris.text.isBlank() && bekleyen == null && zamanBekle == null && !notBekle && secili.isBlank()
         private fun sesYazi() = if (a.sesli) "🔊 Sesli cevap" else "🔇 Yazılı cevap"
 
         /** Yazarken klavye için odak alınır; bitince alttaki uygulamaya geri verilir. */
@@ -466,7 +470,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
                 val h = boy().second; k?.getBoundsInScreen(r); yukselt(if (k != null && r.top in h / 4 until h - cz.dp(60)) h - r.top + cz.dp(6) else cz.dp(24)); klavyeIzle()
             }
         }, 260) }
-        fun kapat() { durdur(); at(kok); panel = null; halka?.visibility = View.VISIBLE }
+        fun kapat() { durdur(); at(kok); panel = null; halkaGor() }
         private fun durdur() { dur.set(true); dinle?.dur(); okuyucu?.sus(); mesgul = false; durD.visibility = View.GONE; durumY.text = "Durduruldu." }
         private fun yolla() { val m = giris.text.toString().trim(); if (m.isEmpty()) return; giris.setText(""); odak(false); kisi = null; gonder(m) }
 
@@ -481,11 +485,11 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         // ---- ses
         fun dinleBasla(beklemeSn: Int = 8) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { startActivity(Intent(this@EkranServisi, AyarActivity::class.java).putExtra("mikrofon", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
-            okuyucu?.sus(); odak(false); mik.text = "■"; durumY.text = "Dinliyorum… Susunca kendim bitiririm."
+            okuyucu?.sus(); odak(false); mik.zemin(R_.DINLE); durumY.text = "Dinliyorum… Susunca kendim bitiririm."
             var tel: com.bilgin.yaz.SesYolu.Tanima? = null; val yerel = SesModeli.hazirMi(this@EkranServisi)      // 1.0.24: söz telefonda yazıya dökülür; işi telefon biliyorsa internete hiç çıkılmaz
             sesBirak = false; var sonCanli = ""; if (yerel) SesModeli.arka { tel = SesModeli.ac(this@EkranServisi, ipucu()) }
-            dinle = Dinleyici({ s -> mik.alpha = .6f + .4f * s }, dosya = if (packageName.endsWith(".deneme")) java.io.File(filesDir, "soz.pcm").takeIf { it.exists() } else null, parca = if (!yerel) null else { b -> SesModeli.arka { tel?.ses(b)?.let { y -> if (y.isNotBlank() && y != sonCanli) { sonCanli = y; dinle?.duyuldu(); ana.post { if (dinle != null && panel === this) durumY.text = y } } } } }) { ses, h ->
-                dinle = null; mik.text = "🎤"; mik.alpha = 1f
+            dinle = Dinleyici({ s -> mik.seviye(s) }, dosya = if (packageName.endsWith(".deneme")) java.io.File(filesDir, "soz.pcm").takeIf { it.exists() } else null, parca = if (!yerel) null else { b -> SesModeli.arka { tel?.ses(b)?.let { y -> if (y.isNotBlank() && y != sonCanli) { sonCanli = y; dinle?.duyuldu(); ana.post { if (dinle != null && panel === this) durumY.text = y } } } } }) { ses, h ->
+                dinle = null; mik.zemin(R_.VURGU)
                 if (panel !== this || ses == null || sesBirak) { SesModeli.arka { tel?.kapat() }; if (panel === this && !sesBirak) durumY.text = h.ifEmpty { "Bir şey duymadım." }; return@Dinleyici }
                 if (yerel) { val d = AtomicBoolean(false); dur = d
                     SesModeli.arka { val m = try { val x = tel; if (x == null) "" else { val c = x.bitir(); com.bilgin.soz.Isler.duyus(x.iyilestir { d.get() } ?: c) } } catch (e: Exception) { "" }.trim(); tel?.kapat()
