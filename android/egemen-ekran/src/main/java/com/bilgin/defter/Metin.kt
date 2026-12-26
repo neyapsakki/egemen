@@ -6,7 +6,8 @@ import org.json.JSONObject
 /** Depo'daki satırın telefondaki karşılığı. [d]: telefonda değişti, daha gönderilmedi. [taban]: Depo'nun bildiği son hâli. */
 data class Satir(val k: String, val id: Int = 0, val tur: String = "yazi", val metin: String = "", val bicim: String = "p", val tamam: Boolean = false, val taban: String? = null,
                  val neden: String = "", val dosyaAd: String = "", val boyut: Long = 0, val mime: String = "", val d: Boolean = false) {
-    val yaziMi get() = tur == "yazi" && bicim != "kaynak"
+    /** Yazı alanında düzenlenen satır; Depo'da sesle yazılmış satırın yazısı da öyledir (ses kaydı Depo'da kalır). */
+    val yaziMi get() = (tur == "yazi" || tur == "ses") && bicim != "kaynak"
     fun json(): JSONObject = JSONObject().put("k", k).put("id", id).put("tur", tur).put("metin", metin).put("bicim", bicim).put("tamam", tamam).apply { if (taban != null) put("taban", taban) }.put("neden", neden).put("dosya_ad", dosyaAd).put("boyut", boyut).put("mime", mime).put("d", d)
     companion object {
         /** Hem telefonda saklanan hem Depo'dan gelen biçim (Depo boş alanları göndermez). */

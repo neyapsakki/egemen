@@ -65,7 +65,7 @@ def depo():
     subprocess.run([sys.executable, "-c", "from depo import kimlik as K, vt; vt.ac(); K.kullanici_ekle('deneme', 'deneme.parola1')"], env=e, cwd=W, check=True); subprocess.Popen([sys.executable, "-m", "depo"], env=e, cwd=W, stdout=open(W + "/gunluk.txt", "w"), stderr=subprocess.STDOUT)
 U = "http://127.0.0.1:5800"; c = httpx.Client(base_url=U, timeout=60, headers={"X-Depo": "1"})
 def dnot(b): return next((n for n in c.get("/api/notlar").json().get("notlar", []) if n["baslik"] == b), None)
-def dsat(b): n = dnot(b); return [s["metin"] for s in c.get("/api/not/%d" % n["id"]).json()["satirlar"]] if n else None
+def dsat(b): n = dnot(b); return [s["metin"] for s in c.get("/api/not/%d" % n["id"]).json()["not"]["satirlar"]] if n else None
 try:
     depo(); olunca(lambda: subprocess.run(["curl", "-s", U + "/saglik"], capture_output=True).stdout, 40); g = c.post("/api/giris", json={"ad": "deneme", "parola": "deneme.parola1"}); print("SNC not: giriş", g.status_code, flush=True)
     r = c.post("/api/notlar", json={"baslik": "Depodan gelen not"}); print("SNC not:", r.status_code, r.text[:200], flush=True); i1 = r.json()["id"]
@@ -83,7 +83,7 @@ try:
     if d("yazı alanı bulundu", y, agac()): sh("input tap %d %d" % (y[0]["sol"] + 25, y[0]["ust"] + 40)); time.sleep(1.2); n = nott("Alisveris"); gor("isaretli"); d("kutucuğa dokununca işaretlendi", n["satirlar"][0]["tamam"], n["satirlar"])
     d("geri al", bas("Geri al", tam=True)); time.sleep(1); d("işaret geri alındı", not nott("Alisveris")["satirlar"][0]["tamam"]); sh("input keyevent BACK"); time.sleep(.8); sh("input keyevent BACK") if not bul("Yeni not", 2, True) else None; time.sleep(1); gor("listeye-dondu"); d("geri tuşu listeye döndü", bul("Yeni not", 3, True))
     # ---- iki yönlü
-    s1 = c.get("/api/not/%d" % i1).json()["satirlar"][1]["id"]; c.patch("/api/satir/%d" % s1, json={"metin": "Yüz kiloluk çuval"}); print("SNC not:", dsat("Depodan gelen not"), flush=True); ana(); ev(); d("Depo'da değişen satır telefona geldi", olunca(lambda: "Yüz kiloluk çuval" in str(nott("Depodan gelen not"))), nott("Depodan gelen not"))
+    s1 = c.get("/api/not/%d" % i1).json()["not"]["satirlar"][1]["id"]; c.patch("/api/satir/%d" % s1, json={"metin": "Yüz kiloluk çuval"}); print("SNC not:", dsat("Depodan gelen not"), flush=True); ana(); ev(); d("Depo'da değişen satır telefona geldi", olunca(lambda: "Yüz kiloluk çuval" in str(nott("Depodan gelen not"))), nott("Depodan gelen not"))
     bas("Depodan gelen not"); time.sleep(1.5); gor("depodan-gelen"); sh("input keyevent BACK"); time.sleep(1)
     # ---- yalnız Wi-Fi
     ag(False, True); c2 = soyle("Not al, mobil veride yazildi.", 10); d("sesle not", c2.startswith("Not aldım: «Mobil veride yazildi»"), c2); gor("sesle-not"); time.sleep(12); d("mobil veride eşitlenmedi", dnot("Mobil veride yazildi") is None and nott("Mobil veride yazildi")["degisti"], nott("Mobil veride yazildi"))

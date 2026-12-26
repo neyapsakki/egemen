@@ -15,6 +15,7 @@ from . import dosya as D, jarvis as J, notlar as N, vt
 
 EN_COK_SATIR = 5000
 YAZI = 60000
+METINLI = ("yazi", "ses")      # sesle yazılmış satırın yazısı da telefondan düzeltilir; ses kaydı yerinde kalır
 
 
 class Hata(Exception):
@@ -76,7 +77,7 @@ def _not_isle(g, kim, es):
         r = vt.tek("SELECT * FROM satir WHERE id = ? AND not_id = ?", sid, nid) if sid else None
         metin, bicim, tamam = _y(s.get("metin")), s.get("bicim") if s.get("bicim") in N.BICIMLER else "p", bool(s.get("tamam"))
         if r and not r["silindi"]:
-            if r["tur"] != "yazi" or not s.get("d"):
+            if r["tur"] not in METINLI or not s.get("d"):
                 once = sid
                 continue
             if r["metin"] == _y(s.get("taban")) or r["metin"] == metin or "taban" not in s:
@@ -98,7 +99,7 @@ def _not_isle(g, kim, es):
         once = y
     for s in list(g.get("silinen") or [])[:EN_COK_SATIR]:
         r = vt.tek("SELECT * FROM satir WHERE id = ? AND not_id = ? AND silindi IS NULL", int(s.get("id") or 0), nid)
-        if r and r["tur"] == "yazi" and r["metin"] == _y(s.get("taban")):
+        if r and r["tur"] in METINLI and r["metin"] == _y(s.get("taban")):
             N.satir_sil(r["id"], kim)
 
 

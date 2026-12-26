@@ -160,7 +160,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     fun evAc(ne: String, k: String? = null) = startActivity(Intent(this, EvActivity::class.java).putExtra("ac", ne).putExtra("k", k).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     /** 1.0.26: Egemen'in not sayfasındaki mikrofon düğmesi: klavye açılınca kendiliğinden dinlemeye başlar. */
     private var konusSon = 0L
-    fun konusBekle() { konusSon = android.os.SystemClock.uptimeMillis() + 5000; fun bak() { if (konusSon == 0L || android.os.SystemClock.uptimeMillis() > konusSon) return; yazDenetle(); ana.postDelayed({ bak() }, 250) }; bak() }
+    fun konusBekle() { if (yazMik?.is_?.suruyor == true) { yazMik?.gorunum?.performClick(); return }; konusSon = android.os.SystemClock.uptimeMillis() + 5000; fun bak() { if (konusSon == 0L || android.os.SystemClock.uptimeMillis() > konusSon) return; yazDenetle(); ana.postDelayed({ bak() }, 250) }; bak() }
 
     // ------------------------------------------------------------------ ekran resmi (kendi düğmelerimiz görünmeden)
     private fun resimAl(cizimKalsin: Boolean = false, f: (Bitmap?, String) -> Unit) {
@@ -267,6 +267,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         m.denetle(ust != null && !uygunsuz, kesin = uygunsuz || !acikMi)
         if (m.acik && ust != null && !mikTasiniyor) { mikUst = ust; mikKoy() }      // klavye büyüyüp küçülünce yanında kalır
         if (konus && m.acik && kutu?.packageName == packageName) { konusSon = 0; if (m.is_?.suruyor != true) m.gorunum?.performClick() }
+        m.gorunum?.visibility = if (EvActivity.notAcik && kutu?.packageName == packageName && m.is_?.suruyor != true) View.INVISIBLE else View.VISIBLE      // not sayfasının kendi mikrofon düğmesi var
         if (m.acik) yazSor(if (m.bekliyor) 250 else 700)      // düğme görünürken klavyenin kapanması izlenir
     }
     private fun gizliMi(p: CharSequence?) = p != null && p.toString() in a.mikGizli

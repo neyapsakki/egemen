@@ -32,6 +32,7 @@ b = E.resim(fs, 800); im = Image.open(io.BytesIO(b)); d("resim küçülür", im.
 es([{"k": "iyi", "id": i2, "baslik": "İyi not", "satirlar": [S("f", "deneme", fs, "", tamam=True)], "silinen": [{"id": fs, "taban": ""}]}]); s = vt.tek("SELECT * FROM satir WHERE id = ?", fs); d("resim satırına telefondan dokunulmaz", s["silindi"] is None and s["metin"] == "" and s["tur"] == "dosya")
 try: E.resim(999999); d("olmayan resim", False)
 except E.Hata: d("olmayan resim", True)
+ss = N.satir_ekle(i2, "Web", "ses", "sesle yazıldı", ses="Ses/a.wav"); es([{"k": "iyi", "id": i2, "baslik": "İyi not", "satirlar": [S("q", "sesle yazıldı, düzeltildi", ss, "sesle yazıldı")]}]); s = vt.tek("SELECT * FROM satir WHERE id = ?", ss); d("sesle yazılmış satır düzelir, kaydı durur", s["metin"] == "sesle yazıldı, düzeltildi" and s["ses"] == "Ses/a.wav" and s["tur"] == "ses", dict(s))
 # büyük veri ve aynı anda
 t = time.time(); r = es([{"k": "b%d" % j, "baslik": "Not %d" % j, "satirlar": [S("b%d-%d" % (j, q), "satır %d " % q + "ğüşıöç " * 5) for q in range(20)]} for j in range(100)]); t1 = time.time() - t; t = time.time(); r = es([]); t2 = time.time() - t; t = time.time(); z = es([], {str(n["id"]): n["iz"] for n in r["notlar"]}); d("100 not × 20 satır: gönderme %.1f sn, hepsini alma %.2f sn, değişen yok %.2f sn" % (t1, t2, time.time() - t), len(r["notlar"]) >= 100 and not z["notlar"] and t2 < 3)
 hn = r["eslesme"].get("x") or [n for n in r["notlar"] if n["baslik"] == "Not 5"][0]["id"]; hata = []

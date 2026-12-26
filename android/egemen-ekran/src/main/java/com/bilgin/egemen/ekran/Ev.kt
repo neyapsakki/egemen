@@ -96,7 +96,7 @@ class EvActivity : Activity() {
         else klavye = i.systemWindowInsetBottom > t.dp(120)
         altGoster() }
     /** Yazarken ve not açıkken alttaki üç bölüm yer kaplamasın. */
-    fun altGoster() { val g = if (klavye || notlar?.acikNot != null && sekme == 0) View.GONE else View.VISIBLE; if (alt.visibility != g) { alt.visibility = g; kok.getChildAt(1).visibility = g } }
+    fun altGoster() { notAcik = notlar?.acikNot != null && sekme == 0; val g = if (klavye || notlar?.acikNot != null && sekme == 0) View.GONE else View.VISIBLE; if (alt.visibility != g) { alt.visibility = g; kok.getChildAt(1).visibility = g } }
 
     private fun notlar() = notlar ?: NotEkrani(this).also { notlar = it }
     fun sec(s: Int) { if (sekme == s) { if (s == 0) notlar?.basaDon(); return }; klavyeKapat(); notlar?.kaydetHemen(); sekme = s; govde.removeAllViews()
@@ -112,8 +112,8 @@ class EvActivity : Activity() {
     fun hatirlatTazele() { hatirlat?.ciz() }
     fun depodaAc(yol: String) { sec(2); depo?.git(yol) }
 
-    override fun onResume() { super.onResume(); if (Tema.sec(this).koyu != kuruluTema) { yenidenKur(); return }; notlar?.ciz(); hatirlat?.ciz(); Esitleme.izleyen.add(esitIz); Defter.al(this).dinleyen.add(notIz); Defter.al(this).once = { notlar?.kaydetHemen() }; Esitleme.simdi(this); Hatirlat.esitle(this) { ok, _ -> if (ok && !isFinishing) hatirlat?.ciz() }; if (EkranServisi.acik(this)) SesModeli.oto(this) }
-    override fun onPause() { super.onPause(); notlar?.kaydetHemen(); Esitleme.izleyen.remove(esitIz); Esitleme.sonra(this, 800) }
+    override fun onResume() { super.onResume(); altGoster(); if (Tema.sec(this).koyu != kuruluTema) { yenidenKur(); return }; notlar?.ciz(); hatirlat?.ciz(); Esitleme.izleyen.add(esitIz); Defter.al(this).dinleyen.add(notIz); Defter.al(this).once = { notlar?.kaydetHemen() }; Esitleme.simdi(this); Hatirlat.esitle(this) { ok, _ -> if (ok && !isFinishing) hatirlat?.ciz() }; if (EkranServisi.acik(this)) SesModeli.oto(this) }
+    override fun onPause() { super.onPause(); notAcik = false; notlar?.kaydetHemen(); Esitleme.izleyen.remove(esitIz); Esitleme.sonra(this, 800) }
     override fun onDestroy() { super.onDestroy(); Defter.al(this).let { it.dinleyen.remove(notIz); it.once = null }; depo?.kapat() }
     override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("sekme", sekme); notlar?.acikNot?.let { b.putString("not", it) } }
     private val esitIz: () -> Unit = { notlar?.durumCiz() }; private val notIz: () -> Unit = { notlar?.ciz() }
@@ -128,6 +128,8 @@ class EvActivity : Activity() {
         if (v && geriCb == null) { val c = android.window.OnBackInvokedCallback { geri() }; onBackInvokedDispatcher.registerOnBackInvokedCallback(0, c); geriCb = c } else if (!v && geriCb != null) { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(geriCb as android.window.OnBackInvokedCallback); geriCb = null } }
     fun geri() { if (sayfa != null) sayfaKapat() else if (sekme == 0 && notlar?.geri() == true) {} else if (sekme == 2 && depo?.geri() == true) {} else if (sekme != 0) sec(0) else finish(); geriAyarla() }
     @Deprecated("Deprecated in Java") @Suppress("DEPRECATION") override fun onBackPressed() { if (geriVar()) geri() else super.onBackPressed() }
+
+    companion object { @Volatile var notAcik = false }
 
     // ---- alttan açılan sayfa
     private var sayfa: View? = null; private var sayfaKapaninca: (() -> Unit)? = null
