@@ -38,6 +38,7 @@ class MikrofonYeriTest {
     @Test fun birakilan_yerde_kalir() { for ((x, y) in listOf(0 to 200, 500 to 1200, 942 to 1700, 300 to 2262)) assertEquals(x to y, M.koy(M.coz(M.yaz(M.oku(x, y, en, k, d, yg))), en, boy, k, d, yg, 90).let { a -> a.copy(if (kotlin.math.abs(a.first - x) <= 1) x else a.first, if (kotlin.math.abs(a.second - y) <= 1) y else a.second) }) }
     @Test fun klavye_buyuyunce_birlikte_cikar() { val y = M.oku(900, 1200, en, k, d, yg); assertEquals(1000, M.koy(y, en, boy, k - 200, d, yg, 90).second, 1) }
     private fun assertEquals(a: Int, b: Int, f: Int) = assertTrue("$a $b", kotlin.math.abs(a - b) <= f)
+    @Test fun servis_eski_yonu_bildirirse_pencereye_bakilir() { assertEquals(1080 to 2372, M.ekran(2372, 1080, 1080, 2372)); assertEquals(2372 to 1080, M.ekran(1080, 2372, 2372, 1080)); assertEquals(1080 to 2372, M.ekran(1080, 2372, 1080, 2250)); assertEquals(1080 to 2372, M.ekran(1080, 2372, 0, 0)); val (x, _) = M.koy(M.ILK, M.ekran(2372, 1080, 1080, 2372).first, 2372, 1500, d, yg, 90); assertTrue(x + d <= 1080) }
     @Test fun ekrandan_tasmaz_bozuk_kayit_ilk_yere() { for (y in listOf(MikrofonYeri.Yer(0f, 1200f), MikrofonYeri.Yer(1f, -600f))) { val (a, b) = M.koy(y, en, boy, k, d, yg, 90); assertTrue(a in 0..en - d && b in 90..boy - d) }; assertEquals(M.ILK, M.coz(null)); assertEquals(M.ILK, M.coz("bozuk")); assertEquals(M.ILK, M.coz("a;b")) }
 }
 

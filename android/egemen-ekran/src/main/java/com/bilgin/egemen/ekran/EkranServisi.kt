@@ -115,7 +115,11 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     private fun at(v: View?) { if (v != null) try { wm.removeView(v) } catch (_: Exception) {} }
     private fun hepsiniKapat() { yazMik?.kapat(); yazMik = null; menuKapat(); cipKapat(); secKapat(); kalemKapat(); panel?.kapat() }
     fun bildir(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
-    private fun boy(): Pair<Int, Int> = if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.let { it.width() to it.height() } else android.graphics.Point().let { @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(it); it.x to it.y }
+    /** Ekranın o anki gerçek boyu. 1.0.26: servis, telefon yan çevrilip düzeldikten sonra eski (yan) boyu bildirebiliyor; mikrofon o boya göre konunca ekranın dışına çıkıyordu.
+     *  Bu yüzden önce ekranda gerçekten duran pencerelere bakılır. */
+    private fun boy(): Pair<Int, Int> { val b = if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.let { it.width() to it.height() } else android.graphics.Point().let { @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(it); it.x to it.y }
+        val g = try { val r = Rect(); var en = 0; var yk = 0; for (w in windows) { if (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue; w.getBoundsInScreen(r); en = maxOf(en, r.right); yk = maxOf(yk, r.bottom) }; en to yk } catch (_: Exception) { 0 to 0 }
+        return com.bilgin.yaz.MikrofonYeri.ekran(b.first, b.second, g.first, g.second) }
 
     // ------------------------------------------------------------------ kenar düğmesi
     private fun halkaKur() {
@@ -262,7 +266,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         val kutu = if (ust != null) try { odakKutu() } catch (e: Exception) { null } else null
         val uygunsuz = kutu != null && try { korunan(kutu) || gizliMi(kutu.packageName) } catch (e: Exception) { false }
         m.denetle(ust != null && !uygunsuz, kesin = uygunsuz || !acikMi)
-        if (m.acik && ust != null && !mikTasiniyor) { mikUst = ust; mikKoy() }      // klavye büyüyüp küçülünce yanında kalır
+        if (m.acik && ust != null && !mikTasiniyor) { mikUst = ust; mikKoy(); mikGorunuyorMu() }      // klavye büyüyüp küçülünce yanında kalır
         if (m.acik) yazSor(if (m.bekliyor) 250 else 700)      // düğme görünürken klavyenin kapanması izlenir
     }
     private fun gizliMi(p: CharSequence?) = p != null && p.toString() in a.mikGizli
@@ -273,6 +277,9 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     private fun yatay() = boy().let { it.first > it.second }
     private fun mikYeri(): Pair<Int, Int> { val (g, y) = boy(); return com.bilgin.yaz.MikrofonYeri.koy(com.bilgin.yaz.MikrofonYeri.coz(a.mikYer(yatay())), g, y, mikUst, mikBoy(), cz.y, cz.dp(30)) }
     private fun mikKoy() { val v = yazMik?.gorunum ?: return; val p = mikLp ?: return; val (x, y) = mikYeri(); if (p.x != x || p.y != y) { p.x = x; p.y = y; try { wm.updateViewLayout(v, p) } catch (_: Exception) {}; mikYaziKoy() } }
+    /** Kondu mu diye değil, göründü mü diye bakar: düğme ekranda değilse ilk yerine döner. */
+    private fun mikGorunuyorMu() { val v = yazMik?.gorunum ?: return; if (mikTasiniyor || !v.isAttachedToWindow || v.width == 0) return; val k = IntArray(2); v.getLocationOnScreen(k); val (g, y) = boy(); val m = v.width / 2; if (k[0] + m in 0..g && k[1] + m in 0..y) return
+        a.mikYerSil(); mikLp?.let { it.x = 0; it.y = 0 }; mikKoy() }
     private fun mikYaziKoy() { val t = mikYazi ?: return; val q = mikYaziLp ?: return; val p = mikLp ?: return; val b = mikBoy(); val g = boy().first; val sagda = p.x + b / 2 > g / 2
         t.measure(View.MeasureSpec.makeMeasureSpec(g - b - cz.dp(24), View.MeasureSpec.AT_MOST), 0)
         q.x = if (sagda) maxOf(0, p.x - t.measuredWidth - cz.dp(6)) else p.x + b + cz.dp(6); q.y = p.y + (b - t.measuredHeight) / 2; try { wm.updateViewLayout(t, q) } catch (_: Exception) {} }
@@ -798,6 +805,8 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     }
 
     /** Yalnız deneme kabuğu: söz panele yazılmış gibi verilir. */
+    /** Deneme kabuğu: servisin bildirdiği boy ve kullanılan boy. */
+    fun denemeBoy() = wm.maximumWindowMetrics.bounds.toShortString() + " kullanilan " + boy()
     fun denemeSoz(m: String) { if (!packageName.endsWith(".deneme")) return; if (panel == null) panelAc(); if (m == "DINLE") panel?.dinleBasla() else panel?.gonder(m) }
 
     /** Deneme için: açık olan kendi pencerelerimizdeki yazılar ve yerleri. */

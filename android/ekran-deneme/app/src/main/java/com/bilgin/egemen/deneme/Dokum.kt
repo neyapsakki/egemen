@@ -16,6 +16,7 @@ class Dokum : BroadcastReceiver() {
         i.getStringExtra("qr")?.let { setResultData("bagla " + a.bagla(it)); return }
         if (i.hasExtra("hatirlat")) { Hatirlat.dene(c); setResultData("ok"); return }
         i.getStringExtra("soz")?.let { EkranServisi.BU?.denemeSoz(String(Base64.decode(it, 0))); setResultData("ok"); return }
+        if (i.hasExtra("boy")) { setResultData(EkranServisi.BU?.denemeBoy() ?: "YOK"); return }
         i.getStringExtra("yayin")?.let { c.getSharedPreferences("deneme", 0).edit().putString("yayin", it).commit(); setResultData("ok"); return }
         i.getStringExtra("ayar")?.let { val v = i.getBooleanExtra("v", true); when (it) { "hemen" -> a.hemen = v; "sesli" -> a.sesli = v; "sohbet" -> a.sohbet = v; "dugme" -> a.dugme = v; "secince" -> a.secince = v }; setResultData("ok"); return }
         val s = EkranServisi.BU
