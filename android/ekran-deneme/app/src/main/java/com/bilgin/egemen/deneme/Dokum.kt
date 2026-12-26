@@ -17,6 +17,7 @@ class Dokum : BroadcastReceiver() {
         if (i.hasExtra("hatirlat")) { Hatirlat.dene(c); setResultData("ok"); return }
         i.getStringExtra("soz")?.let { EkranServisi.BU?.denemeSoz(String(Base64.decode(it, 0))); setResultData("ok"); return }
         i.getStringExtra("defter")?.let { val d = com.bilgin.defter.Defter.al(c); val j = org.json.JSONArray(d.liste().map { n -> org.json.JSONObject().put("k", n.k).put("id", n.id).put("baslik", n.baslik).put("degisti", n.degisti).put("sabit", n.sabit).put("satirlar", org.json.JSONArray(n.satirlar.map { it.json() })) }); setResultData(Base64.encodeToString(j.toString().toByteArray(), Base64.NO_WRAP)); return }
+        if (i.hasExtra("boy")) { setResultData(EkranServisi.BU?.denemeBoy() ?: "YOK"); return }
         if (i.hasExtra("sabah")) { Sabah.goster(c); setResultData("ok"); return }
         if (i.hasExtra("agac")) { val l = org.json.JSONArray(); fun gez(n: android.view.accessibility.AccessibilityNodeInfo?) { if (n == null) return; val r = android.graphics.Rect(); n.getBoundsInScreen(r); val m = n.contentDescription?.toString() ?: ""; val y = n.text?.toString() ?: ""; if ((m.isNotEmpty() || y.isNotEmpty()) && n.isVisibleToUser) l.put(org.json.JSONObject().put("m", m).put("t", y).put("x", r.centerX()).put("y", r.centerY()).put("sol", r.left).put("ust", r.top).put("yaz", n.isEditable)); for (k in 0 until n.childCount) gez(n.getChild(k)) }
             gez(EkranServisi.BU?.rootInActiveWindow); setResultData(Base64.encodeToString(l.toString().toByteArray(), Base64.NO_WRAP)); return }

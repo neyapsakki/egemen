@@ -1,117 +1,120 @@
 package com.bilgin.egemen.ekran
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
-import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
+import com.bilgin.defter.Defter
+import com.bilgin.defter.Esitleme
+import com.bilgin.soz.Isler
+import java.io.File
 
-/** Ekran yardımcısının ayarları: bağlantı, izinler, düğmeler. */
+/** Ayarlar: kısa başlıklar, tek sütun liste. Eksik izin varsa en üstte durur; tamamsa hiç görünmez. */
 class AyarActivity : Activity() {
-    private lateinit var a: Ayar; private lateinit var cz: Cizer; private lateinit var s: LinearLayout; private var baglanti = ""
+    private lateinit var a: Ayar; private lateinit var t: Tema; private lateinit var s: LinearLayout; private var baglanti = ""; private var yeni: Guncelleyici.Surum? = null; private var gunYazi = ""; private var sor = ""
+    private val ARAMA get() = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
 
-    override fun onCreate(b: Bundle?) { super.onCreate(b); a = Ayar(this); cz = Cizer(this); s = cz.sutun().apply { setPadding(cz.dp(16), cz.dp(12), cz.dp(16), cz.dp(40)) }
-        window.decorView.setBackgroundColor(0xFF0E141B.toInt()); setContentView(ScrollView(this).apply { setBackgroundColor(0xFF0E141B.toInt()); fitsSystemWindows = true; addView(s) }); gelen(intent) }
+    override fun onCreate(b: Bundle?) { super.onCreate(b); a = Ayar(this); kur(); gelen(intent) }
+    @Suppress("DEPRECATION")
+    private fun kur() { t = Tema.sec(this); window.decorView.setBackgroundColor(t.zemin); if (Build.VERSION.SDK_INT < 35) { window.statusBarColor = t.zemin; window.navigationBarColor = t.zemin }
+        if (Build.VERSION.SDK_INT >= 30) { val m = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS; window.insetsController?.setSystemBarsAppearance(if (t.koyu) 0 else m, m) } else window.decorView.systemUiVisibility = if (t.koyu) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or (if (Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
+        s = t.sutun().apply { setPadding(0, 0, 0, t.dp(40)) }; val k = t.sutun().apply { setBackgroundColor(t.zemin); addView(t.satir().apply { setPadding(t.dp(6), t.dp(8), t.dp(22), t.dp(4)); addView(t.simge(R.drawable.eg_geri, t.yazi, "Geri") { finish() }); addView(t.metin("Ayarlar", 26f, tip = t.baslikYazi)) }); addView(ScrollView(this@AyarActivity).apply { isVerticalScrollBarEnabled = false; addView(s) }, LinearLayout.LayoutParams(-1, 0, 1f)) }
+        setContentView(FrameLayout(this).apply { setBackgroundColor(t.zemin); addView(k); setOnApplyWindowInsetsListener { v, i -> if (Build.VERSION.SDK_INT >= 35) { val x = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); v.setPadding(x.left, x.top, x.right, x.bottom) }; i } }) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); gelen(i); ciz() }
-    override fun onResume() { super.onResume(); ciz(); if (a.bagli && baglanti.isEmpty()) dene(); Hatirlat.esitle(this) { ok, _ -> if (ok && !isFinishing) ciz() } }
+    override fun onResume() { super.onResume(); ciz(); if (a.bagli && baglanti.isEmpty()) dene() }
 
-    /** egemen://bagla?q=https://…/v1#anahtar=… (Depo → Ayarlar → Egemen → «Bu telefonu bağla») — önce sorulur. */
+    /** egemen://bagla?q=https://…/v1#anahtar=… (Depo → Ayarlar → «Telefon bağla») — önce sorulur. */
     private fun gelen(i: Intent) {
         if (i.getBooleanExtra("mikrofon", false)) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         if (i.getBooleanExtra("rehber", false)) requestPermissions(ARAMA, 2)
         val q = i.data?.takeIf { it.scheme == "egemen" }?.getQueryParameter("q") ?: return; i.data = null
-        val ev = Uri.parse(q).host ?: "?"
-        AlertDialog.Builder(this).setTitle("Depo'ya bağlansın mı?").setMessage("Adres: $ev\n\nBu adres sizin Depo'nuzsa «Bağla» deyin.").setPositiveButton("Bağla") { _, _ -> bagla(q) }.setNegativeButton("Vazgeç", null).show()
-    }
-    private fun bagla(q: String) { baglanti = if (a.bagla(q)) "deneniyor…" else "Bağlantı yazısı geçersiz."; ciz(); if (a.bagli) dene() }
-    private fun dene() = DepoAg(a).al("notlar", { baglanti = "✓ Bağlı"; ciz() }, { baglanti = it; ciz() })
+        AlertDialog.Builder(this, ZamanSayfasi.tema(t)).setTitle("Depo'ya bağlansın mı?").setMessage("Adres: ${Uri.parse(q).host ?: "?"}\n\nBu adres sizin Depo'nuzsa «Bağla» deyin.").setPositiveButton("Bağla") { _, _ -> bagla(q) }.setNegativeButton("Vazgeç", null).show() }
+    private fun bagla(q: String) { baglanti = if (a.bagla(q)) "deneniyor…" else "Bağlantı yazısı geçersiz."; ciz(); if (a.bagli) { dene(); Esitleme.simdi(this) } }
+    private fun dene() = DepoAg(a).al("notlar", { baglanti = "Bağlı"; ciz() }, { baglanti = it; ciz() })
+    private fun soyle(m: String) = Toast.makeText(this, m, Toast.LENGTH_LONG).show()
 
-    private fun kart(b: String, ac: String, vararg v: View) = s.addView(cz.sutun().apply {
-        background = cz.kutu(0xFF18212B.toInt(), 14); setPadding(cz.dp(16), cz.dp(14), cz.dp(16), cz.dp(14)); addView(cz.yazi(b, 17f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD }); if (ac.isNotEmpty()) addView(cz.yazi(ac, 14f, R_.SOLUK).apply { setPadding(0, cz.dp(4), 0, cz.dp(8)); setLineSpacing(0f, 1.15f) }); v.forEach { addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = cz.dp(6) }) }
-    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = cz.dp(12) })
+    // ================================================================ satırlar
+    private lateinit var kart: LinearLayout
+    private fun baslik(m: String) { s.addView(t.metin(m, 13f, t.kehribar, t.orta).apply { setPadding(t.dp(24), t.dp(24), t.dp(24), t.dp(8)) }); kart = t.sutun().apply { background = t.kutu(t.yuzey, 18, t.cizgi); clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND }; s.addView(kart, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = t.dp(16); rightMargin = t.dp(16) }) }
+    private fun ekle(v: View) { if (kart.childCount > 0) kart.addView(t.cizgiY(), LinearLayout.LayoutParams(-1, maxOf(1, t.dp(1) / 2)).apply { leftMargin = t.dp(18); rightMargin = t.dp(18) }); kart.addView(v, LinearLayout.LayoutParams(-1, -2)) }
+    private fun govde(m: String, ac: String, renk: Int = t.yazi) = t.satir().apply { minimumHeight = t.dp(58); setPadding(t.dp(18), t.dp(12), t.dp(14), t.dp(12)); isHapticFeedbackEnabled = false; addView(t.sutun().apply { addView(t.metin(m, 16f, renk)); if (ac.isNotEmpty()) addView(t.metin(ac, 13f, t.soluk).apply { setPadding(0, t.dp(5), t.dp(8), 0); setLineSpacing(0f, 1.2f) }) }, LinearLayout.LayoutParams(0, -2, 1f)) }
+    private fun satir(m: String, ac: String = "", deger: String = "", renk: Int = t.yazi, f: () -> Unit) = ekle(govde(m, ac, renk).apply { background = t.basilir(Color.TRANSPARENT, 0); contentDescription = m; if (deger.isNotEmpty()) addView(t.metin(deger, 14.5f, t.vurgu, t.orta)); setOnClickListener { f() } })
+    @SuppressLint("UseSwitchCompatOrMaterialCode") @Suppress("DEPRECATION")
+    private fun anahtar(m: String, ac: String, v: Boolean, f: (Boolean) -> Unit) = ekle(govde(m, ac).apply { val y = Switch(this@AyarActivity).apply { isChecked = v; contentDescription = m; isHapticFeedbackEnabled = false; trackDrawable = hap(t.vurgu, if (t.koyu) t.cizgi else 0xFFCFC8BB.toInt(), 46, 28, 14); thumbDrawable = hap(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 22, 22, 11).let { android.graphics.drawable.InsetDrawable(it, t.dp(3)) }; setOnCheckedChangeListener { _, x -> f(x) } }; addView(y); setOnClickListener { y.toggle() } })
+    private fun hap(ac: Int, kapali: Int, en: Int, boy: Int, r: Int) = android.graphics.drawable.StateListDrawable().apply { for ((d, k) in listOf(intArrayOf(android.R.attr.state_checked) to ac, intArrayOf() to kapali)) addState(d, t.kutu(k, r).also { (it as android.graphics.drawable.GradientDrawable).setSize(t.dp(en), t.dp(boy)) }) }
+    private fun secenek(m: String, l: List<String>, i: Int, f: (Int) -> Unit) = ekle(t.sutun().apply { setPadding(t.dp(18), t.dp(14), t.dp(18), t.dp(14)); addView(t.metin(m, 16f)); addView(Sarmal(this@AyarActivity, t.dp(8)).apply { l.forEachIndexed { k, x -> addView(t.cip(x, k == i) { f(k) }) } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = t.dp(10) }) })
+    /** Geri dönüşü olmayan iş: ilk dokunuş sorar, ikincisi yapar. */
+    private fun ikiDokunus(m: String, ac: String, f: () -> Unit) = satir(if (sor == m) "Emin misiniz? Yeniden dokunun" else m, ac, renk = t.tehlike) { if (sor == m) { sor = ""; f() } else sor = m; ciz() }
 
-    @Suppress("DEPRECATION")
-    private fun anahtar(m: String, ac: String, v: Boolean, f: (Boolean) -> Unit) = LinearLayout(this).apply {
-        gravity = Gravity.CENTER_VERTICAL; setPadding(0, cz.dp(6), 0, cz.dp(6)); addView(cz.sutun().apply { addView(cz.yazi(m, 15f)); addView(cz.yazi(ac, 12.5f, R_.SOLUK)) }, LinearLayout.LayoutParams(0, -2, 1f)); addView(Switch(this@AyarActivity).apply { isChecked = v; contentDescription = m; isHapticFeedbackEnabled = false; setOnCheckedChangeListener { _, x -> f(x) } })
-    }
+    // ================================================================ sayfa
+    private fun ciz() { s.removeAllViews(); eksikler()
+        if (yeni != null || Guncelleyici.suruyor || intent?.getBooleanExtra("guncelle", false) == true) guncelleme()
+        baslik("Görünüm"); secenek("Renk", listOf("Açık", "Koyu", "Telefona uyar"), listOf(1, 2, 0).indexOf(a.tema).coerceAtLeast(0)) { a.tema = listOf(1, 2, 0)[it]; kur(); ciz() }; secenek("Yazı boyu", listOf("Küçük", "Orta", "Büyük"), a.yaziBoy.coerceIn(0, 2)) { a.yaziBoy = it; ciz() }
+        baslik("Depo ile eşitleme"); val (n, b) = Defter.al(this).say()
+        satir(if (a.bagli) "Depo" else "Depo bağlı değil", if (a.bagli) (Uri.parse(a.adres).host ?: "") + (if (baglanti.isNotEmpty() && baglanti != "Bağlı") "\n$baglanti" else "") else "Depo'yu bu telefonda açın: Ayarlar → «Telefon bağla» → «Bu telefonu bağla».", if (baglanti == "Bağlı") "Bağlı" else "") { baglantiYaz() }
+        if (a.bagli) { anahtar("Mobil veride de eşitle", "Kapalıyken yalnız Wi-Fi'de eşitlenir", a.mobilEsit) { a.mobilEsit = it; Esitleme.ayarDegisti(this); ciz() }
+            satir(if (Esitleme.suruyor) "Eşitleniyor…" else "Şimdi eşitle", "$n not" + (if (b > 0) ", $b tanesi bekliyor" else "") + (if (a.esitSon > 0) " · son: " + Hatirlat.saatYaz(a.esitSon) else "") + (if (Esitleme.hata.isNotEmpty()) "\n" + Esitleme.hata else "")) { if (Esitleme.izinli(this)) Esitleme.simdi(this) { if (!isFinishing) ciz() } else soyle("Wi-Fi yok. Mobil veride de eşitlensin isterseniz üstteki ayarı açın.") } }
+        hatirlatma(); mikrofon()
+        baslik("Kenar düğmesi"); anahtar("Kenar düğmesi", "Her uygulamada kenarda durur. Dokununca menü açılır, basılı tutunca dinler", a.dugme) { a.dugme = it }; anahtar("Seçtiğim yazıyı nota ekle", "Başka uygulamada yazı seçince «Nota gönder» çıkar", a.secince) { a.secince = it; ciz() }; anahtar("Sesli cevap", "Kapalıyken yalnız yazıyla cevap verir", a.sesli) { a.sesli = it }
+        if (!(yeni != null || Guncelleyici.suruyor || intent?.getBooleanExtra("guncelle", false) == true)) guncelleme()
+        eskiler() }
+    private fun baglantiYaz() { val g = EditText(this).apply { hint = "https://…/v1#anahtar=…" }; AlertDialog.Builder(this, ZamanSayfasi.tema(t)).setTitle("Bağlantı yazısı").setMessage("Kolay yol: Depo'yu bu telefonda açıp «Telefon bağla» demek.").setView(g).setPositiveButton("Bağla") { _, _ -> bagla(g.text.toString()) }.setNegativeButton("Vazgeç", null).show() }
 
-    private fun ciz() {
-        s.removeAllViews(); s.addView(cz.yazi("Egemen ayarları", 21f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(cz.dp(2), cz.dp(4), 0, cz.dp(14)) })
-        val ustte = yeni != null || Guncelleyici.suruyor || intent?.getBooleanExtra("guncelle", false) == true      // 1.0.19: yeni sürüm varken en üstte (25.12: «Güncelleme ekranı yok ki Egemen'de»)
-        if (ustte) guncelleKarti()
-        val ac = EkranServisi.acik(this); val mk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        defterKarti()
-        mikrofonKarti()
-        kart("1. Depo", if (a.bagli) (baglanti.ifEmpty { "Kayıtlı" }) + " · " + (Uri.parse(a.adres).host ?: "") else "Telefonda Depo'yu açın: Ayarlar → Egemen → Telefon bağla → «Bu telefonu bağla».",
-            cz.dugme(if (a.bagli) "Bağlantıyı değiştir" else "Bağlantı yazısını yapıştır") { val g = EditText(this).apply { hint = "https://…/v1#anahtar=…" }; AlertDialog.Builder(this).setTitle("Bağlantı yazısı").setView(g).setPositiveButton("Bağla") { _, _ -> bagla(g.text.toString()) }.setNegativeButton("Vazgeç", null).show() }, *sohbet())
-        if (ac) kart("2. Ekranı görme izni", "✓ Açık. Kapatmak isterseniz aynı yerden kapatılır.", cz.dugme("İzin sayfası") { izin() })
-        else kart("2. Ekranı görme izni", "«İzin sayfası»na basın → «Yüklü uygulamalar» → «Egemen ekran yardımcısı» → açın → «İzin ver».\n\n«Kısıtlanmış ayar» diye uyarırsa: «Uygulama bilgisi»ne basın → sağ üstte ⋮ → «Kısıtlanmış ayarlara izin ver», sonra yeniden deneyin.", cz.dugme("İzin sayfası", true) { izin() }, cz.dugme("Uygulama bilgisi") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) })
-        kart("3. Mikrofon izni", if (mk) "✓ Açık" else "Konuşarak kullanmak için.", *(if (mk) arrayOf() else arrayOf<View>(cz.dugme("Mikrofona izin ver", true) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })))
-        val rh = ARAMA.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-        kart("4. Arama izni", if (rh) "✓ Açık. «Ahmet'i ara» deyince rehberden bulur, size sorar, sonra arar." else "«Ahmet'i ara» diyebilmeniz için rehbere bakma ve arama izni. Rehber telefondan dışarı gönderilmez; aramadan önce hep sorulur.", *(if (rh) arrayOf() else arrayOf<View>(cz.dugme("İzin ver", true) { requestPermissions(ARAMA, 2) })))
-        hatirlatKarti()
-        if (!ustte) guncelleKarti()
-        kart("Nasıl çalışsın", "", anahtar("Kenar düğmesi", "Her uygulamada kenarda durur; sürükleyip taşıyın, basılı tutunca hemen dinler", a.dugme) { a.dugme = it }, anahtar("Yazı seçince sor", "Elle yazı seçince «Nota gönder» çıkar", a.secince) { a.secince = it; ciz() },
-            anahtar("Sormadan hemen gönder", "Seçtiğiniz yazı bekletmeden nota gider; «Geri al» çıkar", a.hemen) { a.hemen = it; if (it) a.secince = true; ciz() }, anahtar("Sesli cevap", "Kapalıyken yalnız yazıyla cevap verir", a.sesli) { a.sesli = it }, anahtar("Sohbet sürsün", "Cevaptan sonra yine dinler; siz susunca biter", a.sohbet) { a.sohbet = it })
-        kart("Neyi görür?", "Yalnız siz çağırınca ekrana bakar. Şifre kutularını okumaz, banka ekranlarına dokunmaz. Ekrandaki yazı telefondan dışarı gönderilmez.")
-    }
-    /** 1.0.26: notların görünüşü ve eşitlenmesi. */
-    private fun defterKarti() { val (n, b) = com.bilgin.defter.Defter.al(this).say(); val tm = listOf("Telefona uyar", "Açık", "Koyu"); val yb = listOf("Küçük", "Orta", "Büyük")
-        kart("Notlar", "$n not telefonda." + (if (!a.bagli) " Depo bağlanınca eşitlenir." else if (b > 0) " $b not eşitlenmeyi bekliyor." else if (a.esitSon > 0) " Son eşitleme: " + Hatirlat.saatYaz(a.esitSon) else "") + com.bilgin.defter.Esitleme.hata.let { if (it.isEmpty()) "" else "\n$it" },
-            anahtar("Mobil veride de eşitle", "Kapalıyken notlar yalnız Wi-Fi'de eşitlenir", a.mobilEsit) { a.mobilEsit = it; com.bilgin.defter.Esitleme.ayarDegisti(this); ciz() },
-            cz.satir(cz.dugme("Görünüm: ${tm[a.tema]}") { a.tema = (a.tema + 1) % 3; ciz() }, cz.dugme("Yazı: ${yb[a.yaziBoy.coerceIn(0, 2)]}") { a.yaziBoy = (a.yaziBoy + 1) % 3; ciz() }), *(if (a.bagli) arrayOf<View>(cz.dugme("Şimdi eşitle") { if (com.bilgin.defter.Esitleme.izinli(this)) com.bilgin.defter.Esitleme.simdi(this) { if (!isFinishing) ciz() } else android.widget.Toast.makeText(this, "Wi-Fi yok. Mobil veride de eşitlensin isterseniz yukarıdan açın.", android.widget.Toast.LENGTH_LONG).show() }) else arrayOf())) }
-    /** 1.0.22: klavye mikrofonunun hepsi tek yerde. */
-    private var silSor = false
-    private fun mikrofonKarti() {
-        val hz = SesModeli.hazirMi(this); val l = ArrayList<View>()
-        l.add(anahtar("Klavyede mikrofon", "Klavye açılınca küçük mikrofon çıkar; dokunup konuşun, yazıya döker. Şifre ve banka ekranlarında çıkmaz", a.yazMik) { a.yazMik = it; if (it) SesModeli.oto(this); ciz() })
-        if (a.yazMik) {
-            val bo = listOf(38 to "Küçük", 46 to "Orta", 56 to "Büyük"); val bi = bo.indexOfFirst { it.first == a.mikBoy }.coerceAtLeast(0)
-            l.add(cz.satir(cz.dugme("Boyu: ${bo[bi].second}") { a.mikBoy = bo[(bi + 1) % 3].first; ciz() }, cz.dugme("Yerini başa al") { a.mikYerSil(); android.widget.Toast.makeText(this, "İlk yerine alındı.", android.widget.Toast.LENGTH_SHORT).show() }))
-            if (a.mikGizli.isNotEmpty()) l.add(cz.dugme("Gizlenen ${a.mikGizli.size} uygulamada yeniden göster") { a.mikGizli = emptySet(); ciz() })
-            l.add(cz.yazi(if (hz) "✓ İnternetsiz çalışma hazır. İnternet yokken ya da kesilince telefon kendisi yazar." else if (SesModeli.suruyor) "İnternetsiz çalışma: ${SesModeli.durum}" else "İnternetsiz çalışma için bir kez ${SesModeli.BOYUT / 1000000} MB inmesi gerekiyor. İnternet varken kendiliğinden iner." + (if (SesModeli.durum.isNotEmpty()) "\n${SesModeli.durum}" else ""), 14f, if (hz) R_.YAZI else R_.KEHRIBAR).apply { setPadding(0, cz.dp(6), 0, cz.dp(2)) })
-            if (hz) { l.add(anahtar("Hep telefonda yaz", "İnternet olsa da sesiniz telefondan çıkmaz. Kapalıyken internet varken daha doğru yazar", a.mikTelefonda) { a.mikTelefonda = it })
-                l.add(cz.dugme(if (silSor) "Emin misiniz? Silmek için yeniden dokunun" else "İnternetsiz dosyaları sil", renk = if (silSor) R_.TEHLIKE else 0) { if (silSor) { silSor = false; SesModeli.sil(this) } else silSor = true; ciz() }) }
-            else if (SesModeli.suruyor) l.add(cz.dugme("Durdur") { SesModeli.durdur() }) else l.add(cz.dugme("Şimdi indir", true) { SesModeli.indir(this) })
-        }
-        kart("Klavye mikrofonu", if (a.yazMik) "Yerini beğenmezseniz parmağınızla sürükleyin, bıraktığınız yerde kalır. Basılı tutunca küçük menü açılır." else "", *l.toTypedArray())
-    }
-    /** 1.0.15: hatırlatmalar telefonun içinde. */
-    private fun hatirlatKarti() {
-        val iz = Hatirlat.izinVar(this); kart("5. Hatırlatmalar", if (iz) "✓ Bildirim izni açık. İnternet ve bilgisayar kapalıyken de çalar. Titreşim yoktur." else "Bildirim izni kapalı: hatırlatmalar ÇALAMAZ.", *(if (iz) arrayOf<View>(cz.dugme("Dene: 10 saniye sonra çalsın") { Hatirlat.dene(this); android.widget.Toast.makeText(this, "Ekranı kapatıp bekleyin; 10 saniye sonra çalacak.", android.widget.Toast.LENGTH_LONG).show() })
-            else arrayOf<View>(cz.dugme("Bildirime izin ver", true) { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS).let { true }) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3) else bildirimAyari() }, cz.dugme("Bildirim ayarlarını aç") { bildirimAyari() })))
-    }
-    private fun bildirimAyari() = startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-    private val ARAMA get() = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
-    private var yeni: Guncelleyici.Surum? = null; private var gunYazi = ""
-    private fun guncelleKarti() {
-        val y = yeni; val m = Guncelleyici.durum.ifEmpty { gunYazi }
-        val yz = "Kurulu: ${Guncelleyici.surumum(this)}" + (if (y != null) " · Yeni: ${y.ad} (${y.boyut / 1000000} MB)" else "") + if (m.isNotEmpty()) "\n$m" else ""
-        val ka = anahtar("Kendiliğinden güncellensin", if (Guncelleyici.izinVar(this)) "Ekran kapalıyken siz uğraşmadan kurulur; Wi-Fi ya da mobil veri fark etmez" else "Bir kereliğine izin gerekiyor: aşağıdan güncelleyin", Guncelleyici.oto(this)) { Guncelleyici.otoYaz(this, it) }
-        kart("Uygulama sürümü", yz, ka, *(if (Guncelleyici.suruyor) arrayOf() else arrayOf<View>(if (y != null) cz.dugme("Güncelle", true) { guncelle(y) } else cz.dugme("Yeni sürüm var mı, bak") { sor() })))
-    }
-    private fun sor() { Guncelleyici.unut(); gunYazi = "Bakılıyor…"; ciz(); Guncelleyici.bak(this) { s, h -> yeni = s; gunYazi = if (h.isNotEmpty()) h else if (s == null) "En yeni sürüm kurulu." else ""; if (!isFinishing) ciz() } }
-    private fun guncelle(y: Guncelleyici.Surum) {
-        if (!Guncelleyici.izinVar(this)) { AlertDialog.Builder(this).setTitle("Bir kereliğine izin").setMessage("Açılacak sayfada «Bu kaynaktan izin ver»i açın, sonra geri gelip yeniden «Güncelle»ye dokunun.").setPositiveButton("Sayfayı aç") { _, _ -> Guncelleyici.izinAc(this) }.setNegativeButton("Vazgeç", null).show(); return }
-        Guncelleyici.kur(this, y); ciz()
+    /** Çalışmayı engelleyen eksikler: yalnız eksik olan görünür. */
+    private fun eksikler() { val l = ArrayList<Triple<String, String, () -> Unit>>()
+        if (!Hatirlat.izinVar(this)) l.add(Triple("Bildirim izni kapalı", "Hatırlatmalar çalamaz. Açmak için dokunun.") { bildirimIzni() })
+        if (Build.VERSION.SDK_INT >= 31 && !(getSystemService(ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms()) l.add(Triple("Alarm izni kapalı", "Hatırlatmalar geç çalabilir. Açmak için dokunun.") { ac(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) })
+        if (!(getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)) l.add(Triple("Pil kısıtlaması açık", "Telefon Egemen'i uyutup hatırlatmayı geciktirebilir. Dokunun, «Kısıtlama yok» ya da «İzin ver»i seçin.") { ac(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) })
+        if (!EkranServisi.acik(this)) l.add(Triple("Ekran yardımcısı kapalı", "Klavye mikrofonu ve kenar düğmesi için gerekli. Dokunun → «Yüklü uygulamalar» → «Egemen ekran yardımcısı» → açın.\n«Kısıtlanmış ayar» derse: Uygulama bilgisi → sağ üstte ⋮ → «Kısıtlanmış ayarlara izin ver».") { ac(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) l.add(Triple("Mikrofon izni yok", "Konuşarak yazmak için dokunup izin verin.") { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })
+        if (l.isEmpty()) return; baslik("Eksik olanlar"); for ((m, c, f) in l) satir(m, c, "Aç", t.tehlike) { f() } }
+    private fun ac(i: Intent) { try { startActivity(i) } catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) {} } }
+    private fun bildirimIzni() { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !a.izinSoruldu) { a.izinSoruldu = true; requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3) } else ac(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
+
+    private fun hatirlatma() { baslik("Hatırlatma"); val m = a.sabah; anahtar("Sabah özeti", if (m >= 0) "Her sabah " + Isler.saatEki("%02d:%02d".format(m / 60, m % 60)) + " o günü kısaca söyler" else "Kapalı", m >= 0) { a.sabah = if (it) 480 else -1; Sabah.kur(this); ciz() }
+        if (m >= 0) satir("Özet saati", "", "%02d:%02d".format(m / 60, m % 60)) { TimePickerDialog(this, ZamanSayfasi.tema(t), { _, h, d -> a.sabah = h * 60 + d; Sabah.kur(this); ciz() }, m / 60, m % 60, true).show() }
+        satir("Çalıyor mu, dene", "10 saniye sonra çalar; ekranı kapatıp bekleyin") { Hatirlat.dene(this); soyle("Ekranı kapatın. 10 saniye sonra çalacak.") } }
+
+    private fun mikrofon() { baslik("Klavye mikrofonu"); val hz = SesModeli.hazirMi(this); anahtar("Klavyede mikrofon", "Klavye açılınca çıkar; dokunup konuşun, yazıya döker", a.yazMik) { a.yazMik = it; if (it) SesModeli.oto(this); ciz() }; if (!a.yazMik) return
+        val bo = listOf(38, 46, 56); secenek("Boyu", listOf("Küçük", "Orta", "Büyük"), bo.indexOf(a.mikBoy).coerceAtLeast(0)) { a.mikBoy = bo[it]; ciz() }; satir("Yerini başa al", "Kaybolursa ya da yanlış yerdeyse. Parmağınızla sürükleyip taşıyabilirsiniz") { a.mikYerSil(); EkranServisi.BU?.mikrofonuYenile(); soyle("İlk yerine alındı.") }
+        if (a.mikGizli.isNotEmpty()) satir("Gizlenen uygulamalarda göster", "${a.mikGizli.size} uygulamada gizli") { a.mikGizli = emptySet(); ciz() }
+        if (hz) { anahtar("Hep telefonda yaz", "Sesiniz telefondan çıkmaz. Kapalıyken internet varken daha doğru yazar", a.mikTelefonda) { a.mikTelefonda = it } }
+        else satir(if (SesModeli.suruyor) "İnternetsiz çalışma iniyor" else "İnternetsiz çalışmayı indir", if (SesModeli.durum.isNotEmpty()) SesModeli.durum else "Bir kez ${SesModeli.BOYUT / 1000000} MB iner; sonra internet olmadan da yazar", if (SesModeli.suruyor) "Durdur" else "İndir") { if (SesModeli.suruyor) SesModeli.durdur() else SesModeli.indir(this) } }
+
+    private fun guncelleme() { baslik("Sürüm"); val y = yeni; val m = Guncelleyici.durum.ifEmpty { gunYazi }
+        if (y != null) satir("Yeni sürüm hazır: ${y.ad}", m.ifEmpty { "${y.boyut / 1000000} MB" }, "Güncelle") { guncelle(y) } else satir("Egemen ${Guncelleyici.surumum(this)}", m, if (Guncelleyici.suruyor) "" else "Yenisi var mı?") { if (!Guncelleyici.suruyor) bak() }
+        anahtar("Kendiliğinden güncellensin", if (Guncelleyici.izinVar(this)) "Ekran kapalıyken kurulur" else "Bir kereliğine izin gerekiyor; dokununca sorulur", Guncelleyici.oto(this)) { Guncelleyici.otoYaz(this, it); if (it && !Guncelleyici.izinVar(this)) Guncelleyici.izinAc(this) } }
+    private fun bak() { Guncelleyici.unut(); gunYazi = "Bakılıyor…"; ciz(); Guncelleyici.bak(this) { x, h -> yeni = x; gunYazi = if (h.isNotEmpty()) h else if (x == null) "En yeni sürüm kurulu" else ""; if (!isFinishing) ciz() } }
+    private fun guncelle(y: Guncelleyici.Surum) { if (!Guncelleyici.izinVar(this)) { AlertDialog.Builder(this, ZamanSayfasi.tema(t)).setTitle("Bir kereliğine izin").setMessage("Açılacak sayfada «Bu kaynaktan izin ver»i açın, sonra geri gelip yeniden «Güncelle»ye dokunun.").setPositiveButton("Sayfayı aç") { _, _ -> Guncelleyici.izinAc(this) }.setNegativeButton("Vazgeç", null).show(); return }; Guncelleyici.kur(this, y); ciz() }
+
+    /** 1.0.26'dan önceki sohbet bölümünün dosyaları (indirilmiş modeller, sohbet kaydı). */
+    private fun eskiler() { val l = eskiDosyalar(this); val b = l.sumOf { boy(it) }; if (b < 1_000_000) return; baslik("Eski bölümlerden kalanlar"); ikiDokunus("Eski sohbet dosyalarını sil", "Kaldırılan sohbet bölümünden kalan ${if (b > 1 shl 30) "%.1f GB".format(java.util.Locale("tr"), b / 1073741824.0) else "${b / 1048576} MB"} dosya. Notlarınıza dokunmaz") { Thread { l.forEach { it.deleteRecursively() }; runOnUiThread { if (!isFinishing) { ciz(); soyle("Silindi.") } } }.start() } }
+    private fun boy(f: File): Long = if (f.isDirectory) f.listFiles()?.sumOf { boy(it) } ?: 0 else f.length()
+    companion object {
+        /** Yalnız eski uygulamanın bilinen adları; Egemen'in kendi dosyaları («ses-1», notlar, ayarlar) listede yoktur. */
+        fun eskiDosyalar(c: android.content.Context): List<File> { val k = c.filesDir; val v = File(c.applicationInfo.dataDir, "databases")
+            return (listOf("models", "tts", "asr", "mmkv", "pals", "sessions", "session-metadata.json", "BridgeReactNativeDevBundle.js", "ReactNativeDevBundle.js").map { File(k, it) } + listOf("RKStorage", "RKStorage-journal", "download_database", "download_database-wal", "download_database-shm").map { File(v, it) } + listOf("pocketpalai.db", "pocketpalai.db-wal", "pocketpalai.db-shm").map { File(c.applicationInfo.dataDir, it) } + listOfNotNull(c.getExternalFilesDir(null)?.let { File(it, "models") })).filter { it.exists() } }
     }
     private val izleyen: () -> Unit = { if (!isFinishing) ciz() }
-    override fun onStart() { super.onStart(); Guncelleyici.izle = izleyen; SesModeli.izle = izleyen; if (a.yazMik) SesModeli.oto(this); if (Guncelleyici.durum.isNotEmpty()) ciz(); if (yeni == null && !Guncelleyici.suruyor) Guncelleyici.bak(this) { s, _ -> yeni = s; if (s != null && !isFinishing) ciz() } }
-    override fun onStop() { super.onStop(); if (Guncelleyici.izle === izleyen) Guncelleyici.izle = null; if (SesModeli.izle === izleyen) SesModeli.izle = null }      // 1.0.11: sayfa yeniden açılınca ESKİ sayfa kapanırken yenisinin izlemesini siliyordu («İniyor…»da kalıyordu)
-
-    /** 1.0.8: bağlantı sohbete de geçer; bağlandıktan sonra tek dokunuşla sohbete gidilir. */
-    private fun sohbet(): Array<View> { val i = Intent().setClassName(packageName, "com.pocketpal.SohbetActivity"); return if (packageManager.resolveActivity(i, 0) != null) arrayOf(cz.dugme("Eski sohbet ekranı") { startActivity(i) }) else arrayOf() }
-    private fun izin() = startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    override fun onStart() { super.onStart(); Guncelleyici.izle = izleyen; SesModeli.izle = izleyen; Esitleme.izleyen.add(izleyen); if (a.yazMik) SesModeli.oto(this); if (yeni == null && !Guncelleyici.suruyor) Guncelleyici.bak(this) { x, _ -> yeni = x; if (x != null && !isFinishing) ciz() } }
+    override fun onStop() { super.onStop(); if (Guncelleyici.izle === izleyen) Guncelleyici.izle = null; if (SesModeli.izle === izleyen) SesModeli.izle = null; Esitleme.izleyen.remove(izleyen) }
     override fun onRequestPermissionsResult(k: Int, p: Array<out String>, g: IntArray) { super.onRequestPermissionsResult(k, p, g); ciz() }
 }

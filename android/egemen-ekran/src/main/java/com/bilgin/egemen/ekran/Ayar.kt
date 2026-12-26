@@ -60,10 +60,10 @@ class Ayar(c: Context) {
     /** Bilgisayardaki yapay zekâya sorma (1.0.26'da kaldırıldı; yalnız deneme kabuğu açabilir). */
     var beyin: Boolean get() = b("beyin", false); set(v) { p.edit().putBoolean("beyin", v).apply() }
     fun beyinKapali() = !beyin || System.currentTimeMillis() - beyinYok in 0..6 * 3600000L
-    /** Notlar: mobil veride de eşitlensin mi; son başarılı eşitleme; görünüm (0 telefona uyar, 1 açık, 2 koyu). */
+    /** Notlar: mobil veride de eşitlensin mi; son başarılı eşitleme; görünüm (1 açık, 2 koyu, 0 telefona uyar). */
     var mobilEsit: Boolean get() = b("mobil_esit", false); set(v) { p.edit().putBoolean("mobil_esit", v).apply() }
     var esitSon: Long get() = p.getLong("esit_son", 0); set(v) { p.edit().putLong("esit_son", v).apply() }
-    var tema: Int get() = p.getInt("tema", 0); set(v) { p.edit().putInt("tema", v).apply() }
+    var tema: Int get() = p.getInt("tema", 1); set(v) { p.edit().putInt("tema", v).apply() }
     var izinSoruldu: Boolean get() = b("izin_soruldu", false); set(v) { p.edit().putBoolean("izin_soruldu", v).apply() }
     var yaziBoy: Int get() = p.getInt("yazi_boy", 1); set(v) { p.edit().putInt("yazi_boy", v).apply() }
     /** Sabah özeti: gün içindeki dakikası; kapalıysa -1. */
