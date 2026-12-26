@@ -22,16 +22,16 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/** Egemen renkleri: kömür zemin, buz mavisi vurgu. */
+/** Başka uygulamaların üstünde açılan pencerelerin renkleri: beyaz kart, lacivert vurgu (Egemen ekranlarıyla aynı). */
 object R_ {
-    const val ZEMIN = 0xFF141A22.toInt(); const val YUZEY = 0xFF1F2833.toInt(); const val YAZI = 0xFFEAF1F8.toInt(); const val SOLUK = 0xFF9FB0C2.toInt()
-    const val VURGU = 0xFF6FC3FF.toInt(); const val KOYU = 0xFF08131F.toInt(); const val TEHLIKE = 0xFFFF7A70.toInt(); const val KEHRIBAR = 0xFFFFC46B.toInt()
+    const val ZEMIN = 0xFFFFFFFF.toInt(); const val YUZEY = 0xFFE9F0F6.toInt(); const val YAZI = 0xFF1B2530.toInt(); const val SOLUK = 0xFF5F6B78.toInt(); const val KENAR = 0xFFD3DEE8.toInt()
+    const val VURGU = 0xFF1668B0.toInt(); const val KOYU = 0xFFFFFFFF.toInt(); const val TEHLIKE = 0xFFB3261E.toInt(); const val KEHRIBAR = 0xFF9A6208.toInt(); const val DINLE = 0xFFD5483B.toInt()
 }
 
 class Cizer(val c: Context) {
     val y = c.resources.displayMetrics.density
     fun dp(v: Int) = (v * y + .5f).toInt()
-    fun kutu(renk: Int, r: Int, kenar: Int = 0): Drawable = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), GradientDrawable().apply { setColor(renk); cornerRadius = dp(r).toFloat(); if (kenar != 0) setStroke(dp(1), kenar) }, null)
+    fun kutu(renk: Int, r: Int, kenar: Int = 0): Drawable = RippleDrawable(ColorStateList.valueOf(0x1F000000), GradientDrawable().apply { setColor(renk); cornerRadius = dp(r).toFloat(); if (kenar != 0) setStroke(dp(1), kenar) }, null)
     fun yazi(m: String, boy: Float = 15f, renk: Int = R_.YAZI) = TextView(c).apply { text = m; textSize = boy; setTextColor(renk) }
     fun dugme(m: String, ana: Boolean = false, renk: Int = 0, f: (View) -> Unit) = TextView(c).apply {
         text = m; textSize = 14f; gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(13), dp(6), dp(13), dp(6)); isClickable = true
@@ -42,6 +42,21 @@ class Cizer(val c: Context) {
     fun sutun() = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
 }
 
+/** Klavye üstündeki mikrofon: lacivert daire; dinlerken kiremit rengine döner ve çevresindeki halka sesinizle büyür. */
+@SuppressLint("ViewConstructor")
+class MikDugme(c: Context, private val cz: Cizer) : View(c) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG); private var renk = R_.VURGU; private var s = 0f; private val simge = c.getDrawable(R.drawable.eg_mik)!!.mutate().apply { setTint(0xFFFFFFFF.toInt()) }
+    init { isHapticFeedbackEnabled = false }
+    fun zemin(r: Int) { if (r != renk) { renk = r; if (r != R_.DINLE) s = 0f; invalidate() } }
+    fun seviye(v: Float) { if (renk != R_.DINLE) return; s = if (v > s) v else s * .8f + v * .2f; invalidate() }
+    override fun onDraw(k: Canvas) { val m = width / 2f; val ic = m * .78f
+        if (s > .02f) { p.color = renk; p.alpha = 70; k.drawCircle(m, m, ic + (m - ic) * min(1f, s), p) } else { p.color = 0x2E000000; k.drawCircle(m, m + m * .045f, ic + m * .05f, p) }
+        p.color = 0xFFFFFFFF.toInt(); k.drawCircle(m, m, ic, p); p.color = renk; k.drawCircle(m, m, ic - cz.dp(2), p)
+        val b = (ic * .62f).toInt(); simge.setBounds((m - b).toInt(), (m - b).toInt(), (m + b).toInt(), (m + b).toInt()); simge.draw(k) }
+    companion object { /** 16 bit sesin 0-1 arası gürlüğü. */
+        fun siddet(b: ByteArray): Float { var t = 0.0; var n = 0; var i = 0; while (i + 1 < b.size) { val v = (b[i].toInt() and 255) or (b[i + 1].toInt() shl 8); t += v.toDouble() * v; n++; i += 8 }; if (n == 0) return 0f; return min(1.0, Math.sqrt(t / n) / 4200).toFloat() } }
+}
+
 /** Kenardaki küçük düğme: Egemen halkası. */
 @SuppressLint("ViewConstructor")
 class HalkaGorunum(c: Context, private val cz: Cizer) : View(c) {
@@ -49,9 +64,9 @@ class HalkaGorunum(c: Context, private val cz: Cizer) : View(c) {
     init { contentDescription = "Egemen"; isHapticFeedbackEnabled = false }
     override fun onDraw(k: Canvas) {
         val m = width / 2f; val r = m - cz.dp(3)
-        p.style = Paint.Style.FILL; p.color = 0xD9141A22.toInt(); k.drawCircle(m, m, r, p)
+        p.style = Paint.Style.FILL; p.color = 0x33000000; k.drawCircle(m, m + cz.dp(1), r + cz.dp(1), p); p.color = 0xFFFFFFFF.toInt(); k.drawCircle(m, m, r, p)
         p.style = Paint.Style.STROKE; p.strokeWidth = cz.dp(2).toFloat() * 1.2f; p.color = R_.VURGU; k.drawCircle(m, m, r * .62f, p)
-        p.style = Paint.Style.FILL; p.color = R_.KEHRIBAR; k.drawCircle(m, m, r * .2f, p)
+        p.style = Paint.Style.FILL; p.color = 0xFFF2B65A.toInt(); k.drawCircle(m, m, r * .22f, p)
     }
 }
 
@@ -101,7 +116,7 @@ class SecGorunum(c: Context, private val cz: Cizer, private val resim: Bitmap) :
         val s = ol()
         k.drawBitmap(resim, null, RectF(0f, 0f, resim.width * s, resim.height * s), p); k.drawColor(0x40000000)
         p.style = Paint.Style.FILL
-        for ((i, w) in kelimeler.withIndex()) { p.color = if (i in secili) 0x806FC3FF.toInt() else 0x22FFFFFF; val m = cz.dp(1); k.drawRoundRect(w.yer.left * s - m, w.yer.top * s - m, w.yer.right * s + m, w.yer.bottom * s + m, cz.dp(3).toFloat(), cz.dp(3).toFloat(), p) }
+        for ((i, w) in kelimeler.withIndex()) { p.color = if (i in secili) 0x806FC3FF.toInt() else 0x33FFFFFF; val m = cz.dp(1); k.drawRoundRect(w.yer.left * s - m, w.yer.top * s - m, w.yer.right * s + m, w.yer.bottom * s + m, cz.dp(3).toFloat(), cz.dp(3).toFloat(), p) }
         alan?.let { p.style = Paint.Style.STROKE; p.strokeWidth = cz.dp(2).toFloat(); p.color = R_.VURGU; k.drawRoundRect(it, cz.dp(6).toFloat(), cz.dp(6).toFloat(), p) }
     }
 

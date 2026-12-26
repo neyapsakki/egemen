@@ -184,8 +184,8 @@
   // ------------------------------------------------------------ görünüm (gizle / göster) ve tema
   var GORUNUM = { gizli: [] };
   var GIZLENEBILIR = [
-    ['ekip-yapilanlar', 'Asistan: Yapılanlar satırı'], ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['ayar-ozellik', 'Ayarlar: Egemen özellikleri kartı'], ['dosya-telefon', 'Dosyalar: Telefonu yedekle düğmesi'], ['ayar-telefon', 'Ayarlar: Telefonu yedekle kartı'], ['ayar-kim', 'Ayarlar: Kimin sesi kartı'], ['ekip-karsi', 'Asistan: Karşı görüş düğmesi'], ['ekip-gece', 'Asistan: Geceye bırak düğmesi'], ['ekip-dinle', 'Asistan: Dinle düğmesi'], ['ekip-uygulama', 'Asistan: Uygulama olarak ekle düğmesi'], ['gez-egemen', 'Menü: Egemen'], ['egemen-durum', 'Egemen: üstteki durum şeridi'], ['egemen-hizli', 'Egemen: hızlı düğmeler'], ['egemen-mik', 'Egemen: mikrofon düğmesi'], ['ayar-tanitim', 'Ayarlar: Asistan tanıtımı kartı'], ['ekip-tanitim', 'Asistan: «Neler yapabilir?» bağlantısı'], ['ekip-komut', 'Asistan menüsü: uyut / ekran kartını boşalt'], ['ekip-mikrofon', 'Asistan: mikrofon düğmesi'], ['ekip-ek', 'Asistan: dosya / fotoğraf ekleme düğmesi'], ['ekip-kritik', 'Asistan: «Kritik» düğmesi'], ['ekip-kabul', 'Asistan işi: kabul listesi kartı'], ['ekip-kabul-duzelt', 'Asistan işi: kabul listesini düzelt düğmesi'], ['ekip-sonuc-kabul', 'Asistan işi: «Kabul ediyorum» düğmesi'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-ekip', 'Menü: Asistan (yapay zekâ)'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
-    ['gez-araclar', 'Menü: Araçlar'], ['ara', 'Üstteki arama kutusu'], ['tema', 'Tema düğmesi'], ['yolrozet', 'Bağlantı yolu işareti (Ev ağı / İnternet)'],
+    ['ayar-egemen', 'Ayarlar: Egemen kartı'], ['dosya-telefon', 'Dosyalar: Telefonu yedekle düğmesi'], ['ayar-telefon', 'Ayarlar: Telefonu yedekle kartı'], ['gez-notlar', 'Menü: Notlar'], ['gez-dosyalar', 'Menü: Dosyalar'], ['gez-video', 'Menü: Video'], ['gez-blog', 'Menü: Blog'], ['gez-yedek', 'Menü: Yedekler'],
+    ['ara', 'Üstteki arama kutusu'], ['tema', 'Tema düğmesi'], ['yolrozet', 'Bağlantı yolu işareti (Ev ağı / İnternet)'],
     ['yazma-mikrofon', 'Yazma kutusu: mikrofon'], ['yazma-ek', 'Yazma kutusu: dosya ekle'], ['yazma-bicim', 'Yazma kutusu: «Aa» yazı biçimi'],
     ['satir-tasi', 'Satır menüsü: başka nota taşı'], ['satir-kopyala', 'Satır menüsü: kopyala'], ['satir-blog', 'Satır menüsü: blogda yayımla'],
     ['satir-neden', 'Satır menüsü: neden ekle'], ['satir-yukari', 'Satır menüsü: yukarı / aşağı'], ['not-sec', 'Not: seçme düğmesi'],
@@ -193,7 +193,8 @@
   ];
   // 1.6: üye (yöneticinin eklediği kullanıcı) blog ve yedekleri görmez; kendi notları, kendi klasörü
   var ROL = 'yonetici', UYE_GIZLI = ['gez-blog', 'gez-yedek', 'gez-video', 'gez-ekip', 'gez-egemen', 'satir-blog'];
-  function gizli(k) { return GORUNUM.gizli.indexOf(k) >= 0 || (ROL === 'uye' && UYE_GIZLI.indexOf(k) >= 0); }
+  var KALKTI = ['ayar-tanitim', 'ayar-ozellik', 'ayar-kim'];
+  function gizli(k) { return KALKTI.indexOf(k) >= 0 || GORUNUM.gizli.indexOf(k) >= 0 || (ROL === 'uye' && UYE_GIZLI.indexOf(k) >= 0); }
   function gizlilikUygula(kok) { (kok || document).querySelectorAll('[data-g]').forEach(function (e) { e.hidden = gizli(e.dataset.g); }); }
   function temaDugme() { var t = document.documentElement.dataset.tema || (matchMedia('(prefers-color-scheme: dark)').matches ? 'koyu' : 'acik'); $('#temaD').innerHTML = ikon(t === 'koyu' ? 'gunes' : 'ay'); }
   $('#temaD').onclick = function () {
@@ -203,7 +204,9 @@
   };
 
   // ------------------------------------------------------------ gezinme
-  var SAYFALAR = [['notlar', 'Notlar', 'not'], ['dosyalar', 'Dosyalar', 'dosya'], ['egemen', 'Egemen', 'egemen'], ['ekip', 'Asistan', 'ekip'], ['video', 'Video', 'video'], ['araclar', 'Araçlar', 'arac'], ['blog', 'Blog', 'blog'], ['yedek', 'Yedekler', 'yedek'], ['ayarlar', 'Ayarlar', 'ayar']];
+  // 2.7: Egemen, Asistan ve Araçlar sayfaları kaldırıldı (kayıtlar durur; yalnız ekrandan kalktı)
+  var KALKAN = ['egemen', 'jarvis', 'ekip', 'araclar', 'tanitim'];
+  var SAYFALAR = [['notlar', 'Notlar', 'not'], ['dosyalar', 'Dosyalar', 'dosya'], ['video', 'Video', 'video'], ['blog', 'Blog', 'blog'], ['yedek', 'Yedekler', 'yedek'], ['ayarlar', 'Ayarlar', 'ayar']];
   function gezCiz(aktif) {
     var y = $('#yanGez'), a = $('#altGez'); y.innerHTML = ''; a.innerHTML = '';
     SAYFALAR.forEach(function (s) {
@@ -238,6 +241,7 @@
     SAYFA_NO++; menuKapat(); egKapat();
     var hs = decodeURIComponent(location.hash.slice(1) || 'notlar'), p = hs.split('/'), s = p[0];
     var gezS = { not: 'notlar', yazi: 'blog', ara: 'notlar', hatirlatmalar: 'notlar', cikti: 'notlar', tanitim: 'ayarlar', takip: 'araclar', celiski: 'araclar', kanun: 'araclar', fisler: 'araclar', fis: 'araclar', uygulamalar: 'araclar', uygulama: 'araclar', sozler: 'araclar', telefon: 'araclar', olcer: 'araclar', ogren: 'araclar', asildisk: 'ayarlar' }[s] || s;
+    if (KALKAN.indexOf(s) >= 0) { location.hash = '#notlar'; return; }
     if (ROL === 'uye' && (gezS === 'blog' || gezS === 'yedek' || gezS === 'video' || gezS === 'ekip' || gezS === 'egemen')) { location.hash = '#notlar'; return; }
     gezCiz(gezS);
     yazmaKapat();
@@ -516,20 +520,10 @@
   }
   /* Ayarlar → Egemen kartı: ücretsiz bulut adresi / anahtarı, telefon bağlama (QR), bağlı telefonlar */
   function egemenKarti() {
-    var k = el('<div class="kart ic" data-g="ayar-egemen"><h2 style="font-size:16px;margin:0 0 6px">Egemen</h2>' +
-      '<p class="soluk kucuk">Genel sorular ücretsiz buluta (Sunucu\'daki FreeLLMAPI) gider; kişisel bilgi içerenler yalnız Asıl bilgisayarda işlenir.</p>' +
-      '<div class="anahtar"><span>Ücretsiz bulut</span><span id="egBulDurum" class="rozet">bakılıyor…</span></div>' +
-      '<div class="anahtar"><span>Kullanılsın</span><label class="dugme-sw"><input type="checkbox" id="egBulAcik"><span></span></label></div>' +
-      '<label class="kucuk soluk">Adres</label><input class="girdi" id="egBulAdres" autocomplete="off" spellcheck="false">' +
-      '<label class="kucuk soluk">Birleşik anahtar (FreeLLMAPI panelindeki)</label><input class="girdi" id="egBulAnahtar" type="password" autocomplete="off" placeholder="değiştirmek için yazın">' +
-      '<div class="dugmeler"><button class="dugme ana-d" id="egBulKaydet">Kaydet ve dene</button></div><hr>' +
-      '<div class="anahtar"><span>Telefon uygulaması (Egemen)</span><button class="dugme" id="egTelBagla">Telefon bağla</button></div>' +
+    var k = el('<div class="kart ic" data-g="ayar-egemen"><h2 style="font-size:16px;margin:0 0 6px">Telefondaki Egemen</h2>' +
+      '<p class="soluk kucuk">Bağlı telefondaki notlar Depo ile eşitlenir.</p>' +
+      '<div class="anahtar"><span>Egemen uygulaması</span><button class="dugme" id="egTelBagla">Telefon bağla</button></div>' +
       '<div id="egCihazlar"></div></div>');
-    function bulYaz(b) {
-      var d = k.querySelector('#egBulDurum'); d.className = 'rozet ' + (b.acik ? 'yesil' : 'kirmizi'); d.textContent = b.acik ? 'çalışıyor' : (b.etkin ? 'ulaşılamıyor' : 'kapalı');
-      k.querySelector('#egBulAcik').checked = !!b.etkin; k.querySelector('#egBulAdres').value = b.adres || '';
-      k.querySelector('#egBulAnahtar').placeholder = b.anahtar_var ? 'kayıtlı (değiştirmek için yazın)' : 'yok';
-    }
     function cihazYaz(l) {
       var c = k.querySelector('#egCihazlar'); c.innerHTML = '';
       if (!l.length) { c.appendChild(el('<p class="soluk kucuk">Bağlı telefon yok.</p>')); return; }
@@ -539,20 +533,13 @@
         c.appendChild(s);
       });
     }
-    api('GET', '/api/jarvis/ayar').then(function (j) { bulYaz(j.bulut); }).catch(function () {});
     api('GET', '/api/egemen/cihaz').then(function (j) { cihazYaz(j.cihazlar); }).catch(function () {});
-    k.querySelector('#egBulKaydet').onclick = function () {
-      var b = this; b.disabled = true;
-      api('POST', '/api/jarvis/ayar', { etkin: k.querySelector('#egBulAcik').checked, adres: k.querySelector('#egBulAdres').value, anahtar: k.querySelector('#egBulAnahtar').value })
-        .then(function (j) { k.querySelector('#egBulAnahtar').value = ''; bulYaz(j.bulut); bildir(j.bulut.acik ? 'Bulut çalışıyor.' : 'Kaydedildi ama buluta ulaşılamadı.', !j.bulut.acik); })
-        .catch(hataGoster).then(function () { b.disabled = false; });
-    };
     k.querySelector('#egTelBagla').onclick = function () {
       sor('Telefonun adı', 'Telefonum').then(function (ad) {
         if (ad === null) return;
         return Promise.all([api('POST', '/api/egemen/cihaz', { ad: ad }), qrYukle()]).then(function (r) {
           var j = r[0]; cihazYaz(j.cihazlar);
-          pencere('<h3>Telefonu bağla</h3><p class="kucuk">Bu sayfa bağlayacağınız telefondaysa aşağıdaki düğmeye basın. Başka telefonsa Egemen uygulamasında <b>Modeller → + → Uzak sunucu</b> → QR simgesiyle bu kodu okutun.</p>' +
+          pencere('<h3>Telefonu bağla</h3><p class="kucuk">Bu sayfa bağlayacağınız telefondaysa aşağıdaki düğmeye basın. Başka telefonsa Depo\'yu o telefonda açıp yine buradan bağlayın.</p>' +
             (/Android/i.test(navigator.userAgent) ? '<div class="dugmeler"><a class="dugme ana-d" data-bu>Bu telefonu bağla</a><a class="dugme" data-yaz>Egemen Yaz\'ı bağla</a></div>' : '') +
             '<div class="eg-qr"></div><p class="soluk kucuk">Bu kod yalnız şimdi görünür. Telefon kaybolursa Ayarlar → Egemen\'den «Kaldır».</p>' +
             '<div class="dugmeler"><button class="dugme" data-k>Adresi kopyala</button><button class="dugme ana-d" data-t>Tamam</button></div>', function (p, kapat) {
@@ -2764,7 +2751,7 @@
       $('#sesKaydet').onclick = function () { api('POST', '/api/ses', { cihaz: $('#sesCihaz').value, sozluk: $('#sesSozluk').value, duzelt: $('#sesDuzelt').value, bellekte: $('#sesBellek').checked, kaydet: $('#sesKayit').checked }).then(function () { bildir('Kaydedildi. Değişiklik bir sonraki kayıtta geçerli.'); }).catch(hataGoster); };
       iz.appendChild(bildirimKarti());
       var tyk = el('<div class="kart ic" data-g="ayar-telefon"><h2 style="font-size:16px;margin:0 0 6px">Telefonu yedekle</h2><p class="soluk kucuk">iPhone\'un tamamı; Android\'in dosyaları, kişileri, mesajları 10 TB diske. Telefon Sunucu\'ya kabloyla takılır.</p><div class="dugmeler"><button class="dugme ana-d">Aç</button></div></div>'); tyk.querySelector('button').onclick = function () { location.hash = '#telefon'; }; tyk.hidden = gizli('ayar-telefon'); iz.appendChild(tyk);
-      if (!uye) { iz.appendChild(guncelleKarti()); iz.appendChild(guncelleKarti(true)); }
+      if (!uye) { iz.appendChild(guncelleKarti()); }
       if (!uye) iz.appendChild(sesKimKarti());
       if (!uye) iz.appendChild(egemenKarti());
       if (!uye) iz.appendChild(tanitimKarti());

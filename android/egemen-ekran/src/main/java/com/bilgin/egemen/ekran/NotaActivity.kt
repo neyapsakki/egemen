@@ -23,7 +23,8 @@ class NotaActivity : Activity() {
             contentResolver.openInputStream(u).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = k }) }
         } catch (e: Exception) { null } else null
         val y = { t: String -> Toast.makeText(c, t, Toast.LENGTH_LONG).show() }
-        if (!a.bagli) { y("Önce Depo'ya bağlayın."); startActivity(Intent(this, AyarActivity::class.java)) } else if (m.isEmpty() && r == null) y("Gönderilecek bir şey yok.") else {
+        val kay0 = referrer?.host?.takeIf { it != packageName }?.let { try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(it, 0)).toString() } catch (e: Exception) { "" } } ?: ""
+        if (r == null) { if (m.isEmpty()) y("Yazı yok.") else { com.bilgin.defter.Esitleme.kur(c); val n = com.bilgin.defter.Defter.al(c).yazidan((i.getStringExtra(Intent.EXTRA_SUBJECT)?.takeIf { it.isNotBlank() && it !in m }?.let { it + "\n" } ?: "") + m, kay0); y("✓ Not alındı: «${n.baslik.take(40)}»") } } else if (!a.bagli) { y("Önce Depo'ya bağlayın."); startActivity(Intent(this, AyarActivity::class.java)) } else if (m.isEmpty() && r == null) y("Gönderilecek bir şey yok.") else {
             val kay = referrer?.host?.let { try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(it, 0)).toString() } catch (e: Exception) { "" } } ?: ""
             val j = JSONObject().put("metin", m).put("uygulama", kay).put("baslik", i.getStringExtra(Intent.EXTRA_SUBJECT) ?: ""); if (a.notId > 0) j.put("not_id", a.notId)
             DepoAg(a).yolla("not", j, r, { y("✓ «${it.optString("baslik")}» notunda") }, { h -> y(h) })

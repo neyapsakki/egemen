@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
-import android.widget.ImageView
 import com.bilgin.yaz.AdliZaman
 import com.bilgin.yaz.DepoBaglansi
 import com.bilgin.yaz.MikrofonKoprusu
@@ -48,6 +47,8 @@ class YazMikrofonu(
         fun kapat(dugme: View)
         /** Düğmenin yanındaki yazı; boşsa kaldırılır. */
         fun yazi(m: String)
+        /** Parmağın ekranda değdiği yer: düğmenin yan kalıp kalmadığı buradan da anlaşılır. */
+        fun degdi(x: Int, y: Int) {}
         /** Parmak ilk değdiği yerden bu kadar uzakta (piksel). */
         fun surukle(dx: Int, dy: Int)
         fun birak()
@@ -60,7 +61,7 @@ class YazMikrofonu(
     }
 
     private val ana = Handler(Looper.getMainLooper())
-    private var dugme: ImageView? = null
+    private var dugme: MikDugme? = null
     internal var is_: Dinleme? = null; private set
     val acik get() = dugme != null
     val gorunum: View? get() = dugme
@@ -88,7 +89,7 @@ class YazMikrofonu(
 
     private fun ac() {
         if (dugme != null) return
-        val m = ImageView(c).apply { setImageResource(R.drawable.egemen_mikrofon); val b = cz.dp(11); setPadding(b, b, b, b); contentDescription = "Konuşarak yaz"; isHapticFeedbackEnabled = false; background = cz.kutu(R_.ZEMIN, 60, 0x55FFFFFF); setOnClickListener { basildi() } }
+        val m = MikDugme(c, cz).apply { contentDescription = "Konuşarak yaz"; setOnClickListener { basildi() } }
         dokunma(m); dugme = m; cerceve.ac(m)
     }
 
@@ -98,7 +99,7 @@ class YazMikrofonu(
         val menu = Runnable { if (!tas) { uzun = true; cerceve.menu() } }
         v.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { bx = e.rawX; by = e.rawY; tas = false; uzun = false; v.isPressed = true; ana.postDelayed(menu, 600) }
+                MotionEvent.ACTION_DOWN -> { bx = e.rawX; by = e.rawY; cerceve.degdi(bx.toInt(), by.toInt()); tas = false; uzun = false; v.isPressed = true; ana.postDelayed(menu, 600) }
                 MotionEvent.ACTION_MOVE -> if (!uzun && (tas || abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(10))) { if (!tas) { tas = true; v.isPressed = false; ana.removeCallbacks(menu) }; cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()) }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { ana.removeCallbacks(menu); v.isPressed = false; if (tas) { if (e.actionMasked == MotionEvent.ACTION_UP) cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()); cerceve.birak() } else if (!uzun && e.actionMasked == MotionEvent.ACTION_UP) v.performClick() }
             }
@@ -106,7 +107,7 @@ class YazMikrofonu(
         }
     }
 
-    private fun yaz(m: String, renk: Int) { if (m != durum) { durum = m; cerceve.yazi(m) }; dugme?.setColorFilter(renk); dugme?.contentDescription = if (m.startsWith("Dinliyorum") || m.startsWith("Bağlan")) "Bitir" else "Konuşarak yaz" }
+    private fun yaz(m: String, renk: Int) { if (m != durum) { durum = m; cerceve.yazi(m) }; dugme?.zemin(renk); dugme?.contentDescription = if (m.startsWith("Dinliyorum") || m.startsWith("Bağlan")) "Bitir" else "Konuşarak yaz" }
 
     private fun yerelSifirla() { yerel = false }
 
@@ -135,7 +136,7 @@ class YazMikrofonu(
             override fun sesGonderildi(baytSayisi: Int) {}
         }
         private var sonSoz = ""
-        val oturum: Oturum = Oturum(alici, MikrofonKoprusu(mikrofonAc) { ana.post(it) }, depoAc(geri), AdliZaman({ r, ms -> ana.postDelayed(r, ms) }, { r -> ana.removeCallbacks(r) }),
+        val oturum: Oturum = Oturum(alici, MikrofonKoprusu({ p -> mikrofonAc { b -> val g = MikDugme.siddet(b); ana.post { dugme?.seviye(g) }; p(b) } }) { ana.post(it) }, depoAc(geri), AdliZaman({ r, ms -> ana.postDelayed(r, ms) }, { r -> ana.removeCallbacks(r) }),
             object : Oturum.GeriBildirim { override fun uyari(mesaj: String) { uyari = mesaj }; override fun durum(asama: Oturum.Durum) { goster() } })
         val suruyor get() = oturum.durum != Oturum.Durum.BOS
 
@@ -144,11 +145,11 @@ class YazMikrofonu(
         internal fun goster() {
             if (is_ !== this && is_ != null) return
             when (oturum.durum) {
-                Oturum.Durum.BAGLANIYOR -> yaz("Bağlanıyorum, konuşun", 0xFFFFB74D.toInt())
-                Oturum.Durum.DINLIYOR -> if (bitiriliyor) yaz("Düzeltiyorum…", 0xFF90CAF9.toInt()) else yaz(if (yerel) "Dinliyorum · internetsiz" else "Dinliyorum…", 0xFFFF6B6B.toInt())
+                Oturum.Durum.BAGLANIYOR -> yaz("Bağlanıyorum, konuşun", 0xFFC77E12.toInt())
+                Oturum.Durum.DINLIYOR -> if (bitiriliyor) yaz("Düzeltiyorum…", 0xFF5B7F9E.toInt()) else yaz(if (yerel) "Dinliyorum · internetsiz" else "Dinliyorum…", R_.DINLE)
                 Oturum.Durum.BOS -> {
-                    if (yazilamadi && sonSoz.isNotBlank()) { kopyala(sonSoz); yaz("Buraya yazamadım, kopyaladım", 0xFFFFFFFF.toInt()); yazilamadi = false } else yaz(uyari, 0xFFFFFFFF.toInt())
-                    if (durum.isNotEmpty()) ana.postDelayed({ if (is_?.suruyor != true) yaz("", 0xFFFFFFFF.toInt()) }, 5000)
+                    if (yazilamadi && sonSoz.isNotBlank()) { kopyala(sonSoz); yaz("Buraya yazamadım, kopyaladım", R_.VURGU); yazilamadi = false } else yaz(uyari, R_.VURGU)
+                    if (durum.isNotEmpty()) ana.postDelayed({ if (is_?.suruyor != true) yaz("", R_.VURGU) }, 5000)
                 }
             }
         }
