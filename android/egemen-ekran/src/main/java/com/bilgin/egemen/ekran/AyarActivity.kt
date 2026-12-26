@@ -51,6 +51,7 @@ class AyarActivity : Activity() {
         val ustte = yeni != null || Guncelleyici.suruyor || intent?.getBooleanExtra("guncelle", false) == true      // 1.0.19: yeni sürüm varken en üstte (25.12: «Güncelleme ekranı yok ki Egemen'de»)
         if (ustte) guncelleKarti()
         val ac = EkranServisi.acik(this); val mk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        mikrofonKarti()
         kart("1. Depo", if (a.bagli) (baglanti.ifEmpty { "Kayıtlı" }) + " · " + (Uri.parse(a.adres).host ?: "") else "Telefonda Depo'yu açın: Ayarlar → Egemen → Telefon bağla → «Bu telefonu bağla».",
             cz.dugme(if (a.bagli) "Bağlantıyı değiştir" else "Bağlantı yazısını yapıştır") { val g = EditText(this).apply { hint = "https://…/v1#anahtar=…" }; AlertDialog.Builder(this).setTitle("Bağlantı yazısı").setView(g).setPositiveButton("Bağla") { _, _ -> bagla(g.text.toString()) }.setNegativeButton("Vazgeç", null).show() }, *sohbet())
         if (ac) kart("2. Ekranı görme izni", "✓ Açık. Kapatmak isterseniz aynı yerden kapatılır.", cz.dugme("İzin sayfası") { izin() })
@@ -60,10 +61,26 @@ class AyarActivity : Activity() {
         kart("4. Arama izni", if (rh) "✓ Açık. «Ahmet'i ara» deyince rehberden bulur, size sorar, sonra arar." else "«Ahmet'i ara» diyebilmeniz için rehbere bakma ve arama izni. Rehber telefondan dışarı gönderilmez; aramadan önce hep sorulur.", *(if (rh) arrayOf() else arrayOf<View>(cz.dugme("İzin ver", true) { requestPermissions(ARAMA, 2) })))
         hatirlatKarti()
         if (!ustte) guncelleKarti()
-        kart("Nasıl çalışsın", "", anahtar("Klavyede mikrofon", "Klavye açılınca üstünde küçük mikrofon çıkar; dokunup konuşun, yazıya döksün. Şifre ve banka ekranlarında çıkmaz", a.yazMik) { a.yazMik = it }, anahtar("Kenar düğmesi", "Her uygulamada kenarda durur; sürükleyip taşıyabilirsiniz", a.dugme) { a.dugme = it }, anahtar("Yazı seçince sor", "Elle yazı seçince «Nota gönder» çıkar", a.secince) { a.secince = it; ciz() },
+        kart("Nasıl çalışsın", "", anahtar("Kenar düğmesi", "Her uygulamada kenarda durur; sürükleyip taşıyabilirsiniz", a.dugme) { a.dugme = it }, anahtar("Yazı seçince sor", "Elle yazı seçince «Nota gönder» çıkar", a.secince) { a.secince = it; ciz() },
             anahtar("Sormadan hemen gönder", "Seçtiğiniz yazı bekletmeden nota gider; «Geri al» çıkar", a.hemen) { a.hemen = it; if (it) a.secince = true; ciz() }, anahtar("Sesli cevap", "Kapalıyken yalnız yazıyla cevap verir", a.sesli) { a.sesli = it }, anahtar("Sohbet sürsün", "Cevaptan sonra yine dinler; siz susunca biter", a.sohbet) { a.sohbet = it })
         kart("Notlar nereye gitsin?", "«" + a.notAd.ifEmpty { "Telefondan" } + "»", cz.dugme("Başka not seç") { notSec() })
         kart("Neyi görür?", "Yalnız siz çağırınca ekrana bakar. Şifre kutularını okumaz, banka ekranlarına dokunmaz. Mesajlaşma ve kişisel bilgi olan ekranlar internetteki yapay zekâya gitmez; yalnız sizin bilgisayarınız bakar.")
+    }
+    /** 1.0.22: klavye mikrofonunun hepsi tek yerde. */
+    private var silSor = false
+    private fun mikrofonKarti() {
+        val hz = SesModeli.hazirMi(this); val l = ArrayList<View>()
+        l.add(anahtar("Klavyede mikrofon", "Klavye açılınca küçük mikrofon çıkar; dokunup konuşun, yazıya döker. Şifre ve banka ekranlarında çıkmaz", a.yazMik) { a.yazMik = it; if (it) SesModeli.oto(this); ciz() })
+        if (a.yazMik) {
+            val bo = listOf(38 to "Küçük", 46 to "Orta", 56 to "Büyük"); val bi = bo.indexOfFirst { it.first == a.mikBoy }.coerceAtLeast(0)
+            l.add(cz.satir(cz.dugme("Boyu: ${bo[bi].second}") { a.mikBoy = bo[(bi + 1) % 3].first; ciz() }, cz.dugme("Yerini başa al") { a.mikYerSil(); android.widget.Toast.makeText(this, "İlk yerine alındı.", android.widget.Toast.LENGTH_SHORT).show() }))
+            if (a.mikGizli.isNotEmpty()) l.add(cz.dugme("Gizlenen ${a.mikGizli.size} uygulamada yeniden göster") { a.mikGizli = emptySet(); ciz() })
+            l.add(cz.yazi(if (hz) "✓ İnternetsiz çalışma hazır. İnternet yokken ya da kesilince telefon kendisi yazar." else if (SesModeli.suruyor) "İnternetsiz çalışma: ${SesModeli.durum}" else "İnternetsiz çalışma için bir kez ${SesModeli.BOYUT / 1000000} MB inmesi gerekiyor. Wi-Fi'de kendiliğinden iner." + (if (SesModeli.durum.isNotEmpty()) "\n${SesModeli.durum}" else ""), 14f, if (hz) R_.YAZI else R_.KEHRIBAR).apply { setPadding(0, cz.dp(6), 0, cz.dp(2)) })
+            if (hz) { l.add(anahtar("Hep telefonda yaz", "İnternet olsa da sesiniz telefondan çıkmaz. Kapalıyken internet varken daha doğru yazar", a.mikTelefonda) { a.mikTelefonda = it })
+                l.add(cz.dugme(if (silSor) "Emin misiniz? Silmek için yeniden dokunun" else "İnternetsiz dosyaları sil", renk = if (silSor) R_.TEHLIKE else 0) { if (silSor) { silSor = false; SesModeli.sil(this) } else silSor = true; ciz() }) }
+            else if (SesModeli.suruyor) l.add(cz.dugme("Durdur") { SesModeli.durdur() }) else l.add(cz.dugme("Şimdi indir", true) { if (SesModeli.wifide(this)) SesModeli.indir(this) else AlertDialog.Builder(this).setTitle("Wi-Fi yok").setMessage("Mobil internetinizden ${SesModeli.BOYUT / 1000000} MB harcanır.").setPositiveButton("İndir") { _, _ -> SesModeli.indir(this) }.setNegativeButton("Vazgeç", null).show() })
+        }
+        kart("Klavye mikrofonu", if (a.yazMik) "Yerini beğenmezseniz parmağınızla sürükleyin, bıraktığınız yerde kalır. Basılı tutunca küçük menü açılır." else "", *l.toTypedArray())
     }
     /** 1.0.15: hatırlatmalar telefonun içinde. */
     private fun hatirlatKarti() {
@@ -88,8 +105,8 @@ class AyarActivity : Activity() {
         Guncelleyici.kur(this, y); ciz()
     }
     private val izleyen: () -> Unit = { if (!isFinishing) ciz() }
-    override fun onStart() { super.onStart(); Guncelleyici.izle = izleyen; if (Guncelleyici.durum.isNotEmpty()) ciz(); if (yeni == null && !Guncelleyici.suruyor) Guncelleyici.bak(this) { s, _ -> yeni = s; if (s != null && !isFinishing) ciz() } }
-    override fun onStop() { super.onStop(); if (Guncelleyici.izle === izleyen) Guncelleyici.izle = null }      // 1.0.11: sayfa yeniden açılınca ESKİ sayfa kapanırken yenisinin izlemesini siliyordu («İniyor…»da kalıyordu)
+    override fun onStart() { super.onStart(); Guncelleyici.izle = izleyen; SesModeli.izle = izleyen; if (a.yazMik) SesModeli.oto(this); if (Guncelleyici.durum.isNotEmpty()) ciz(); if (yeni == null && !Guncelleyici.suruyor) Guncelleyici.bak(this) { s, _ -> yeni = s; if (s != null && !isFinishing) ciz() } }
+    override fun onStop() { super.onStop(); if (Guncelleyici.izle === izleyen) Guncelleyici.izle = null; if (SesModeli.izle === izleyen) SesModeli.izle = null }      // 1.0.11: sayfa yeniden açılınca ESKİ sayfa kapanırken yenisinin izlemesini siliyordu («İniyor…»da kalıyordu)
 
     /** 1.0.8: bağlantı sohbete de geçer; bağlandıktan sonra tek dokunuşla sohbete gidilir. */
     private fun sohbet(): Array<View> { val i = packageManager.getLaunchIntentForPackage(packageName); return if (a.bagli && i != null) arrayOf(cz.dugme("Sohbeti aç", true) { startActivity(i) }) else arrayOf() }

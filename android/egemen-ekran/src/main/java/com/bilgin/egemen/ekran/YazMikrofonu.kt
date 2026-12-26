@@ -3,30 +3,30 @@ package com.bilgin.egemen.ekran
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
 import com.bilgin.yaz.AdliZaman
 import com.bilgin.yaz.DepoBaglansi
 import com.bilgin.yaz.MikrofonKoprusu
 import com.bilgin.yaz.Oturum
 import com.bilgin.yaz.ParolaKarari
+import kotlin.math.abs
 
 /**
  * 1.0.17 — Klavye açılınca üstünde küçük mikrofon; konuşunca yazı alanına anlık yazar.
  * İşletme sahibi 25.12.2026: «Egemen'de her şeyi güncelleyip bir yerden kullanırım, bir daha güvenlik istemez.» Bu yüzden ayrı uygulama ya da ayrı klavye değil:
  * Egemen'in zaten açık olan ekran yardımcısı içinde çalışır, yeni izin istemez. Dinleme akışını (Oturum ve yanındakiler) Egemen yazdı; Android'e bağlayan kısım Claude.
  * Şifre kutusunda hiç çıkmaz. Titreşim yoktur.
+ * 1.0.22 (26.12.2026: «gönder butonunla aynı hizadaydı, kapatmak zorunda kaldım… istediğim yere koyabileyim»): düğme basılı tutmadan sürüklenir, bırakılan yerde kalır.
+ * Yazı («Dinliyorum…») ayrı, dokunulmayan bir penceredir; düğmenin yeri dinlerken kaymaz. Basılı tutunca küçük menü açılır.
  */
 class YazMikrofonu(
     private val c: Context,
     private val cz: Cizer,
     /** Odaktaki yazı alanı; yoksa, şifreyse ya da korunan uygulamadaysa null. */
     private val bul: () -> Alan?,
-    private val koy: (View) -> Unit,
-    private val at: (View) -> Unit,
+    private val cerceve: Cerceve,
     private val depoAc: (DepoBaglansi.GeriCagri) -> Oturum.Baglanti,
     private val mikrofonAc: ((ByteArray) -> Unit) -> (() -> Unit),
     /** İzin / bağlantı eksikse nedenini söyleyip yönlendirir; tamamsa true. */
@@ -42,17 +42,31 @@ class YazMikrofonu(
         fun ayniMi(o: Alan): Boolean
     }
 
+    /** Pencereler servistedir; burada yalnız ne istendiği söylenir. */
+    interface Cerceve {
+        fun ac(dugme: View)
+        fun kapat(dugme: View)
+        /** Düğmenin yanındaki yazı; boşsa kaldırılır. */
+        fun yazi(m: String)
+        /** Parmak ilk değdiği yerden bu kadar uzakta (piksel). */
+        fun surukle(dx: Int, dy: Int)
+        fun birak()
+        fun menu()
+    }
+
     companion object {
         /** Erişilebilirlik düğümü şifre kutusu mu. */
         fun sifreMi(isPassword: Boolean, inputType: Int) = isPassword || ParolaKarari.parolaMi(inputType)
     }
 
     private val ana = Handler(Looper.getMainLooper())
-    private var kutu: LinearLayout? = null; private var yaziY: TextView? = null; private var dugme: ImageView? = null
+    private var dugme: ImageView? = null
     internal var is_: Dinleme? = null; private set
-    val acik get() = kutu != null
-    val gorunum: View? get() = kutu
-    val durum get() = yaziY?.text?.toString() ?: ""
+    val acik get() = dugme != null
+    val gorunum: View? get() = dugme
+    var durum = ""; private set
+    /** Telefonun içinde yazılıyorsa «İnternetsiz» denir. */
+    var yerel = false; set(v) { field = v; is_?.goster() }
 
     private var kayip = 0
     /** Alan ya da klavye bir an görünmedi; kısa süre sonra yeniden bakılmalı. */
@@ -70,17 +84,31 @@ class YazMikrofonu(
         kapat()
     }
 
-    fun kapat() { kayip = 0; is_?.birak(); is_ = null; kutu?.let(at); kutu = null; yaziY = null; dugme = null }
+    fun kapat() { kayip = 0; is_?.birak(); is_ = null; if (durum.isNotEmpty()) { durum = ""; cerceve.yazi("") }; dugme?.let { cerceve.kapat(it) }; dugme = null }
 
     private fun ac() {
-        if (kutu != null) return
-        val y = cz.yazi("", 14f).apply { visibility = View.GONE; setPadding(cz.dp(12), 0, cz.dp(2), 0); maxLines = 1 }
-        val m = ImageView(c).apply { setImageResource(R.drawable.egemen_mikrofon); setPadding(cz.dp(11), cz.dp(11), cz.dp(11), cz.dp(11)); contentDescription = "Konuşarak yaz"; isHapticFeedbackEnabled = false; setOnClickListener { basildi() } }
-        kutu = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; background = cz.kutu(R_.ZEMIN, 24, 0x33FFFFFF); addView(y); addView(m, LinearLayout.LayoutParams(cz.dp(46), cz.dp(46))) }
-        yaziY = y; dugme = m; koy(kutu!!)
+        if (dugme != null) return
+        val m = ImageView(c).apply { setImageResource(R.drawable.egemen_mikrofon); val b = cz.dp(11); setPadding(b, b, b, b); contentDescription = "Konuşarak yaz"; isHapticFeedbackEnabled = false; background = cz.kutu(R_.ZEMIN, 60, 0x55FFFFFF); setOnClickListener { basildi() } }
+        dokunma(m); dugme = m; cerceve.ac(m)
     }
 
-    private fun yaz(m: String, renk: Int) { yaziY?.apply { text = m; visibility = if (m.isEmpty()) View.GONE else View.VISIBLE }; dugme?.setColorFilter(renk); dugme?.contentDescription = if (m.startsWith("Dinliyorum") || m.startsWith("Bağlan")) "Bitir" else "Konuşarak yaz" }
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun dokunma(v: View) {
+        var bx = 0f; var by = 0f; var tas = false; var uzun = false
+        val menu = Runnable { if (!tas) { uzun = true; cerceve.menu() } }
+        v.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { bx = e.rawX; by = e.rawY; tas = false; uzun = false; v.isPressed = true; ana.postDelayed(menu, 600) }
+                MotionEvent.ACTION_MOVE -> if (!uzun && (tas || abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(10))) { if (!tas) { tas = true; v.isPressed = false; ana.removeCallbacks(menu) }; cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()) }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { ana.removeCallbacks(menu); v.isPressed = false; if (tas) { if (e.actionMasked == MotionEvent.ACTION_UP) cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()); cerceve.birak() } else if (!uzun && e.actionMasked == MotionEvent.ACTION_UP) v.performClick() }
+            }
+            true
+        }
+    }
+
+    private fun yaz(m: String, renk: Int) { if (m != durum) { durum = m; cerceve.yazi(m) }; dugme?.setColorFilter(renk); dugme?.contentDescription = if (m.startsWith("Dinliyorum") || m.startsWith("Bağlan")) "Bitir" else "Konuşarak yaz" }
+
+    private fun yerelSifirla() { yerel = false }
 
     private fun basildi(deneme: Int = 0) {
         val d = is_
@@ -110,13 +138,13 @@ class YazMikrofonu(
             object : Oturum.GeriBildirim { override fun uyari(mesaj: String) { uyari = mesaj }; override fun durum(asama: Oturum.Durum) { goster() } })
         val suruyor get() = oturum.durum != Oturum.Durum.BOS
 
-        fun bas() { if (oturum.durum == Oturum.Durum.DINLIYOR) bitiriliyor = true; oturum.dugme(); goster() }
+        fun bas() { if (oturum.durum == Oturum.Durum.BOS) yerelSifirla(); if (oturum.durum == Oturum.Durum.DINLIYOR) bitiriliyor = true; oturum.dugme(); goster() }
         fun birak() { oturum.klavyeKapti(); yazabilir = false }
-        private fun goster() {
+        internal fun goster() {
             if (is_ !== this && is_ != null) return
             when (oturum.durum) {
                 Oturum.Durum.BAGLANIYOR -> yaz("Bağlanıyorum, konuşun", 0xFFFFB74D.toInt())
-                Oturum.Durum.DINLIYOR -> if (bitiriliyor) yaz("Düzeltiyorum…", 0xFF90CAF9.toInt()) else yaz("Dinliyorum…", 0xFFFF6B6B.toInt())
+                Oturum.Durum.DINLIYOR -> if (bitiriliyor) yaz("Düzeltiyorum…", 0xFF90CAF9.toInt()) else yaz(if (yerel) "Dinliyorum · internetsiz" else "Dinliyorum…", 0xFFFF6B6B.toInt())
                 Oturum.Durum.BOS -> {
                     if (yazilamadi && sonSoz.isNotBlank()) { kopyala(sonSoz); yaz("Buraya yazamadım, kopyaladım", 0xFFFFFFFF.toInt()); yazilamadi = false } else yaz(uyari, 0xFFFFFFFF.toInt())
                     if (durum.isNotEmpty()) ana.postDelayed({ if (is_?.suruyor != true) yaz("", 0xFFFFFFFF.toInt()) }, 5000)

@@ -48,6 +48,13 @@ class Ayar(c: Context) {
     var sesli: Boolean get() = b("sesli", true); set(v) { p.edit().putBoolean("sesli", v).apply() }
     var sohbet: Boolean get() = b("sohbet", false); set(v) { p.edit().putBoolean("sohbet", v).apply() }
     var yazMik: Boolean get() = b("yaz_mik", true); set(v) { p.edit().putBoolean("yaz_mik", v).apply() }
+    /** Klavye mikrofonu: yeri (dik ve yatay ekran ayrı), boyu (dp), gösterilmeyeceği uygulamalar, hep telefonda yazma. */
+    fun mikYer(yatay: Boolean): String? = p.getString(if (yatay) "mik_yer_y" else "mik_yer", null)
+    fun mikYerYaz(yatay: Boolean, v: String) { p.edit().putString(if (yatay) "mik_yer_y" else "mik_yer", v).apply() }
+    fun mikYerSil() { p.edit().remove("mik_yer").remove("mik_yer_y").apply() }
+    var mikBoy: Int get() = p.getInt("mik_boy", 46).coerceIn(36, 64); set(v) { p.edit().putInt("mik_boy", v).apply() }
+    var mikGizli: Set<String> get() = p.getStringSet("mik_gizli", emptySet())!!.toSet(); set(v) { p.edit().putStringSet("mik_gizli", v).apply() }
+    var mikTelefonda: Boolean get() = b("mik_telefonda", false); set(v) { p.edit().putBoolean("mik_telefonda", v).apply() }
     var notId: Int get() = p.getInt("not_id", 0); set(v) { p.edit().putInt("not_id", v).apply() }
     var notAd: String get() = p.getString("not_ad", "") ?: ""; set(v) { p.edit().putString("not_ad", v).apply() }
     var y: Int get() = p.getInt("y", -1); set(v) { p.edit().putInt("y", v).apply() }

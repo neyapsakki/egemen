@@ -1,6 +1,7 @@
 import android.os.Looper
 import android.view.View
-import android.view.ViewGroup
+import android.os.SystemClock
+import android.view.MotionEvent
 import com.bilgin.egemen.ekran.Cizer
 import com.bilgin.egemen.ekran.YazMikrofonu
 import com.bilgin.yaz.DepoBaglansi
@@ -22,8 +23,10 @@ class YazMikrofonuTest {
         override fun yaz(metin: String, imlec: Int): Boolean { n++; if (!yazilir) return false; m = metin; i = imlec; return true } }
     class Depo(val g: DepoBaglansi.GeriCagri) : Oturum.Baglanti { var bitti = 0; var kapandi = 0; var ses = 0; override fun baglan() {}; override fun ses(pcm: ByteArray) { ses++ }; override fun bitir() { bitti++ }; override fun kapat() { kapandi++ } }
     private var alan: Kutu? = Kutu(); private val depo = ArrayList<Depo>(); private var mik: ((ByteArray) -> Unit)? = null; private var ekran: View? = null; private var pano = ""; private var hazir = true; private lateinit var y: YazMikrofonu
-    @Before fun kur() { val c = RuntimeEnvironment.getApplication(); y = YazMikrofonu(c, Cizer(c), { alan }, { ekran = it }, { ekran = null }, { g -> Depo(g).also { depo.add(it) } }, { p -> mik = p; { mik = null } }, { hazir }, { pano = it }) }
-    private fun isle() = shadowOf(Looper.getMainLooper()).idle(); private fun bas() { (ekran as ViewGroup).getChildAt(1).performClick(); isle() }
+    private var yaziSon = ""; private var tasi: Pair<Int, Int>? = null; private var birakti = 0; private var menu = 0
+    private val cer = object : YazMikrofonu.Cerceve { override fun ac(dugme: View) { ekran = dugme }; override fun kapat(dugme: View) { ekran = null }; override fun yazi(m: String) { yaziSon = m }; override fun surukle(dx: Int, dy: Int) { tasi = dx to dy }; override fun birak() { birakti++ }; override fun menu() { menu++ } }
+    @Before fun kur() { val c = RuntimeEnvironment.getApplication(); y = YazMikrofonu(c, Cizer(c), { alan }, cer, { g -> Depo(g).also { depo.add(it) } }, { p -> mik = p; { mik = null } }, { hazir }, { pano = it }) }
+    private fun isle() = shadowOf(Looper.getMainLooper()).idle(); private fun bas() { ekran!!.performClick(); isle() }
     @Test fun klavyeyle_cikar_kapaninca_gider() { y.denetle(false); assertNull(ekran); y.denetle(true); assertNotNull(ekran); y.denetle(false); assertNull(ekran); alan = null; y.denetle(true); assertNull("yazı alanı yoksa çıkmaz", ekran) }
     @Test fun konusunca_anlik_yazar_sonra_duzeltir() {
         alan = Kutu("Selam ", 6); y.denetle(true); bas(); assertNotNull("mikrofon hemen açık", mik); val d = depo.single(); mik!!(ByteArray(3200)); isle(); d.g.hazir(); isle(); assertEquals("Dinliyorum…", y.durum); assertTrue(d.ses > 0)
@@ -41,4 +44,9 @@ class YazMikrofonuTest {
     @Test fun yazilamayan_yerde_kopyalar() { alan!!.yazilir = false; y.denetle(true); bas(); val d = depo[0]; d.g.hazir(); isle(); d.g.canli("ekmek", ""); isle(); bas(); d.g.son("ekmek hazır"); isle(); d.g.iyi("Ekmek hazır."); isle(); d.g.kapandi(); isle(); assertEquals("Ekmek hazır.", pano) }
     @Test fun baglanti_yoksa_soyler_mikrofon_kapanir() { y.denetle(true); bas(); depo[0].g.hata("Bağlantı kurulamadı"); isle(); assertNull(mik); assertTrue(y.durum, y.durum.contains("Bağlantı")); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6)); assertEquals("", y.durum) }
     @Test fun sifre() { assertTrue(YazMikrofonu.sifreMi(true, 1)); assertTrue(YazMikrofonu.sifreMi(false, 0x81)); assertTrue(YazMikrofonu.sifreMi(false, 0x12)); assertFalse(YazMikrofonu.sifreMi(false, 1)) }
+    private fun dokun(a: Int, x: Float, y: Float) { val t = SystemClock.uptimeMillis(); ekran!!.dispatchTouchEvent(MotionEvent.obtain(t, t, a, x, y, 0)); isle() }
+    @Test fun suruklenince_tasinir_dinlemeye_baslamaz() { y.denetle(true); dokun(MotionEvent.ACTION_DOWN, 10f, 10f); dokun(MotionEvent.ACTION_MOVE, 13f, 12f); assertNull("küçük titreme taşımaz", tasi); dokun(MotionEvent.ACTION_MOVE, -90f, -190f); assertEquals(-100 to -200, tasi); dokun(MotionEvent.ACTION_UP, -90f, -190f); assertEquals(1, birakti); assertNull("sürüklemek dinlemeyi başlatmaz", mik); assertEquals(0, menu) }
+    @Test fun dokununca_dinler_basili_tutunca_menu() { y.denetle(true); dokun(MotionEvent.ACTION_DOWN, 5f, 5f); dokun(MotionEvent.ACTION_UP, 5f, 5f); assertNotNull(mik); bas(); y.kapat(); y.denetle(true); dokun(MotionEvent.ACTION_DOWN, 5f, 5f); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700)); assertEquals(1, menu); dokun(MotionEvent.ACTION_UP, 5f, 5f); assertNull("menüden sonra dinlemez", mik) }
+    @Test fun dinlerken_de_tasinir() { y.denetle(true); bas(); depo[0].g.hazir(); isle(); dokun(MotionEvent.ACTION_DOWN, 5f, 5f); dokun(MotionEvent.ACTION_MOVE, 200f, 5f); dokun(MotionEvent.ACTION_UP, 200f, 5f); assertNotNull("dinleme sürer", mik); assertEquals("Dinliyorum…", yaziSon) }
+    @Test fun internetsizken_soyler() { y.denetle(true); bas(); y.yerel = true; depo[0].g.hazir(); isle(); assertEquals("Dinliyorum · internetsiz", y.durum) }
 }

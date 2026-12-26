@@ -72,7 +72,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     /** Yeni sürüme bakar. «Kendiliğinden güncellensin» açıksa ekran kapalıyken sessizce kurar; kapalıysa ya da telefon dokunuş isterse bir kez haber verir. */
     private fun surumeBak() {
         if (BU !== this) return
-        otoGuncelle()
+        otoGuncelle(); if (a.yazMik) SesModeli.oto(this)
         val p = getSharedPreferences("guncelle", 0); val s = System.currentTimeMillis(); val oto = Guncelleyici.oto(this) && Guncelleyici.izinVar(this)
         if (s - p.getLong("bak", 0) > (if (oto) 3 else 20) * 3600000L || (p.getString("onay", "") != "" && p.getString("onay", "") != p.getString("soylendi", ""))) { p.edit().putLong("bak", s).apply()
             Guncelleyici.bak(this) { y, _ -> if (y != null && panel == null && p.getString("soylendi", "") != y.ad && (!oto || p.getString("onay", "") == y.ad)) { p.edit().putString("soylendi", y.ad).apply(); cipGoster("Egemen ${y.ad} hazır", "Güncelle", 15000) { startActivity(Intent(this, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } } }
@@ -103,7 +103,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     }
     override fun onUnbind(i: Intent?): Boolean { BU = null; ana.removeCallbacks(bakici); ana.removeCallbacks(otoci); try { ekranDinle?.let { unregisterReceiver(it) } } catch (_: Exception) {}; ekranDinle = null; hepsiniKapat(); at(halka); halka = null; okuyucu?.kapat(); try { a.birak(this) } catch (_: Exception) {}; return super.onUnbind(i) }
     override fun onInterrupt() {}
-    override fun onSharedPreferenceChanged(p: SharedPreferences?, k: String?) { if (k == "dugme") { if (a.dugme) halkaKur() else { at(halka); halka = null } } }
+    override fun onSharedPreferenceChanged(p: SharedPreferences?, k: String?) { if (k == "dugme") { if (a.dugme) halkaKur() else { at(halka); halka = null } }; if (k == "yaz_mik" && !a.yazMik) yazMik?.kapat(); if (k == "mik_boy") { yazMik?.kapat(); yazMik = null } }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); hepsiniKapat(); at(halka); halka = null; cz = Cizer(this); halkaKur() }
 
     // ------------------------------------------------------------------ pencere yardımcıları
@@ -159,7 +159,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     // ------------------------------------------------------------------ ekran resmi (kendi düğmelerimiz görünmeden)
     private fun resimAl(cizimKalsin: Boolean = false, f: (Bitmap?, String) -> Unit) {
         if (Build.VERSION.SDK_INT < 30) { f(null, "Bu Android sürümünde ekran resmi alınamıyor (Android 11 gerekir)."); return }
-        val gz = listOfNotNull(halka, menu, cip, panel?.kok, kalemCubuk, if (cizimKalsin) null else kalem); gz.forEach { it.visibility = View.INVISIBLE }
+        val gz = listOfNotNull(halka, menu, cip, yazMik?.gorunum, mikYazi, mikMenu, panel?.kok, kalemCubuk, if (cizimKalsin) null else kalem); gz.forEach { it.visibility = View.INVISIBLE }
         fun bit(b: Bitmap?, h: String) { gz.forEach { it.visibility = View.VISIBLE }; f(b, h) }
         fun dene(n: Int) {
             takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
@@ -246,17 +246,72 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     private fun yazAlani(): YazMikrofonu.Alan? = try { odakKutu()?.let { n -> if (korunan(n)) null else DugumAlan(n).takeIf { it.tazele() } } } catch (e: Exception) { null }
     private fun yazDenetle() {
         if (BU !== this) return
-        val ust = if (a.yazMik && a.bagli && panel == null && sec == null && kalem == null) klavyeUst() else null
+        val acikMi = a.yazMik && (a.bagli || SesModeli.hazirMi(this)) && panel == null && sec == null && kalem == null
+        val ust = if (acikMi) klavyeUst() else null
         if (ust == null && yazMik?.acik != true) return
-        val m = yazMik ?: YazMikrofonu(this, cz, { yazAlani() }, { v -> koy(v, lp(-2, -2, Gravity.TOP or Gravity.END).apply { x = cz.dp(8); y = maxOf(0, (klavyeUst() ?: (boy().second / 2)) - cz.dp(54)) }) }, { at(it) },
-            { g -> val d = com.bilgin.yaz.DepoBaglansi("ws" + a.adres.removePrefix("http"), a.anahtar, g, ana); object : com.bilgin.yaz.Oturum.Baglanti { override fun baglan() = d.baglan(); override fun ses(pcm: ByteArray) = d.ses(pcm); override fun bitir() = d.bitir(); override fun kapat() = d.kapat() } },
-            { p -> val k = com.bilgin.yaz.MikrofonYakalayici(p); k.basla(); { k.durdur() } },
+        val m = yazMik ?: YazMikrofonu(this, cz, { yazAlani() }, mikCerceve, { g -> sesYolu(g) }, { p -> mikrofonAc(p) },
             { if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) true else { startActivity(Intent(this, AyarActivity::class.java).putExtra("mikrofon", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); false } },
             { kopyala(it) }).also { yazMik = it }
-        val uygunsuz = ust != null && try { odakKutu()?.let { korunan(it) } == true } catch (e: Exception) { false }
-        m.denetle(ust != null, kesin = uygunsuz || !a.yazMik || !a.bagli || panel != null || sec != null || kalem != null)
-        if (m.acik && ust != null) m.gorunum?.let { v -> val p = v.layoutParams as? LP; val yy = maxOf(0, ust - cz.dp(54)); if (p != null && p.y != yy) { p.y = yy; try { wm.updateViewLayout(v, p) } catch (_: Exception) {} } }      // klavye büyüyüp küçülünce yanında kalır
+        val kutu = if (ust != null) try { odakKutu() } catch (e: Exception) { null } else null
+        val uygunsuz = kutu != null && try { korunan(kutu) || gizliMi(kutu.packageName) } catch (e: Exception) { false }
+        m.denetle(ust != null && !uygunsuz, kesin = uygunsuz || !acikMi)
+        if (m.acik && ust != null && !mikTasiniyor) { mikUst = ust; mikKoy() }      // klavye büyüyüp küçülünce yanında kalır
         if (m.acik) yazSor(if (m.bekliyor) 250 else 700)      // düğme görünürken klavyenin kapanması izlenir
+    }
+    private fun gizliMi(p: CharSequence?) = p != null && p.toString() in a.mikGizli
+
+    // ---------------- 1.0.22: mikrofonun yeri (kullanıcı sürükler), yanındaki yazı, basılı tutunca küçük menü
+    private var mikUst = 0; private var mikLp: LP? = null; private var mikTasiniyor = false; private var mikBas = 0 to 0; private var mikYazi: TextView? = null; private var mikYaziLp: LP? = null; private var mikMenu: View? = null
+    private fun mikBoy() = cz.dp(a.mikBoy)
+    private fun yatay() = boy().let { it.first > it.second }
+    private fun mikYeri(): Pair<Int, Int> { val (g, y) = boy(); return com.bilgin.yaz.MikrofonYeri.koy(com.bilgin.yaz.MikrofonYeri.coz(a.mikYer(yatay())), g, y, mikUst, mikBoy(), cz.y, cz.dp(30)) }
+    private fun mikKoy() { val v = yazMik?.gorunum ?: return; val p = mikLp ?: return; val (x, y) = mikYeri(); if (p.x != x || p.y != y) { p.x = x; p.y = y; try { wm.updateViewLayout(v, p) } catch (_: Exception) {}; mikYaziKoy() } }
+    private fun mikYaziKoy() { val t = mikYazi ?: return; val q = mikYaziLp ?: return; val p = mikLp ?: return; val b = mikBoy(); val g = boy().first; val sagda = p.x + b / 2 > g / 2
+        t.measure(View.MeasureSpec.makeMeasureSpec(g - b - cz.dp(24), View.MeasureSpec.AT_MOST), 0)
+        q.x = if (sagda) maxOf(0, p.x - t.measuredWidth - cz.dp(6)) else p.x + b + cz.dp(6); q.y = p.y + (b - t.measuredHeight) / 2; try { wm.updateViewLayout(t, q) } catch (_: Exception) {} }
+    private val mikCerceve = object : YazMikrofonu.Cerceve {
+        override fun ac(dugme: View) { mikUst = klavyeUst() ?: (boy().second / 2); val (x, y) = mikYeri(); mikTasiniyor = false; mikLp = lp(mikBoy(), mikBoy(), ek = LP.FLAG_LAYOUT_NO_LIMITS).also { it.x = x; it.y = y; koy(dugme, it) } }
+        override fun kapat(dugme: View) { mikMenuKapat(); at(dugme); mikLp = null; mikTasiniyor = false }
+        override fun yazi(m: String) {
+            if (m.isEmpty()) { at(mikYazi); mikYazi = null; mikYaziLp = null; return }
+            mikYazi?.let { it.text = m; mikYaziKoy(); return }
+            val t = cz.yazi(m, 13f).apply { maxLines = 1; background = cz.kutu(0xF0141A22.toInt(), 16, 0x33FFFFFF); setPadding(cz.dp(12), cz.dp(7), cz.dp(12), cz.dp(7)) }; mikYazi = t
+            mikYaziLp = lp(-2, -2, ek = LP.FLAG_NOT_TOUCHABLE); mikYaziKoy(); koy(t, mikYaziLp!!)
+        }
+        override fun surukle(dx: Int, dy: Int) { val v = yazMik?.gorunum ?: return; val p = mikLp ?: return; if (!mikTasiniyor) { mikTasiniyor = true; mikBas = p.x to p.y; mikMenuKapat() }
+            val (g, y) = boy(); val b = mikBoy(); p.x = (mikBas.first + dx).coerceIn(0, g - b); p.y = (mikBas.second + dy).coerceIn(cz.dp(30), y - b); try { wm.updateViewLayout(v, p) } catch (_: Exception) {}; mikYaziKoy() }
+        override fun birak() { val p = mikLp ?: return; mikTasiniyor = false; klavyeUst()?.let { mikUst = it }; a.mikYerYaz(yatay(), com.bilgin.yaz.MikrofonYeri.yaz(com.bilgin.yaz.MikrofonYeri.oku(p.x, p.y, boy().first, mikUst, mikBoy(), cz.y))) }
+        override fun menu() = mikMenuAc()
+    }
+    private fun mikMenuKapat() { at(mikMenu); mikMenu = null }
+    private fun mikMenuAc() {
+        mikMenuKapat(); val p = mikLp ?: return; val pk = try { odakKutu()?.packageName?.toString() } catch (e: Exception) { null }
+        val s = cz.sutun().apply { background = cz.kutu(R_.ZEMIN, 16, 0x33FFFFFF); setPadding(cz.dp(6), cz.dp(6), cz.dp(6), cz.dp(6)) }
+        fun ek(m: String, f: () -> Unit) = s.addView(cz.dugme(m) { mikMenuKapat(); f() }.apply { background = null; gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(-1, -2))
+        s.addView(cz.yazi("Sürükleyip istediğiniz yere bırakın", 12.5f, R_.SOLUK).apply { setPadding(cz.dp(13), cz.dp(6), cz.dp(13), cz.dp(4)) })
+        ek("Yerini başa al") { a.mikYerSil(); mikKoy() }
+        if (pk != null) ek("Bu uygulamada gösterme") { a.mikGizli = a.mikGizli + pk; yazMik?.kapat(); bildir("Bu uygulamada çıkmaz. Ayarlardan geri açılır.") }
+        ek("Mikrofonu kapat") { a.yazMik = false; yazMik?.kapat(); bildir("Kapandı. Egemen ayarlarından geri açılır.") }
+        ek("Ayarlar") { startActivity(Intent(this, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        s.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) mikMenuKapat(); false }
+        val (g, yk) = boy(); s.measure(View.MeasureSpec.makeMeasureSpec(g - cz.dp(16), View.MeasureSpec.AT_MOST), 0); val b = mikBoy()
+        mikMenu = s; koy(s, lp(-2, -2, ek = LP.FLAG_WATCH_OUTSIDE_TOUCH).apply { x = (p.x + b / 2 - s.measuredWidth / 2).coerceIn(cz.dp(8), maxOf(cz.dp(8), g - s.measuredWidth - cz.dp(8))); y = if (p.y - s.measuredHeight - cz.dp(8) > cz.dp(30)) p.y - s.measuredHeight - cz.dp(8) else minOf(p.y + b + cz.dp(8), yk - s.measuredHeight) })
+    }
+
+    /** İnternet varsa Sunucu, yoksa ya da koparsa telefonun içi (SesYolu). */
+    private fun sesYolu(g: com.bilgin.yaz.DepoBaglansi.GeriCagri): com.bilgin.yaz.Oturum.Baglanti {
+        val geri = object : com.bilgin.yaz.SesYolu.DepoGeri { override fun hazir() = g.hazir(); override fun canli(kesin: String, gecici: String) = g.canli(kesin, gecici); override fun son(metin: String) = g.son(metin); override fun iyi(metin: String) = g.iyi(metin); override fun hata(mesaj: String) = g.hata(mesaj); override fun kapandi() = g.kapandi() }
+        val sunucu: ((com.bilgin.yaz.SesYolu.DepoGeri) -> com.bilgin.yaz.Oturum.Baglanti)? = if (!a.bagli || (a.mikTelefonda && SesModeli.hazirMi(this))) null else { x ->
+            val k = object : com.bilgin.yaz.DepoBaglansi.GeriCagri { override fun hazir() = x.hazir(); override fun canli(kesin: String, gecici: String) = x.canli(kesin, gecici); override fun son(metin: String) = x.son(metin); override fun iyi(metin: String) = x.iyi(metin); override fun hata(mesaj: String) = x.hata(mesaj); override fun kapandi() = x.kapandi(); override fun sesGonderildi(baytSayisi: Int) {} }
+            val d = com.bilgin.yaz.DepoBaglansi("ws" + a.adres.removePrefix("http"), a.anahtar, k, ana)
+            object : com.bilgin.yaz.Oturum.Baglanti { override fun baglan() = d.baglan(); override fun ses(pcm: ByteArray) = d.ses(pcm); override fun bitir() = d.bitir(); override fun kapat() = d.kapat() } }
+        return com.bilgin.yaz.SesYolu({ SesModeli.internetVar(this) }, sunucu, if (SesModeli.hazirMi(this)) ({ SesModeli.ac(this) }) else null, geri,
+            com.bilgin.yaz.AdliZaman({ r, ms -> ana.postDelayed(r, ms) }, { r -> ana.removeCallbacks(r) }), { SesModeli.arka(it) }, { ana.post(it) }, { yazMik?.yerel = true })
+    }
+    private fun mikrofonAc(p: (ByteArray) -> Unit): () -> Unit {
+        val d = java.io.File(filesDir, "mik.pcm")      // yalnız deneme uygulamasında: mikrofon yerine kayıtlı ses
+        if (packageName.endsWith(".deneme") && d.exists()) { var dur = false; Thread { val b = d.readBytes(); var i = 0; while (!dur) { p(if (i + 3200 <= b.size) b.copyOfRange(i, i + 3200) else ByteArray(3200)); i += 3200; Thread.sleep(100) } }.start(); return { dur = true } }
+        val k = com.bilgin.yaz.MikrofonYakalayici(p); k.basla(); return { k.durdur() }
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
@@ -586,7 +641,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
 
     /** Deneme için: açık olan kendi pencerelerimizdeki yazılar ve yerleri. */
     fun dokum(): String { val a_ = JSONArray(); fun g(v: View) { if (!v.isShown) return; val m = (v.contentDescription ?: (v as? TextView)?.text ?: "").toString(); if (m.isNotEmpty()) { val o = IntArray(2); v.getLocationOnScreen(o); a_.put(JSONObject().put("m", m).put("t", (v as? TextView)?.text?.toString() ?: "").put("x", o[0] + v.width / 2).put("y", o[1] + v.height / 2)) }; if (v is ViewGroup) for (i in 0 until v.childCount) g(v.getChildAt(i)) }
-        listOfNotNull(halka, menu, cip, sec, secCubuk, kalem, kalemCubuk, panel?.kok, buyuk, yazMik?.gorunum).forEach { g(it) }; return a_.toString() }
+        listOfNotNull(halka, menu, cip, sec, secCubuk, kalem, kalemCubuk, panel?.kok, buyuk, yazMik?.gorunum, mikYazi, mikMenu).forEach { g(it) }; return a_.toString() }
 
     companion object { @Volatile var BU: EkranServisi? = null; private set
         fun acik(c: Context): Boolean = BU != null || (android.provider.Settings.Secure.getString(c.contentResolver, "enabled_accessibility_services") ?: "").contains(c.packageName + "/" + EkranServisi::class.java.name)
