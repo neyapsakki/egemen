@@ -79,7 +79,7 @@ class YazMikrofonu(
      */
     fun denetle(klavyeAcik: Boolean, kesin: Boolean = true) {
         val d = is_; val dinliyor = d != null && d.suruyor
-        if (klavyeAcik && (if (dinliyor) d!!.alan.tazele() else bul() != null)) { kayip = 0; if (!dinliyor) ac(); return }
+        if (klavyeAcik && (if (dinliyor) d!!.alan.tazele() else bul() != null)) { kayip = 0; if (dinliyor) d!!.oturum.bak() else ac(); return }
         if (acik && !kesin && ++kayip < 3) return
         kapat()
     }
@@ -122,6 +122,7 @@ class YazMikrofonu(
         private var yazabilir = true; private var bitiriliyor = false; private var uyari = ""; private var yazilamadi = false
         private val alici = object : Oturum.Alan {
             override fun oku(): Pair<String, Int> = if (yazabilir && alan.tazele()) alan.metin to alan.imlec else "" to 0
+            override fun okunuyor() = yazabilir && alan.tazele()
             override fun yaz(yazi: String, imlec: Int) { if (!yazabilir) return; if (!alan.tazele() || !alan.yaz(yazi, imlec)) yazilamadi = true else yazilamadi = false }
         }
         private val geri: DepoBaglansi.GeriCagri = object : DepoBaglansi.GeriCagri {
