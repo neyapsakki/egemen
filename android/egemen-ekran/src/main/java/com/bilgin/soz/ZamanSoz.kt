@@ -16,6 +16,11 @@ object ZamanSoz {
     private val BIRLER = mapOf("bir" to 1, "iki" to 2, "üç" to 3, "dört" to 4, "beş" to 5, "altı" to 6, "yedi" to 7, "sekiz" to 8, "dokuz" to 9)
     private const val B9 = "bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz"
     fun kucuk(t: String) = t.replace("I", "ı").replace("İ", "i").lowercase(java.util.Locale.ROOT)
+    /** Türkçe harfsiz yazılan zaman sözleri («yarin aksam uc bucukta») düzeltilir; başka hiçbir sözcüğe dokunulmaz. */
+    private val HARFSIZ = listOf("yarin" to "yarın", "bugun" to "bugün", "obur" to "öbür", "aksam" to "akşam", "ogle" to "öğle", "sali" to "salı", "carsamba" to "çarşamba", "persembe" to "perşembe", "bucuk" to "buçuk", "hatirlat" to "hatırlat", "yarim" to "yarım", "agustos" to "ağustos", "eylul" to "eylül", "kasim" to "kasım", "aralik" to "aralık", "subat" to "şubat", "icinde" to "içinde").map { (a, b) -> Regex("(?<![\\p{L}])$a(?=ki(?![\\p{L}])|(?:[dt][ae]n?|[iıuü]|y?[ae]|n?[iı]n|n|leyin|ti?ci|sana|ma|lar[iı]?)?(?![\\p{L}]))", RegexOption.IGNORE_CASE) to b } +
+        listOf("uc" to "üç", "dort" to "dört", "bes" to "beş", "alti" to "altı", "kirk" to "kırk").flatMap { (a, b) -> listOf(Regex("(?<![\\p{L}])$a(?=[dt][ae](?:n)?(?![\\p{L}])|\\s+(?:dakika|dk|saat|gun|gün|hafta|ay|bu[cç]uk)(?![\\p{L}]))", RegexOption.IGNORE_CASE) to b, Regex("(?<=saat )$a(?![\\p{L}])", RegexOption.IGNORE_CASE) to b) } +
+        listOf(Regex("(?<=\\b(?:her|öbür|bir|iki|üç|dört|beş|\\d) )gun(?=l[ae]r|de|u|den)?", RegexOption.IGNORE_CASE) to "gün")
+    fun harfle(m: String): String { var s = m; for ((r, y) in HARFSIZ) s = r.replace(s) { if (it.value[0].isUpperCase()) buyut(y) else y }; return s }
     fun buyut(s: String) = if (s.isEmpty()) s else (if (s[0] == 'i') "İ" else if (s[0] == 'ı') "I" else s[0].uppercase()) + s.substring(1)
 
     private val IKILI = rx("\\b(on|yirmi|otuz|kırk|elli)\\s+($B9)\\b(?= (?:dakika|dk|saat|gün|$AY))")

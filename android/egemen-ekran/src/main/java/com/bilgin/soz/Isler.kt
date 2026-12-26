@@ -93,7 +93,7 @@ object Isler {
     private fun uzunGun(g: Int): String { val (y, a, d) = An.tarih(g); return "$d ${listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")[a - 1]} $y, ${Tekrar.GUN_AD[Math.floorMod(g + 3, 7)]}" }
 
     fun coz(metin: String, simdi: An): Is? {
-        val ham = metin.trim(); val s = sade(ham); if (s.isEmpty() || s.length > 400) return null
+        val ham = ZamanSoz.harfle(metin.trim()); val s = sade(ham); if (s.isEmpty() || s.length > 400) return null
         // gürültüde «hatırlat» sonu «hatırlattı» diye duyulabiliyor: zamanı açıksa sorularak kurulur
         if (DUY_H.containsMatchIn(s) && !r("^(?:ne|neden|niye|nasil|kim|neyi|hangi|dun|gecen)\\b|\\b(?:ne|dun|bana mi)\\b").containsMatchIn(s)) ZamanSoz.coz(rx("hatırlatt\\w*", true).replace(ham, "hatırlat"), simdi)?.let { l -> if (l.all { it.zaman != null && it.metin != "Hatırlatma" }) return Is.Kur(l, "tahmin") }
         val m0 = yonelme(rx("^(?:hey\\s+)?egemen[,.]?\\s+", true).replace(ham, ""))

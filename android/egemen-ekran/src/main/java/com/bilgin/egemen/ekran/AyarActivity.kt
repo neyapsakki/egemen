@@ -72,7 +72,7 @@ class AyarActivity : Activity() {
         satir(if (a.bagli) "Depo" else "Depo bağlı değil", if (a.bagli) (Uri.parse(a.adres).host ?: "") + (if (baglanti.isNotEmpty() && baglanti != "Bağlı") "\n$baglanti" else "") else "Depo'yu bu telefonda açın: Ayarlar → «Telefon bağla» → «Bu telefonu bağla».", if (baglanti == "Bağlı") "Bağlı" else "") { baglantiYaz() }
         if (a.bagli) { anahtar("Mobil veride de eşitle", "Kapalıyken yalnız Wi-Fi'de eşitlenir", a.mobilEsit) { a.mobilEsit = it; Esitleme.ayarDegisti(this); ciz() }
             satir(if (Esitleme.suruyor) "Eşitleniyor…" else "Şimdi eşitle", "$n not" + (if (b > 0) ", $b tanesi bekliyor" else "") + (if (a.esitSon > 0) " · son: " + Hatirlat.saatYaz(a.esitSon) else "") + (if (Esitleme.hata.isNotEmpty()) "\n" + Esitleme.hata else "")) { if (Esitleme.izinli(this)) Esitleme.simdi(this) { if (!isFinishing) ciz() } else soyle("Wi-Fi yok. Mobil veride de eşitlensin isterseniz üstteki ayarı açın.") } }
-        hatirlatma(); mikrofon()
+        hatirlatma(); mikrofon(); kisayollar()
         baslik("Kenar düğmesi"); anahtar("Kenar düğmesi", "Her uygulamada kenarda durur. Dokununca menü açılır, basılı tutunca dinler", a.dugme) { a.dugme = it }; anahtar("Seçtiğim yazıyı nota ekle", "Başka uygulamada yazı seçince «Nota gönder» çıkar", a.secince) { a.secince = it; ciz() }; anahtar("Sesli cevap", "Kapalıyken yalnız yazıyla cevap verir", a.sesli) { a.sesli = it }
         if (!(yeni != null || Guncelleyici.suruyor || intent?.getBooleanExtra("guncelle", false) == true)) guncelleme()
         eskiler() }
@@ -91,7 +91,15 @@ class AyarActivity : Activity() {
 
     private fun hatirlatma() { baslik("Hatırlatma"); val m = a.sabah; anahtar("Sabah özeti", if (m >= 0) "Her sabah " + Isler.saatEki("%02d:%02d".format(m / 60, m % 60)) + " o günü kısaca söyler" else "Kapalı", m >= 0) { a.sabah = if (it) 480 else -1; Sabah.kur(this); ciz() }
         if (m >= 0) satir("Özet saati", "", "%02d:%02d".format(m / 60, m % 60)) { TimePickerDialog(this, ZamanSayfasi.tema(t), { _, h, d -> a.sabah = h * 60 + d; Sabah.kur(this); ciz() }, m / 60, m % 60, true).show() }
+        if (otoBaslat()) satir("Otomatik başlatma", "Telefon Egemen'i kapatsa da hatırlatma çalsın. Açılan sayfada Egemen'i açın", "Aç") { otoBaslatAc() }
         satir("Çalıyor mu, dene", "10 saniye sonra çalar; ekranı kapatıp bekleyin") { Hatirlat.dene(this); soyle("Ekranı kapatın. 10 saniye sonra çalacak.") } }
+
+    /** Bazı telefonlar ayrı bir «otomatik başlatma» izni ister; açık mı diye sorulamaz, o yüzden sayfası açılır. */
+    private fun otoBaslat(): Boolean { val u = Build.MANUFACTURER.lowercase(java.util.Locale.ROOT); return listOf("oppo", "realme", "oneplus", "xiaomi", "redmi", "vivo", "huawei", "honor").any { it in u } }
+    private fun otoBaslatAc() { for ((p, c) in listOf("com.oplus.battery" to "com.oplus.startupapp.view.StartupAppListActivity", "com.coloros.safecenter" to "com.coloros.safecenter.startupapp.StartupAppListActivity", "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity", "com.oppo.safe" to "com.oppo.safe.permission.startup.StartupAppListActivity", "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity", "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity", "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")) try { startActivity(Intent().setClassName(p, c)); return } catch (_: Exception) {}
+        soyle("«Pil kullanımı»na girip «Otomatik başlat»ı açın."); ac(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+    private fun kisayollar() { if (Build.VERSION.SDK_INT < 26) return; baslik("Hızlı not"); satir("Ana ekrana ekle", "Sıradaki hatırlatmalar, konuşarak not ve yeni not düğmesi", "Ekle") { if (!Kisayol.aracEkle(this)) soyle("Ana ekranda boş yere basılı tutun → Araçlar → Egemen.") }
+        if (Build.VERSION.SDK_INT >= 33) satir("Yukarıdan inen düğmelere ekle", "Ekranı üstten indirince «Yeni not» çıkar", "Ekle") { Kisayol.hizliEkle(this) { v -> soyle(if (v) "Eklendi." else "Eklenmedi.") } } }
 
     private fun mikrofon() { baslik("Klavye mikrofonu"); val hz = SesModeli.hazirMi(this); anahtar("Klavyede mikrofon", "Klavye açılınca çıkar; dokunup konuşun, yazıya döker", a.yazMik) { a.yazMik = it; if (it) SesModeli.oto(this); ciz() }; if (!a.yazMik) return
         val bo = listOf(38, 46, 56); secenek("Boyu", listOf("Küçük", "Orta", "Büyük"), bo.indexOf(a.mikBoy).coerceAtLeast(0)) { a.mikBoy = bo[it]; ciz() }; satir("Yerini başa al", "Kaybolursa ya da yanlış yerdeyse. Parmağınızla sürükleyip taşıyabilirsiniz") { a.mikYerSil(); EkranServisi.BU?.mikrofonuYenile(); soyle("İlk yerine alındı.") }

@@ -40,6 +40,10 @@ class Tema(val c: Context, val koyu: Boolean) {
     val vurguUstu = if (koyu) 0xFF0B1722.toInt() else 0xFFFFFFFF.toInt()
     val kehribar = if (koyu) 0xFFEDB45C.toInt() else 0xFF9A6208.toInt()
     val tehlike = if (koyu) 0xFFFF8A80.toInt() else 0xFFB3261E.toInt()
+    /** Not kâğıdı renkleri (0: renksiz). Hepsinde yazı rahat okunur. */
+    val kagit = if (koyu) listOf(yuzey, 0xFF3A331C.toInt(), 0xFF3D2C1F.toInt(), 0xFF3B2529.toInt(), 0xFF30283F.toInt(), 0xFF1D2F3E.toInt(), 0xFF20342A.toInt()) else listOf(yuzey, 0xFFFFF2C2.toInt(), 0xFFFFE4CE.toInt(), 0xFFFBDDE1.toInt(), 0xFFE9E1F8.toInt(), 0xFFDAEAFB.toInt(), 0xFFDCF0DD.toInt())
+    val kagitAdi = listOf("Renksiz", "Sarı", "Turuncu", "Pembe", "Mor", "Mavi", "Yeşil")
+    fun kagitKenar(r: Int) = if (r == 0) cizgi else if (koyu) 0x26FFFFFF else 0x14000000
     val yog = c.resources.displayMetrics.density
     fun dp(v: Number) = (v.toFloat() * yog + .5f).toInt()
     private fun font(id: Int, y: Typeface) = try { if (Build.VERSION.SDK_INT >= 26) c.resources.getFont(id) else y } catch (e: Exception) { y }
@@ -78,7 +82,7 @@ class EvActivity : Activity() {
     val ana = Handler(Looper.getMainLooper()); private var sekme = -1; private var notlar: NotEkrani? = null; private var hatirlat: HatirlatEkrani? = null; private var depo: DepoEkrani? = null
     private var kuruluTema = false; private var klavye = false
 
-    override fun onCreate(b: Bundle?) { super.onCreate(b); Esitleme.kur(this); kur(b?.getInt("sekme") ?: 0); b?.getString("not")?.let { notlar().ac(it, false) }; gelen(intent) }
+    override fun onCreate(b: Bundle?) { super.onCreate(b); Esitleme.kur(this); Kisayol.kur(this); kur(b?.getInt("sekme") ?: 0); b?.getString("not")?.let { notlar().ac(it, false) }; gelen(intent) }
     private fun kur(s: Int) { t = Tema.sec(this); kuruluTema = t.koyu
         window.decorView.setBackgroundColor(t.zemin); cubuk()
         ust = FrameLayout(this).apply { setBackgroundColor(t.zemin) }; kok = t.sutun(); govde = FrameLayout(this); alt = t.satir().apply { setBackgroundColor(t.zemin) }
@@ -108,7 +112,7 @@ class EvActivity : Activity() {
 
     // ---- dışarıdan açılış
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); gelen(i) }
-    private fun gelen(i: Intent) { val s = i.getStringExtra("ac") ?: return; i.removeExtra("ac"); val k = i.getStringExtra("k"); when (s) { "not" -> { sec(0); if (k != null) notlar().ac(k, false) }; "ara" -> { sec(0); notlar().araAc(k ?: "") }; "yeni" -> { sec(0); notlar().yeni(false) }; "notlar" -> { sec(0); notlar().kapatNot() }; "hatirlat" -> sec(1); "depo" -> { sec(2); if (k != null) depo?.git(k) } } }
+    private fun gelen(i: Intent) { val s = i.getStringExtra("ac") ?: return; i.removeExtra("ac"); val k = i.getStringExtra("k"); when (s) { "not" -> { sec(0); if (k != null) notlar().ac(k, false) }; "ara" -> { sec(0); notlar().araAc(k ?: "") }; "yeni" -> { sec(0); notlar().yeni(false) }; "konus" -> { sec(0); notlar().yeni(true) }; "hatirlat_yeni" -> { sec(1); ZamanSayfasi.ac(this, "") }; "notlar" -> { sec(0); notlar().kapatNot() }; "hatirlat" -> sec(1); "depo" -> { sec(2); if (k != null) depo?.git(k) } } }
     fun hatirlatTazele() { hatirlat?.ciz() }
     fun depodaAc(yol: String) { sec(2); depo?.git(yol) }
 
