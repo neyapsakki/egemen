@@ -137,11 +137,12 @@ def esitle(g, kim):
 
 @J._ana
 def ek(nid, k, ad, veri, kim):
-    """Telefonda nota eklenen resim: notun klasörüne konur, notun sonuna satır olur. Aynı kimlik iki kez gelirse iki kez eklenmez."""
+    """Telefonda nota eklenen resim ya da PDF: notun klasörüne konur, notun sonuna satır olur. Aynı kimlik iki kez gelirse iki kez eklenmez."""
     _tablo()
     k, nid = _y(k, 80), int(nid or 0)
-    if not k or not veri.startswith(b"\xff\xd8\xff"):
-        raise Hata("Resim anlaşılmadı.")
+    pdf = veri.startswith(b"%PDF")
+    if not k or not (pdf or veri.startswith(b"\xff\xd8\xff")):
+        raise Hata("Dosya anlaşılmadı.")
     sid = _bul(k)
     if sid and vt.tek("SELECT 1 FROM satir WHERE id = ?", sid):
         return sid
@@ -150,7 +151,7 @@ def ek(nid, k, ad, veri, kim):
         raise Hata("Not bulunamadı.")
     kl = D.tam(n["klasor"])
     os.makedirs(kl, exist_ok=True)
-    ad = D.temiz_ad(_y(ad, 80).strip() or "Fotoğraf.jpg")
+    ad = D.temiz_ad(_y(ad, 80).strip() or ("Belge.pdf" if pdf else "Fotoğraf.jpg"))
     p = os.path.join(kl, D.bos_ad(kl, N.not_dosya_adi(ad)))
     with open(p + ".yaz", "wb") as f:
         f.write(veri)
@@ -158,7 +159,7 @@ def ek(nid, k, ad, veri, kim):
         os.fsync(f.fileno())
     os.replace(p + ".yaz", p)
     son = vt.tek("SELECT id FROM satir WHERE not_id = ? AND silindi IS NULL ORDER BY sira DESC, id DESC LIMIT 1", nid)
-    sid = N.satir_ekle(nid, kim, "dosya", "", "", son["id"] if son else None, D.rel(p), ad, len(veri), "image/jpeg")
+    sid = N.satir_ekle(nid, kim, "dosya", "", "", son["id"] if son else None, D.rel(p), ad, len(veri), "application/pdf" if pdf else "image/jpeg")
     _yaz(k, sid)
     return sid
 
