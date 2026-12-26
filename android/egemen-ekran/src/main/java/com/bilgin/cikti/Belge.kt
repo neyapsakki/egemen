@@ -11,8 +11,8 @@ data class Blok(val tur: String, val metin: String = "", val tamam: Boolean = fa
 data class Belge(val baslik: String, val tarih: String, val bloklar: List<Blok>) {
     companion object {
         /** [resim]: satırın resmi telefondaysa (dosya, en, boy). */
-        fun nottan(n: Not, tarih: String, resim: (Int) -> Triple<File, Int, Int>? = { null }): Belge { val l = ArrayList<Blok>()
-            for (s in n.satirlar) if (s.yaziMi) s.metin.split('\n').forEach { l.add(Blok(if (s.bicim in listOf("h", "li", "todo")) s.bicim else "p", it, s.tamam)) } else if (s.bicim == "kaynak") l.add(Blok("kaynak", s.metin)) else { if (s.metin.isNotBlank()) l.add(Blok("p", s.metin)); val r = if (s.mime.startsWith("image/")) resim(s.id) else null; if (r != null) l.add(Blok("resim", s.dosyaAd, resim = r.first, en = r.second, boy = r.third)) else if (s.dosyaAd.isNotBlank()) l.add(Blok("kaynak", "Ek: " + s.dosyaAd)) }
+        fun nottan(n: Not, tarih: String, resim: (com.bilgin.defter.Satir) -> Triple<File, Int, Int>? = { null }): Belge { val l = ArrayList<Blok>()
+            for (s in n.satirlar) if (s.yaziMi) s.metin.split('\n').forEach { l.add(Blok(if (s.bicim in listOf("h", "li", "todo")) s.bicim else "p", it, s.tamam)) } else if (s.bicim == "kaynak") l.add(Blok("kaynak", s.metin)) else { if (s.metin.isNotBlank()) l.add(Blok("p", s.metin)); val r = if (s.mime.startsWith("image/")) resim(s) else null; if (r != null) l.add(Blok("resim", s.dosyaAd, resim = r.first, en = r.second, boy = r.third)) else if (s.dosyaAd.isNotBlank()) l.add(Blok("kaynak", "Ek: " + s.dosyaAd)) }
             while (l.isNotEmpty() && l.last().tur == "p" && l.last().metin.isBlank()) l.removeAt(l.size - 1)
             return Belge(n.baslik.ifBlank { "Not" }, tarih, l) }
         /** Birkaç not tek belgede: her notun adı ara başlık, içindeki ara başlıklar alt başlık olur. */

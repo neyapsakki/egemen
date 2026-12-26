@@ -115,3 +115,6 @@ workflows/
 __pycache__/
 *.pyc
 /EGEMEN-KURULUM/
+
+# Linux deneme kosusunun yanlis yere actigi klasor
+sistem/C:*

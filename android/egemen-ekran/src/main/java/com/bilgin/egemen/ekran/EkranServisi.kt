@@ -73,10 +73,10 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     /** Yeni sürüme bakar. «Kendiliğinden güncellensin» açıksa ekran kapalıyken sessizce kurar; kapalıysa ya da telefon dokunuş isterse bir kez haber verir. */
     private fun surumeBak() {
         if (BU !== this) return
-        otoGuncelle(); if (a.yazMik) SesModeli.oto(this)
+        otoGuncelle(); if (a.yazMik) SesModeli.oto(this); SesKaynagi.hazirla(this)
         val p = getSharedPreferences("guncelle", 0); val s = System.currentTimeMillis(); val oto = Guncelleyici.oto(this) && Guncelleyici.izinVar(this)
         if (s - p.getLong("bak", 0) > (if (oto) 3 else 20) * 3600000L || (p.getString("onay", "") != "" && p.getString("onay", "") != p.getString("soylendi", ""))) { p.edit().putLong("bak", s).apply()
-            Guncelleyici.bak(this) { y, _ -> if (y != null && panel == null && p.getString("soylendi", "") != y.ad && (!oto || p.getString("onay", "") == y.ad)) { p.edit().putString("soylendi", y.ad).apply(); cipGoster("Egemen ${y.ad} hazır", "Güncelle", 15000) { startActivity(Intent(this, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } } }
+            Guncelleyici.bak(this) { y, _ -> if (y != null && panel == null && p.getString("soylendi", "") != y.ad && (!oto || p.getString("onay", "") == y.ad)) { if (EvActivity.onde) return@bak; p.edit().putString("soylendi", y.ad).apply(); cipGoster("Egemen ${y.ad} hazır", "Güncelle", 15000) { startActivity(Intent(this, AyarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } } }
         ana.removeCallbacks(bakici); ana.postDelayed(bakici, 3600000)
     }
     private val bakici = Runnable { surumeBak() }
@@ -276,7 +276,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     private fun yazAlani(): YazMikrofonu.Alan? = try { odakKutu()?.let { n -> if (korunan(n)) null else DugumAlan(n).takeIf { it.tazele() } } } catch (e: Exception) { null }
     private fun yazDenetle() {
         if (BU !== this) return
-        val konus = android.os.SystemClock.uptimeMillis() < konusSon; val acikMi = (a.yazMik || konus || yazMik?.is_?.suruyor == true) && (a.bagli || SesModeli.hazirMi(this)) && panel == null && sec == null && kalem == null
+        val konus = android.os.SystemClock.uptimeMillis() < konusSon; val acikMi = (a.yazMik || konus || yazMik?.is_?.suruyor == true) && (a.bagli || SesModeli.hazirMi(this)) && panel == null && sec == null && kalem == null && !Giris.dinliyor
         val ust = if (acikMi) klavyeUst() else null
         if (ust == null && yazMik?.acik != true) return
         val m = yazMik ?: YazMikrofonu(this, cz, { yazAlani() }, mikCerceve, { g -> sesYolu(g) }, { p -> mikrofonAc(p) },
@@ -343,21 +343,13 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         mikMenu = s; koy(s, lp(-2, -2, ek = LP.FLAG_WATCH_OUTSIDE_TOUCH).apply { x = (mikSol + b / 2 - s.measuredWidth / 2).coerceIn(cz.dp(8), maxOf(cz.dp(8), g - s.measuredWidth - cz.dp(8))); y = if (mikUs - s.measuredHeight - cz.dp(8) > cz.dp(30)) mikUs - s.measuredHeight - cz.dp(8) else minOf(mikUs + b + cz.dp(8), yk - s.measuredHeight) })
     }
 
-    /** İnternet varsa Sunucu, yoksa ya da koparsa telefonun içi (SesYolu). */
-    private fun sesYolu(g: com.bilgin.yaz.DepoBaglansi.GeriCagri): com.bilgin.yaz.Oturum.Baglanti {
-        val geri = object : com.bilgin.yaz.SesYolu.DepoGeri { override fun hazir() = g.hazir(); override fun canli(kesin: String, gecici: String) = g.canli(kesin, gecici); override fun son(metin: String) = g.son(metin); override fun iyi(metin: String) = g.iyi(metin); override fun hata(mesaj: String) = g.hata(mesaj); override fun kapandi() = g.kapandi() }
-        val sunucu: ((com.bilgin.yaz.SesYolu.DepoGeri) -> com.bilgin.yaz.Oturum.Baglanti)? = if (!a.bagli || (a.mikTelefonda && SesModeli.hazirMi(this))) null else { x ->
-            val k = object : com.bilgin.yaz.DepoBaglansi.GeriCagri { override fun hazir() = x.hazir(); override fun canli(kesin: String, gecici: String) = x.canli(kesin, gecici); override fun son(metin: String) = x.son(metin); override fun iyi(metin: String) = x.iyi(metin); override fun hata(mesaj: String) = x.hata(mesaj); override fun kapandi() = x.kapandi(); override fun sesGonderildi(baytSayisi: Int) {} }
-            val d = com.bilgin.yaz.DepoBaglansi("ws" + a.adres.removePrefix("http"), a.anahtar, k, ana)
-            object : com.bilgin.yaz.Oturum.Baglanti { override fun baglan() = d.baglan(); override fun ses(pcm: ByteArray) = d.ses(pcm); override fun bitir() = d.bitir(); override fun kapat() = d.kapat() } }
-        return com.bilgin.yaz.SesYolu({ SesModeli.internetVar(this) }, sunucu, if (SesModeli.hazirMi(this)) ({ SesModeli.ac(this) }) else null, geri,
-            com.bilgin.yaz.AdliZaman({ r, ms -> ana.postDelayed(r, ms) }, { r -> ana.removeCallbacks(r) }), { SesModeli.arka(it) }, { ana.post(it) }, { yazMik?.yerel = true })
-    }
-    private fun mikrofonAc(p: (ByteArray) -> Unit): () -> Unit {
-        val d = java.io.File(filesDir, "mik.pcm")      // yalnız deneme uygulamasında: mikrofon yerine kayıtlı ses
-        if (packageName.endsWith(".deneme") && d.exists()) { var dur = false; Thread { val b = d.readBytes(); var i = 0; while (!dur) { p(if (i + 3200 <= b.size) b.copyOfRange(i, i + 3200) else ByteArray(3200)); i += 3200; Thread.sleep(100) } }.start(); return { dur = true } }
-        val k = com.bilgin.yaz.MikrofonYakalayici(p); k.basla(); return { k.durdur() }
-    }
+    /** Öndeki uygulamanın ekranında görünen yazılar (yalnız söylenen adı doğru yazmak için); korunan uygulamalarda ve şifre kutularında boş. En çok 120 ms sürer. */
+    fun ekranYazilari(): List<String> { val l = ArrayList<String>(); val kok = try { rootInActiveWindow } catch (_: Exception) { null } ?: return l; if (YAZMA_PAKET.containsMatchIn(kok.packageName?.toString()?.lowercase() ?: "")) return l
+        val s = ArrayDeque<AccessibilityNodeInfo>(); s.add(kok); var kalan = 500; val son = android.os.SystemClock.uptimeMillis() + 120
+        while (s.isNotEmpty() && kalan-- > 0 && android.os.SystemClock.uptimeMillis() < son) try { val n = s.removeFirst(); if (!n.isVisibleToUser || n.isPassword) continue; n.text?.let { l.add(it.take(400).toString()) }; for (i in 0 until n.childCount) n.getChild(i)?.let { s.add(it) } } catch (_: Exception) {}
+        return l }
+    private fun sesYolu(g: com.bilgin.yaz.DepoBaglansi.GeriCagri) = SesKaynagi.yol(this, a, ana, g) { yazMik?.yerel = true }
+    private fun mikrofonAc(p: (ByteArray) -> Unit) = SesKaynagi.mikrofon(this, p)
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         if (e.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED || e.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) { if (a.yazMik) yazSor(); return }

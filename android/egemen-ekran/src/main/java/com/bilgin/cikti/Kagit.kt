@@ -14,7 +14,7 @@ import android.text.TextPaint
 import java.io.OutputStream
 
 /** A4 kâğıt: ekrandaki önizleme, yazıcı ve PDF aynı yerleşimi kullanır; ekranda görülen neyse kâğıtta o çıkar. Ölçüler nokta (1/72 inç). */
-class Kagit(private val b: Belge, private val baslikYazi: Typeface, private val punto: Float = 11.5f, private val tarih: Boolean = true, private val sayfaNo: Boolean = true, private val KENAR: Int = 57) {
+class Kagit(private val b: Belge, private val baslikYazi: Typeface, private val punto: Float = 11.5f, private val tarih: Boolean = true, private val sayfaNo: Boolean = true, private val KENAR: Int = 57) : Basilir {
     companion object { const val EN = 595; const val BOY = 842
         /** Birkaç satır taşan belge: yazı ve kenar azar azar küçülür, okunur sınırın altına inmez. Sığmıyorsa null. */
         fun sigdir(b: Belge, baslikYazi: Typeface, punto: Float, tarih: Boolean): Kagit? { for (i in 0..12) { val p = punto - i * .25f; if (p < 9f) break; val k = Kagit(b, baslikYazi, p, tarih, false, maxOf(40, 57 - i * 2)); if (k.sayfaSayisi == 1) return k }; return null } }
@@ -24,7 +24,7 @@ class Kagit(private val b: Belge, private val baslikYazi: Typeface, private val 
     private val sayfalar = ArrayList<ArrayList<Parca>>(); private var y = 0f
     /** Yeni sayfanın başladığı yerler: (kaçıncı blok, o bloğun kaçıncı harfi). */
     val sayfaBasi = ArrayList<Pair<Int, Int>>(); private var blokNo = -1
-    val sayfaSayisi get() = sayfalar.size
+    override val sayfaSayisi get() = sayfalar.size
     private fun boya(p: Float, renk: Int, t: Typeface? = null) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textSize = p; color = renk; typeface = t ?: Typeface.create("sans-serif", Typeface.NORMAL) }
     private fun yerlesim(m: String, p: TextPaint, w: Int, aralik: Float) = StaticLayout.Builder.obtain(m, 0, m.length, p, w).setLineSpacing(0f, aralik).setIncludePad(false).setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build()
     private fun yeni() { sayfalar.add(ArrayList()); y = KENAR.toFloat() }
@@ -50,6 +50,6 @@ class Kagit(private val b: Belge, private val baslikYazi: Typeface, private val 
     private fun kutu(k: Canvas, x: Float, y: Float, d: Float, dolu: Boolean, renk: Int, cizgi: Int) { val p = Paint(Paint.ANTI_ALIAS_FLAG); val r = RectF(x, y, x + d, y + d); if (dolu) { p.color = renk; k.drawRoundRect(r, 2.4f, 2.4f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f; p.color = -1; p.strokeCap = Paint.Cap.ROUND; k.drawPath(Path().apply { moveTo(x + d * .25f, y + d * .53f); lineTo(x + d * .43f, y + d * .7f); lineTo(x + d * .76f, y + d * .32f) }, p) } else { p.style = Paint.Style.STROKE; p.strokeWidth = .9f; p.color = cizgi; k.drawRoundRect(r, 2.4f, 2.4f, p) } }
     private fun resim(x: Blok) { val o = minOf(1f, en / maxOf(1f, x.en * .5f), 560f / maxOf(1f, x.boy * .5f)); val w = x.en * .5f * o; val h = x.boy * .5f * o; if (y > KENAR + 1) y += 8f; if (y + h > sinir && y > KENAR + 1) { yeni(); sayfaBasi.add(blokNo to 0) }; val yy = y; sayfalar.last().add(Parca(yy) { k, _ -> try { val bm = BitmapFactory.decodeFile(x.resim!!.path); if (bm != null) k.drawBitmap(bm, null, RectF(KENAR.toFloat(), yy, KENAR + w, yy + h), Paint(Paint.FILTER_BITMAP_FLAG)) } catch (_: Throwable) {} }); y += h + 8f }
     /** Sayfayı noktalarla çizer (önizlemede tuval önceden büyütülür). */
-    fun ciz(k: Canvas, no: Int) { for (p in sayfalar[no]) p.ciz(k, 0f); if (sayfaNo && sayfalar.size > 1) { val p = boya(9.5f, 0xFF5F6B78.toInt()).apply { textAlign = Paint.Align.CENTER }; k.drawText("${no + 1} / ${sayfalar.size}", EN / 2f, BOY - 30f, p) } }
-    fun pdf(o: OutputStream, secili: (Int) -> Boolean = { true }) { val d = PdfDocument(); try { for (i in sayfalar.indices) if (secili(i)) { val s = d.startPage(PdfDocument.PageInfo.Builder(EN, BOY, i + 1).create()); ciz(s.canvas, i); d.finishPage(s) }; d.writeTo(o) } finally { d.close() } }
+    override fun olcu(no: Int) = EN to BOY
+    override fun ciz(k: Canvas, no: Int) { for (p in sayfalar[no]) p.ciz(k, 0f); if (sayfaNo && sayfalar.size > 1) { val p = boya(9.5f, 0xFF5F6B78.toInt()).apply { textAlign = Paint.Align.CENTER }; k.drawText("${no + 1} / ${sayfalar.size}", EN / 2f, BOY - 30f, p) } }
 }

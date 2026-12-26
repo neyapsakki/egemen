@@ -47,6 +47,8 @@ class Ayar(c: Context) {
     var secince: Boolean get() = b("secince", true); set(v) { p.edit().putBoolean("secince", v).apply() }
     var sesli: Boolean get() = b("sesli", true); set(v) { p.edit().putBoolean("sesli", v).apply() }
     var sohbet: Boolean get() = b("sohbet", false); set(v) { p.edit().putBoolean("sohbet", v).apply() }
+    /** Egemen'de yazı yerine dokununca: 0 önce mikrofon (yeniden dokununca klavye), 1 klavye ve mikrofon birlikte. */
+    var giris: Int get() = p.getInt("giris", 0); set(v) { p.edit().putInt("giris", v).apply() }
     var yazMik: Boolean get() = b("yaz_mik", true); set(v) { p.edit().putBoolean("yaz_mik", v).apply() }
     /** Klavye mikrofonu: yeri (dik ve yatay ekran ayrı), boyu (dp), gösterilmeyeceği uygulamalar, hep telefonda yazma. */
     fun mikYer(yatay: Boolean): String? = p.getString(if (yatay) "mik_yer_y" else "mik_yer", null)

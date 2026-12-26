@@ -34,6 +34,9 @@ data class An(val gun: Int, val dk: Int) : Comparable<An> {
 /** Tekrarlayan hatırlatmalar: «0,2,4» haftanın günleri, «ay:5» ayın günü, «dk:60@08:00-22:00» gün içinde aralıkla (sonda «#tarih» varsa yalnız o gün). Depo'daki kuralla aynıdır. */
 object Tekrar {
     val GUN_AD = listOf("pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar")
+    val AY_AD = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+    /** Yılda bir: «yil:03-05». */
+    fun yil(gun: Int): String { val (_, a, d) = An.tarih(gun); return "yil:%02d-%02d".format(a, d) }
     private val DK = rx("^dk:(\\d{1,3})@([0-2]\\d:[0-5]\\d)-([0-2]\\d:[0-5]\\d)(?:#(\\d{4}-\\d\\d-\\d\\d))?$")
     private fun dk(s: String) = s.substring(0, 2).toInt() * 60 + s.substring(3).toInt()
 
@@ -46,6 +49,7 @@ object Tekrar {
             return null
         }
         if (tekrar.startsWith("ay:")) { var (y, a, _) = An.tarih(simdi.gun); while (true) { val k = An(An.gunNo(y, a, minOf(tekrar.substring(3).toInt(), An.ayGun(y, a))), z.dk); if (k > simdi && k > z) return k; if (a == 12) { y++; a = 1 } else a++ } }
+        if (tekrar.startsWith("yil:")) { val a = tekrar.substring(4, 6).toInt(); val d = tekrar.substring(7).toInt(); var y = An.tarih(simdi.gun).first; while (true) { val k = An(An.gunNo(y, a, minOf(d, An.ayGun(y, a))), z.dk); if (k > simdi && k > z) return k; y++ } }
         val g = tekrar.split(",").map { it.toInt() }.toSet()
         if (z.gun < simdi.gun) z = An(simdi.gun - 1, z.dk)
         while (true) { z = An(z.gun + 1, z.dk); if (z.hafta in g && z > simdi) return z }
@@ -54,6 +58,7 @@ object Tekrar {
         if (t.isNullOrEmpty()) return ""
         DK.find(t)?.let { m -> val n = m[1]!!.toInt(); val a = if (n == 60 && m[2]!!.endsWith(":00")) "saat başı" else if (n % 60 == 0) "${n / 60} saatte bir" else if (n == 90) "1,5 saatte bir" else "$n dakikada bir"; return if (kisa) a else (if (m[4] != null) "" else "her gün ") + a + " (${m[2]}–${m[3]})" }
         if (t.startsWith("ay:")) return if (t == "ay:31") "her ayın son günü" else "her ayın ${t.substring(3)}. günü"
+        if (t.startsWith("yil:")) return "her yıl ${t.substring(7).toInt()} ${AY_AD[t.substring(4, 6).toInt() - 1]}"
         val g = t.split(",").map { it.toInt() }
         return if (g.size == 7) "her gün" else if (g == listOf(0, 1, 2, 3, 4)) "hafta içi her gün" else if (g == listOf(5, 6)) "hafta sonu" else "her " + g.joinToString(", ") { GUN_AD[it] }
     }

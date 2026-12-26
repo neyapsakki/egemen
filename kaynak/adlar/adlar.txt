@@ -1,0 +1,397 @@
+Xiaomi|şami,şaumi,şaimi,şavumi,şaomi,şiaomi,şiyaomi,şavmi,ksiaomi,siyaomi,zaomi,şao mi,şavomi,şayomi,şoami
+Redmi|redmi
+Poco|poko
+Ugreen|yugrin,ugrin,yugirin,yu grin,u grin,yugriin,yugren,yu green,u green,yugrim,yügrin,ugren
+Anker|enkır,enker,ankır
+Baseus|beysus,baseus,beyzus,basus,beysıs
+Belkin|belkin
+Spigen|spigen,spaycın
+Realme|rilmi,realmi,riılmi
+Oppo|oppo
+Vivo|vivo,vivo telefon
+OnePlus|van plas,vanplas,van plus,vanplus
+Huawei|huavey,havey,huvavey,huaway,vavey
+Honor|onır,honır
+Samsung|samsung,semsang,samsong
+Galaxy|galaksi es
+Nokia|nokya
+Motorola|motorola,motor ola
+Lenovo|lenovo
+Asus|asus,eysus
+Acer|eysır,eyser
+Casper|kaspır,kasper
+Monster|manstır,monstır
+Excalibur|ekskalibur,ekskalibır
+HP|eyçpi,haşpe
+Dell|dell inspayrın
+MSI|emesay,em es ay
+Gigabyte|gigabayt mouse
+Razer|reyzır
+Logitech|locitek,loçitek,lojitek,lacitek
+HyperX|haypıreks,hayper iks
+SteelSeries|stilsiriz,stiyl siriz
+JBL|cebeel,ceybiel,jebeel
+Sony|soni
+Philips|filips
+Panasonic|panasonik
+Toshiba|toşiba
+Sharp|şarp marka
+Hisense|haysens,hisens
+TCL|tisiel,teceel
+LG|elci,elgi
+Vestel|vestel
+Beko|beko
+Arçelik|arçelik
+Bosch|boş marka
+Siemens|simens,zimens
+Electrolux|elektroluks,elektrolüks
+Whirlpool|virlpul,vörlpul
+Karcher|karher,karşer
+Dyson|daysın,dayson,disın
+Roborock|roborok,robarok
+Dreame|drim marka
+Tefal|tefal
+Delonghi|delongi
+Nespresso|nespreso
+Starbucks|starbaks,sıtarbaks,istarbaks
+iPhone|ayfon,ayfoun,aypon,ay fon
+iPad|aypet,aypad,ay ped,ayped
+iPod|aypot,aypod,ayphod
+iMac|aymek,ay mek
+iOS|ayoes,ay o es
+iCloud|ayklaud,ay klaud,ayklavd,i cloud,ay cloud
+AirPods|eyrpads,erpods,erpots,eyrpods,erpats,eyrpots,air pods,eyr pods,er pads,er pods,eyir pods
+AirTag|eyrteg,erteg,air tag,eyr teg
+Apple|epıl,epil,eppıl
+Apple Watch|epıl voç,epıl vaç
+MacBook|mekbuk,makbuk,mac book,mek buk
+AirDrop|eyrdrop,erdrop
+CarPlay|karpley,kar pley
+Android|androyid,androit,endroyd,android,andıroyid
+Android Auto|android oto,androit oto
+Google|gugıl,gugil,guugıl,googıl
+Chrome|krom tarayıcı
+Gmail|cimeyl,cimeyil,gimeyl,cimail,jimeyl
+YouTube|yutub,yutup,yutüp,yutyub,yu tup,yu tub,you tube
+YouTube Music|yutub müzik,yutup müzik
+Google Maps|gugıl meps,gugıl maps
+Google Drive|gugıl drayv,gugıl dirayv
+Google Play|gugıl pley,google play
+Play Store|pley stor,pleystor,pley sıtor,play stor,play store
+App Store|epstor,ep stor,apstor
+WhatsApp|vatsap,vatsep,votsap,vatzap,vat sap,vatsapp
+Telegram|telegıram
+Instagram|instagram,insıtagram,enstagram,instegram
+Facebook|feysbuk,feyzbuk,feys buk,face book
+Messenger|mesincır,mesencır,mesincer
+Twitter|tivitır,tıvitır,tivitter,tuvitır
+TikTok|tiktok,tik tok
+Snapchat|sınepçet,snepçet,sınapçat,snap chat
+Pinterest|pintırest,pinterest,pintrest
+LinkedIn|linkedin,linkdin,linktin,linked in
+Spotify|sıpotifay,spotifay,ispotifay
+Netflix|netfliks,netfiliks,netfiliks
+Amazon|emızın
+Amazon Prime|amazon praym
+Disney|dizni
+BluTV|blutivi
+Zoom|zoom toplantısı
+Skype|sıkayp,skayp
+Discord|diskord,diskort
+Twitch|tıviç,tviç
+Reddit|redit
+Wikipedia|vikipedi
+Uber|uber
+Airbnb|eyrbienbi,erbienbi
+PayPal|peypal,pey pal
+Visa|viza kart
+Mastercard|mastırkart,mastırkard
+Microsoft|maykrosoft,maykırosoft,mikrosoft
+Windows|vindovs,vindoz,vindouz
+Office|ofis programı
+Excel|eksel,ekssel
+Word|vörd,vord
+PowerPoint|pavırpoynt,povırpoynt,pavır poynt,power point
+Outlook|autluk,avtluk
+OneDrive|vandrayv,van drayv,one drive
+OneNote|vannot,van not
+Teams|timz
+Copilot|kopaylot,kopilot,ko paylıt
+ChatGPT|çetcipiti,çetcipti,çat cipiti,çet cipiti,çat gepete,çet gepete,çetgepete,çatcipiti,çet ci pi ti,çat ci pi ti,çet cibiti
+OpenAI|opın ey ay,openay,opıneyay
+Claude|klod,kılod,klot,kılavd,klaud
+Gemini|cemini,ceminay,jemini
+DeepSeek|dipsik,dip sik
+Perplexity|pörpleksiti,perpleksiti
+Midjourney|midcörni,mitcörni
+Notion|nouşın,noşın
+GitHub|githab,gıthab,git hab
+GitLab|gitlab
+Docker|dokır
+Linux|linuks,layniks
+Ubuntu|ubuntu
+Python|paytın,payton
+JavaScript|cavaskript,javaskript
+Photoshop|fotoşop,fotoşap,foto şop,photo şop
+Canva|kanva
+Figma|figma
+Adobe|adobi
+Firefox|fayırfoks,fayrfoks,fire fox,fayır foks
+Safari|safari tarayıcı
+Opera GX|opera ci eks
+Tesla|tesla
+SpaceX|speysiks,speys eks
+Starlink|starlink,sıtarlink
+Intel|intel
+AMD|eyemdi,amede
+Nvidia|envidya,envidia,nividya
+GeForce|ciforis,ciforsı,cifors
+Ryzen|rayzın,rayzen
+Snapdragon|sınepdregın,snapdragon,snepdregın,snap dragon,sınep dregın
+MediaTek|medyatek,midyatek,medya tek,media tek
+Qualcomm|kualkom,kualkım
+PlayStation|pleysteyşın,pıleysteyşın,pleysteyşin,pley steyşın
+Xbox|eksbaks,iksboks,eksboks
+Nintendo|nintendo
+Steam|sıtim,stiim
+Epic Games|epik geyms,epik geymz
+Valorant|valorant
+Minecraft|maynkıraft,maynkraft
+Roblox|robloks
+PUBG|pabci,pabcı,pubci
+Fortnite|fortnayt
+Counter-Strike|kauntır sıtrayk,kauntır strayk
+GTA|citiey,getea
+Bluetooth|blutut,bulututuz,blutuut,bılutut,blutot,blu tut,blutud
+Wi-Fi|vayfay,vay fay,vifi,wi fi,way fay
+USB|yuesbi,yu es bi,usebe
+Type-C|taypsi,tayp si,tip si,tayp c
+Lightning|laytning,laytnin
+HDMI|eyçdiemay,haşdemi
+SSD|esesdi
+Powerbank|pavırbenk,povırbenk,pavır benk,povır benk,pavırbank,pavır bank,povırbank,power bank,pover bank
+AliExpress|aliekspres,ali ekspres
+Temu|temu
+Shein|şeyin sitesi
+eBay|ibey
+Alibaba|alibaba
+Trendyol|trendyol,tirendyol,trend yol
+Hepsiburada|hepsiburada
+Decathlon|dekatlon,dekatlın
+IKEA|ikea,aykia,ikeya
+Nike|nayk,nayki
+Adidas|adidas,adiddas
+Puma|puma marka
+Skechers|sıkeçırs,skeçırs
+New Balance|niyu belıns,niv balans,nü balans
+Converse|konvörs
+Under Armour|andır armır
+Lacoste|lakost
+Zara|zara mağazası
+H&M|eyçendem,haşem
+Mango|mango mağazası
+Louis Vuitton|lui viton,luyi vuiton
+Gucci|guçi
+Rolex|roleks
+Casio|kasyo,kasiyo
+Seiko|seyko
+Swatch|suvoç,sıvoç
+Fossil|fosil saat
+Garmin|garmin
+Fitbit|fitbit
+Amazfit|amezfit,emezfit,amazfit
+Huawei Watch|huavey voç
+GoPro|gopro,go pro,goupro,go pro
+Canon|kenın,kanon
+Nikon|naykın,nikon,nikeın
+Fujifilm|fujifilm,fucifilm
+Leica|layka
+DJI|dicey,dicey ay,diciay
+Insta360|insta üç yüz altmış
+Volkswagen|folksvagen,volsvagen,volksvagen,volsvagın
+Mercedes|mersedes
+Mercedes-Benz|mersedes benz,mercedes benz
+BMW|beemve,biemdabılyu
+Audi|audi,avdi
+Porsche|porşe,porş
+Opel|opel
+Ford|ford
+Peugeot|pejo,pöjo
+Renault|reno,röno,renolt
+Citroen|sitroen
+Fiat|fiyat egea
+Skoda|şıkoda,skoda
+Seat|seat leon
+Hyundai|hyundai,hundai,hunday,hiyundai,hündayi,yunday,hünday
+Kia|kia,kiya
+Toyota|toyota
+Honda|honda
+Nissan|nissan kaşkay
+Mazda|mazda
+Suzuki|suzuki
+Subaru|subaru
+Mitsubishi|mitsubişi
+Volvo|volvo
+Land Rover|lend rovır,land rover
+Range Rover|reyncrovır,renc rovır,reync rovır
+Jaguar|jaguar
+Chevrolet|şevrole
+Jeep|cip marka
+Alfa Romeo|alfa romeo
+Ferrari|ferrari
+Lamborghini|lamborgini
+Bugatti|bugatti
+Togg|togg
+BYD|biyvaydi,bivaydi
+Chery|çeri marka
+Iveco|iveko
+Scania|iskanya,sıkanya
+Michelin|mişlen,mişelin
+Bridgestone|bricstoun,briçstone
+Goodyear|gudyir,gudyıl
+Pirelli|pirelli
+Lassa|lassa
+Coca-Cola|koka kola,kokakola
+Pepsi|pepsi
+Fanta|fanta
+Sprite|sıprayt,sprayt
+Red Bull|redbul,red bul
+Nutella|nutella
+Nescafe|neskafe,nes kafe
+Lipton|lipton
+Burger King|burgır king,bürgır king,börgır king
+McDonald's|mekdanıls,makdonalds,mekdonalds,mek danılds
+KFC|keyefsi
+Domino's|dominos
+Popeyes|popays,popayz
+Subway|sabvey
+Nestle|nesle
+Danone|danon
+Ferrero|ferrero
+Oral-B|oral bi,oral bi
+Colgate|kolgeyt,kolgat
+Gillette|jilet marka
+Nivea|nivea
+L'Oreal|loreal
+Pampers|pempırs,pampers
+Head & Shoulders|hed end şoldırs,hed en şoldırs
+Pantene|panten
+Samsonite|semsınayt,samsonayt
+Lego|lego
+Barbie|barbi
+Disney Plus|dizni plas,dizni plus
+Hugging Face|haging feys
+Cloudflare|klaudfler,klaudfleyr,kloudfler
+WordPress|vördpres,vortpres
+Shopify|şopifay
+Stripe|sıtrayp
+Tailscale|teylskeyl
+TeamViewer|timviyır,tim viyuvır,team viewer
+AnyDesk|enidesk,eni desk
+Parallels|paralels
+VMware|viemver
+Moonlight|munlayt,mun layt,moon light
+Apollo|apollo programı
+Afterburner|aftırbörnır,aftır börnır
+RustDesk|rastdesk,rast desk
+Raspberry Pi|razberi pay,raspberi pay
+Arduino|arduyino,arduino
+Hikvision|hikvijın,hikvijin,haykvijın
+Dahua|dahua
+TP-Link|tepelink,ti pi link
+Zyxel|zayksel
+MikroTik|mikrotik
+Ubiquiti|yubikuiti
+Keenetic|kinetik modem
+Synology|sinoloci
+Seagate|sigeyt
+Western Digital|vestırn dicital,vestern dijital
+Kingston|kingston,kingstın
+SanDisk|sendisk,san disk
+Crucial|kruşıl
+Corsair|korseyr
+Cooler Master|kulır mastır
+Zebra|zebra yazıcı
+Epson|epson
+Brother|bradır
+Xerox|zeroks,kseroks
+Lexmark|leksmark
+Ingenico|incenıko,incenico
+Verifone|verifon
+Growatt|grovat,growat
+Deye|deye inverter
+Victron|viktron
+Pylontech|paylontek
+CATL|siyeytiel
+EVE Energy|eve enerci
+Jinko|cinko solar
+Longi|longi panel
+inverter|invertır,inverter
+MPPT|empepete
+online|onlayn
+offline|oflayn
+download|davnlod,davınlod
+update|apdeyt
+link|link
+mouse|maus,mavs
+router|rutır,ravtır
+gaming|geyming
+laptop|leptop,laptop
+notebook|notbuk,noutbuk
+desktop|desktop
+screenshot|sıkrinşot,skrinşot,ekran şat
+smart|sımart
+email|imeyl,i meyl
+PDF|pedefe,pidief
+CEO|siiyo,siyio
+startup|startap,sıtartap
+podcast|podkest,potkest
+playlist|pleylist
+feedback|fidbek
+deadline|dedlayn
+upgrade|apgreyd
+backup|bekap
+cloud|klavd
+prompt|prompt,promt
+token|token,tokın
+plugin|plagin
+WordPad|vördped
+Shazam|şazam
+Waze|veyz
+Yandex|yandeks,yendeks
+Booking|buking
+Trivago|trivago
+Getir|getir uygulaması
+Migros|migros
+Carrefour|karfur,kareful
+BİM|bim market
+A101|a yüz bir
+Media Markt|medya markt,midya markt
+Teknosa|teknosa
+Vatan Bilgisayar|vatan bilgisayar
+Turkcell|türksel,turksel
+Vodafone|vodafon
+Türk Telekom|türk telekom
+Superonline|süperonlayn,süper onlayn
+beIN Sports|bi in sports,bein sports
+Marvel|marvıl
+Harry Potter|hari potır,heri patır,hari potter,heri potter
+Star Wars|star vors
+Messi|messi
+Ronaldo|ronaldo
+Manchester United|mançıstır yunaytıd,mançester yunayted
+Manchester City|mançıstır siti
+Liverpool|livırpul,liverpul
+Chelsea|çelsi,çelsı
+Arsenal|arsenal
+Barcelona|barselona
+Real Madrid|real madrid,reyal madrit
+Juventus|yuventus,juventus
+Bayern Münih|bayern münih
+New York|niv york,nev york,nüyork
+Los Angeles|los encılıs,los anceles,los ancıls
+Washington|vaşington
+Elon Musk|elon mask,ilon mask
+Mark Zuckerberg|mark zakırbörg
+Bill Gates|bil geyts
+Steve Jobs|sitiv cobs,stiv cobs

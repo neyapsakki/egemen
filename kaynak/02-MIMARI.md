@@ -114,10 +114,9 @@
 
 ## 3. Telefon
 
-- **Egemen uygulaması** — telefonda 1.0.3 kurulu; ekran yardımcılı 1.0.7 yayımda (K30), GitHub «Releases»'tan indirilir.
-  - Temeli PocketPal AI (açık kaynak, MIT). Adı, renkleri, Türkçesi değişti; titreşim kapalı.
-  - İnternet yokken telefonun içindeki küçük modelle çalışır.
-  - İnternet varken Depo'ya cihaz anahtarıyla bağlanır (QR okutarak).
+- **Egemen uygulaması** — son sürüm GitHub «Releases»'tan indirilir.
+  - 1.0.28'den beri yerli (Kotlin) uygulama: Notlar, Tablolar, Hatırlatmalar, Depo; titreşim yok. Eski temel PocketPal AI (MIT) kalktı.
+  - Her şey telefonda durur, internetsiz çalışır; Wi-Fi varken Depo ile cihaz anahtarıyla eşitlenir.
   - **Planlanan (22.12 kararı):** telefonu kullanma ve ekranı görme — yazı seçip «notuma aktar», «şu uygulamada şunu yap». Uyandırma sözü («Hey Egemen») **olmayacak** (pil).
 - **Depo web sayfası** — telefondan tarayıcıyla; Asistan ve Egemen ekranları.
 - **Moonlight** — Sunucu'ya ve Asıl bilgisayara uzaktan ekran bağlantısı.
@@ -136,7 +135,7 @@
 
 ## 5. Kod nerede (bu depoda)
 
-- `/` (kök) — Egemen telefon uygulaması (PocketPal AI çatalı). Değişiklikler: `EGEMEN.md`.
+- `android/` — Egemen telefon uygulaması (yerli, Kotlin).
 - `sistem/depo/` — Bilgin Depo (Sunucu programı).
 - `sistem/bilgin-ekip/` — Bilgin Ekip (Asıl bilgisayar programı); kurulum `KUR.cmd`.
 - `sistem/bilgin-kaydet/` — Firefox eklentisi.

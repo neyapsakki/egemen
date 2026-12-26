@@ -70,6 +70,7 @@ object ZamanSoz {
     private val H_ICI = rx("\\bhafta içi(?:leri)?\\b\\s*(?:her ?gün|her)?"); private val H_SON = rx("\\bhafta son(?:u\\w*|ları\\w*)\\b\\s*(?:her ?gün|her)?"); private val HER = rx("\\bher\\b"); private val HER_S = rx("\\bher\\b|sonları")
     private val GAD = GUNLER.keys.sortedByDescending { it.length }.joinToString("|"); private val GAD_R = rx(GAD)
     private val GUNLERI = rx("\\bher (?:(?:$GAD)\\b[\\s,]*(?:ve |ile )?)+(?:günü|gün)?|\\b(?:(?:$GAD)\\b[\\s,]*(?:ve |ile )?)+günleri|\\b(?:$GAD)l[ea]r[iı]\\b"); private val HER_GUN = rx("\\b(?:her ?gün\\b|her (?=sabah|akşam|gece|öğlen))\\s*")
+    private val YILLIK = rx("\\bher (?:yıl|sene)\\b|\\b(?:yılda|senede) bir(?: kere| kez| defa)?\\b")
     /** (tekrar ya da null, tekrar sözü çıkarılmış metin) */
     fun tekrarCoz(t: String): Pair<String?, String> {
         val u = gunSayisi(T3.replace(T2.replace(T1.replace(t, "her ayın 1inde"), "her ayın "), "her ayın 1inde"))
@@ -200,6 +201,7 @@ object ZamanSoz {
         val t = kucuk(ham).trim(' ', '.', '!', '?')
         coklu(ham, simdi)?.let { return it }
         aralikCoz(t, simdi)?.let { return listOf(it.copy(metin = buyut(temizMetin(it.metin).ifEmpty { "Hatırlatma" }))) }
+        if (YILLIK.containsMatchIn(t)) { val (g, k) = tarihCoz(saatKumeTemizle(YILLIK.replace(t, " ")), simdi); if (g != null) { val (z, kalan) = zamanCoz(k, An(simdi.gun, 0), true); val tk = Tekrar.yil(g); val dk = z?.dk ?: 540; return listOf(Hatirlatma(Tekrar.sonraki(An(simdi.gun - 1, dk), tk, simdi), buyut(temizMetin(kalan).ifEmpty { "Hatırlatma" }), tk)) } }
         val (tk, t1) = tekrarCoz(t); val t2 = saatKumeTemizle(t1); val (g, t3) = if (tk != null) null to t2 else tarihCoz(t2, simdi)
         var (z, kalan) = if (tk == null && g == null) zamanCoz(t3, simdi) else zamanCoz(t3, An(simdi.gun, 0), true)
         if (g != null) { z = An(g, z?.dk ?: 540); if (z <= simdi) z = null }
@@ -209,6 +211,7 @@ object ZamanSoz {
     }
 
     // ---- anladığından emin mi
+    private val OZEL_GUN = rx("(?:doğum|anneler|babalar|sevgililer|öğretmenler|kadınlar|evlilik|kuruluş|izin) (?:gün|yıl)\\w*")
     const val TAMAMI = "cümlenin tamamı"
     private const val GUN2 = "pazartesi|salı(?!k|n)|çarşamba|perşembe|cuma|cumartesi|pazar(?!ı|a|lık|cı)"
     val SUPHE = rx("(?:^|(?<=[\\s,.]))(?:her|başla\\w*|itibaren|aralık\\w*|arayla|aralarla|kadar|boyunca|sürekli|durmadan|sık sık|ara ara|arada|birkaç|defa|kere|kez|tekrar\\w*|" +
@@ -226,10 +229,11 @@ object ZamanSoz {
     }
     /** Açıklanamayan söz ya da "" (emin). Boş değilse anlaşılan geri okunup sorulur. */
     fun supheli(n: Hatirlatma, ham: String): String {
-        SUPHE.find(kucuk(n.metin))?.let { return it.value.trim() }
+        SUPHE.find(OZEL_GUN.replace(kucuk(n.metin), ""))?.let { return it.value.trim() }
         if (n.zaman == null) return "ne zaman olduğu"
         val h = kucuk(ham); val tk = n.tekrar ?: ""
         if (tk.startsWith("ay:") && !AYLI.containsMatchIn(h)) return "bu ay mı, her ay mı olduğu"
+        if (tk.startsWith("yil:")) return if (HATIRLAT_SAY.findAll(h).count() <= 1 && ham.length <= 110 && soz(n.metin) <= 7) "" else TAMAMI
         if (tk.startsWith("dk:")) return if (HATIRLAT_SAY.findAll(h).count() == 1 && ham.length <= 110 && soz(n.metin) <= 7) "" else TAMAMI
         if (SAAT_R.findAll(sayiDegistir(saatSozu(h))).count() > 1 && !DEGISTI.containsMatchIn(h)) return "birden çok saat"
         return if (!sadeMi(ham) || HATIRLAT_SAY.findAll(h).count() > 1 || ham.length > 110) TAMAMI else ""

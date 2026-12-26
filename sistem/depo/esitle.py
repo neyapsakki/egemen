@@ -99,7 +99,7 @@ def _not_isle(g, kim, es):
         once = y
     for s in list(g.get("silinen") or [])[:EN_COK_SATIR]:
         r = vt.tek("SELECT * FROM satir WHERE id = ? AND not_id = ? AND silindi IS NULL", int(s.get("id") or 0), nid)
-        if r and r["tur"] in METINLI and r["metin"] == _y(s.get("taban")):
+        if r and (s.get("dosya") is True and r["tur"] == "dosya" or r["tur"] in METINLI and r["metin"] == _y(s.get("taban"))):
             N.satir_sil(r["id"], kim)
 
 
@@ -133,6 +133,77 @@ def esitle(g, kim):
         if b.get(str(n["id"])) != n["iz"]:
             l.append(n)
     return {"eslesme": es, "notlar": l, "idler": idler, "hatalar": hata}
+
+
+@J._ana
+def ek(nid, k, ad, veri, kim):
+    """Telefonda nota eklenen resim ya da PDF: notun klasörüne konur, notun sonuna satır olur. Aynı kimlik iki kez gelirse iki kez eklenmez."""
+    _tablo()
+    k, nid = _y(k, 80), int(nid or 0)
+    pdf = veri.startswith(b"%PDF")
+    if not k or not (pdf or veri.startswith(b"\xff\xd8\xff")):
+        raise Hata("Dosya anlaşılmadı.")
+    sid = _bul(k)
+    if sid and vt.tek("SELECT 1 FROM satir WHERE id = ?", sid):
+        return sid
+    n = vt.tek("SELECT * FROM not_ WHERE id = ? AND silindi IS NULL", nid)
+    if not n:
+        raise Hata("Not bulunamadı.")
+    kl = D.tam(n["klasor"])
+    os.makedirs(kl, exist_ok=True)
+    ad = D.temiz_ad(_y(ad, 80).strip() or ("Belge.pdf" if pdf else "Fotoğraf.jpg"))
+    p = os.path.join(kl, D.bos_ad(kl, N.not_dosya_adi(ad)))
+    with open(p + ".yaz", "wb") as f:
+        f.write(veri)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(p + ".yaz", p)
+    son = vt.tek("SELECT id FROM satir WHERE not_id = ? AND silindi IS NULL ORDER BY sira DESC, id DESC LIMIT 1", nid)
+    sid = N.satir_ekle(nid, kim, "dosya", "", "", son["id"] if son else None, D.rel(p), ad, len(veri), "application/pdf" if pdf else "image/jpeg")
+    _yaz(k, sid)
+    return sid
+
+
+TABLO_KLASOR = "Dosyalar/Tablolar"
+
+
+@J._ana
+def tablo(k, ad, veri, kim):
+    """Telefondaki tablonun Excel kopyası. Bizim yazdığımız dosya yenilenir; o dosya bilgisayarda değiştirildiyse ona dokunulmaz, yanına ayrı kopya konur."""
+    k, ad = _y(k, 80), D.temiz_ad(_y(ad, 80).strip() or "Tablo")
+    if not k or not veri.startswith(b"PK"):
+        raise Hata("Tablo anlaşılmadı.")
+    with vt.Islem() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS esitle_tablo (k TEXT PRIMARY KEY, ad TEXT NOT NULL, yol TEXT NOT NULL, iz TEXT NOT NULL, zaman TEXT NOT NULL)")
+    iz = hashlib.sha256(veri).hexdigest()
+    r = vt.tek("SELECT * FROM esitle_tablo WHERE k = ?", k)
+    kl = D.tam(TABLO_KLASOR)
+    os.makedirs(kl, exist_ok=True)
+    yol, p = "", ""
+    if r:
+        p = D.tam(r["yol"])
+        if os.path.isfile(p):
+            with open(p, "rb") as f:
+                if hashlib.sha256(f.read()).hexdigest() == r["iz"]:
+                    yol = r["yol"]
+    yeni = ad + ".xlsx"
+    if yol and r["ad"] != ad:      # telefonda adı değişti: bizim dosyamız yeni adı alır
+        h = os.path.join(os.path.dirname(p), D.bos_ad(os.path.dirname(p), yeni))
+        os.replace(p, h)
+        p, yol = h, D.rel(h)
+    if not yol:
+        p = os.path.join(kl, D.bos_ad(kl, yeni))
+        yol = D.rel(p)
+    g = p + ".yaz"
+    with open(g, "wb") as f:
+        f.write(veri)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(g, p)
+    with vt.Islem() as c:
+        c.execute("DELETE FROM esitle_tablo WHERE k = ?", (k,))
+        c.execute("INSERT INTO esitle_tablo (k, ad, yol, iz, zaman) VALUES (?, ?, ?, ?, ?)", (k, ad, yol, iz, vt.simdi()))
+    return yol
 
 
 @J._ana

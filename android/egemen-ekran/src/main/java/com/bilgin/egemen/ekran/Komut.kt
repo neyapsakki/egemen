@@ -25,7 +25,7 @@ object Komut {
     private val SORU = Regex("\\b(ne|nedir|neden|niye|nasil|kim|kac|hangi|mi|mu|misin|ozetle|acikla|anlat|oner|cevir|yorumla|oku)\\b")
 
     /** 1.0.9: «açar mısın», «açıp», «yazıver» → «aç», «yaz»; «benim bu telefondan», «şeyi aç», «bana» gibi dolgu sözler atılır.
-     *  24.12.2026: «Şeyi aç, YouTube'u aç, oraya Furkan yaz benim bu telefondan» iş yerine soru sanılmıştı. */
+     *  Dolgu sözlü komut iş yerine soru sanılmıştı. */
     private val KIBAR = Regex("\\b(ac|bas|yaz|cik|sec|kapat|baslat|oynat|durdur|buyut|kucult|ekle|gonder|begen|gir|git|gid|don|gec|in|sil|ara|tikla|dokun|kaydir|bul)(y?ip|[aeiu]?r|iver(?:ir)?|[ae]bil(?:ir)?|sana)(?: m[iu]s[iu]n(?:iz)?)?\\b")
     private val DOLGU = Regex("\\bseyi? ac\\b|\\b(benim )?(bu |su )?telefon(um|umuz)?(dan|da)\\b|\\b(bana|benim icin|hemen|simdi|hadi|haydi|bakalim|tamam|olur|peki|evet|lutfen|bir zahmet)\\b|\\bm[iu]s[iu]n(iz)?\\b|^(egemen|sen)\\b")
     private val ISLER = Regex("\\b(ac|bas|tikla|dokun|yaz|kaydir|cik|git|gec|baslat|oynat|durdur|kapat|ara|sec|begen|gir|gonder|bul)\\b")

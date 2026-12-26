@@ -34,6 +34,8 @@ class DepoBaglansi(
     }
 
     private var webSocket: WebSocket? = null
+    /** Doğru anlaması için: ekranda yazan adlar. Bağlanınca bir kez gönderilir. */
+    @Volatile var baglam: () -> String = { "" }
     @Volatile var acikMi = false; private set
 
     /** Bağlanmadan önce konuşulanlar burada tutulur, hazır olunca gönderilir (M2). */
@@ -85,6 +87,7 @@ class DepoBaglansi(
 
     private val dinleyici = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
+            (try { baglam() } catch (_: Exception) { "" }).takeIf { it.isNotBlank() }?.let { webSocket.send(JSONObject().put("t", "baglam").put("metin", it.takeLast(300)).toString()) }
             // sunucu {"t":"hazir"} gönderene kadar konuşulanlar tamponda kalır
         }
 

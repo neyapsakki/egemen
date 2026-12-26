@@ -2,7 +2,7 @@ package com.bilgin.egemen.ekran
 
 /**
  * Hatırlatmaların Android'siz mantığı (HatirlatMantikTest dener).
- * İşletme sahibi, 25.12.2026: «İnternet kapalı olsa da hatırlatsın, bilgisayardan bağımsız olsun.» Liste telefonda durur; telefon kendi alarmıyla çalar.
+ * Liste telefonda durur; telefon kendi alarmıyla çalar.
  */
 object HatirlatMantik {
     /** [id] sunucudaki kayıt; [yerel] telefonda ertelenmiş (sunucu bilmez). */

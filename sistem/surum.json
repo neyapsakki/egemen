@@ -1,9 +1,9 @@
 {
-"depo": "2.7.0",
+"depo": "2.8.0",
 "ekip": "2.9.80",
 "yenilikler": [
-"Notlar telefondaki Egemen ile eşitlenir (iki yönlü, çakışmada iki satır da kalır)",
-"Asistan, Araçlar ve Egemen bölümleri kalktı; notlarınız ve dosyalarınız duruyor"
+"Telefondaki tabloların Excel kopyası kendiliğinden gelir (Dosyalar / Tablolar)",
+"Telefonda nota eklenen fotoğraf ve belgeler Depo'daki nota da eklenir"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -13,7 +13,7 @@
 "depo/anla.py": "c120100af301b593fc918da466c26a2326f23a123c8146f35288537bd0e7bc35",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "ce2a165231bd78bc0fa337ce817c70977740ced98616e4684747e5a6959e1c5d",
+"depo/ayar.py": "50c1bc0d809b806e895cceff154fd80047a6d3fbd67622a87c47f39a13072272",
 "depo/bildirim.py": "468504782f0daf980861d332b0c51c46c742cb54408cc79eda26dc5288570cf0",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -24,7 +24,7 @@
 "depo/ekip.py": "e9df074ec906d15c7fad4e6b066adcd4dfece53843d9482bd702cebd064227a1",
 "depo/eklenti.py": "76cb0abe1640f4a2c0cf5bdc02638c16760cf8408476e6cd095e2d9fd18a3726",
 "depo/ekran.py": "6404cab77efc711f7e74ba411955570c83411a2c09a6814296da43dec9f3129a",
-"depo/esitle.py": "3ff35490ae1c52ad8bc27a24ffba855bf00fb0c5d622bb1ce9bb1cf1ddabb8ba",
+"depo/esitle.py": "bf100b96d5997bd6a10727c0e15eba2a3b4e0458e4d8785a7aac7b2fbb40980b",
 "depo/farkinda.py": "0fd700f17a8e8689b8c338a0055b54d35bc9a8dc5e1ba67d25dea3d3a76a9edb",
 "depo/fis.py": "3329e3f0556ea0a63f26bb705be018d3e6904d1921673bef12e86a69de0b2135",
 "depo/gizli.py": "56c3c19e79c9a2cacc85736fe47b4d662be7307839dcd6dcff049d6026894ac5",
@@ -142,7 +142,7 @@
 "depo/video.py": "a667d956bacb300f1a1add5b2fe8c10b32efb73f55971c827b015962e0c58b98",
 "depo/vt.py": "7753f91e3302c4cac20b58ea9630843f9f42a7b15f4abbc6246cf559f7d99092",
 "depo/vt_tasi.py": "84eb0c6e251d47fe447696d0f7fbf3649e410e99d0956e2760ca8605734dea30",
-"depo/web.py": "4d9412b2ec66b029121d8843826875042004bca35712fcf547587e3ce31d5b3e",
+"depo/web.py": "f4e2fa8baf24954d18a402ebedb0a9884e506d1e803b96751850ed0f2107c993",
 "depo/yanilgi.py": "cf1984fc5e326082a88e117e900475ea643ec0e327d886396ecb9bdccd6f7f21",
 "depo/yedek.py": "4509aa3334e7d8c56f9c9d961651c64911fb8bfc9e9df57b5884a6adb26d2880",
 "depo/yerel_ag.py": "7be4e27180104b6fd075fac10792b0a32b8065d3bcb3894d572c5627acfdd4d8"

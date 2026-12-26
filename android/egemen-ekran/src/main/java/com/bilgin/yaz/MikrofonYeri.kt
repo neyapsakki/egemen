@@ -1,7 +1,7 @@
 package com.bilgin.yaz
 
 /**
- * Klavye üstündeki mikrofonun yeri. Kullanıcı nereye bırakırsa orada kalır (26.12.2026: «gönder butonunla aynı hizadaydı… istediğim yere koyabileyim»).
+ * Klavye üstündeki mikrofonun yeri. Kullanıcı nereye bırakırsa orada kalır.
  * Yer, klavyenin üst kenarına göre saklanır: klavye büyüse küçülse, başka uygulamaya geçilse de aynı yerde durur. Klavyenin üzerine de konabilir.
  */
 object MikrofonYeri {
