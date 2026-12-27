@@ -4,7 +4,7 @@ apply plugin: 'org.jetbrains.kotlin.android'
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 android {
     namespace 'com.bilgin.egemen.ornekc'; compileSdk 36
-    defaultConfig { applicationId (project.hasProperty('grok') ? 'com.bilgin.egemen.grok' : 'com.bilgin.egemen.ornekc'); manifestPlaceholders = [kutu: !project.hasProperty('grok'), yapay: project.hasProperty('grok')]; minSdk 24; targetSdk 36; versionCode 1; versionName '1' }
+    defaultConfig { applicationId (project.hasProperty('grok') ? 'com.bilgin.egemen.grok' : project.hasProperty('magaza') ? 'com.bilgin.egemen.magaza' : 'com.bilgin.egemen.ornekc'); manifestPlaceholders = [kutu: !project.hasProperty('grok') && !project.hasProperty('magaza'), magaza: project.hasProperty('magaza'), yapay: project.hasProperty('grok')]; minSdk 24; targetSdk 36; versionCode 1; versionName '1' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = '17' }
     buildFeatures { compose true }

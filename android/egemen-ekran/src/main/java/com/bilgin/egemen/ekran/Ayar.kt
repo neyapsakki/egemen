@@ -62,6 +62,15 @@ class Ayar(c: Context) {
     var hemen: Boolean get() = b("hemen", false); set(v) { p.edit().putBoolean("hemen", v).apply() }
     var secince: Boolean get() = b("secince", true); set(v) { p.edit().putBoolean("secince", v).apply() }
     var sesli: Boolean get() = b("sesli", true); set(v) { p.edit().putBoolean("sesli", v).apply() }
+    var anlamAra: Boolean get() = b("anlam_ara", true); set(v) { p.edit().putBoolean("anlam_ara", v).apply() }
+    var gurultu: Boolean get() = b("gurultu", true); set(v) { p.edit().putBoolean("gurultu", v).apply() }
+    var ceviri: Boolean get() = b("ceviri", false); set(v) { p.edit().putBoolean("ceviri", v).apply() }
+    var dicio: Boolean get() = b("dicio", false); set(v) { p.edit().putBoolean("dicio", v).apply() }
+    var komutSatiri: Boolean get() = b("komut_satiri", false); set(v) { p.edit().putBoolean("komut_satiri", v).apply() }
+    var dogalSes: Boolean get() = b("dogal_ses", true); set(v) { p.edit().putBoolean("dogal_ses", v).apply() }
+    var dogalAd: String get() = p.getString("dogal_ad", "F1")!!; set(v) { p.edit().putString("dogal_ad", v).apply() }
+    var dogalHiz: Float get() = p.getFloat("dogal_hiz", 1.05f); set(v) { p.edit().putFloat("dogal_hiz", v).apply() }
+    var sohbetBeyni: Boolean get() = b("sohbet_beyni", true); set(v) { p.edit().putBoolean("sohbet_beyni", v).apply() }
     var sohbet: Boolean get() = b("sohbet", false); set(v) { p.edit().putBoolean("sohbet", v).apply() }
     /** Egemen'de yazı yerine dokununca: 0 önce mikrofon (yeniden dokununca klavye), 1 klavye ve mikrofon birlikte. */
     var giris: Int get() = p.getInt("giris", 0); set(v) { p.edit().putInt("giris", v).apply() }

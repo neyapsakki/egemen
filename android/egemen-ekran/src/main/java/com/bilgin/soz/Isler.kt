@@ -45,6 +45,10 @@ sealed class Is {
     data class Ekran(val ne: String) : Is()                        // resim, kilit, bildirim, oku
     data class Bas(val yazi: String) : Is()
     object Yardim : Is()
+    /** 1.0.39: internetsiz çeviri; [metin] boşsa seçili ya da ekrandaki yazı. */
+    data class Cevir(val dil: String, val metin: String) : Is()
+    /** Kâğıdı kamerayla tara. */
+    object Tara : Is()
 }
 
 object Isler {
@@ -123,6 +127,7 @@ object Isler {
         if (DUY_H.containsMatchIn(s) && !r("^(?:ne|neden|niye|nasil|kim|neyi|hangi|dun|gecen)\\b|\\b(?:ne|dun|bana mi)\\b").containsMatchIn(s)) ZamanSoz.coz(rx("hatırlatt\\w*", true).replace(ham, "hatırlat"), simdi)?.let { l -> if (l.all { it.zaman != null && it.metin != "Hatırlatma" }) return Is.Kur(l, "tahmin") }
         val m0 = yonelme(Gundelik.saatDuz(rx("^(?:hey\\s+)?egemen[,.]?\\s+", true).replace(ham, "")))
         if (YARDIM.matches(s)) return Is.Yardim
+        com.bilgin.soz.Cevir.coz(rx("^(?:hey\\s+)?egemen[,.]?\\s+", true).replace(metin.trim(), ""))?.let { return Is.Cevir(it.dil, it.metin) }; if (com.bilgin.soz.Cevir.taraMi(s)) return Is.Tara
         if (SAAT.matches(s)) return Is.Cevap("Saat ${simdi.saatYazi}.")
         GUNSOR.find(s)?.let { val g = gunu(it.groupValues[1].ifEmpty { "bugun" }, simdi)!!; return Is.Cevap((if (it.groupValues[1].isEmpty()) "Bugün" else mapOf("bugun" to "Bugün", "yarin" to "Yarın", "dun" to "Dün", "obur gun" to "Öbür gün")[it.groupValues[1]]!!) + " " + uzunGun(g) + ".") }
         if (PIL.matches(s)) return Is.Pil

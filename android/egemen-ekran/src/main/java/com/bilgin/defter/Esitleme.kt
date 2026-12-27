@@ -35,7 +35,7 @@ object Esitleme {
     /** Uygulama açılışında bir kez: eski bekleyen notlar deftere alınır, saatlik eşitleme kurulur. */
     fun kur(c0: Context) { val c = c0.applicationContext; val d = Defter.al(c)
         for ((k, m, _) in NotKuyruk.liste(c)) { d.yazidan(m); NotKuyruk.sil(c, k) }
-        d.degisince = { sonra(c) }; isKur(c)
+        d.degisince = { sonra(c); com.bilgin.egemen.ekran.Anlam.tazele(c) }; isKur(c)
         d.ekTasi = { l -> l.mapNotNull { s -> val f = Ekler.dosya(c, s); if (f.length() > 0) { val y = s.copy(k = Defter.kimlik(), id = 0, d = false); f.copyTo(Ekler.dosya(c, y), true); y } else null } }
         hv.execute { try { val v = d.ekKullanilan().flatMap { listOf(Ekler.dosya(c, it).name, Ekler.dosya(c, it, "pdf").name) }.toSet(); val z = System.currentTimeMillis() - 2 * 86400_000L; File(c.filesDir, "ekler").listFiles()?.forEach { if (it.name !in v && it.lastModified() < z) it.delete() } } catch (_: Exception) {} } }
     private fun isKur(c: Context) { val s = c.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler; val ag = if (Ayar(c).mobilEsit) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED

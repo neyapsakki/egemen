@@ -9,17 +9,17 @@ import com.bilgin.egemen.ekran.Komut
  */
 object Uygulamada {
     /** [ara]: %s yerine aranan söz konur. [cal]: «çal» denince müzik uygulamasının kendi aramasıyla başlatılır. */
-    class Uyg(val ad: String, val soz: String, val paket: List<String>, val ara: String, val cal: Boolean = false, val ne: String = "sonuc", val yer: String = "", /** «en ucuz» denince adresin sonuna eklenen sıralama */ val ucuz: String = "")
+    class Uyg(val ad: String, val soz: String, val paket: List<String>, val ara: String, val cal: Boolean = false, val ne: String = "sonuc", val yer: String = "", /** «en ucuz» denince adresin sonuna eklenen sıralama */ val ucuz: String = "", /** «çok satan» denince eklenen sıralama */ val cok: String = "", /** ürün söylenmediyse açılan çok satanlar sayfası */ val cokSayfa: String = "")
     private val L = listOf(
         Uyg("YouTube Music", "(?:you ?tube|yutub|yutup) (?:music|muzik)", listOf("com.google.android.apps.youtube.music"), "https://music.youtube.com/search?q=%s", true, "sarki"),
         Uyg("YouTube", "you ?tube|yutub|yutup", listOf("com.google.android.youtube"), "https://www.youtube.com/results?search_query=%s", ne = "video", yer = "youtube"),
         Uyg("Spotify", "spotify|sipotifay|spotifay", listOf("com.spotify.music"), "spotify:search:%s", true, "sarki"),
         Uyg("Haritalar", "(?:google )?(?:harita(?:lar)?|maps)", listOf("com.google.android.apps.maps"), "geo:0,0?q=%s", yer = "harita"),
         Uyg("Play Store", "(?:google )?play ?(?:store|magaza(?:si)?)", listOf("com.android.vending"), "market://search?q=%s", yer = "play"),
-        Uyg("Trendyol", "trendyol", listOf("trendyol.com"), "https://www.trendyol.com/sr?q=%s", ucuz = "&sst=PRICE_BY_ASC"),
-        Uyg("Hepsiburada", "hepsi ?burada", listOf("com.pozitron.hepsiburada"), "https://www.hepsiburada.com/ara?q=%s", ucuz = "&siralama=artanfiyat"),
-        Uyg("Amazon", "amazon", listOf("com.amazon.mShop.android.shopping"), "https://www.amazon.com.tr/s?k=%s", ucuz = "&s=price-asc-rank"),
-        Uyg("n11", "n ?11|en on bir", listOf("com.dmall.mfandroid"), "https://www.n11.com/arama?q=%s", ucuz = "&srt=PRICE_LOW"),
+        Uyg("Trendyol", "trendyol", listOf("trendyol.com"), "https://www.trendyol.com/sr?q=%s", ucuz = "&sst=PRICE_BY_ASC", cok = "&sst=BEST_SELLER", cokSayfa = "https://www.trendyol.com/cok-satanlar"),
+        Uyg("Hepsiburada", "hepsi ?burada", listOf("com.pozitron.hepsiburada"), "https://www.hepsiburada.com/ara?q=%s", ucuz = "&siralama=artanfiyat", cok = "&siralama=coksatan"),
+        Uyg("Amazon", "amazon", listOf("com.amazon.mShop.android.shopping"), "https://www.amazon.com.tr/s?k=%s", ucuz = "&s=price-asc-rank", cok = "&s=exact-aware-popularity-rank", cokSayfa = "https://www.amazon.com.tr/gp/bestsellers"),
+        Uyg("n11", "n ?11|en on bir", listOf("com.dmall.mfandroid"), "https://www.n11.com/arama?q=%s", ucuz = "&srt=PRICE_LOW", cok = "&srt=SALES_VOLUME"),
         Uyg("sahibinden", "sahibinden", listOf("com.sahibinden"), "https://www.sahibinden.com/arama?query_text_mf=%s", ucuz = "&sorting=price_asc"),
         Uyg("X", "twitter|tivitir|x", listOf("com.twitter.android"), "https://x.com/search?q=%s"),
         Uyg("TikTok", "tik ?tok", listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"), "https://www.tiktok.com/search?q=%s", ne = "video"),
@@ -57,11 +57,19 @@ object Uygulamada {
 
     // ---- alışverişte «en ucuz»
     private val UCUZ = Regex("(?<!\\p{L})(?:en ucuz\\p{L}*|en uygun(?:u|unu| fiyatlı\\p{L}*)?|en düşük fiyat\\p{L}*|ucuzdan pahalıya|fiyata göre)(?!\\p{L})", RegexOption.IGNORE_CASE)
-    private val FIYAT_FAZLA = Regex("(?<!\\p{L})(?:ne kadar|kaç para|kaç lira|kaça|fiyat\\p{L}*|bul\\p{L}*|ara\\p{L}{0,8}|bak\\p{L}*|göster\\p{L}*|sırala\\p{L}*|listele\\p{L}*|hangisi|neymiş|nedir|bana|bir|var mı|olanı|olan)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val FIYAT_FAZLA = Regex("(?<!\\p{L})(?:nerede|nerde|ne kadar|kaç para|kaç lira|kaça|fiyat\\p{L}*|bul\\p{L}*|ara\\p{L}{0,8}|bak\\p{L}*|göster\\p{L}*|sırala\\p{L}*|listele\\p{L}*|hangisi|neymiş|nedir|bana|bir|var mı|olanı|olan)(?!\\p{L})", RegexOption.IGNORE_CASE)
     /** «Trendyol'da en ucuz powerbank ne kadar» → Trendyol'da fiyata göre sıralı; mağaza söylenmezse fiyat karşılaştırma sayfası. */
     private fun ucuz(k: String): Zincir.Adim? { if (!UCUZ.containsMatchIn(k)) return null; val g = ACIP.find(k) ?: ICINDE.find(k); val u = g?.let { bul(it[1]!!) }?.takeIf { it.ucuz.isNotEmpty() }; if (g != null && u == null && bul(g[1]!!) != null) return null
-        val s = FIYAT_FAZLA.replace(UCUZ.replace(if (u != null) g!![2]!! else k, " "), " ").replace(Regex("['’]\\p{L}{1,3}(?=\\s|$)|[.,!?]"), " ").replace(Regex("\\s+"), " ").trim(); if (s.length !in 2..80 || KARISIK.containsMatchIn(s)) return null
+        val s = FIYAT_FAZLA.replace(UCUZ.replace(if (u != null) g!![2]!! else k, " "), " ").replace(Regex("['’]\\p{L}{1,3}(?=\\s|$)|[.,!?]"), " ").replace(Regex("\\s+"), " ").trim().replace(Regex("(?<=\\p{L}{2}s[ıiuü])n[ıiuü]$"), ""); if (s.length !in 2..80 || KARISIK.containsMatchIn(s)) return null
         return if (u != null) Zincir.Adim.Adres(u.ad, u.paket, u.ara.replace("%s", kod(s)) + u.ucuz, "${u.ad}'${yerEki(u.ad)} «$s», ucuzdan pahalıya.", s) else Zincir.Adim.Adres("Akakçe", emptyList(), "https://www.akakce.com/arama/?q=" + kod(s), "«$s» için mağaza fiyatları açıldı.", s) }
+
+    // ---- alışverişte «çok satan», «trend»
+    private val COK = Regex("(?<!\\p{L})(?:(?:en )?çok satan\\p{L}*|en çok satıl\\p{L}*|(?:en )?(?:trend|popüler|gözde)(?: olan)?|trendler\\p{L}*|en çok tercih edilen\\p{L}*|(?:en )?moda olan)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val COK_FAZLA = Regex("(?<!\\p{L})(?:şu an(?:da|ki)?|şimdi|bugün(?:kü)?|bu ara(?:lar)?|son zamanlarda|günün|haftanın|ürün\\p{L}*|şey\\p{L}*|neler|ne|liste\\p{L}*|sayfa\\p{L}*)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    /** «Trendyol'da popüler ürünleri göster» arama sözü değil, çok satanlar sayfasıdır; ürün de söylendiyse o ürünün çok satanları. */
+    private fun cokSatan(k: String): Zincir.Adim? { if (!COK.containsMatchIn(k)) return null; val g = listOfNotNull(ACIP.find(k), ICINDE.find(k)).firstOrNull { x -> bul(x[1]!!)?.cok?.isNotEmpty() == true } ?: return null; val u = bul(g[1]!!)!!; val r = g[2]!!; if (!COK.containsMatchIn(r)) return null
+        val s = FIYAT_FAZLA.replace(COK_FAZLA.replace(COK.replace(r, " "), " "), " ").replace(Regex("['’]\\p{L}{1,3}(?=\\s|$)|[.,!?]"), " ").replace(Regex("\\s+"), " ").trim(); if (KARISIK.containsMatchIn(s) || s.length > 80) return null
+        return if (s.length >= 2) Zincir.Adim.Adres(u.ad, u.paket, u.ara.replace("%s", kod(s)) + u.cok, "${u.ad}'${yerEki(u.ad)} çok satan «$s» açıldı.") else Zincir.Adim.Adres(u.ad, u.paket, u.cokSayfa.ifEmpty { u.ara.replace("%s", kod("çok satanlar")) }, "${u.ad}'${yerEki(u.ad)} çok satanlar açıldı.") }
 
     // ---- tablo, haber, kısa bilgi
     private val TABLO_EKLE = rx("^(?:bana |şu |benim )*(.{2,40}?)\\s+(?:tablosuna|tablosunun altına|tabloya|excel(?:in)?e)\\s+(?:şunu\\s+|bunu\\s+)?(.{2,140}?)\\s+(?:ekle|yaz|işle|gir|kaydet|not et)$KIP[\\s.!?]*$", true)
@@ -106,11 +114,18 @@ object Uygulamada {
 
     /** Tanınan söz için adımlar; tanınmıyorsa null. [var_]: bu adda uygulama kurulu mu. Birkaç cümle söylendiyse hepsi tanınmalıdır; aynı istek iki kez söylendiyse bir kez yapılır. */
     fun coz(metin: String, var_: (String) -> Boolean): List<Zincir.Adim>? {
-        val m = Zincir.temizle(metin).trim(); tek(m, var_)?.let { return it }
+        val m = Zincir.temizle(metin).trim(); bastan(m)?.let { s -> tek(s, var_)?.let { return it } }; tek(m, var_)?.let { return it }
         val p = m.split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }; if (p.size !in 2..6) return null; val l = ArrayList<Zincir.Adim>(); var i = 0
         while (i < p.size) { val j = (p.size downTo i + 1).firstOrNull { tek(p.subList(i, it).joinToString(" "), var_) != null } ?: return null; for (a in tek(p.subList(i, j).joinToString(" "), var_)!!) if (l.lastOrNull() != a) l.add(a); i = j }
         return l
     }
+    private val YERDE = L.filter { it.ucuz.isNotEmpty() || it.yer.isNotEmpty() || it.cal }.map { it to Regex("(?<!\\p{L})(?:${it.soz})['’]?(?:nden|ndan|nde|nda|den|dan|ten|tan|de|da|te|ta)(?!\\p{L})") }
+    /** «Hepsiburada'da şey bak, iyisi mi sen bana Hepsiburada'da en ucuz tableti ara»: yarım kalan ilk söz atılır, son söylenen geçerlidir. İlk parça da tam bir işse dokunulmaz. */
+    fun bastan(m: String): String? { val d = Komut.duz(m); if (d.length != m.length) return null
+        for ((_, r) in YERDE) { val g = r.findAll(d).toList(); if (g.size < 2) continue; val i = g.last().range.first; val once = m.substring(0, i).trim().trimEnd(',', '.', ';'); val sonra = m.substring(i).trim(); if (sonra.split(' ').size < 3) return null
+            val yarim = tek(once) { true }.let { l -> l == null || l.any { a -> a is Zincir.Adim.Adres && Yorum.dolgulu(java.net.URLDecoder.decode(a.uri.substringAfter("=").substringBefore("&"), "UTF-8")) } }
+            return if (yarim) sonra else null }
+        return null }
     private fun tek(m: String, var_: (String) -> Boolean): List<Zincir.Adim>? {
         if (m.length !in 4..400) return null
         sira(m)?.let { return listOf(it) }
@@ -130,7 +145,7 @@ object Uygulamada {
         TABLO_AC.find(k)?.let { g -> return listOf(Zincir.Adim.TabloAc(g[1]!!.trim())) }
         Gundelik.chromeda(k)?.let { x -> Gundelik.haber(x)?.let { ko -> return listOf(Zincir.Adim.Adres("Chrome", listOf("com.android.chrome"), "https://news.google.com/" + (if (ko.isEmpty()) "home?" else "search?q=" + kod(ko) + "&") + "hl=tr&gl=TR&ceid=TR:tr", if (ko.isEmpty()) "Haberler açıldı." else "«$ko» haberleri açıldı.")) } }
         HABER.find(k)?.let { g -> val ko = Gundelik.konu((g[1] ?: "").trim()); if (!HABER_DEGIL.containsMatchIn(ko) && !Regex("(?iu)haber (?:ver|et|gönder)(?!\\p{L}*\\s)").containsMatchIn(k)) return listOf(Zincir.Adim.Haber(ko)) }
-        ucuz(k)?.let { return son(listOf(it)) }
+        ucuz(k)?.let { return son(listOf(it)) }; cokSatan(k)?.let { return son(listOf(it)) }
         for (g in listOfNotNull(ACIP.find(k), ICINDE.find(k))) { val u = bul(g[1]!!) ?: continue; if (u.ad == "X" && Komut.duz(g[1]!!) == "x" && !var_("X")) continue
             val f = FIIL.find(g[2]!!.trim()) ?: continue; val s = aranan(f[1]!!) ?: continue; val fiil = Komut.duz(f[2]!!)
             if (fiil == "ac" && u.yer == "google") continue      // «Chrome'da yeni sekme aç» arama değildir
