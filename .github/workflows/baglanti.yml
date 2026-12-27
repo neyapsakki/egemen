@@ -2,15 +2,11 @@ name: Baglanti deneme
 on: { push: { branches: [baglanti-deneme] } }
 permissions: { contents: read }
 jobs:
-  kafa:
-    strategy: { fail-fast: false, matrix: { m: [E2B, E4B] } }
+  anlam:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: |
-          nproc; free -g | head -2; pip install -q litert-lm-api==0.21.0
-          curl -sL -o m.litertlm https://huggingface.co/litert-community/gemma-4-${{ matrix.m }}-it-litert-lm/resolve/main/gemma-4-${{ matrix.m }}-it.litertlm; ls -la m.litertlm
-          /usr/bin/time -v python kafa.py m.litertlm 2>&1 | grep -v "^\s*\(Page\|Swaps\|File\|Socket\|Signals\|Average\|Exit\|Volun\|Invol\|Minor\|Major\)"
+      - run: pip install -q onnxruntime tokenizers numpy && python anlam.py
