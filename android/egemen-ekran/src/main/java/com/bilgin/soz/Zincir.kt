@@ -45,7 +45,7 @@ object Zincir {
     private val ONSOZ = rx("^(?:(?:$ILK)(?:[\\s,.!;:]+)|(?=\\S+\\s*\\S*\\s*\\S*\\s*\\S*\\s*\\S*\\s*\\S*[,.:;])$NIYET\\s*[,.:;]+\\s*)+", true)
     private val SONSOZ = rx("(?:[\\s,.]+(?:tamam mı|olur mu|oldu mu|anladın mı|anlaştık mı|hadi|haydi|hadi bakalım|bakalım|bakayım|lütfen|bir zahmet|sana zahmet|egemen))+[\\s.!?]*$", true)
     /** Baştaki ve sondaki dolgu sözleri atar; geriye söz kalmazsa olduğu gibi bırakır. */
-    fun temizle(m: String): String { var s = Gundelik.magazalar(Gundelik.adlar(m.trim())); s = ONSOZ.replaceFirst(s, "").trim(); s = SONSOZ.replaceFirst(s, "").trim(); return if (s.length < 3) m.trim() else s }
+    fun temizle(m: String): String { var s = Gundelik.magazalar(Gundelik.adlar(Soyle.duz(m.trim()))); s = ONSOZ.replaceFirst(s, "").trim(); s = SONSOZ.replaceFirst(s, "").trim(); return if (s.length < 3) m.trim() else s }
 
     private const val KIP = "(?:ar mısın|er misin|ır mısın|ir misin|ur musun|ür müsün|r mısın|r misin|abilir misin|ebilir misin|sana|sene|ıver|iver|uver|üver|ın|in|un|ün)?"
     private const val ARA = "(?:[\\s,.;:!?]+(?:bakalım|bakayım|hadi|lütfen|bir|tamam mı|sonra|ondan sonra|ardından|ve|da|de|bir de|şimdi|hemen))*[\\s,.;:!?]*"

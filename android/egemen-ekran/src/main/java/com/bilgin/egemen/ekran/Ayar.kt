@@ -12,7 +12,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Ayarlar. Depo anahtarı telefonun kendi anahtar kasasıyla (AndroidKeyStore) şifrelenip saklanır. */
 class Ayar(c: Context) {
-    private val p = c.applicationContext.getSharedPreferences("egemen_ekran", Context.MODE_PRIVATE)
+    private val p = c.applicationContext.getSharedPreferences("egemen_ekran", Context.MODE_PRIVATE); private val deneme = c.packageName.endsWith(".deneme")
 
     private fun kasa(): SecretKey {
         val k = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -67,6 +67,8 @@ class Ayar(c: Context) {
     var sesli: Boolean get() = b("sesli", true); set(v) { p.edit().putBoolean("sesli", v).apply() }
     fun adres(yer: String) = p.getString("adres_$yer", "")!!; fun adresYaz(yer: String, v: String) { p.edit().putString("adres_$yer", v).apply() }
     var kronometre: Long get() = p.getLong("kronometre", 0); set(v) { p.edit().putLong("kronometre", v).apply() }
+    /** Ayarlar'da bütün bölümler açık dursun (deneme uygulamasında baştan açık). */
+    var ayarHepsi: Boolean get() = b("ayar_hepsi", deneme); set(v) { p.edit().putBoolean("ayar_hepsi", v).apply() }
     var kulak: Boolean get() = b("kulak", true); set(v) { p.edit().putBoolean("kulak", v).apply() }
     var anlamAra: Boolean get() = b("anlam_ara", true); set(v) { p.edit().putBoolean("anlam_ara", v).apply() }
     var gurultu: Boolean get() = b("gurultu", true); set(v) { p.edit().putBoolean("gurultu", v).apply() }

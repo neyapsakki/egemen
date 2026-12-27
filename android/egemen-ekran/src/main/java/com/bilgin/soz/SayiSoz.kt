@@ -45,6 +45,8 @@ object SayiSoz {
     private val KISIYE = Regex("^(.{1,40}?)(?: (?:lira|tl|lirayi|liray\\w*))? (\\S+(?: \\S+)?) (kisi|parca|esit parca|ay|gun|hafta|taksit|ortak|kardes|cocuk)\\w* (?:bol|pay|dusen|kisi basi|kac)\\w*.*$")
     private val PAYDA = mapOf("ikide" to 2, "ucte" to 3, "dortte" to 4, "beste" to 5, "altida" to 6, "yedide" to 7, "sekizde" to 8, "dokuzda" to 9, "onda" to 10); private val PAY = mapOf("bir" to 1, "iki" to 2, "uc" to 3, "dort" to 4, "bes" to 5, "alti" to 6, "yedi" to 7, "sekiz" to 8, "dokuz" to 9)
     private val KESIR = Regex("^(.+?)(?:['’]?(?:n?in|n?un|nin|nun))? (${PAYDA.keys.joinToString("|")}) (${PAY.keys.joinToString("|")})\\w*(?: .*)?$"); private val YARI = Regex("^(.+?)(?:['’]?(?:n?in|n?un))? yarisi\\w*(?: .*)?$"); private val BIRIM_SON = Regex(" (?:lira|liranin|tl|kilo|kilonun|tane|gram|metre)\\w*$")
+    /** %20'si, %30'u, %5'i */
+    private fun ek(v: BigDecimal): String { val n = v.stripTrailingZeros(); val t = if (n.scale() > 0) n.unscaledValue().toLong() else n.toLong(); return "'" + if (t % 10 != 0L) listOf("", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u")[(t % 10).toInt()] else if (t % 100 != 0L) listOf("", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı")[(t % 100 / 10).toInt()] else "ü" }
     private val ESER = Regex("^(.+?) (?:tane|adet|cuval|kasa|koli|paket|kisi|kutu|torba|gun|ay|hafta)\\w*(?: \\w+)?? (\\S+(?: \\S+)??)(?:s?[ea]r) (?:kilo|lira|tl|gram|litre|tane|adet|metre|ekmek)\\w*(?: .*)?$"); private val DUSUR = Regex("^(.+?)(?:['’]?[dt][ae]n|['’]?y?[ae]|n?in|n?un)? yuzde (\\S+(?: (?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz))?) (dus|indir|cikar|in|ekle|zam|art|bin|koy)\\w*(?: .*)?$")
     private fun buda(x: String): BigDecimal? { val y = x.trim().replace(BIRIM_SON, "").trim(); return tek(y) ?: tek(y.replace(Regex("(?:n?in|n?un|[dt][ae]n|y?[ae])$"), "")) }
     /** Dolaylı hesap: «altı yüz liranın dörtte biri», «on iki çuvaldan ellişer kilo», «bin liradan yüzde on beş düşsek». */
@@ -67,7 +69,7 @@ object SayiSoz {
         if (yi >= 0) {
             val y = l.getOrNull(yi + 1) as? P.S ?: return null; val a = n.firstOrNull { it !== y } ?: return null; if (n.size != 2 || l.any { it is P.I && it.c in "*/" }) return null
             val pay = a.v.multiply(y.v).divide(BigDecimal(100), c); val is_ = l.filterIsInstance<P.I>().map { it.c }
-            return if ('Z' in is_ || '+' in is_) "${yaz(a.v)} + %${yaz(y.v)} = ${yaz(a.v.add(pay))}" else if ('D' in is_ || '-' in is_) "${yaz(a.v)} − %${yaz(y.v)} = ${yaz(a.v.subtract(pay))}" else "${yaz(a.v)} sayısının %${yaz(y.v)}'i = ${yaz(pay)}"
+            return if ('Z' in is_ || '+' in is_) "${yaz(a.v)} + %${yaz(y.v)} = ${yaz(a.v.add(pay))}" else if ('D' in is_ || '-' in is_) "${yaz(a.v)} − %${yaz(y.v)} = ${yaz(a.v.subtract(pay))}" else "${yaz(a.v)} sayısının %${yaz(y.v)}${ek(y.v)} = ${yaz(pay)}"
         }
         if (n.size < 2 || l.size != 2 * n.size - 1) return null
         for (i in l.indices) if ((i % 2 == 0) != (l[i] is P.S) || l[i] is P.I && (l[i] as P.I).c !in "+-*/") return null

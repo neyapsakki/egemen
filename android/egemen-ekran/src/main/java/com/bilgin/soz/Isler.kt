@@ -42,7 +42,7 @@ sealed class Is {
     data class Mesaj(val kime: String, val metin: String, val kesin: Boolean) : Is()
     data class Ses(val yon: Int, val yuzde: Int = -1) : Is()       // -1 kıs, +1 aç, 0 sessiz, 2 yüzdeye getir, 3 sesi geri ver
     data class Fener(val ac: Boolean) : Is()
-    data class Medya(val ne: String) : Is()                        // cal, dur, sonraki, onceki
+    data class Medya(val ne: String, val kez: Int = 1) : Is()      // cal, dur, sonraki, onceki, ileri, geri
     data class Cevap(val soz: String) : Is()                       // saat, gün, hesap: hemen söylenir
     object Pil : Is()
     data class AyarSayfasi(val ne: String) : Is()
@@ -98,6 +98,9 @@ object Isler {
     private fun kisiMi(m0: String, m: MatchResult): Boolean { val g = m.groups[1]!!; return !DEGIL.containsMatchIn(duz(m0.substring(g.range.first).split(" ").take(g.value.split(" ").size).joinToString(" "))) }
     private val SESSIZ = r("^(?:telefon\\w* |sesi |sesini )?(?:sessiz\\w*(?: (?:al|yap|gec|moda al|mod\\w*(?: ac| gec)?))?$KIP|sustur\\w*|sesi (?:tamamen )?(?:kapat|kes)$KIP|sesini (?:kapat|kes)$KIP)$"); private val SES_GERI = r("^(?:telefon\\w* )?(?:sesli\\w*(?: (?:al|yap|gec|moda al))?|sessiz\\w* (?:cikar|kapat|cik|kaldir)|sesi geri ac)$KIP$")
     private val SES_K = r("^(?:\\S+ )?(?:telefon\\w* |muzi\\w* |video\\w* )?ses\\w* (?:biraz |iyice |daha |cok |azicik )*(?:kis|azalt|dusur|alcalt)\\w*(?: m[iu]s[iu]n)?$|^(?:biraz |daha )*(?:kis|sesini kis|sessiz ol)$"); private val SES_A = r("^(?:\\S+ )?(?:telefon\\w* |muzi\\w* |video\\w* )?ses\\w* (?:biraz |iyice |daha |cok |azicik |sonuna kadar |en )*(?:ac|yukselt|arttir|artir|fazla)\\w*(?: m[iu]s[iu]n)?$|^(?:biraz |daha )*(?:yuksek sesle|sesi ac)$")
+    private const val ON = "\\d{1,3}|(?:on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|yuz|bes)(?: (?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz))?"
+    /** 1.0.47: «sesi yüzde yirmi azalt» (o kadar) ile «yüzde yirmiye indir» (oraya) ayrıdır. */ private val SES_F = r("^(?:telefon\\w* |muzi\\w* )?(?:ses\\w* )?(?:yuzde |%)($ON)(?:['’]?(y?[ea]))? (azalt|kis|dusur|indir|arttir|artir|yukselt|cogalt)$KIP$")
+    private val SAR = r("^(?:videoyu |sarkiyi |muzigi |podcasti |biraz )*(?:(\\d{1,3}|\\w+(?: \\w+)?) (saniye|sn|dakika|dk) )?(?:biraz )?(ileri|geri)(?:ye|ya)?(?: dogru)? (?:sar|al|atla|git)$KIP$"); private val BASA = r("^(?:videoyu |sarkiyi |muzigi )?(?:en )?basa (?:al|sar|dondur)$KIP$|^(?:videoyu |sarkiyi )?bastan (?:baslat|oynat|cal)$KIP$")
     private val SES_Y = r("^(?:telefon\\w* |muzi\\w* )?ses\\w*(?: seviye\\w*| duzey\\w*)? (?:yuzde |%)(\\d{1,3}|(?:on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|yuz|bes)(?: (?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz))?)(?:['’]?\\w{1,3})? ?(?:yap|getir|al|olsun|ayarla)?$KIP$"); private val SES_YARI = r("^(?:telefon\\w* |muzi\\w* )?ses\\w* yari\\w*(?: (?:yap|getir|al|indir|olsun))?$KIP$")
     private val FENER = r("^(?:el |telefonun )?(?:fener\\w*|flas\\w*|isi[gk]\\w*)(?: (?:ac|yak|kapat|sondur)$KIP)?$"); private val KAPA = r("\\b(?:kapa|sondur)")
     private val MUZ_D = r("^(?:muzi\\w*|sarki\\w*|calan\\w*|video\\w*|parca\\w*) (?:durdur|duraklat|kapat|kes|sustur)$KIP$"); private val MUZ_S = r("^(?:sonraki|siradaki|oteki|diger) (?:sarki|parca|muzik|video)\\w*(?: (?:gec|cal|ac)$KIP)?$|^(?:sarki|parca)\\w* (?:gec|degistir|atla)$KIP$"); private val MUZ_O = r("^(?:onceki|bir onceki) (?:sarki|parca|muzik|video)\\w*(?: (?:gec|don|cal|ac)$KIP)?$"); private val MUZ_C = r("^(?:muzi\\w*|sarki\\w*|parca\\w*) (?:cal|baslat|devam et|devam ettir|oynat|ac)$KIP$|^kaldigi yerden (?:cal|devam et)$")
@@ -127,7 +130,7 @@ object Isler {
     private fun gunu(g: String?, simdi: An) = when (g) { "bugun" -> simdi.gun; "yarin" -> simdi.gun + 1; "obur gun" -> simdi.gun + 2; "dun" -> simdi.gun - 1; else -> null }
     fun uzunGun(g: Int): String { val (y, a, d) = An.tarih(g); return "$d ${listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")[a - 1]} $y, ${Tekrar.GUN_AD[Math.floorMod(g + 3, 7)]}" }
 
-    fun coz(metin: String, simdi: An): Is? { val t = TarihYazi.al(metin, simdi); val u = Uyandir.duz(t.metin); val i = TarihYazi.tasi(coz0(u, simdi), t.gun).let { if (it is Is.Kur && Uyandir.alarmMi(u)) it.copy(l = Uyandir.duzelt(it.l, u, simdi)) else it }.let { if (it is Is.Kur) it.copy(l = Genis.metinler(it.l, u)) else it }; return if (t.gecmis && (i is Is.Kur || i is Is.NeZaman)) Is.Cevap(An.tarih(t.gun!!).let { "Söylediğiniz tarih geçmiş (%02d.%02d.%d). Hatırlatma kurmadım.".format(java.util.Locale.ROOT, it.third, it.second, it.first) }) else i }
+    fun coz(metin: String, simdi: An): Is? { val t = TarihYazi.al(metin, simdi); val u = Uyandir.duz(t.metin); val i = TarihYazi.tasi(coz0(u, simdi), t.gun).let { if (it is Is.Kur && Uyandir.alarmMi(u)) it.copy(l = Uyandir.duzelt(it.l, u, simdi)) else it }.let { if (it is Is.Kur) it.copy(l = Onceden.gunduz(Genis.metinler(it.l, u), u)) else it }; return if (t.gecmis && (i is Is.Kur || i is Is.NeZaman)) Is.Cevap(An.tarih(t.gun!!).let { "Söylediğiniz tarih geçmiş (%02d.%02d.%d). Hatırlatma kurmadım.".format(java.util.Locale.ROOT, it.third, it.second, it.first) }) else i }
     private fun coz0(metin: String, simdi: An): Is? {
         val ham = ZamanSoz.harfle(Gundelik.sadele(metin)); val s = sade(ham); if (s.isEmpty() || s.length > 400) return null
         // gürültüde «hatırlat» sonu «hatırlattı» diye duyulabiliyor: zamanı açıksa sorularak kurulur
@@ -139,7 +142,7 @@ object Isler {
         GUNSOR.find(s)?.let { val g = gunu(it.groupValues[1].ifEmpty { "bugun" }, simdi)!!; return Is.Cevap((if (it.groupValues[1].isEmpty()) "Bugün" else mapOf("bugun" to "Bugün", "yarin" to "Yarın", "dun" to "Dün", "obur gun" to "Öbür gün")[it.groupValues[1]]!!) + " " + uzunGun(g) + ".") }
         if (PIL.matches(s)) return Is.Pil
         // hatırlatmalar
-        Gundelik.tasi(m0)?.let { return it }
+        Onceden.gunSor(m0, simdi)?.let { return it }; Onceden.coz(m0, simdi)?.let { return it }; Gundelik.tasi(m0)?.let { return it }
         LISTE.find(s)?.let { if (!s.contains(r("\\b(?:kur|ekle|ayarla|koy|sil|iptal)"))) return Is.Listele(gunu(it.groupValues[1], simdi)) }
         LISTE2.find(s)?.let { return Is.Listele(gunu(it.groupValues[1].ifEmpty { it.groupValues[2] }, simdi)) }
         LISTE3.find(s)?.let { return Is.Listele(gunu(it.groupValues[1], simdi)) }
@@ -155,7 +158,7 @@ object Isler {
         if (r("^(?:\\d|yarim|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|yuz|bin).* (?:yarisi|(?:ucte|dortte|beste|onda) (?:bir|iki|uc|dort)\\w*)(?: (?:kac|ne|nedir|lira|tl|eder|yapar|kadar|olur))*$").matches(s)) SayiSoz.gundelik(s)?.let { return Is.Cevap(it) }
         SayiSoz.hesap(AYRIK.replace(s, "$1'$2"))?.let { return Is.Cevap(it) }
         Birim.coz(s)?.let { return Is.Cevap(it) }; Gundelik.doviz(s)?.let { return it }; Gundelik.hava(m0, s, simdi)?.let { return it }
-        KAC_GUN.find(s)?.let { m -> gunBul(m.groupValues[1], simdi)?.let { g -> return Is.Cevap(if (g == simdi.gun) "Bugün." else "${g - simdi.gun} gün kaldı: ${uzunGun(g)}.") } }
+        KAC_GUN.find(s)?.let { m -> (ozelGun(s, simdi.gun) ?: gunBul(m.groupValues[1], simdi))?.let { g -> return Is.Cevap(if (g == simdi.gun) "Bugün." else "${g - simdi.gun} gün kaldı: ${uzunGun(g)}.") } }
         HANGI_GUN.find(s)?.let { m -> gunBul(m.groupValues[1], simdi)?.let { return Is.Cevap(uzunGun(it) + ".") } }
         // not
         if (NOT_L.matches(s) || NOT_L2.matches(s)) return Is.NotListe
@@ -178,6 +181,8 @@ object Isler {
     /** Telefonun kendisi: ses, fener, müzik, ayar sayfaları, ekran. */
     private fun telefon(s: String, m0: String): Is? {
         if (SES_GERI.matches(s)) return Is.Ses(3); if (SESSIZ.matches(s)) return Is.Ses(0)
+        SES_F.find(s)?.let { m -> sayi(m.groupValues[1])?.let { if (it in 1..100) return if (m.groupValues[2].isNotEmpty()) Is.Ses(2, it) else Is.Ses(if (r("^(?:az|kis|dus|ind)").containsMatchIn(m.groupValues[3])) -1 else 1, it) } }
+        SAR.find(s)?.let { m -> val g = m.groupValues; val n = if (g[1].isEmpty()) 10 else (sayi(g[1]) ?: return@let) * (if (g[2].startsWith("d")) 60 else 1); return Is.Medya(if (g[3].startsWith("ileri")) "ileri" else "geri", ((n + 5) / 10).coerceIn(1, 60)) }; if (BASA.matches(s)) return Is.Medya("onceki")
         SES_Y.find(s)?.let { m -> sayi(m.groupValues[1])?.let { if (it in 0..100) return Is.Ses(2, it) } }; if (SES_YARI.matches(s)) return Is.Ses(2, 50)
         if (SES_K.matches(s)) return Is.Ses(-1); if (SES_A.matches(s)) return Is.Ses(1)
         if (FENER.matches(s)) return Is.Fener(!KAPA.containsMatchIn(s))
@@ -189,7 +194,7 @@ object Isler {
     }
     private val OZEL = mapOf("yilbasi" to (1 to 1), "yeni yil" to (1 to 1), "cumhuriyet bayrami" to (10 to 29), "23 nisan" to (4 to 23), "19 mayis" to (5 to 19), "30 agustos" to (8 to 30), "15 temmuz" to (7 to 15))
     // Diyanet'in yayımladığı 2027 takvimi; sonraki yıl yayımlanınca eklenir, bilinmeyen yıl uydurulmaz
-    private val DINI = listOf("ramazan bayram" to An.gunNo(2027, 3, 9), "seker bayram" to An.gunNo(2027, 3, 9), "kurban bayram" to An.gunNo(2027, 5, 16), "ramazan" to An.gunNo(2027, 2, 8), "bayram" to An.gunNo(2027, 3, 9), "bayram" to An.gunNo(2027, 5, 16)); private val SABIT = listOf("yilbasi|yeni yil" to (1 to 1), "sevgililer" to (2 to 14), "cocuk bayram|ulusal egemenlik" to (4 to 23), "isci bayram|emek" to (5 to 1), "genclik" to (5 to 19), "zafer" to (8 to 30), "cumhuriyet" to (10 to 29))
+    private val DINI = listOf("mirac kandil" to An.gunNo(2027, 1, 4), "berat kandil" to An.gunNo(2027, 1, 22), "kadir gece" to An.gunNo(2027, 3, 5), "ramazan bayram" to An.gunNo(2027, 3, 9), "seker bayram" to An.gunNo(2027, 3, 9), "kurban bayram" to An.gunNo(2027, 5, 16), "ramazan" to An.gunNo(2027, 2, 8), "bayram" to An.gunNo(2027, 3, 9), "bayram" to An.gunNo(2027, 5, 16)); private val SABIT = listOf("yilbasi|yeni yil" to (1 to 1), "sevgililer" to (2 to 14), "cocuk bayram|ulusal egemenlik" to (4 to 23), "isci bayram|emek" to (5 to 1), "genclik" to (5 to 19), "zafer" to (8 to 30), "cumhuriyet" to (10 to 29))
     /** «bayram», «kurban bayramı», «yılbaşı»: sıradaki tarihi. */
     // «dişçi ne zamandı», «toplantı kaçtaydı», «dişçiyi ne zamana kurmuştum»
     private val NEYDI = r("^(.{2,40}?)(?: (?:hatirlatma\\w*|randevu\\w*|alarm\\w*))? (?:(ne zamandi|ne zamana kur\\w*|ne zaman kur\\w*|(?:saat )?kacta(?:ydi|di)|hangi gundu|ne gundu)|ne zaman|saat kacta|kacta|hangi gun)$")
@@ -209,6 +214,7 @@ object Isler {
 
     /** Zamanı sorulan hatırlatmaya verilen cevap: «yarın sekizde». */
     fun birlestir(ham: String, cevap: String, simdi: An): Is? {
+        if (Onceden.mi(ham)) { val c = cevap.trim().trimEnd('.', '!', '?'); for (x in listOf(c, "$c'de", "saat $c")) Onceden.coz("$x $ham", simdi)?.let { if (it !is Is.NeZaman) return it }; return null }
         for (x in listOf(cevap.trim().trimEnd('.', '!', '?') + " " + ham, cevap.trim().trimEnd('.', '!', '?') + "'de " + ham, "saat " + cevap.trim().trimEnd('.', '!', '?') + " " + ham)) { val l = ZamanSoz.coz(x, simdi) ?: continue; if (l.all { it.zaman != null }) return Is.Kur(l, if (l.size > 1) "" else ZamanSoz.supheli(l[0], x)) }
         return null
     }
@@ -218,11 +224,12 @@ object Isler {
     fun duyus(m: String): String { var s = m; for ((r, f) in DUY) s = r.replace(s, f); return s }
     /** Söylenen ada / zamana uyan hatırlatmalar: önce sözcükler, «yarınki», «sekizdeki» gibi zamanlar. */
     fun <T> bul(aranan0: String, l: List<T>, metin: (T) -> String, an: (T) -> An, simdi: An): List<T> {
-        val kok = { x: String -> duz(x).split(r("[^a-z0-9]+")).filter { it.length > 1 } }; val zs = r("^(?:bugun\\w*|yarin\\w*|sabah\\w*|aksam\\w*|saat|ki|de|da|teki|deki)$"); val aranan = r("(\\w+?)['’]?[dt][ae](?:ki)?(?=\\s|$)").replace(r("(?:saat )?(\\d{1,2}[:.]\\d{2})['’]?\\w*").replace(duz(aranan0), "saat $1")) { m -> sayi(m.groupValues[1])?.let { "saat $it" } ?: m.value }; val a = kok(aranan); val ad = a.filterNot { zs.matches(it) || r("^\\d+$").matches(it) }
+        val kok = { x: String -> duz(x).split(r("[^a-z0-9]+")).filter { it.length > 1 } }; val zs = r("^(?:bugun\\w*|yarin\\w*|sabah\\w*|aksam\\w*|gece\\w*|saat|ki|de|da|teki|deki|her|gun\\w*|icin|kurdugum|kurulu|olan|benim|bana)$"); val aranan = r("(\\w+?)['’]?[dt][ae](?:ki)?(?=\\s|$)").replace(r("(?:saat )?(\\d{1,2}[:.]\\d{2})['’]?\\w*").replace(duz(aranan0), "saat $1")) { m -> sayi(m.groupValues[1])?.let { "saat $it" } ?: m.value }.let { y -> r("\\b(saat|sabah|aksam|gece|yarin|gun) (\\w{2,8}(?: bucuk)?)(?=\\s|$)").replace(y) { m -> val t = m.groupValues[2]; if (t.first().isDigit()) m.value else sayi(t.removeSuffix(" bucuk"))?.let { "${m.groupValues[1]} saat $it" + if (t.endsWith(" bucuk")) ":30" else "" } ?: m.value } }; val a = kok(aranan); val ad = a.filterNot { zs.matches(it) || r("^\\d+$").matches(it) }
         var u = l; if (a.any { it.startsWith("yarin") }) u = u.filter { an(it).gun == simdi.gun + 1 } else if (a.any { it.startsWith("bugun") }) u = u.filter { an(it).gun == simdi.gun }
+        if (a.any { it.startsWith("sabah") }) u = u.filter { an(it).dk in 240..719 } else if (a.any { it.startsWith("aksam") }) u = u.filter { an(it).dk >= 960 }
         val saatli = r("(?:^| )(\\d{1,2})(?:[:.](\\d{2}))?").find(aranan); val saatSozu = r("\\b(?:saat|sabah|aksam)|(?:d[ae]|t[ae])ki\\b").containsMatchIn(duz(aranan))
         if (saatli != null && saatSozu) { val s = saatli.groupValues[1].toInt(); val d = saatli.groupValues[2].toIntOrNull() ?: 0; val y = u.filter { an(it).dk % 720 == (s * 60 + d) % 720 }; if (y.isNotEmpty()) return y }
-        val g = ad.filterNot { r("d[ae]ki$|t[ae]ki$").containsMatchIn(it) && saatSozu }; if (g.isEmpty()) return if (u.size < l.size) u else emptyList()
+        val g = ad.filterNot { r("d[ae]ki$|t[ae]ki$").containsMatchIn(it) && saatSozu }; if (g.isEmpty()) return if (saatli == null && a.any { r("^(?:yarin|bugun|sabah|aksam)").containsMatchIn(it) }) u else emptyList()
         fun uyar(x: String, y: String): Boolean { var n = 0; while (n < x.length && n < y.length && x[n] == y[n]) n++; return n == minOf(x.length, y.length) && n >= 2 || n >= maxOf(3, minOf(x.length, y.length) - 2) }
         return u.map { it to g.count { w -> kok(metin(it)).any { uyar(w, it) } } }.let { p -> val en = p.maxOfOrNull { it.second } ?: 0; if (en == 0 || en * 2 < g.size) emptyList() else p.filter { it.second == en }.map { it.first } }
     }

@@ -18,7 +18,7 @@ class TelefonIsi(private val c: Context) {
     private val ses get() = c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private fun ac(i: Intent) = try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (e: Exception) { false }
 
-    fun ses(i: Is.Ses): String { val m = AudioManager.STREAM_MUSIC; val en = ses.getStreamMaxVolume(m); val once = ses.getStreamVolume(m); val adim = maxOf(1, en / 5)
+    fun ses(i: Is.Ses): String { val m = AudioManager.STREAM_MUSIC; val en = ses.getStreamMaxVolume(m); val once = ses.getStreamVolume(m); val adim = if (i.yon in intArrayOf(-1, 1) && i.yuzde > 0) maxOf(1, Math.round(en * i.yuzde / 100f)) else maxOf(1, en / 5)
         fun yaz(v: Int) { try { ses.setStreamVolume(m, v.coerceIn(0, en), AudioManager.FLAG_SHOW_UI) } catch (_: Exception) {} }
         fun simdi() = "%" + ses.getStreamVolume(m) * 100 / en
         return when (i.yon) {
@@ -36,9 +36,9 @@ class TelefonIsi(private val c: Context) {
     fun fener(a: Boolean): String { val k = c.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         return try { val id = k.cameraIdList.firstOrNull { k.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: return "Bu telefonda fener yok."; k.setTorchMode(id, a); if (a) "Fener açık." else "Fener kapandı." } catch (e: Exception) { "Fener şu an kullanılamıyor; kamera açıksa kapatıp yeniden söyleyin." } }
 
-    fun medya(ne: String): String { val t = when (ne) { "cal" -> KeyEvent.KEYCODE_MEDIA_PLAY; "dur" -> KeyEvent.KEYCODE_MEDIA_PAUSE; "sonraki" -> KeyEvent.KEYCODE_MEDIA_NEXT; else -> KeyEvent.KEYCODE_MEDIA_PREVIOUS }
+    fun medya(ne: String, kez: Int = 1): String { val t = when (ne) { "ileri" -> KeyEvent.KEYCODE_MEDIA_FAST_FORWARD; "geri" -> KeyEvent.KEYCODE_MEDIA_REWIND; "cal" -> KeyEvent.KEYCODE_MEDIA_PLAY; "dur" -> KeyEvent.KEYCODE_MEDIA_PAUSE; "sonraki" -> KeyEvent.KEYCODE_MEDIA_NEXT; else -> KeyEvent.KEYCODE_MEDIA_PREVIOUS }
         if (ne != "cal" && !ses.isMusicActive) return "Şu an çalan bir şey yok."
-        ses.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, t)); ses.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, t)); return when (ne) { "cal" -> "Kaldığı yerden çalması istendi."; "dur" -> "Durduruldu."; "sonraki" -> "Sonrakine geçildi."; else -> "Öncekine dönüldü." } }
+        repeat(kez) { ses.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, t)); ses.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, t)) }; return when (ne) { "ileri", "geri" -> "Çalan uygulamaya ${if (ne == "ileri") "ileri" else "geri"} sarma söylendi. Oynamadıysa o uygulama bunu desteklemiyor."; "cal" -> "Kaldığı yerden çalması istendi."; "dur" -> "Durduruldu."; "sonraki" -> "Sonrakine geçildi."; else -> "Öncekine dönüldü." } }
 
     fun pil(): String { val b = c.getSystemService(Context.BATTERY_SERVICE) as BatteryManager; val y = b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY); return "Pil yüzde $y" + if (b.isCharging) ", şarj oluyor." else "." }
 
