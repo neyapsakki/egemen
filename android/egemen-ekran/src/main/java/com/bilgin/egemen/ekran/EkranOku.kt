@@ -61,7 +61,7 @@ class EkranOku(s: AccessibilityService) {
             if (t.isNotEmpty() && t.length < 6000) yazilar.add(t)
             if (n.isScrollable) kaydirilan.add(n to r.width() * r.height())
             val yz = n.isEditable
-            if ((n.isClickable || yz || n.isPassword) && ogeler.size < 140) {
+            if ((n.isClickable || yz || n.isPassword) && ogeler.size < 500) {
                 ogeler.add(Oge(ogeler.size + 1, n, if (n.isPassword) "Şifre kutusu" else adi(n), n.isClickable, yz && !n.isPassword, n.isPassword, r))
             }
         }
@@ -70,5 +70,5 @@ class EkranOku(s: AccessibilityService) {
 
 
     fun json(): JSONObject = JSONObject().put("yazi", yazi).put("uygulama", uygulama).put("paket", paket).put("baslik", baslik.takeIf { it != uygulama } ?: "").put("adres", adres)
-    fun ogelerJson() = JSONArray().also { a -> ogeler.forEach { o -> a.put(JSONObject().put("n", o.n).put("yazi", o.yazi).put("tikla", o.tikla).put("yaz", o.yaz).put("sifre", o.sifre)) } }
+    fun ogelerJson() = JSONArray().also { a -> ogeler.take(140).forEach { o -> a.put(JSONObject().put("n", o.n).put("yazi", o.yazi).put("tikla", o.tikla).put("yaz", o.yaz).put("sifre", o.sifre)) } }
 }

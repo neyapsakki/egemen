@@ -41,7 +41,6 @@
         <provider android:name=".HatirlatBaslat" android:authorities="${applicationId}.hatirlat" android:exported="false" />
         <provider android:name=".DosyaVer" android:authorities="${applicationId}.dosya" android:exported="false" android:grantUriPermissions="true" />
         <activity android:name=".KomutActivity" android:label="Komut satırı" android:exported="false" android:theme="@style/EvTema" android:windowSoftInputMode="adjustResize" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize" />
-        <service android:name=".SohbetServisi" android:exported="false" android:process=":sohbet" />
         <service android:name=".CalServisi" android:exported="false" android:directBootAware="true" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".YedekServisi" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".KuyrukServisi" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />

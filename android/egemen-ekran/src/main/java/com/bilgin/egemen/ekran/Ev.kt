@@ -94,7 +94,7 @@ class EvActivity : Activity() {
     val ana = Handler(Looper.getMainLooper()); private var sekme = -1; private var notlar: NotEkrani? = null; private var hatirlat: HatirlatEkrani? = null; private var depo: DepoEkrani? = null; private var tablo: TabloEkrani? = null
     private var kuruluTema = false; private var klavye = false; private lateinit var dis: LinearLayout; lateinit var giris: Giris; private set
 
-    override fun onCreate(b: Bundle?) { super.onCreate(b); Esitleme.kur(this); Yedek.kur(this); Kisayol.kur(this); kur(b?.getInt("sekme") ?: 0); b?.getString("not")?.let { notlar().ac(it, false) }; b?.getString("tablo")?.let { if (sekme == 3) tablo?.ac(it) }; gelen(intent) }
+    override fun onCreate(b: Bundle?) { super.onCreate(b); Paket.eskiBeyniSil(this); Esitleme.kur(this); Yedek.kur(this); Kisayol.kur(this); kur(b?.getInt("sekme") ?: 0); b?.getString("not")?.let { notlar().ac(it, false) }; b?.getString("tablo")?.let { if (sekme == 3) tablo?.ac(it) }; gelen(intent) }
     private fun kur(s: Int) { t = Tema.sec(this); kuruluTema = t.koyu
         window.decorView.setBackgroundColor(t.zemin); cubuk()
         ust = FrameLayout(this).apply { setBackgroundColor(t.zemin) }; kok = t.sutun(); govde = FrameLayout(this); alt = t.satir().apply { setBackgroundColor(t.zemin) }

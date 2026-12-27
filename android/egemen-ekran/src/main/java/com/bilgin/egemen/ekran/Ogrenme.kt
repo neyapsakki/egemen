@@ -26,6 +26,12 @@ object Ogrenme {
     fun kapatici(c: Context) = k ?: Kapatici(oku(c, "kapat").map { Kapatici.K(it.optString("p"), it.optString("id"), it.optString("y"), it.f("x"), it.f("yy"), it.optInt("n"), it.optInt("i", 1), it.optInt("k"), it.optLong("ms")) }).also { k = it }
     fun kapaticiYaz(c: Context) = yaz(c, "kapat", kapatici(c).hepsi.map { JSONObject().put("p", it.paket).put("id", it.kimlik).put("y", it.yazi).put("x", it.x.toDouble()).put("yy", it.y.toDouble()).put("n", it.say).put("i", it.iyi).put("k", it.kotu).put("ms", it.ms) })
 
+    // ---- 1.0.42: uygulamaların gönder düğmesi (kullanıcı basınca öğrenilir)
+    private var g: List<com.bilgin.soz.GonderDugme.K>? = null
+    fun gonder(c: Context, p: String): com.bilgin.soz.GonderDugme.K? = gonderler(c).firstOrNull { it.paket == p }
+    private fun gonderler(c: Context) = g ?: oku(c, "gonder").map { com.bilgin.soz.GonderDugme.K(it.optString("p"), it.optString("id"), it.optString("y"), it.f("x"), it.f("yy")) }.also { g = it }
+    fun gonderKoy(c: Context, k: com.bilgin.soz.GonderDugme.K?, p: String) { val l = gonderler(c).filter { it.paket != p } + listOfNotNull(k); g = l; yaz(c, "gonder", l.map { JSONObject().put("p", it.paket).put("id", it.kimlik).put("y", it.yazi).put("x", it.dx.toDouble()).put("yy", it.dy.toDouble()) }) }
+
     // ---- ezberlenen işler
     private var b: List<Beceri.Is>? = null
     fun isler(c: Context): List<Beceri.Is> = b ?: oku(c, "is").mapNotNull { try { Beceri.Is(it.getString("ad"), it.getJSONArray("l").let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let { o -> Beceri.Adim(Beceri.Tur.valueOf(o.getString("t")), o.optString("p"), o.optString("id"), o.optString("y"), o.optString("s"), o.f("x"), o.f("yy"), o.optString("m"), o.optBoolean("d")) } } }, it.optInt("n"), it.optLong("ms")) } catch (_: Exception) { null } }.also { b = it }
@@ -38,8 +44,8 @@ object Ogrenme {
     @Synchronized fun sozluk(c: Context): List<Sozluk.Ad> = s ?: oku(c, "sozluk").map { Sozluk.Ad(it.optString("ad"), it.optJSONArray("d")?.let { a -> (0 until a.length()).map { i -> a.getString(i) } } ?: emptyList()) }.also { s = it }
     fun sozlukYaz(c: Context, l: List<Sozluk.Ad>) { synchronized(this) { s = l; yaz(c, "sozluk", l.map { JSONObject().put("ad", it.ad).put("d", JSONArray(it.duyulan)) }) }; SesKaynagi.yenile(c) }
 
-    private val AD = listOf("duzeltme", "kapat", "is", "sozluk")
+    private val AD = listOf("duzeltme", "kapat", "gonder", "is", "sozluk")
     /** Yedeğe konur, yedekten geri alınır. */
     fun yedek(c: Context) = JSONObject().apply { for (a in AD) put(a, JSONArray(oku(c, a))) }
-    fun geriAl(c: Context, o: JSONObject) { for (a in AD) o.optJSONArray(a)?.let { x -> if (oku(c, a).isEmpty() && x.length() > 0) yaz(c, a, (0 until x.length()).map { x.getJSONObject(it) }) }; h = null; k = null; b = null; synchronized(this) { s = null }; SesKaynagi.yenile(c) }
+    fun geriAl(c: Context, o: JSONObject) { for (a in AD) o.optJSONArray(a)?.let { x -> if (oku(c, a).isEmpty() && x.length() > 0) yaz(c, a, (0 until x.length()).map { x.getJSONObject(it) }) }; h = null; k = null; g = null; b = null; synchronized(this) { s = null }; SesKaynagi.yenile(c) }
 }
