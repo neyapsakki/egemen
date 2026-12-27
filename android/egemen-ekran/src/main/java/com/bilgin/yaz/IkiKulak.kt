@@ -1,0 +1,28 @@
+package com.bilgin.yaz
+
+/**
+ * 1.0.46 — İki ses tanımanın yazısını birleştirir. Türkçeyi birincisi daha iyi yazar, yabancı adı ikincisi: yalnız ikincinin bilinen bir ad duyduğu,
+ * birincinin ise orada ad görmediği yer değiştirilir; gerisine dokunulmaz. Android'e bağımlı değildir.
+ */
+object IkiKulak {
+    private val RAKAM = Regex("\\d")
+    private fun sade(s: String) = Adlar.kucuk(s).filter { it.isLetterOrDigit() }
+    /** [a]: gösterilen yazı (noktalı, adları düzeltilmiş). [b]: ikinci tanımanın ham yazısı. */
+    fun birles(a: String, b: String, x: Adlar): String {
+        if (a.isBlank() || b.isBlank()) return a
+        val p = a.split(' ').filter { it.isNotEmpty() }; val q = x.duzelt(b).split(' ').filter { it.isNotEmpty() }; if (p.size > 160 || q.size > 160) return a
+        val ps = p.map { sade(it) }; val qs = q.map { sade(it) }; val d = Array(p.size + 1) { IntArray(q.size + 1) }
+        for (i in p.indices.reversed()) for (j in q.indices.reversed()) d[i][j] = if (ps[i] == qs[j]) d[i + 1][j + 1] + 1 else maxOf(d[i + 1][j], d[i][j + 1])
+        val o = ArrayList<String>(); var i = 0; var j = 0
+        while (i < p.size || j < q.size) {
+            if (i < p.size && j < q.size && ps[i] == qs[j]) { o.add(p[i]); i++; j++; continue }
+            val i0 = i; val j0 = j; while ((i < p.size || j < q.size) && !(i < p.size && j < q.size && ps[i] == qs[j])) if (j >= q.size || i < p.size && d[i + 1][j] >= d[i][j + 1]) i++ else j++
+            val u = p.subList(i0, i); val v = q.subList(j0, j)
+            if (u.size !in 1..4 || v.size !in 1..4 || u.any { RAKAM.containsMatchIn(it) } || !x.adVar(v) || x.adVar(u) || yakinTurkce(u, v, x)) { o.addAll(u); continue }
+            if (u.size == v.size) { var k = 0; while (k < u.size) { val n = (minOf(3, u.size - k) downTo 1).firstOrNull { x.adTam(v.subList(k, k + it)) }; if (n == null) o.add(u[k++]) else { koy(o, u.subList(k, k + n), v.subList(k, k + n)); k += n } } } else koy(o, u, v) }
+        return o.joinToString(" ") }
+    private fun koy(o: ArrayList<String>, u: List<String>, v: List<String>) { val son = u.last().takeLastWhile { !it.isLetterOrDigit() }.let { if (it == "'" || it == "’") "" else it }; val y = v.toMutableList(); y[y.size - 1] = y.last() + son
+        if (u[0][0].isUpperCase() && (o.isEmpty() || o.last().last() in ".?!")) y[0] = y[0].replaceFirstChar { if (it == 'i') 'İ' else it.uppercaseChar() }; o.addAll(y) }
+    /** «onda» yerine «Honda»: düzgün bir Türkçe söz, bir harf farkla ada benziyorsa Türkçesi kalır. */
+    private fun yakinTurkce(u: List<String>, v: List<String>, x: Adlar) = u.all { x.turkce(sade(it)) } && Adlar.fark(u.joinToString("") { sade(it) }, v.joinToString("") { sade(it) }) <= 1
+}

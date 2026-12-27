@@ -18,6 +18,10 @@ class Adlar(liste: InputStream, sozluk: InputStream) {
     fun kisisel(l: List<Pair<String, List<String>>>) { for ((a, d) in l) { val k = kucuk(a); if (siki[k]?.let { kucuk(it) != k } == true) continue      // «Cemini» yanlışlıkla öğrenilmiş olabilir: bilinen bir adın yanlış yazılışı ad sayılmaz
             adlar[k] = a; siki[k] = a; if (' ' in k) cok.add(k); for (o in if (' ' in k) emptySet() else okunus(a)) anahtar(o).let { if (it.length >= 4) { serbest[it] = a; if (it.length >= 6) yakin.getOrPut(it.length) { ArrayList() }.add(it to a) } }
         for (y in d) { siki[y] = a; if (' ' in y) cok.add(y) }; if (ipuclari.none { it == "$k*" }) ipuclari.add("$k*") }; bellek.clear() }
+    /** Bu sözcüklerin içinde bilinen bir yabancı ad yazıyor mu. */
+    fun adVar(l: List<String>): Boolean { val w = l.map { kucuk(it).substringBefore('\'').substringBefore('’').trim { c -> !c.isLetterOrDigit() } }; for (n in 1..3) for (i in 0..w.size - n) w.subList(i, i + n).joinToString(" ").let { if (it.length > 2 && it in adlar) return true }; return false }
+    /** Sözcüklerin tamamı tek bir ad mı. */
+    fun adTam(l: List<String>) = l.joinToString(" ") { kucuk(it).substringBefore('\'').substringBefore('’').trim { c -> !c.isLetterOrDigit() } }.let { it.length > 2 && it in adlar }
     /** Sözcük Türkçede var mı (Bloom süzgeci). */
     fun turkce(s: String): Boolean { var h = -3750763034362895579L; for (b in s.toByteArray(Charsets.UTF_8)) { h = h xor (b.toLong() and 255); h *= 1099511628211L }; val a = h and 0xffffffffL; val b = (h ushr 32) or 1L; for (i in 0 until 7) { val x = (a + i * b) % m; if (bit[(x shr 3).toInt()].toInt() and (1 shl (x and 7).toInt()) == 0) return false }; return true }
 
@@ -80,6 +84,7 @@ class Adlar(liste: InputStream, sozluk: InputStream) {
         fun ekler(w: String): List<Pair<String, String>> { val l = arrayListOf(w to ""); for (i in w.length - 1 downTo maxOf(3, w.length - 8)) if (EK.matches(w.substring(i))) l.add(w.substring(0, i) to w.substring(i)); return l }
         /** Listede olmayan adın olası okunuşları: yazıldığı gibi ve İngilizce alışkanlığıyla. */
         private fun okunus(a: String): Set<String> { val k = a.lowercase(java.util.Locale.ROOT); val l = linkedSetOf(k); l.add(k.replace("ee", "i").replace("ea", "i").replace("oo", "u")); for (x in l.toList()) if (x.length > 4 && x.last() == 'e' && x[x.length - 2] !in "aeiou") l.add(x.dropLast(1)); return l }
+        fun fark(a: String, b: String) = uzak(a, b, 3)
         private fun uzak(a: String, b: String, en: Int): Int { if (kotlin.math.abs(a.length - b.length) > en) return 9; var o = IntArray(b.length + 1) { it }; for (i in 1..a.length) { val d = IntArray(b.length + 1); d[0] = i; var k = i; for (j in 1..b.length) { d[j] = minOf(o[j] + 1, d[j - 1] + 1, o[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1); k = minOf(k, d[j]) }; if (k > en) return 9; o = d }; return o[b.length] }
     }
 }

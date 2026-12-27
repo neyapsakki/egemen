@@ -5,6 +5,8 @@ import com.bilgin.egemen.ekran.Komut
 /** Sayfadan yazı ayıklama ve sorulana uyan cümleleri seçme. Cümleler sayfada yazdığı gibidir, uydurulmaz. */
 object Ozetle {
     private val BOS_ETIKET = Regex("(?is)<(script|style|noscript|svg|form|nav|footer|header|aside|button|iframe|select|figure)\\b.*?</\\1>|<!--.*?-->")
+    /** Uzun cevabın ilk cümlesi. */
+    fun kisa(m: String): String { val s = m.lines().first { it.isNotBlank() }.trim(); val x = Regex("^(.{12,}?[.!?])(?:\\s|$)").find(s)?.groupValues?.get(1) ?: s; return if (x.endsWith(":")) m.lines().filter { it.isNotBlank() }.take(2).joinToString(" ").replace("• ", "") else x }
     private val BLOK = Regex("(?is)<(p|li|h2|h3|td|dd)\\b[^>]*>(.*?)</\\1>")
     private val AD = mapOf("nbsp" to " ", "amp" to "&", "quot" to "\"", "lt" to "<", "gt" to ">", "apos" to "'", "rsquo" to "’", "lsquo" to "‘", "ldquo" to "“", "rdquo" to "”", "ndash" to "–", "mdash" to "—", "hellip" to "…", "deg" to "°", "uuml" to "ü", "Uuml" to "Ü", "ouml" to "ö", "Ouml" to "Ö", "ccedil" to "ç", "Ccedil" to "Ç", "times" to "×", "euro" to "€", "bull" to "•", "acirc" to "â", "icirc" to "î", "laquo" to "«", "raquo" to "»")
     fun coz(s: String) = Regex("&(#x?[0-9a-fA-F]{1,6}|[a-zA-Z]{2,8});").replace(s) { val x = it.groupValues[1]; if (x[0] == '#') (if (x.getOrNull(1) in listOf('x', 'X')) x.drop(2).toIntOrNull(16) else x.drop(1).toIntOrNull())?.takeIf { n -> n in 1..0x10FFFF }?.let { n -> String(Character.toChars(n)) } ?: " " else AD[x] ?: it.value }

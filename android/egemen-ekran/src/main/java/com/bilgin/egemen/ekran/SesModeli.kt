@@ -69,7 +69,7 @@ object SesModeli {
                     if (g.length() != d.boy || ozet(g) != d.ozet) { if (g.length() >= d.boy) g.delete(); throw IllegalStateException("Dosya eksik ya da bozuk indi. Yeniden deneyin.") }
                     if (!g.renameTo(f)) throw IllegalStateException("Dosya yazılamadı."); bitti += d.boy
                 }
-                File(y, "tamam").writeText("1"); suruyor = false; yaz("")
+                File(y, "tamam").writeText("1"); suruyor = false; yaz(""); ana.post { Kulak.oto(c) }
             } catch (e: Exception) { suruyor = false; yaz(if (e is IllegalStateException) e.message ?: "Olmadı." else "İnternet kesildi; kaldığı yerden sürer.") }
             finally { try { if (uyanik?.isHeld == true) uyanik.release() } catch (_: Exception) {} }
         }.start()

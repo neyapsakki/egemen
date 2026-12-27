@@ -14,7 +14,7 @@ import java.security.MessageDigest
  * yazılıdır; tutmayan dosya kullanılmaz. Yarıda kalan yerden sürer; internet gidip gelirse kendiliğinden devam eder.
  */
 class Paket(private val no: String, private val kaynak: String, private val dosya: List<D>) {
-    class D(val yol: String, val boy: Long, val ozet: String) { val ad = yol.substringAfterLast('/') }
+    class D(val yol: String, val boy: Long, val ozet: String, ad0: String = "") { val ad = ad0.ifEmpty { yol.substringAfterLast('/') } }
     val boyut = dosya.sumOf { it.boy }; val ilkAd get() = dosya[0].ad; private val ana = Handler(Looper.getMainLooper())
     @Volatile var suruyor = false; private set; @Volatile var durum = ""; private set; @Volatile private var dur = false; var izle: (() -> Unit)? = null
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("paket", 0)
@@ -44,5 +44,5 @@ class Paket(private val no: String, private val kaynak: String, private val dosy
     companion object {
         /** 1.0.42: sohbet beyni kaldırıldı (telefonu donduruyordu). İndirilmiş ya da yarım kalmış dosyası silinir, indirme bir daha başlamaz. */
         fun eskiBeyniSil(c0: Context) { val c = c0.applicationContext; val l = listOf("sohbet-4", "sohbet-2"); val s = c.getSharedPreferences("paket", 0); if (l.any { s.contains(it) }) s.edit().apply { l.forEach { remove(it); remove("$it.t") } }.apply(); val y = l.map { File(c.filesDir, it) }.filter { it.exists() }; if (y.isNotEmpty()) Thread { y.forEach { it.deleteRecursively() }; try { c.cacheDir.listFiles()?.filter { "gemma" in it.name.lowercase() || it.name.endsWith(".xnnpack_cache") }?.forEach { it.deleteRecursively() } } catch (_: Exception) {}; android.util.Log.i("Egemen", "sohbet beyni silindi") }.start() }
-        fun hepsi() = listOf(SesUret.paket, Anlam.paket) }
+        fun hepsi() = listOf(SesUret.paket, Anlam.paket, Kulak.paket) }
 }

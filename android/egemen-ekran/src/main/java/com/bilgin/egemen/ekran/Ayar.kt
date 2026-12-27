@@ -65,6 +65,9 @@ class Ayar(c: Context) {
     var hemen: Boolean get() = b("hemen", false); set(v) { p.edit().putBoolean("hemen", v).apply() }
     var secince: Boolean get() = b("secince", true); set(v) { p.edit().putBoolean("secince", v).apply() }
     var sesli: Boolean get() = b("sesli", true); set(v) { p.edit().putBoolean("sesli", v).apply() }
+    fun adres(yer: String) = p.getString("adres_$yer", "")!!; fun adresYaz(yer: String, v: String) { p.edit().putString("adres_$yer", v).apply() }
+    var kronometre: Long get() = p.getLong("kronometre", 0); set(v) { p.edit().putLong("kronometre", v).apply() }
+    var kulak: Boolean get() = b("kulak", true); set(v) { p.edit().putBoolean("kulak", v).apply() }
     var anlamAra: Boolean get() = b("anlam_ara", true); set(v) { p.edit().putBoolean("anlam_ara", v).apply() }
     var gurultu: Boolean get() = b("gurultu", true); set(v) { p.edit().putBoolean("gurultu", v).apply() }
     var ceviri: Boolean get() = b("ceviri", false); set(v) { p.edit().putBoolean("ceviri", v).apply() }

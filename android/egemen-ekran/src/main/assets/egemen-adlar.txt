@@ -355,7 +355,9 @@ T	claudecode	Claude Code
 T	claşofclans	Clash of Clans
 T	claşroyale	Clash Royale
 T	clio	Clio
+T	cloudcode	Claude Code
 T	cloudflare	Cloudflare
+T	cloudkot	Claude Code
 T	clout	cloud
 T	clubhouse	Clubhouse
 T	coanvik	John Wick
@@ -2732,6 +2734,8 @@ C	cip marka
 C	clash of clans
 C	clash royale
 C	claude code
+C	cloud code
+C	cloud kod
 C	cnn türk
 C	coan vik
 C	columbia mont
@@ -6203,3 +6207,5 @@ I	rieliti şov*
 I	stand up*
 I	sıtend ap*
 I	stend ap*
+I	cloud code*
+I	claude code*

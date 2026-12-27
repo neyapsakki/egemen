@@ -29,11 +29,11 @@ class SesTanima(yer: File, cekirdek: Int = 2) : AutoCloseable {
     /** Dil modelinin ve iç dilin ağırlığı ses modeliyle birlikte gelir (ayar.txt: «0.3 -0.1»); dosya yoksa ilk modelinki. */
     private val agir = try { File(yer, "ayar.txt").readText().trim().split(Regex("\\s+")).map { it.toFloat() } } catch (_: Exception) { emptyList() }
     private val DIL = agir.getOrElse(0) { 0.45f }; private val IC = agir.getOrElse(1) { -0.2f }
-    private val canliM = ac(File(yer, "canli.onnx"), cekirdek)
+    private var canliAcik = false; private val canliM by lazy { ac(File(yer, "canli.onnx"), cekirdek).also { canliAcik = true } }      // ikinci kulakta canlı dosya yoktur
     private var tamAcik = false
     private val tamM by lazy { ac(File(yer, "tam.onnx"), cekirdek).also { tamAcik = true } }
     private val coz = ac(File(yer, "cozucu.onnx"), 1); private val bir = ac(File(yer, "birlestirici.onnx"), 1)
-    private val dil by lazy { ac(File(yer, "dil.onnx"), 1) }; private var dilAcik = false
+    private val dil by lazy { ac(File(yer, "dil.onnx"), 1) }; private var dilAcik = false; private val dilVar = File(yer, "dil.onnx").exists()      // ikinci kulak dil modelsiz çalışır
     private val hece: Array<String>
     init { val l = File(yer, "heceler.txt").readLines().filter { it.isNotBlank() }; hece = Array(l.size) { "" }; l.forEach { val i = it.lastIndexOf(' '); hece[it.substring(i + 1).trim().toInt()] = it.substring(0, i) } }
     private val V = hece.size
@@ -90,9 +90,9 @@ class SesTanima(yer: File, cekirdek: Int = 2) : AutoCloseable {
 
     private class Aday(val h: IntArray, var p: Double, val ds: FloatArray, val h0: FloatArray, val c0: FloatArray, val ip: Float = 0f)
     private fun lsm(y: FloatArray, b: Int) { var m = -1e30f; for (i in b until b + V) if (y[i] > m) m = y[i]; var t = 0.0; for (i in b until b + V) t += exp((y[i] - m).toDouble()); val g = m + ln(t).toFloat(); for (i in b until b + V) y[i] -= g }
-    private fun dilAdim(tok: LongArray, h: FloatArray, c: FloatArray): Triple<FloatArray, FloatArray, FloatArray> { val n = tok.size.toLong(); val kat = h.size / (tok.size * 768L)
+    private fun dilAdim(tok: LongArray, h: FloatArray, c: FloatArray): Triple<FloatArray, FloatArray, FloatArray> { if (!dilVar) return Triple(FloatArray(tok.size * V), FloatArray(0), FloatArray(0)); val n = tok.size.toLong(); val kat = h.size / (tok.size * 768L)
         l(tok, n, 1).use { x -> f(h, kat, n, 768).use { a -> f(c, kat, n, 768).use { b -> dil.run(mapOf("x" to x, "h0" to a, "c0" to b)).use { r -> dilAcik = true; return Triple(al(r[0]), al(r[1]), al(r[2])) } } } } }
-    private val dilKat by lazy { ((dil.inputInfo["h0"]!!.info as TensorInfo).shape[0]).toInt().coerceAtLeast(1) }
+    private val dilKat by lazy { if (!dilVar) 0 else ((dil.inputInfo["h0"]!!.info as TensorInfo).shape[0]).toInt().coerceAtLeast(1) }
 
     /** Işın araması + küçük dil modeli (aynı yayının önerdiği düzen: dil 0.45, iç dil -0.2). */
     private fun isin(e: FloatArray, ipucu: Ipucu?, dur: () -> Boolean): String? {
@@ -119,5 +119,5 @@ class SesTanima(yer: File, cekirdek: Int = 2) : AutoCloseable {
         }
         return yazi(l.maxByOrNull { it.p / it.h.size }!!.h)
     }
-    override fun close() { canliM.close(); coz.close(); bir.close(); if (dilAcik) dil.close(); if (tamAcik) tamM.close() }
+    override fun close() { if (canliAcik) canliM.close(); coz.close(); bir.close(); if (dilAcik) dil.close(); if (tamAcik) tamM.close() }
 }
