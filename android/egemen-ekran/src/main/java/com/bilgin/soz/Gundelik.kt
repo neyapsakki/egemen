@@ -65,7 +65,7 @@ object Gundelik {
         if (!ZAMAN.containsMatchIn(s)) return null; val olay = VAR.containsMatchIn(s); if (!olay && (!KESIN.containsMatchIn(s) || s.split(' ').size > 7 || BITIS.containsMatchIn(s))) return null; return kur(m0.trimEnd('.', '!', ' ') + " hatırlat", simdi) }
     private fun kur(m: String, simdi: An): Is? { val l = ZamanSoz.coz(zamanDuz(Isler.yonelme(m), simdi), simdi) ?: return null; if (l.any { it.zaman == null || it.metin == "Hatırlatma" }) return null; return Is.Kur(adla(l), "hatırlatayım mı") }
     /** «Cuma namazı»ndaki cuma gün sözü sayılıp düşmesin. */
-    fun adla(l: List<ZamanSoz.Hatirlatma>) = l.map { if (it.metin == "Namazı") it.copy(metin = "Cuma namazı") else it }
+    fun adla(l: List<ZamanSoz.Hatirlatma>) = l.map { if (it.metin == "Namazı") it.copy(metin = "Cuma namazı") else { val x = it.metin.replace(rx("^(?:bir\\s+)?d[ae]\\s+(?=\\S)", true), "").replace(rx("(?<=\\s\\S{2,20})\\s+de$", true), "").let { y -> if (" " in y) y else y.replace(rx("^(\\p{L}{2,}[ıiuüae])y[ıiuü]$", true), "$1").replace(rx("^(\\p{L}{3,}[ıiuü]m)[ıiuü]$", true), "$1") }; if (x == it.metin || x.isBlank()) it else it.copy(metin = ZamanSoz.buyut(x)) } }
 
     // ---- hatırlatmaları sorma, kaydırma
     private const val GUNLER = "pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar"
@@ -74,10 +74,10 @@ object Gundelik {
         return when { g == "bugun" -> Is.Listele(b); g == "yarin" -> Is.Listele(b + 1); g == "obur gun" -> Is.Listele(b + 2); g.endsWith("hafta sonu") -> if (h == 6) Is.Listele(b) else Is.Listele(maxOf(b, b + 5 - h), b + 6 - h); g == "bu hafta" -> Is.Listele(b, b + 6 - h); g == "bu ay" -> { val (y, a, d) = An.tarih(b); Is.Listele(b, b + An.ayGun(y, a) - d) }
             "hafta" in g -> Is.Listele(b + 7 - h, b + 13 - h); else -> { val f = Math.floorMod(GUNLER.split("|").indexOf(g.removeSuffix(" gunu")) - h, 7); Is.Listele(b + if (f == 0) 7 else f) } } }
 
-    private const val HL = "(?:hatırlatma|hatırlatıcı|alarm)\\p{L}*"; private const val AL = "(?:ertele|ötele|kaydır|taşı|al|çek|değiştir)(?:r mısın|r misin|ır mısın|ir misin|t|sana|sene|ıver|iver|yelim|alım)?"
-    private val TASI1 = rx("^(?:(.*?)\\s+)?$HL\\s+(.+?)\\s+$AL[.!]*$", true); private val TASI2 = rx("^(.+?)(?:'?[yn]?[ıiuü])\\s+(.+?)\\s+(?:ertele|ötele)\\p{L}*(?: mısın| misin)?[.!]*$", true); private val TASI3 = rx("^(?:(.*?)\\s+)?${HL}\\s+(?:ertele|ötele)\\p{L}*\\s+(.+?)[.!]*$", true)
+    private const val HL = "(?:hatırlatma|hatırlatıcı|alarm)\\p{L}*"; private const val AL = "(?:ertele|ötele|kaydır|taşı|al|çek|değiştir|geciktir)(?:r mısın|r misin|ır mısın|ir misin|t|sana|sene|ıver|iver|yelim|alım)?"
+    private val TASI1 = rx("^(?:(.*?)\\s+)?$HL\\s+(.+?)\\s+$AL[.!]*$", true); private val TASI2 = rx("^(.+?)(?:'?[yn]?[ıiuü])\\s+(.+?)\\s+(?:ertele|ötele|geciktir)\\p{L}*(?: mısın| misin)?[.!]*$", true); private val TASI3 = rx("^(?:(.*?)\\s+)?${HL}\\s+(?:ertele|ötele|geciktir)\\p{L}*\\s+(.+?)[.!]*$", true)
     fun tasi(m0: String): Is.Tasi? { val g = TASI1.find(m0) ?: TASI3.find(m0) ?: TASI2.find(m0) ?: return null; val z = g[2]!!.trim(); if (!ZAMAN_VAR.containsMatchIn(duz(z)) && SURE.find(sayi(z)) == null) return null
-        return Is.Tasi((g[1] ?: "").trim().replace(rx("^(?:benim|bana|şu|o|bu)\\s+", true), ""), z) }
+        return Is.Tasi((g[1] ?: "").trim().replace(rx("^(?:benim|bana|beni|şu|o|bu)\\s+", true), "").replace(rx("^uyandır\\p{L}*$", true), ""), z) }
     private val ZAMAN_VAR = r("\\d|\\b(?:yarin|bugun|obur gun|haftaya|$GUNLER|sabah|aksam|gece|ogle|bir|iki|uc|dort|dord|bes|alti|yedi|sekiz|dokuz|on)\\w*"); private val SURE = rx("(?<!\\p{L})(yarım|bir buçuk|\\d+)\\s*(saat|dakika|dk|gün|hafta)(?:\\s*(sonra\\p{L}*|ileri\\p{L}*|geri\\p{L}*|geciktir|önce\\p{L}*|öne|erken\\p{L}*|daha))?(?!\\p{L})", true); private val GERIYE = r("^(?:geri|once|one|erken)")
     private fun sayi(z: String) = ZamanSoz.sayiDegistir(ZamanSoz.kucuk(z)).replace(rx("(?<!\\p{L})bir (?=saat|gün|hafta|dakika)"), "1 ")
     private val YON = listOf("on ikiye" to 12, "on bire" to 11, "bire" to 1, "ikiye" to 2, "üçe" to 3, "dörde" to 4, "beşe" to 5, "altıya" to 6, "yediye" to 7, "sekize" to 8, "dokuza" to 9, "ona" to 10).map { (a, n) -> rx("(?<!\\p{L})$a(?!\\p{L})", true) to "$n'de" }

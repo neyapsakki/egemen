@@ -1,17 +1,17 @@
-"""«Kafa»nın uçtan uca eğitimi (açık lisanslı BERT'ten). Seçim yeni.txt ile yapılır; son.txt yalnız en sonda bir kez ölçülür."""
+"""«Kafa»nın uçtan uca eğitimi (açık lisanslı BERT'ten). Önceki ölçüm sözleri 2. eğitimde eğitime katıldı; son3.txt yalnız en sonda bir kez ölçülür."""
 import hashlib, io, json, os, sys, tarfile, time, urllib.request, random
 import numpy as np, torch
 from transformers import AutoTokenizer, AutoModel, get_linear_schedule_with_warmup
 B = os.path.dirname(os.path.abspath(__file__)); C = "/tmp/kafa"; os.makedirs(C, exist_ok=True); M = sys.argv[1]; TUR = int(sys.argv[2]) if len(sys.argv) > 2 else 4; KAT = int(sys.argv[3]) if len(sys.argv) > 3 else 4; torch.manual_seed(7); random.seed(7); np.random.seed(7)
 kod = open(B + "/egit.py", encoding="utf-8").read(); exec(kod[kod.index("ES = {"):kod.index("kendi = []")]); kendi = []; ad = ""
-for s in open(B + "/egitim.txt", encoding="utf-8").read().splitlines():
+for s in (open(B + "/egitim.txt", encoding="utf-8").read() + "\n" + open(B + "/egitim2.txt", encoding="utf-8").read()).splitlines():
     if s.startswith("#"): ad = s[1:]
     elif s.strip(): kendi.append((s.strip(), ad))
 ms = massive(); random.shuffle(ms["train"]); say = {}; mt = []
 for x in ms["train"]:
     say[x[1]] = say.get(x[1], 0) + 1
     if say[x[1]] <= 300: mt.append(x)
-SIN = sorted({a for _, a in kendi}); N = {a: i for i, a in enumerate(SIN)}; T = {"kendi zor sözler": oku("sozler.txt"), "yeni sözler": oku("yeni.txt"), "SON (hiç bakılmadı)": oku("son.txt"), "başkalarının sözleri": random.Random(1).sample(ms["test"], 800)}
+SIN = sorted({a for _, a in kendi}); N = {a: i for i, a in enumerate(SIN)}; T = {"kendi zor sözler": oku("sozler.txt"), "yeni sözler": oku("yeni.txt"), "SON (hiç bakılmadı)": oku("son3.txt"), "başkalarının sözleri": random.Random(1).sample(ms["test"], 800)}
 print("KFA eğitim kendi %d, MASSIVE %d, sınıf %d, model %s" % (len(kendi), len(mt), len(SIN), M), flush=True)
 tk = AutoTokenizer.from_pretrained(M); g = AutoModel.from_pretrained(M)
 class Kafa(torch.nn.Module):

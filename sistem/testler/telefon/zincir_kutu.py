@@ -64,11 +64,12 @@ def konus(ad, sure):
         y = kutular(); ara.append(y)
         if not ilk and any(z in y.lower() for z in ("bu bana", "sunucudan")): ilk = time.time() - t0
         time.sleep(.3)
-    gor("konusurken"); q = bul("Bitir", 5); t = time.time(); y = ""
+    gor("konusurken"); q = bul("Bitir", 5) or bul("Konuşmayı bitir", 1); t = time.time(); ds = t; y = ""
     if q: bas(q)
     while time.time() - t < 25:
         l = [z["m"] for z in dokum()]; y = kutular(); ara.append(y)
-        if not any("Dinliyorum" in z or "Düzeltiyorum" in z for z in l): break
+        if len(ara) > 1 and ara[-2] != y: ds = time.time()      # «Dinliyorum» yazısı 1.0.31'de kalktı: yazı 4 sn değişmeyince bitmiş sayılır
+        if time.time() - max(t, ds) > 4: break
         time.sleep(.2)
     gor("yazildi"); print("SNC not:", ad[0], "· ilk yazı %.1f sn · bitirince %.1f sn ·" % (ilk, time.time() - t), repr(y[:300]), flush=True); return y, ara
 UZUN = "SUNUCU: Bu bana mantıklı gelmedi. Kesinlikle adil olmadığını düşünüyorum. Uzaydaki uydu, çağrıyı alır ve neredeyse anında aşağı doğru yansıtır."

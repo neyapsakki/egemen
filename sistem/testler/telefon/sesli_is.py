@@ -60,8 +60,8 @@ try:
     c = soyle("Maya almayı hatırlat."); d("zamanı sordu", "ne zaman" in c, c); c = soyle("Yarın onda."); d("cevapla tamamladı", "yarın saat 10:00: «Maya almayı»" in c, c)
     c = soyle("Her gün saat 9'da ilacımı hatırlat."); d("tekrarlı kuruldu", "her gün saat 09:00" in c, c)
     c = soyle("Sekizde Ahmet'i aramayı, dokuzda depoyu kapatmayı hatırlat."); d("bir sözde iki hatırlatma", c.startswith("2 hatırlatma kurdum"), c); d("geri al", dugme("Geri al"))
-    c = soyle("Hatırlatmalarım neler?"); d("liste doğru (geri alınan yok)", all(x in c for x in ("Un siparişini", "Maya almayı", "İlacımı")) and "depoyu" not in c.lower(), c); gor("liste")
-    c = soyle("İlaç hatırlatmasını sil."); d("silmeden önce sordu", "silinsin mi" in c, c); gor("silsin-mi"); c = soyle("Evet."); d("evet deyince sildi", c == "Silindi.", c); c = soyle("Hatırlatmalarım neler?"); d("tekrarlı olan bütün günleriyle gitti", "İlacımı" not in c and "Un siparişini" in c, c)
+    c = soyle("Hatırlatmalarım neler?"); d("liste doğru (geri alınan yok)", all(x in c for x in ("Un siparişini", "Maya almayı", "İlacım")) and "depoyu" not in c.lower(), c); gor("liste")
+    c = soyle("İlaç hatırlatmasını sil."); d("silmeden önce sordu", "silinsin mi" in c, c); gor("silsin-mi"); c = soyle("Evet."); d("evet deyince sildi", c == "Silindi.", c); c = soyle("Hatırlatmalarım neler?"); d("tekrarlı olan bütün günleriyle gitti", "İlacım" not in c and "Un siparişini" in c, c)
     c = soyle("Un siparişi hatırlatmasını sil."); c2 = soyle("Hayır."); d("hayır deyince silmedi", "silinsin mi" in c and c2 == "Silmedim." and "Un siparişini" in soyle("Hatırlatmalarım neler?"), (c, c2))
     c = soyle("Cumaya üçe toplantı ayarla."); d("alışılmadık söyleyişi tahmin edip sordu", "Şöyle anladım" in c and "15:00" in c, c); soyle("Hayır.")
     # ---- mesaj, arama

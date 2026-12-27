@@ -1,0 +1,60 @@
+ayın on ikisinde vergi dairesine uğranacak, atlatmayalım|hatirlat
+bana öğleden sonra dört gibi çiçekleri sula diye seslen|hatirlat
+cumartesi sabahı erkenden balığa çıkıyoruz, beşte ayakta olmam lazım|hatirlat
+kırk dakikaya kadar çocuğu kurstan almam gerekiyor|hatirlat
+bu aralar üstümde ne iş var|hatirlatma_liste
+pazartesiyi doldurmuş muydum|hatirlatma_liste
+unuttuğum bir randevu olmasın, baksana|hatirlatma_liste
+vergi işini kapattım, bir daha karşıma çıkarma|hatirlatma_sil
+kurs iptalmiş, onu programdan at|hatirlatma_sil
+beşte kalkmaktan vazgeçtim, çalmasın|hatirlatma_sil
+balık işi pazara kaydı|hatirlatma_tasi
+sabahki uyandırma çeyrek saat geç çalsın|hatirlatma_tasi
+nohutu ocağa koydum, kırk dakika sürer, bak ona|sayac
+elli saniye plank yapacağım, bitince söyle|sayac
+bilgin olsun, doğal gaz abone numarası yedi sıfır iki|not_al
+şu bahçıvanın dediğini bir yere yaz, gülleri mart başında buda|not_al
+araya sıkışmasın, tüpçüye altmış lira borcum kaldı, kaydet|not_al
+diş ipi de kalmamış bizde|listeye_ekle
+kedi maması almayı unutmayalım markette|listeye_ekle
+irmik lazım, tatlı yapacağız, ekleyiver|listeye_ekle
+kedi mamasını kaptım, listeden at|listeden_cikar
+irmik dolapta varmış, istemez|listeden_cikar
+gülleri ne zaman budayacaktık, yazmıştım|not_ara
+abone numaramız kaçtı|not_ara
+bahçıvan bana ne tembihlemişti|not_ara
+kuaförde dört yüz elli bıraktım, geçir gidere|tabloya_ekle
+vergiye üç bin iki yüz yatırdım, masraf olarak dursun|tabloya_ekle
+kuaföre bugüne kadar kaç para akıttım|tablo_toplam
+ay başından beri kesemden çıkan ne|tablo_toplam
+on dört karpuz, tanesi altmış beşten|hesap
+iki bin dört yüzün dörtte üçü ne yapar|hesap
+üç bin lirayı beş kardeş üleşsek|hesap
+yeşil dolar bugün nerelerde|doviz
+beş yüz sterlin bizim parayla|doviz
+çizme mi giysem, yerler ıslak mı olacak|hava
+pazar sabahı balıkta donar mıyız|hava
+Karabük'te hava nasılmış|hava
+memlekette ne konuşuluyor bugün|haber
+şu trafik cezalarına ne yapmışlar, bir bak|haber
+bacanağı bul bana konuşayım|kisi_ara
+bahçıvana bir telefon açıver|kisi_ara
+bacanağa yaz, oltaları unutmasın|mesaj
+hanıma çıtlat, akşama misafir var|mesaj
+haritalara gir bakayım|uygulama_ac
+fotoğraf makinesini aç hemen|uygulama_ac
+Hepsiburada'dan olta takımı araştır|uygulamada_ara
+YouTube'da gül budama göster|uygulamada_ara
+Safranbolu taraflarına gidecek olsam kaç saat yolum var|harita
+civarda açık bir berber göster|harita
+kulaklık bağlanmıyor, bluetooth sayfasını getir|telefon_ayar
+bangır bangır çalıyor bu telefon|telefon_ayar
+gece lambası gibi bir ışık ver|telefon_ayar
+bu türküyü geç, öbürü gelsin|muzik
+şarkı dursun, telefon geldi|muzik
+yeni yıla girmemize kaç gün var|saat_tarih
+telefonun canı ne kadar kaldı|telefon_durum
+gül neden dikenlidir|soru
+kedi neden mırlar|soru
+sence balık mı et mi|soru
+yorgunluktan ölüyorum valla|soru

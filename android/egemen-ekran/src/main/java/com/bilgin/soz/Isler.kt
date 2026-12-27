@@ -54,7 +54,7 @@ object Isler {
     private val LISTE2 = r("^(?:(?:benim )?(bugun|yarin|obur gun) (?:benim )?(?:ne|neler|programim|isim|islerim|ajandam|ne isim)(?: (?:ne|neler|var|yapacagim|yapacaktim|yapmam lazim|yapmam gerekiyor|isim var|vardi|nedir|vardi ya|neydi|mi))+|(bugun|yarin) (?:bir )?(?:isim|programim|toplantim|randevum|alarmim) var mi(?:ydi)?)$")
     private val LISTE3 = r("^(bugun|yarin|obur gun)\\w* (?:kac icin|kacta|ne zaman|hangi saat\\w*|saat kacta) (?:$HL|toplanti\\w*|randevu\\w*|isim|uyaniyorum|kalkiyorum)(?: (?:var|kurulu|kurdum|kurdun|mi|calacak))*$")
     private val GOSTER = r("^(?:bana )?(?:(bugun|yarin)\\w* )?(?:kurdugum |kurulu |butun |tum )?$HL(?:i|u|imi|larimi|lari)? (?:bir |hele )?(?:goster|listele|oku|say|soyle)$KIP$")
-    private val SIL = r("^(.*?)\\s*\\b(?:adli |diye |isimli )?((?:hatirlatma|hatirlatici|alarm)\\w*)\\s*(?:hepsini |tamamini )?(?:sil|iptal|kaldir|kapat|temizle|boz|vazgec)\\w*(?: et\\w*| ol\\w*)?$KIP$"); private val SIL2 = r("^(.+?) (?:hatirlatma|hatirlatmayi birak|hatirlatmaktan vazgec)$")
+    private val SIL = r("^(.*?)\\s*\\b(?:adli |diye |isimli )?((?:hatirlatma|hatirlatici|alarm)\\w*)\\s*(?:hepsini |tamamini )?(?:sil|iptal|kaldir|kapat|temizle|boz|vazgec)\\w*(?: et\\w*| ol\\w*)?$KIP$"); private val SIL2 = r("^(.+?) (?:hatirlatma|hatirlatmayi birak|hatirlatmaktan vazgec|hatirlatmana (?:gerek|luzum|ihtiyac) (?:yok|kalmadi)(?: artik)?)$")
     private val HEPSI = r("\\b(?:butun|tum|hepsi\\w*|her)\\b"); private val SON = r("^(?:o |su |bu )?(?:en )?son(?: kurdugum| eklenen| ekledigim)?$|^bu$|^su$|^o$|^az once\\w*( kurdugum)?$|^demin\\w*( kurdugum)?$")
     private val SAYAC = r("^(?:(?:bana )?)(?:(\\d+|\\w+(?: \\w+)?) (dakika|saniye|saat|dk|sn)(?:lik|luk|ya|ye|a|e|yi)?(?: icin)? (?:bir )?(?:sayac|kronometre|zamanlayici|geri sayim|sure|timer)\\w*(?: (?:kur|baslat|ac|tut|ayarla|say)$KIP)?|(\\d+|\\w+(?: \\w+)?) (dakika|saniye|saat|dk|sn) (?:sure )?(?:tut|say)$KIP|(?:sayac|kronometre|zamanlayici|geri sayim)\\w* (?:kur|baslat|ac|ayarla) (\\d+|\\w+(?: \\w+)?) (dakika|saniye|saat|dk|sn))$")
     private val NOT_L = r("^(?:(?:bekleyen|telefondaki|kayitli) )?not(?:lar|larim|larimi|lari)(?:i|da)? (?:goster|oku|ac|listele|neler|ne var|soyle|neydi)$KIP$")
@@ -103,7 +103,7 @@ object Isler {
     private fun buyuk(s: String) = ZamanSoz.buyut(s.trim().trim('"', '«', '»').trimEnd('.', ',', ':', ' '))
     private fun sayi(s: String): Int? { s.toIntOrNull()?.let { return it }; val t = s.split(" ").map { mapOf("bir" to 1, "iki" to 2, "uc" to 3, "dort" to 4, "bes" to 5, "alti" to 6, "yedi" to 7, "sekiz" to 8, "dokuz" to 9, "on" to 10, "yirmi" to 20, "otuz" to 30, "kirk" to 40, "elli" to 50, "altmis" to 60, "yetmis" to 70, "seksen" to 80, "doksan" to 90, "yuz" to 100)[it] ?: return null }; return t.sum() }
     private fun gunu(g: String?, simdi: An) = when (g) { "bugun" -> simdi.gun; "yarin" -> simdi.gun + 1; "obur gun" -> simdi.gun + 2; "dun" -> simdi.gun - 1; else -> null }
-    private fun uzunGun(g: Int): String { val (y, a, d) = An.tarih(g); return "$d ${listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")[a - 1]} $y, ${Tekrar.GUN_AD[Math.floorMod(g + 3, 7)]}" }
+    fun uzunGun(g: Int): String { val (y, a, d) = An.tarih(g); return "$d ${listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")[a - 1]} $y, ${Tekrar.GUN_AD[Math.floorMod(g + 3, 7)]}" }
 
     fun coz(metin: String, simdi: An): Is? {
         val ham = ZamanSoz.harfle(Gundelik.sadele(metin)); val s = sade(ham); if (s.isEmpty() || s.length > 400) return null
@@ -159,7 +159,12 @@ object Isler {
         return null
     }
     private val OZEL = mapOf("yilbasi" to (1 to 1), "yeni yil" to (1 to 1), "cumhuriyet bayrami" to (10 to 29), "23 nisan" to (4 to 23), "19 mayis" to (5 to 19), "30 agustos" to (8 to 30), "15 temmuz" to (7 to 15))
+    // Diyanet'in yayımladığı 2027 takvimi; sonraki yıl yayımlanınca eklenir, bilinmeyen yıl uydurulmaz
+    private val DINI = listOf("ramazan bayram" to An.gunNo(2027, 3, 9), "seker bayram" to An.gunNo(2027, 3, 9), "kurban bayram" to An.gunNo(2027, 5, 16), "ramazan" to An.gunNo(2027, 2, 8), "bayram" to An.gunNo(2027, 3, 9), "bayram" to An.gunNo(2027, 5, 16)); private val SABIT = listOf("yilbasi|yeni yil" to (1 to 1), "sevgililer" to (2 to 14), "cocuk bayram|ulusal egemenlik" to (4 to 23), "isci bayram|emek" to (5 to 1), "genclik" to (5 to 19), "zafer" to (8 to 30), "cumhuriyet" to (10 to 29))
+    /** «bayram», «kurban bayramı», «yılbaşı»: sıradaki tarihi. */
+    fun ozelGun(s: String, b: Int): Int? { SABIT.firstOrNull { r("\\b(?:${it.first})").containsMatchIn(s) }?.second?.let { (a, g) -> val y = An.tarih(b).first; return An.gunNo(y, a, g).let { if (it < b) An.gunNo(y + 1, a, g) else it } }; val ad = DINI.firstOrNull { r("\\b" + it.first).containsMatchIn(s) }?.first ?: return null; return DINI.firstOrNull { it.first == ad && it.second >= b }?.second }
     private fun gunBul(s: String, simdi: An): Int? {
+        ozelGun(s, simdi.gun)?.let { return it }
         for ((k, v) in OZEL) if (s.startsWith(k)) { val y = An.tarih(simdi.gun).first; return listOf(y, y + 1).map { An.gunNo(it, v.first, v.second) }.first { it >= simdi.gun } }
         val aylar = listOf("ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik")
         val m = r("^(\\d{1,2}|\\w+(?: \\w+)?) (${aylar.joinToString("|")})\\b(?: (\\d{4}))?").find(s) ?: return null; val g = sayi(m.groupValues[1]) ?: return null; val a = aylar.indexOf(m.groupValues[2]) + 1

@@ -1,48 +1,22 @@
 package com.bilgin.egemen.ekran
 
-import ai.onnxruntime.OnnxTensor
-import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.bilgin.yaz.KafaMotor
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.nio.LongBuffer
 import java.security.MessageDigest
 import java.util.concurrent.Executors
-import kotlin.math.exp
-
-/**
- * 1.0.34 — Egemen'in «kafası»: kuralların tanımadığı dağınık sözden ne istendiğini bulan küçük, internetsiz model (söz telefondan çıkmaz).
- * Eğitimi ve ölçümü sistem/testler/kafa'dadır; konuyu ve zamanı [com.bilgin.soz.Anla] çıkarır. Emin değilse iş yapılmaz.
- */
-class KafaMotor(yer: File) : AutoCloseable {
-    private val o = OrtEnvironment.getEnvironment(); private val m = OrtSession.SessionOptions().use { it.setIntraOpNumThreads(2); it.addConfigEntry("session.intra_op.allow_spinning", "0"); o.createSession(File(yer, "kafa.onnx").path, it) }
-    private val h = Heceleyici(File(yer, "kafaheceler.txt").readLines()); private val sinif = File(yer, "kafasinif.txt").readLines().filter { it.isNotEmpty() }
-    /** Olası niyetler, en güçlüsü başta. */
-    fun bak(s: String): List<Pair<String, Float>> { val id = h.kodla(s); val b = longArrayOf(1, id.size.toLong()); OnnxTensor.createTensor(o, LongBuffer.wrap(id), b).use { x -> OnnxTensor.createTensor(o, LongBuffer.wrap(LongArray(id.size) { 1 }), b).use { y -> m.run(mapOf("ids" to x, "maske" to y)).use { r ->
-        @Suppress("UNCHECKED_CAST") val p = (r[0].value as Array<FloatArray>)[0]; val en = p.max(); val e = p.map { exp(it - en) }; val t = e.sum(); return sinif.zip(e.map { it / t }).sortedByDescending { it.second }.take(3) } } } }
-    override fun close() { m.close() }
-}
-
-/** BERT sözcük parçalayıcısı (küçük harfli Türkçe sözlük). */
-class Heceleyici(l: List<String>) {
-    private val kod = HashMap<String, Long>(l.size * 2).apply { l.forEachIndexed { i, s -> put(s, i.toLong()) } }; private val yok = kod["[UNK]"] ?: 1L
-    private fun ayri(c: Char) = c.code in 33..47 || c.code in 58..64 || c.code in 91..96 || c.code in 123..126 || Character.getType(c).let { it == Character.DASH_PUNCTUATION.toInt() || it == Character.START_PUNCTUATION.toInt() || it == Character.END_PUNCTUATION.toInt() || it == Character.CONNECTOR_PUNCTUATION.toInt() || it == Character.OTHER_PUNCTUATION.toInt() || it == Character.INITIAL_QUOTE_PUNCTUATION.toInt() || it == Character.FINAL_QUOTE_PUNCTUATION.toInt() }
-    fun kodla(m: String, en: Int = 48): LongArray { val s = java.text.Normalizer.normalize(m.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }; val w = ArrayList<String>(); val b = StringBuilder(); fun at() { if (b.isNotEmpty()) { w.add(b.toString()); b.setLength(0) } }
-        for (c in s) if (c.isWhitespace()) at() else if (ayri(c)) { at(); w.add(c.toString()) } else if (!c.isISOControl()) b.append(c); at()
-        val r = ArrayList<Long>(); r.add(kod["[CLS]"]!!); for (x in w) { val p = ArrayList<Long>(); var i = 0; while (i < x.length) { var j = x.length; var k: Long? = null; while (j > i) { k = kod[(if (i > 0) "##" else "") + x.substring(i, j)]; if (k != null) break; j-- }; if (k == null) { p.clear(); p.add(yok); break }; p.add(k); i = j }; r.addAll(p) }
-        return (r.take(en - 1) + kod["[SEP]"]!!).toLongArray() }
-}
 
 /** Kafanın dosyaları ve kullanımı. İnince kendiliğinden devreye girer, iki dakika kullanılmayınca bellekten çıkar. */
 object Kafa {
     private class D(val ad: String, val boy: Long, val ozet: String)
-    private const val KAYNAK = ""      // yayımlanınca projenin kendi deposundaki sabit sürüm
-    private val PARCA = listOf<D>(); private const val BUTUN = ""
+    private const val KAYNAK = "https://raw.githubusercontent.com/neyapsakki/egemen/4a09e50b25e9c227a2021af0e6d3131097d4497f/"      // kendi depomuzdaki değişmez sürüm
+    private val PARCA = listOf(D("kafaheceler.txt", 251003, "ca72d2012b1e46ed42f5df2dc9675f9da0b37a481601785cb4dff91f67fcca65"), D("kafasinif.txt", 253, "8b76457c5286b3796ed7c694503ccc8420f41a1d63cec4bdd600e8b1a13b7438"),
+        D("kafa.onnx.0", 60000000, "c7c0ff53433a99049119faf064355379983a47fc42679d233dda86aa1dec72d7"), D("kafa.onnx.1", 50849609, "401777ff4544702d8df58b94cd16411ba20f7f911c6fc1134b7e6ad2617fce36")); private const val BUTUN = "6e823a5737b9e14c97cbd91b132d3155af5f34e268a0a72a3a6f81e8d13577ac"
     val BOYUT get() = PARCA.sumOf { it.boy }; private val ana = Handler(Looper.getMainLooper()); @Volatile var suruyor = false; private set; @Volatile var durum = ""; private set; @Volatile private var dur = false; var izle: (() -> Unit)? = null
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("kafa", 0); private fun yer(c: Context) = File(c.filesDir, "kafa-1"); fun hazirMi(c: Context) = File(yer(c), "tamam").exists(); fun istenmiyor(c: Context) = p(c).getBoolean("istemiyor", false)
     private fun soyle(m: String) { durum = m; ana.post { izle?.invoke() } }
@@ -64,5 +38,10 @@ object Kafa {
     private val sira = Executors.newSingleThreadExecutor { Thread(it, "egemen-kafa").apply { isDaemon = true } }; private var motor: KafaMotor? = null; private var sayac = 0
     /** Sonuç ana iplikte gelir; kafa yoksa ya da açılamazsa boş liste. */
     fun sor(c0: Context, m: String, sonra: (List<Pair<String, Float>>) -> Unit) { val c = c0.applicationContext; if (!hazirMi(c)) { sonra(emptyList()); return }
-        sira.execute { val r = try { (motor ?: KafaMotor(yer(c)).also { motor = it }).bak(m) } catch (e: Throwable) { android.util.Log.w("Egemen", "kafa", e); emptyList() }; val k = ++sayac; ana.post { sonra(r) }; ana.postDelayed({ sira.execute { if (k == sayac) { motor?.close(); motor = null } } }, 120000) } }
+        sira.execute { val t0 = System.currentTimeMillis(); val r = try { (motor ?: KafaMotor(yer(c)).also { motor = it }).bak(m) } catch (e: Throwable) { android.util.Log.w("Egemen", "kafa", e); emptyList() }; android.util.Log.i("EgemenKafa", "%s %.2f %d ms".format(r.firstOrNull()?.first, r.firstOrNull()?.second ?: 0f, System.currentTimeMillis() - t0)); val k = ++sayac; ana.post { sonra(r) }; ana.postDelayed({ sira.execute { if (k == sayac) { motor?.close(); motor = null } } }, 120000) } }
+
+    // ---- seçtirilen sözler: bir daha sorulmaz (yalnız bu telefonda durur)
+    private var secim: com.bilgin.soz.Secim? = null; private fun sec(c: Context) = secim ?: com.bilgin.soz.Secim(p(c).getString("secim", "") ?: "").also { secim = it }
+    fun ogrenilen(c: Context, m: String) = sec(c).bul(m); fun ogren(c: Context, m: String, niyet: String) { sec(c).let { it.ekle(m, niyet); p(c).edit().putString("secim", it.yaz()).apply() } }
+    fun ogrenilenSayi(c: Context) = sec(c).sayi; fun unut(c: Context) { p(c).edit().remove("secim").apply(); secim = null }
 }
