@@ -8,11 +8,11 @@ def olc(ad,E,qp,np_):
 def al(u,f): os.path.exists(f) or subprocess.run(['curl','-sL','-o',f,'https://huggingface.co/'+u],check=True)
 def nor(x): return x/np.linalg.norm(x,axis=-1,keepdims=True)
 def bert(m,t,tt):
-    S=o.InferenceSession(m); T=Tokenizer.from_file(t); T.no_padding(); ad=[i.name for i in S.get_inputs()]
+    S=o.InferenceSession(m); T=Tokenizer.from_file(t); ad=[i.name for i in S.get_inputs()]
     def E(l):
         r=[]
         for x in l:
-            k=T.encode(x); i=np.array([k.ids[:256]]); g={'input_ids':i,'attention_mask':np.ones_like(i),'token_type_ids':np.zeros_like(i)}; y=S.run(None,{a:g[a] for a in ad}); r.append(nor((y[1][0] if tt=='gemma' else y[0][0].mean(0))))
+            k=T.encode(x); i=np.array([[a for a,m in zip(k.ids,k.attention_mask) if m][:256]]); g={'input_ids':i,'attention_mask':np.ones_like(i),'token_type_ids':np.zeros_like(i)}; y=S.run(None,{a:g[a] for a in ad}); r.append(nor((y[1][0] if tt=='gemma' else y[0][0].mean(0))))
         return np.stack(r)
     return E
 al('Xenova/multilingual-e5-small/resolve/main/onnx/model_int8.onnx','e5.onnx'); al('Xenova/multilingual-e5-small/resolve/main/tokenizer.json','e5.json'); olc('e5-small int8 (118 MB)',bert('e5.onnx','e5.json',''),'query: ','passage: ')
