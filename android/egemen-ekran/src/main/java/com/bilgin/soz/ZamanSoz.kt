@@ -98,7 +98,7 @@ object ZamanSoz {
         val t = sayiDegistir(t0); val m = ARALIK.find(t) ?: return null; val a = m[1]; val br = m[2]
         val n = if (a == null && br == null) 60 else if (br == "saat" && a == "yarım") 30 else if (br == "saat" && a == "bir buçuk") 90 else (a!!.toIntOrNull() ?: SAYI[a] ?: 0) * if (br == "saat") 60 else 1
         if (n !in 5..720) return null
-        var k = t.replaceFirst(m.value, " "); val gun = A1.containsMatchIn(k); k = A2.replace(k, " "); var yarin = A3.containsMatchIn(k); k = A4.replace(k, " ")
+        var k = t.replaceFirst(m.value, " "); val hi = H_ICI.containsMatchIn(k); val hs = !hi && H_SON.containsMatchIn(k); if (hi) k = H_ICI.replace(k, " ") else if (hs) k = H_SON.replace(k, " "); val gun = hi || hs || A1.containsMatchIn(k); k = A2.replace(k, " "); var yarin = A3.containsMatchIn(k); k = A4.replace(k, " ")
         val b = BASTAN.find(k); var bas = b?.let { saatDk(it) }; if (b != null) k = k.replaceFirst(b.value, " ")
         val s = KADAR.find(k); val ds = DILIM_SON.find(k)
         var son: Int? = if (s != null) saatDk(s, bas ?: if (yarin || gun) null else simdi.dk) else if (ds != null) when (ds[1]!![0]) { 'ö' -> 720; 'a' -> 1140; else -> if (ds[1] != "gece yarısına") 1320 else 1439 } else null
@@ -109,7 +109,7 @@ object ZamanSoz {
         if (son == null) son = if (bas < 1260) 1320 else 1439
         if (son < bas) son = 1439
         var g = simdi.gun + if (yarin) 1 else 0; if (!gun && !yarin && son <= simdi.dk) g++
-        val tk = "dk:$n@${An(0, bas).saatYazi}-${An(0, son).saatYazi}" + if (gun) "" else "#" + An.iso(g)
+        val tk = "dk:$n@${An(0, bas).saatYazi}-${An(0, son).saatYazi}" + if (hi) "#g01234" else if (hs) "#g56" else if (gun) "" else "#" + An.iso(g)
         val ilk = Tekrar.sonraki(An(g, bas).arti(-1), tk, maxOf(simdi, An(g, 0).arti(-1))) ?: return null
         return Hatirlatma(ilk, A5.replace(k, " "), tk)
     }
@@ -250,6 +250,6 @@ object ZamanSoz {
     fun gunYazi(z: An, simdi: An) = when (z.gun - simdi.gun) { 0 -> "bugün"; 1 -> "yarın"; in 2..6 -> Tekrar.GUN_AD[z.hafta] + " günü"; else -> An.tarih(z.gun).let { (y, a, g) -> "$g ${buyut(AYLAR[a - 1])}" + (if (y != An.tarih(simdi.gun).first) " $y" else "") + " " + Tekrar.GUN_AD[z.hafta] } }
     /** «yarın saat 08:00: «Un siparişini»» */
     fun tarif(n: Hatirlatma, simdi: An): String { val z = n.zaman!!; val gun = gunYazi(z, simdi); val t = n.tekrar ?: ""
-        if (t.startsWith("dk:")) { val a = ARALIK_YAZI.find(t)!!; return "${if ("#" in t) gun else "her gün"}, ${a[1]} ile ${a[2]} arası, ${Tekrar.yazi(t, true)}: «${n.metin}»" }
+        if (t.startsWith("dk:")) { val a = ARALIK_YAZI.find(t)!!; return "${if ("#" in t && "#g" !in t) gun else Tekrar.dkGun(t)}, ${a[1]} ile ${a[2]} arası, ${Tekrar.yazi(t, true)}: «${n.metin}»" }
         return if (t.isNotEmpty()) "${Tekrar.yazi(t)} saat ${z.saatYazi}, ilki $gun: «${n.metin}»" else "$gun saat ${z.saatYazi}: «${n.metin}»" }
 }

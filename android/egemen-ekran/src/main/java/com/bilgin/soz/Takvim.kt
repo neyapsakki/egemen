@@ -37,7 +37,9 @@ object Tekrar {
     val AY_AD = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
     /** Yılda bir: «yil:03-05». */
     fun yil(gun: Int): String { val (_, a, d) = An.tarih(gun); return "yil:%02d-%02d".format(a, d) }
-    private val DK = rx("^dk:(\\d{1,3})@([0-2]\\d:[0-5]\\d)-([0-2]\\d:[0-5]\\d)(?:#(\\d{4}-\\d\\d-\\d\\d))?$")
+    private val DK = rx("^dk:(\\d{1,3})@([0-2]\\d:[0-5]\\d)-([0-2]\\d:[0-5]\\d)(?:#(\\d{4}-\\d\\d-\\d\\d)|#g([0-6]{1,6}))?$")
+    /** Aralıklı tekrarın günleri: «hafta içi», «hafta sonu», «her gün». */
+    fun dkGun(t: String): String = DK.find(t)?.get(5)?.let { g -> if (g == "01234") "hafta içi" else if (g == "56") "hafta sonu" else "her " + g.map { GUN_AD[it - '0'] }.joinToString(", ") } ?: "her gün"
     private fun dk(s: String) = s.substring(0, 2).toInt() * 60 + s.substring(3).toInt()
 
     private val ARA = rx("^(gun|nay):(\\d{1,3})@(\\d{4}-\\d\\d-\\d\\d)$")
@@ -51,7 +53,7 @@ object Tekrar {
         var z = z0
         DK.find(tekrar)?.let { m ->
             val gun = if (m[4] != null) An.coz(m[4]!!).gun else maxOf(z, simdi).gun
-            for (i in 0 until if (m[4] != null) 1 else 2) { var b = An(gun + i, dk(m[2]!!)); val s = An(gun + i, dk(m[3]!!)); while (b <= s) { if (b > z && b > simdi) return b; b = b.arti(m[1]!!.toInt()) } }
+            for (i in 0 until if (m[4] != null) 1 else if (m[5] != null) 9 else 2) { var b = An(gun + i, dk(m[2]!!)); if (m[5]?.contains('0' + b.hafta) == false) continue; val s = An(gun + i, dk(m[3]!!)); while (b <= s) { if (b > z && b > simdi) return b; b = b.arti(m[1]!!.toInt()) } }
             return null
         }
         if (tekrar.startsWith("ay:")) { var (y, a, _) = An.tarih(simdi.gun); while (true) { val k = An(An.gunNo(y, a, minOf(tekrar.substring(3).toInt(), An.ayGun(y, a))), z.dk); if (k > simdi && k > z) return k; if (a == 12) { y++; a = 1 } else a++ } }
@@ -66,7 +68,7 @@ object Tekrar {
     }
     fun yazi(t: String?, kisa: Boolean = false): String {
         if (t.isNullOrEmpty()) return ""
-        DK.find(t)?.let { m -> val n = m[1]!!.toInt(); val a = if (n == 60 && m[2]!!.endsWith(":00")) "saat başı" else if (n % 60 == 0) "${n / 60} saatte bir" else if (n == 90) "1,5 saatte bir" else "$n dakikada bir"; return if (kisa) a else (if (m[4] != null) "" else "her gün ") + a + " (${m[2]}–${m[3]})" }
+        DK.find(t)?.let { m -> val n = m[1]!!.toInt(); val a = if (n == 60 && m[2]!!.endsWith(":00")) "saat başı" else if (n % 60 == 0) "${n / 60} saatte bir" else if (n == 90) "1,5 saatte bir" else "$n dakikada bir"; return if (kisa) a else (if (m[4] != null) "" else dkGun(t) + " ") + a + " (${m[2]}–${m[3]})" }
         ARA.find(t)?.let { m -> val n = m[2]!!.toInt(); return if (m[1] == "nay") "$n ayda bir" else if (n == 2) "gün aşırı" else if (n % 7 == 0) "${n / 7} haftada bir" else "$n günde bir" }
         if (t.startsWith("ay:")) return if (t == "ay:31") "her ayın son günü" else "her ayın ${t.substring(3)}. günü"
         if (t.startsWith("yil:")) return "her yıl ${t.substring(7).toInt()} ${AY_AD[t.substring(4, 6).toInt() - 1]}"

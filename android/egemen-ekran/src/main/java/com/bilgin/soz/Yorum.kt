@@ -53,6 +53,10 @@ Hiçbirine uymuyorsa, soru ya da sohbetse yalnız SOHBET yaz.
 «karadelik nedir» → SOHBET
 «sence hangisi daha iyi» → SOHBET"""
 
+    // 1.0.40'ta denendi, konmadı: beyni kalıba zorlamak (ResponseFormat.regex) hiç görülmemiş 40 sözün 39'unda sonucu değiştirmedi, birinde bozdu.
+    private val NOT_SOZU = rx("[\\s,.]*(?:(?:onu|bunu|şunu|bi|bir)\\s+)*(?:(?:bi|bir)\\s+)?(?:yere|kenara|köşeye|nota|notlara|notlarıma)?\\s*(?:not\\s+(?:al|et|düş)|yaz|kaydet)(?:\\p{L}{0,6})?(?:\\s+bakalım)?[\\s.!]*$", true); private val NE_ZAMAN = Regex("\\b(?:yarin|bugun|dun|obur gun|haftaya|hafta sonu|ay sonu|ay basi|yil sonu|yilbasi|pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar|ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)")
+    /** Beyin notu kısaltırken günü düşürdüyse («ay sonunda sigorta bitiyor» → «sigorta bitiyor») kullanıcının kendi sözü yazılır. */
+    fun tamamla(soz: String, k: String): String { if (!k.startsWith("not al:", true)) return k; val a = NE_ZAMAN.findAll(Komut.duz(soz)).map { it.value }.toSet(); val b = Komut.duz(k); if (a.all { it in b }) return k; val y = NOT_SOZU.replace(Duzelt.coz(soz).trim(), "").trim().trim(',', '.', ' '); return if (y.length < 4) k else "not al: $y" }
     /** Beynin cevabından açık söz; «SOHBET» ya da birden çok satırsa null. */
     fun coz(cevap: String): String? { val s = cevap.trim().trim('«', '»', '"', '*', ' ').removePrefix("→").trim(); if (s.isEmpty() || s.contains("SOHBET", true) || s.lines().count { it.isNotBlank() } > 1) return null; return s.trim('«', '»', '"', '*', '.', ' ').takeIf { it.length in 3..300 } }
 

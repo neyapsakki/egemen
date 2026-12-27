@@ -85,6 +85,8 @@ object Isler {
     private val MESAJ3 = rx("^$KIME3\\s+(?:de ki|söyle|söylesene|ilet|bildir|haber ver)(?:\\s+ki)?[\\s,:]+(.{2,300})$", true); private val MESAJ4 = rx("^$KIME3\\s+(.{2,300}?)\\s+(?:diye\\s+)?(?:de|söyle|ilet|bildir)[.!]*$", true); private val NUMARA = rx("^(?:$KIME3|(.{2,30}?)(?:['’][yn]?[ıiuü]n|n[ıiuü]n|[ıiuü]n))\\s+(?:telefon\\s+|cep\\s+)?numaras[ıi](?:n[ıi])?(?:\\s+(?:ne|neydi|nedir|kaç|kaçtı|söyle|ver|bul|göster))?[?.!]*$", true)
     private fun kim3(m: MatchResult): String? = (m[1] ?: m[2])?.trim()?.takeIf { !DEGIL.containsMatchIn(duz(it)) && !r("^(?:saat|bugun|yarin|sesi|bana|sana|ona|listeye|nota)").containsMatchIn(duz(it)) }
     /** «at yarın gelemiyorum de» → «Yarın gelemiyorum»; «yaz bakalım nerede kaldın» → «Nerede kaldın» */
+    /** «Komşuma kısa bir özür mesajı (yaz)»: gönderilecek söz değil, yazdırılacak metnin tarifidir; sohbet beyni yazar. */
+    private fun yazdirma(m: String) = r("(?:^|\\s)(?:kisa|guzel|kibar|nazik|resmi|samimi|bir|ozur|tesekkur|kutlama|tebrik|davet|dogum gunu|bayram|taziye|hatirlatma|sikayet)\\s+(?:\\w+\\s+)?(?:mesaji?|yazisi|metni|metin|maili?|e-posta(?:si)?|cevabi?|mektubu?)$").containsMatchIn(duz(m).trim())
     private fun mesajMetni(x: String) = buyuk(x.trim().replace(rx("^(?:(?:bakalım|bakayım|hadi|şunu|de ki|ki|şöyle)[\\s,:]+)+", true), "").replace(rx("(?<=\\S\\s\\S{2,30}|\\S{5,30})[\\s,]+(?:de|diye|diye yaz|diye söyle|yaz)[.!]*$", true), "").trim())
     private val MESAJ2 = rx("^(?:whatsapp(?:['’]?(?:tan|ten|dan|den))?\\s+)?(\\S{2,20}?(?:\\s\\S{2,20}?){0,2}?)(?:['’][yn]?[ea]|[yn]?[ea])\\s+(?:whatsapp(?:['’]?(?:tan|ten|dan|den))?\\s+)?(.{2,300}?)\\s+(diye\\s+)?(?:bir\\s+)?(?:(mesaj|sms|whatsapp mesajı)\\s+)?(?:yaz|at|gönder|yolla|ilet)(?:ıver|ar mısın|er misin|sana)?[.!]*$", true)
     private val POSTA = r("\\b(?:e ?-?posta|email|e-mail|mail|tweet)\\w*")
@@ -160,10 +162,10 @@ object Isler {
         NOT2.find(m0)?.let { m -> val x = m[1]!!.trim(); if (!GOSTERME.matches(sade(x)) && x.length > 2) return Is.Not(buyuk(x.replace(rx("^(?:şunu|bunu|bana)\\s+(?=\\S+\\s)", true), ""))) }
         NOT3.find(m0)?.let { m -> if (!GOSTERME.matches(sade(m[1]!!))) return Is.Not(buyuk(m[1]!!)) }
         // mesaj
-        MESAJ1.find(m0)?.let { m -> if (kisiMi(m0, m) && !POSTA.containsMatchIn(s) && m[1]!!.split(" ").size <= 3) return Is.Mesaj(m[1]!!.trim(), mesajMetni(m[3]!!), m[2] != null || r("whatsapp|mesaj|sms").containsMatchIn(s)) }
+        MESAJ1.find(m0)?.let { m -> if (kisiMi(m0, m) && !yazdirma(m[3]!!) && !POSTA.containsMatchIn(s) && m[1]!!.split(" ").size <= 3) return Is.Mesaj(m[1]!!.trim(), mesajMetni(m[3]!!), m[2] != null || r("whatsapp|mesaj|sms").containsMatchIn(s)) }
         NUMARA.find(m0)?.let { m -> (m[3] ?: m[1] ?: m[2])?.let { return Is.Numara(it.trim()) } }
-        (MESAJ3.find(m0) ?: MESAJ4.find(m0))?.let { m -> kim3(m)?.let { k -> if (!POSTA.containsMatchIn(s)) return Is.Mesaj(k, mesajMetni(m[3]!!), false) } }
-        MESAJ2.find(m0)?.let { m -> if (!r("^(?:bir )?(?:mesaj|sms|whatsapp)$").matches(duz(m[2]!!)) && kisiMi(m0, m) && !POSTA.containsMatchIn(s) && !r("\\b(?:para|havale|eft|dosya|resim|foto\\w*|konum\\w*)\\b").containsMatchIn(s)) return Is.Mesaj(m[1]!!.trim(), buyuk(m[2]!!), m[3] != null || m[4] != null || r("whatsapp|mesaj|sms").containsMatchIn(s)) }
+        (MESAJ3.find(m0) ?: MESAJ4.find(m0))?.let { m -> kim3(m)?.let { k -> if (!yazdirma(m[3]!!) && !POSTA.containsMatchIn(s)) return Is.Mesaj(k, mesajMetni(m[3]!!), false) } }
+        MESAJ2.find(m0)?.let { m -> if (!yazdirma(m[2]!!) && !r("^(?:bir )?(?:mesaj|sms|whatsapp)$").matches(duz(m[2]!!)) && kisiMi(m0, m) && !POSTA.containsMatchIn(s) && !r("\\b(?:para|havale|eft|dosya|resim|foto\\w*|konum\\w*)\\b").containsMatchIn(s)) return Is.Mesaj(m[1]!!.trim(), buyuk(m[2]!!), m[3] != null || m[4] != null || r("whatsapp|mesaj|sms").containsMatchIn(s)) }
         return telefon(s.replace(Regex("['’]"), ""), m0) ?: Gundelik.fiilsiz(m0, simdi)
     }
     /** Telefonun kendisi: ses, fener, müzik, ayar sayfaları, ekran. */

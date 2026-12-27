@@ -14,6 +14,9 @@ class Adlar(liste: InputStream, sozluk: InputStream) {
     private val bit: ByteArray = sozluk.use { it.readBytes() }; private val m = bit.size * 8L
     init { liste.use { i -> i.bufferedReader(Charsets.UTF_8).forEachLine { s -> val p = s.split('\t'); when (p[0]) { "T" -> { serbest[p[1]] = p[2]; adlar[kucuk(p[2])] = p[2]; if (p[1].length >= 6 && p[2] != p[2].lowercase()) yakin.getOrPut(p[1].length) { ArrayList() }.add(p[1] to p[2]) }; "S" -> { siki[p[1]] = p[2]; adlar[kucuk(p[2])] = p[2] }; "C" -> cok.add(p[1]); "I" -> ipuclari.add(p[1]) } } } }
 
+    /** 1.0.40: kişisel sözlük. [l]: doğru yazılış ve mikrofonun yazdığı yanlış hâller; hazır listeden önce gelir. Kurulduktan sonra bir kez çağrılır. */
+    fun kisisel(l: List<Pair<String, List<String>>>) { for ((a, d) in l) { val k = kucuk(a); adlar[k] = a; siki[k] = a; if (' ' in k) cok.add(k); for (o in if (' ' in k) emptySet() else okunus(a)) anahtar(o).let { if (it.length >= 4) { serbest[it] = a; if (it.length >= 6) yakin.getOrPut(it.length) { ArrayList() }.add(it to a) } }
+        for (y in d) { siki[y] = a; if (' ' in y) cok.add(y) }; if (ipuclari.none { it == "$k*" }) ipuclari.add("$k*") }; bellek.clear() }
     /** Sözcük Türkçede var mı (Bloom süzgeci). */
     fun turkce(s: String): Boolean { var h = -3750763034362895579L; for (b in s.toByteArray(Charsets.UTF_8)) { h = h xor (b.toLong() and 255); h *= 1099511628211L }; val a = h and 0xffffffffL; val b = (h ushr 32) or 1L; for (i in 0 until 7) { val x = (a + i * b) % m; if (bit[(x shr 3).toInt()].toInt() and (1 shl (x and 7).toInt()) == 0) return false }; return true }
 
@@ -39,8 +42,10 @@ class Adlar(liste: InputStream, sozluk: InputStream) {
             for ((q, a) in (if (h == 0) emptyList() else (k.length - h..k.length + h).flatMap { yakin[it] ?: emptyList<Pair<String, String>>() }) + ekranY) { if (q[0] != k[0] && q.substring(1, 3) != k.substring(1, 3)) continue; val u = uzak(k, q, he); if (u <= he && (en == null || u < enU || u == enU && e.length < en!!.ek.length)) { en = Sonuc(a, e); enU = u } } }
         return en
     }
-    fun duzelt(m: String): String {
-        if (m.isBlank()) return m
+    /** Türkçe bir sözle aynı okunan markalar yalnız yanlarındaki söz ne olduklarını söylüyorsa düzeltilir: «onur telefon» → «Honor telefon», «Onur geldi» olduğu gibi kalır. */
+    private fun yanindan(m: String): String { if (!ESLI.containsMatchIn(m)) return m; return ESLI.replace(m) { x -> ES_AD[kucuk(x.groupValues[1])]!! + x.groupValues[2] } }
+    fun duzelt(m0: String): String {
+        val m = yanindan(m0); if (m.isBlank()) return m
         val p = PARCA.findAll(m).map { it.value }.toList(); val o = StringBuilder(); var i = 0
         dis@ while (i < p.size) {
             if (!p[i][0].isLetterOrDigit() && p[i][0] != '_') { o.append(p[i++]); continue }
@@ -59,6 +64,8 @@ class Adlar(liste: InputStream, sozluk: InputStream) {
     }
 
     companion object {
+        private val ES_AD = mapOf("onur" to "Honor", "honur" to "Honor", "tekno" to "Tecno", "kasper" to "Casper")
+        private val ESLI = Regex("(?iu)(?<!\\p{L})(onur|honur|tekno|kasper)(\\s+(?:telefon(?!u\\s+(?:aç|kapat|çal))|tablet|laptop|bilgisayar|marka|magic|x\\d|\\d{2,3}(?!\\p{L}|['’\\d])|spark|camon|pova|nirvana|via|kulaklık|şarj))")
         private val SOZ = Regex("[\\p{L}\\p{N}_]+"); private val PARCA = Regex("[\\p{L}\\p{N}_]+(?:['’][\\p{L}\\p{N}_]+)?|[^\\p{L}\\p{N}_]+")
         private val EK = Regex("(?:l[ae]r)?(?:[ıiuü]?m(?:[ıiuü]z)?|[ıiuü]?n(?:[ıiuü]z)?|s?[ıiuü])?(?:n?[ıiuü]n|[yn]?[ıiuü]|[yn]?[ae]|n?[dt][ae]n?|n?[dt][ae]ki(?:l[ae]r)?|[yn]?l[ae]|c[ae]|l[ıiuü]|s[ıiuü]z)?")
         fun kucuk(s: String) = s.replace('I', 'ı').replace('İ', 'i').lowercase(java.util.Locale.ROOT).replace('â', 'a').replace('î', 'i').replace('û', 'u')

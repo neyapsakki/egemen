@@ -19,9 +19,11 @@ import androidx.compose.ui.unit.dp
 
 /** Alışveriş uygulaması gibi: açılınca önde adı olmayan ✕'li «bildirimleri aç» sayfası, altında arama yerine dokununca açılan kutu. */
 class MagazaActivity : ComponentActivity() {
-    override fun onCreate(b: Bundle?) { super.onCreate(b); setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) {
+    override fun onCreate(b: Bundle?) { super.onCreate(b); val pr = getSharedPreferences("a", 0); intent.getStringExtra("onde")?.let { pr.edit().putString("onde", it).commit() }; val tuhaf = pr.getString("onde", "") == "tuhaf"; setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) {
         var onde by remember { mutableStateOf(true) }; var kutu by remember { mutableStateOf(false) }; var y by remember { mutableStateOf("") }; var son by remember { mutableStateOf("") }; var izin by remember { mutableStateOf(false) }
-        if (onde) Box(Modifier.fillMaxSize().padding(top = 48.dp)) {
+        if (onde && tuhaf) Column(Modifier.padding(top = 60.dp, start = 16.dp, end = 16.dp)) { Text("Yılın kampanyası başladı"); Button({ izin = true; onde = false }) { Text("Kuponu kap") }
+            for (i in 1..9) Text("Kampanya $i", Modifier.fillMaxWidth().clickable { izin = true; onde = false }.padding(12.dp)); Text("Alışverişe dön", Modifier.clickable { onde = false }.padding(16.dp)) }
+        else if (onde) Box(Modifier.fillMaxSize().padding(top = 48.dp)) {
             Box(Modifier.align(Alignment.TopEnd).padding(12.dp).size(36.dp).background(Color.LightGray, CircleShape).clickable { onde = false })
             Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text("Ürünlerdeki indirimler ve özel kuponlarla güncel kalın"); Spacer(Modifier.height(24.dp)); Button({ izin = true; onde = false }) { Text("Bildirimlere izin ver") } } }
         else Column(Modifier.padding(top = 60.dp, start = 16.dp, end = 16.dp)) {

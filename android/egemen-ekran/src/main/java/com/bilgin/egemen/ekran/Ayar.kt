@@ -55,6 +55,9 @@ class Ayar(c: Context) {
     /** Az önce kopyalanan IBAN, kargo no, telefon, tarih için öneri. */
     /** Banka bildiriminden masraf önerisi: kullanıcı açmadıkça bildirimlere hiç bakılmaz. */
     var harcama: Boolean get() = b("harcama", false); set(v) { p.edit().putBoolean("harcama", v).apply() }
+    /** 1.0.40: kargo bildirimlerinin son hâli saklanır; «kargom nerede» buradan cevaplanır. */
+    var kargo: Boolean get() = b("kargo", false); set(v) { p.edit().putBoolean("kargo", v).apply() }
+    var kargolar: List<com.bilgin.soz.Kargo.Olay> get() = (p.getString("kargolar", "") ?: "").split("\n").mapNotNull { s -> val x = s.split("\t"); try { com.bilgin.soz.Kargo.Olay(x[0], com.bilgin.soz.Kargo.Durum.valueOf(x[1]), x[2], x[3].toLong()) } catch (_: Exception) { null } }; set(v) { p.edit().putString("kargolar", v.joinToString("\n") { "${it.kim}\t${it.durum.name}\t${it.no}\t${it.an}" }).apply() }
     var harcamaYok: Set<String> get() = p.getStringSet("harcama_yok", emptySet())!!.toSet(); set(v) { p.edit().putStringSet("harcama_yok", v).apply() }
     var pano: Boolean get() = b("pano", true); set(v) { p.edit().putBoolean("pano", v).apply() }
     /** Ses tanıma ve söz anlama bellekte hazır beklesin. */

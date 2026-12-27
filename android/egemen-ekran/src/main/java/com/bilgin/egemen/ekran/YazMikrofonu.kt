@@ -33,6 +33,8 @@ class YazMikrofonu(
     private val kopyala: (String) -> Unit,
     /** Odakta kutu yokken basıldı: ekrandaki yazı yerini bulur; yoksa null döner (Egemen dinler). */
     private val yerBul: ((Alan?) -> Unit) -> Unit = { it(null) },
+    /** Yazılan söz ve kullanıcının onu elle düzelttikten sonraki hâli: kişisel sözlük buradan öğrenir. */
+    private val duzeltildi: (String, String) -> Boolean = { _, _ -> true },
 ) {
     interface Alan {
         /** Bu yazının kutunun soluk ipucusu olduğu anlaşıldı; bir daha gerçek yazı sayılmasın. */
@@ -164,7 +166,10 @@ class YazMikrofonu(
             override fun kapandi() { ana.post { oturum.kapandi(); goster() } }
             override fun sesGonderildi(baytSayisi: Int) {}
         }
-        private var sonSoz = ""
+        private var sonSoz = ""; private var izlendi = false
+        /** Yazdıktan sonraki bir dakika: kullanıcı bir adı elle düzelttiyse (yazı iki bakışta aynı kaldıysa) öğrenilir. */
+        private fun duzeltmeBak(soz: String, kez: Int, once: String) { if (kez > 20) return; ana.postDelayed({ if (is_ != null && is_ !== this && is_?.suruyor == true) return@postDelayed; val y = if (alan.tazele()) alan.metin else ""; if (y.isBlank()) return@postDelayed      // gönderildi ya da kutudan çıkıldı
+            if (y == once && soz !in y && duzeltildi(soz, y)) return@postDelayed; duzeltmeBak(soz, kez + 1, y) }, 3000) }
         val oturum: Oturum = Oturum(alici, MikrofonKoprusu({ p -> mikrofonAc { b -> val g = MikDugme.siddet(b); ana.post { dugme?.seviye(g) }; p(b) } }) { ana.post(it) }, depoAc(geri), AdliZaman({ r, ms -> ana.postDelayed(r, ms) }, { r -> ana.removeCallbacks(r) }),
             object : Oturum.GeriBildirim { override fun uyari(mesaj: String) { uyari = mesaj }; override fun durum(asama: Oturum.Durum) { goster() } })
         val suruyor get() = oturum.durum != Oturum.Durum.BOS
@@ -178,6 +183,7 @@ class YazMikrofonu(
                 Oturum.Durum.BAGLANIYOR -> yaz("Bağlanıyorum, konuşun", R_.DINLE)      // ses o an alınmaya başlar: kullanıcı için «dinliyor»dur
                 Oturum.Durum.DINLIYOR -> if (bitiriliyor) yaz("Düzeltiyorum…", 0xFF5B7F9E.toInt()) else yaz(if (yerel) "Dinliyorum · internetsiz" else "Dinliyorum…", R_.DINLE)
                 Oturum.Durum.BOS -> {
+                    if (sonSoz.isNotBlank() && !izlendi && oturum.kutudaGoruldu) { izlendi = true; duzeltmeBak(sonSoz, 0, "") }
                     if (yazilamadi && sonSoz.isNotBlank() && !oturum.kutudaGoruldu) { kopyala(sonSoz); yaz("Buraya yazamadım, kopyaladım", R_.VURGU); yazilamadi = false } else yaz(uyari, R_.VURGU)
                     if (durum.isNotEmpty()) ana.postDelayed({ if (is_?.suruyor != true && dugme != null) yaz("", R_.VURGU) }, 5000)
                 }

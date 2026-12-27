@@ -27,6 +27,8 @@ class Dinleyici(private val seviye: (Float) -> Unit, private val parca: ((ByteAr
     @Volatile private var yazilan = false; @Volatile private var sonYazi = 0
     /** Telefon söz yakaladı: alçak sesle ya da gürültüde konuşulduğunda yalnız ses yüksekliğine bakmak yetmiyordu. */
     fun duyuldu() { yazilan = true; sonYazi = 0 }
+    /** O ana kadar yazılan söze göre sessizlikte ne kadar beklenir; null ise [basla]daki olağan süre. */
+    @Volatile var sus: Int? = null
 
     @SuppressLint("MissingPermission")
     /** [ara]: söz bittikten sonra bu kadar sessizlikte kendiliğinden biter (ms). Düğmeyle bitirilen dinlemede uzun tutulur ki düşünürken kesilmesin. */
@@ -55,8 +57,9 @@ class Dinleyici(private val seviye: (Float) -> Unit, private val parca: ((ByteAr
                 if (konus >= 6) basladi = true
                 if (t % 3 == 0) ana.post { seviye(((db + 55) / 45).coerceIn(0f, 1f)) }
                 if (yazilan) sonYazi++      // söz bitti: ses kesildi ve yazı durdu; gürültü sürse de yazı iki buçuk saniyedir değişmiyorsa biter
-                if (basladi && sessiz * 30 > ara && (!yazilan || sonYazi * 30 > 700)) break
-                if (yazilan && sonYazi * 30 > (if (basladi) maxOf(2500, ara + 1000) else maxOf(1700, ara))) { basladi = true; break }
+                val bek = sus ?: ara
+                if (basladi && sessiz * 30 > bek && (!yazilan || sonYazi * 30 > 700)) break
+                if (yazilan && sonYazi * 30 > (if (basladi) maxOf(2500, bek + 1000) else maxOf(1700, bek))) { basladi = true; break }
                 if (!basladi && !yazilan && t * 30 > beklemeSn * 1000) break
                 t++
             }

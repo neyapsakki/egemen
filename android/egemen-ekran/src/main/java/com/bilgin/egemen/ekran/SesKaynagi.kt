@@ -10,7 +10,10 @@ object SesKaynagi {
     private const val SIK = "Trendyol, Type-C, powerbank, Bluetooth, Wi-Fi, Excel, Gmail, Instagram, TikTok, Huawei, Oppo, Redmi, Baseus, Spigen, Gemini, ChatGPT, Claude, YouTube, WhatsApp, iPhone, Samsung, Anker, Ugreen, Xiaomi"
     private fun <T> guvenli(y: T, f: () -> T): T = try { f() } catch (e: Throwable) { android.util.Log.w("Egemen", "adlar", e); y }
     /** Ad listesi bir kez, arkada okunur; hazır olana kadar yazı olduğu gibi geçer. */
-    fun hazirla(c: Context) { if (adlar != null || hazirlaniyor) return; hazirlaniyor = true; val u = c.applicationContext; Thread { guvenli(Unit) { adlar = com.bilgin.yaz.Adlar(u.assets.open("egemen-adlar.txt"), u.assets.open("egemen-sozluk.bin")) }; hazirlaniyor = false }.start() }
+    fun hazirla(c: Context) { if (adlar != null || hazirlaniyor) return; hazirlaniyor = true; val u = c.applicationContext; Thread { guvenli(Unit) { adlar = com.bilgin.yaz.Adlar(u.assets.open("egemen-adlar.txt"), u.assets.open("egemen-sozluk.bin")).apply { kisisel(Ogrenme.sozluk(u).map { it.ad to it.duyulan }) } }; hazirlaniyor = false }.start() }
+    /** Kişisel sözlük değişti: liste yeniden kurulur. */
+    fun yenile(c: Context) { adlar = null; hazirla(c) }
+    fun turkceMi(s: String) = adlar?.turkce(s) ?: true
     private fun duz(m: String): String { val x = adlar ?: return m; return guvenli(m) { synchronized(x) { x.duzelt(m) } } }
     private fun ipucu(): com.bilgin.yaz.Ipucu? { val x = adlar ?: return null; bakan?.join(150); return com.bilgin.yaz.Ipucu(x.ipuclari + ekranda.map { it.lowercase(java.util.Locale.ROOT) + "*" }, emptyList(), IPUCU) }
     fun ipucular() = adlar?.let { com.bilgin.yaz.Ipucu(it.ipuclari, emptyList(), IPUCU) }

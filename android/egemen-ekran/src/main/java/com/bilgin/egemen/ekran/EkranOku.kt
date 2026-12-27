@@ -34,11 +34,17 @@ class EkranOku(s: AccessibilityService) {
         if (kok != null) gez(kok, Rect(0, 0, m.widthPixels, m.heightPixels + 400), 0, intArrayOf(0))
     }
 
+    companion object {
     private fun ad(n: AccessibilityNodeInfo) = (n.text?.toString()?.takeIf { it.isNotBlank() } ?: n.contentDescription?.toString() ?: "").trim()
 
     private fun ic(n: AccessibilityNodeInfo, d: Int, o: LinkedHashSet<String>) {      // adsız düğmenin içindeki yazılar
         if (d > 6 || o.size > 4) return
         for (i in 0 until n.childCount) { val c = n.getChild(i) ?: continue; if (c.isPassword) continue; ad(c).takeIf { it.isNotEmpty() }?.let { o.add(it) }; if (!c.isClickable) ic(c, d + 1, o) }
+    }
+
+    /** Dokunulabilen bir yerin adı: kendi yazısı, kutuysa soluk yazısı, yoksa içindeki yazılar. */
+    fun adi(n: AccessibilityNodeInfo): String { val t = if (n.isPassword) "" else ad(n); return (if (t.isNotEmpty()) t else if (n.isEditable) n.hintText() else LinkedHashSet<String>().also { ic(n, 0, it) }.joinToString(" · ")).take(160) }
+    private fun AccessibilityNodeInfo.hintText() = if (android.os.Build.VERSION.SDK_INT >= 26) hintText?.toString() ?: "" else ""
     }
 
     private fun gez(n: AccessibilityNodeInfo, ek: Rect, d: Int, say: IntArray) {
@@ -56,14 +62,12 @@ class EkranOku(s: AccessibilityService) {
             if (n.isScrollable) kaydirilan.add(n to r.width() * r.height())
             val yz = n.isEditable
             if ((n.isClickable || yz || n.isPassword) && ogeler.size < 140) {
-                val a = if (t.isNotEmpty()) t else if (yz) (n.hintText()) else LinkedHashSet<String>().also { ic(n, 0, it) }.joinToString(" · ")
-                ogeler.add(Oge(ogeler.size + 1, n, if (n.isPassword) "Şifre kutusu" else a.take(160), n.isClickable, yz && !n.isPassword, n.isPassword, r))
+                ogeler.add(Oge(ogeler.size + 1, n, if (n.isPassword) "Şifre kutusu" else adi(n), n.isClickable, yz && !n.isPassword, n.isPassword, r))
             }
         }
         for (i in 0 until n.childCount) n.getChild(i)?.let { gez(it, ek, d + 1, say) }
     }
 
-    private fun AccessibilityNodeInfo.hintText() = if (android.os.Build.VERSION.SDK_INT >= 26) hintText?.toString() ?: "" else ""
 
     fun json(): JSONObject = JSONObject().put("yazi", yazi).put("uygulama", uygulama).put("paket", paket).put("baslik", baslik.takeIf { it != uygulama } ?: "").put("adres", adres)
     fun ogelerJson() = JSONArray().also { a -> ogeler.forEach { o -> a.put(JSONObject().put("n", o.n).put("yazi", o.yazi).put("tikla", o.tikla).put("yaz", o.yaz).put("sifre", o.sifre)) } }

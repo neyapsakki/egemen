@@ -177,7 +177,7 @@ class EvActivity : Activity() {
     override fun onWindowFocusChanged(v: Boolean) { super.onWindowFocusChanged(v); if (v) ana.postDelayed({ if (hasWindowFocus() && sayfa == null) Pano.bak(this) }, 500) }
     override fun onStart() { super.onStart(); if (ayrildi > 0 && android.os.SystemClock.elapsedRealtime() - ayrildi > 30_000) notlar?.yenidenKilitle() }
     override fun onActivityResult(k: Int, s: Int, i: Intent?) { super.onActivityResult(k, s, i); if (SesSayfasi.geldi(this, k, s == RESULT_OK, i)) return; if (k == NotEkrani.KILIT_NO) { notlar?.kilitGeldi(s == RESULT_OK); return }; if (Ekler.geldi(this, k, s, i)) return; if (k == 61) { if (s == RESULT_OK) { sec(3); tablo().dosyaGeldi(k, i) } } else depo?.dosyaGeldi(k, s, i) }
-    override fun dispatchKeyEvent(o: android.view.KeyEvent): Boolean = sekme == 3 && sayfa == null && tablo?.acik?.tus(o) == true || super.dispatchKeyEvent(o)
+    override fun dispatchKeyEvent(o: android.view.KeyEvent): Boolean = sekme == 3 && sayfa == null && tablo?.acik?.tus(o) == true || sekme == 0 && sayfa == null && notlar?.tus(o) == true || super.dispatchKeyEvent(o)
     override fun dispatchTouchEvent(o: android.view.MotionEvent): Boolean { giris.once(o); val s = super.dispatchTouchEvent(o); giris.sonra(o); return s }
     val sayfaAcik get() = sayfa != null
     override fun onRequestPermissionsResult(k: Int, p: Array<out String>, g: IntArray) { super.onRequestPermissionsResult(k, p, g); if (k == Giris.IZIN) giris.izinGeldi(g.firstOrNull() == 0); depo?.izinGeldi(k, g); hatirlat?.ciz() }

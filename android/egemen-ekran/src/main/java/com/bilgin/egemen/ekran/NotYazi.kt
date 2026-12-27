@@ -55,7 +55,11 @@ class NotYazi(c: Context, private val t: Tema, private val boy: Float) : EditTex
             for (x in e.getSpans(a, minOf(b + 1, e.length), Any::class.java)) if (x is Isaret || x is KutuCiz || x is LeadingMarginSpan || x is StrikethroughSpan || x is ForegroundColorSpan || x is AbsoluteSizeSpan || x is TypefaceSpan) { val sb = e.getSpanStart(x); if (sb in a..b) e.removeSpan(x) }
             if (b > a) { val c = e[a]; val yap = c == '☐' || c == '☑'; if (yap || c == '•') { var m = a + 1; while (m < b && e[m] == ' ') m++; e.setSpan(KutuCiz(c), a, m, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); e.setSpan(LeadingMarginSpan.Standard(0, girinti), a, b, Spanned.SPAN_EXCLUSIVE_INCLUSIVE); if (c == '☑' && b > m) { e.setSpan(ForegroundColorSpan(t.soluk), m, b, Spanned.SPAN_EXCLUSIVE_INCLUSIVE); e.setSpan(StrikethroughSpan(), m, b, Spanned.SPAN_EXCLUSIVE_INCLUSIVE) } }
                 else if (h) { e.setSpan(Isaret(), a, b, Spanned.SPAN_INCLUSIVE_INCLUSIVE); e.setSpan(AbsoluteSizeSpan((boy * 1.22f + .5f).toInt(), true), a, b, Spanned.SPAN_INCLUSIVE_INCLUSIVE); if (android.os.Build.VERSION.SDK_INT >= 28) e.setSpan(TypefaceSpan(t.baslikYazi), a, b, Spanned.SPAN_INCLUSIVE_INCLUSIVE) } }
+            if (b > a) { val m = e.subSequence(a, b).toString(); if ('↗' in m || '#' in m) for (r in com.bilgin.defter.Bag.baglar(m).map { it.first } + com.bilgin.defter.Bag.etiketYerleri(m)) e.setSpan(ForegroundColorSpan(t.vurgu), a + r.first, a + r.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
             if (b >= e.length) break; a = b + 1 } }
+    /** Dokunulan bağın götürdüğü notun başlığı. */
+    var bagAc: ((String) -> Unit)? = null
+    private fun bagBul(x: Float, y: Float): String? { val l = layout ?: return null; val e = text ?: return null; if ('↗' !in e) return null; val yy = (y - totalPaddingTop + scrollY).toInt(); if (yy < 0 || yy > l.height) return null; val s = l.getLineForVertical(yy); if (x - totalPaddingLeft > l.getLineRight(s) + t.dp(6)) return null; val i = l.getOffsetForHorizontal(s, x - totalPaddingLeft); val a = parBas(e, i); return com.bilgin.defter.Bag.yerdeki(e.subSequence(a, parSon(e, a)).toString(), i - a) }
     /** Listede «Enter»: yeni satır da listededir; boş maddede «Enter» listeyi bitirir. */
     private fun surdur(e: Editable, i: Int) { val a = parBas(e, i); val on = e.subSequence(a, i).toString(); val p = Metin.paragrafOku(on); if (p.bicim != "todo" && p.bicim != "li") return
         if (p.metin.isBlank() && (i + 1 >= e.length || e[i + 1] == '\n')) e.delete(a, i + 1) else e.insert(i + 1, if (p.bicim == "todo") Metin.BOS else Metin.MADDE) }
@@ -78,6 +82,10 @@ class NotYazi(c: Context, private val t: Tema, private val boy: Float) : EditTex
     fun satirVeImlec(): Pair<String, Int> { val e = text ?: return "" to 0; val i = selectionStart.coerceAtLeast(0); val a = parBas(e, i); return e.subSequence(a, parSon(e, a)).toString() to i - a }
     /** İmlecin olduğu yere yazar (tek «Geri al»). */
     fun ekle(m: String) { val e = text ?: return; anla(99); val i = selectionStart.coerceAtLeast(0); e.insert(i, m); setSelection((i + m.length).coerceAtMost(e.length)) }
+    /** İmlecin önündeki «>>» yerine (yoksa imlecin olduğu yere) bağ yazar. */
+    fun bagKoy(m: String) { val e = text ?: return; anla(99); var i = selectionStart.coerceIn(0, e.length); if (i >= 2 && e.subSequence(i - 2, i).toString() == ">>") { e.delete(i - 2, i); i -= 2 }; val x = (if (i > 0 && !e[i - 1].isWhitespace()) " " else "") + m + " "; e.insert(i, x); setSelection((i + x.length).coerceAtMost(e.length)) }
+    /** Ctrl+Enter: bulunulan satır yapılacaksa işareti değişir, değilse yapılacak olur. */
+    fun isaretDegis() { val e = text ?: return; val a = parBas(e, selectionStart.coerceAtLeast(0)); if (a < e.length && (e[a] == '☐' || e[a] == '☑')) isaretle(a) else bicim("todo") }
     private fun isaretle(a: Int) { val e = text ?: return; anla(99); kendim = true; try { val s = selectionStart; val z = selectionEnd; e.replace(a, a + 1, if (e[a] == '☐') "☑" else "☐"); bicimle(e, a, a, emptySet()); if (s in 0..e.length && z in 0..e.length) setSelection(s, z) } finally { kendim = false }; degisti?.invoke() }
 
     /** Yapay zekâdan kopyalanan yazı başlıkları, maddeleri ve kutucuklarıyla yapışır. [yapisti]: (yazının başlığı, okunan) → başlık nota ad oldu mu. */
@@ -88,12 +96,12 @@ class NotYazi(c: Context, private val t: Tema, private val boy: Float) : EditTex
             e.replace(bas, z, b); for (x in h) if (x[1] > x[0]) e.setSpan(Isaret(), x[0], x[1], Spanned.SPAN_INCLUSIVE_INCLUSIVE); bicimle(e, bas, bas + b.length, emptySet()); setSelection((bas + b.length - (if (son) 1 else 0)).coerceIn(0, e.length)) } finally { kendim = false }; degisti?.invoke(); imlecDegisti?.invoke() }
 
     // ---- kutucuğa dokununca klavye açılmadan işaretlenir
-    private var bx = 0f; private var by = 0f; private var kutuda = -1
+    private var bx = 0f; private var by = 0f; private var kutuda = -1; private var bagda: String? = null
     private fun kutuBul(x: Float, y: Float): Int { val l = layout ?: return -1; val e = text ?: return -1; if (x - totalPaddingLeft > girinti + t.dp(4)) return -1; val s = l.getLineForVertical((y - totalPaddingTop + scrollY).toInt()); if (y - totalPaddingTop + scrollY > l.height) return -1; val a = l.getLineStart(s); return if (a < e.length && (e[a] == '☐' || e[a] == '☑') && (a == 0 || e[a - 1] == '\n')) a else -1 }
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(o: MotionEvent): Boolean { when (o.actionMasked) { MotionEvent.ACTION_DOWN -> { bx = o.x; by = o.y; kutuda = kutuBul(o.x, o.y); if (kutuda >= 0) return true }
-            MotionEvent.ACTION_MOVE -> if (kutuda >= 0) { if (abs(o.x - bx) + abs(o.y - by) > t.dp(14)) kutuda = -1; return true }
-            MotionEvent.ACTION_UP -> if (kutuda >= 0) { val k = kutuda; kutuda = -1; if (k == kutuBul(o.x, o.y)) isaretle(k); return true }; MotionEvent.ACTION_CANCEL -> kutuda = -1 }
+    override fun onTouchEvent(o: MotionEvent): Boolean { when (o.actionMasked) { MotionEvent.ACTION_DOWN -> { bx = o.x; by = o.y; kutuda = kutuBul(o.x, o.y); if (kutuda >= 0) return true; bagda = if (bagAc == null) null else bagBul(o.x, o.y); if (bagda != null) return true }
+            MotionEvent.ACTION_MOVE -> if (bagda != null) { if (abs(o.x - bx) + abs(o.y - by) > t.dp(14)) bagda = null; return true } else if (kutuda >= 0) { if (abs(o.x - bx) + abs(o.y - by) > t.dp(14)) kutuda = -1; return true }
+            MotionEvent.ACTION_UP -> if (bagda != null) { val m = bagda!!; bagda = null; bagAc?.invoke(m); return true } else if (kutuda >= 0) { val k = kutuda; kutuda = -1; if (k == kutuBul(o.x, o.y)) isaretle(k); return true }; MotionEvent.ACTION_CANCEL -> { kutuda = -1; bagda = null } }
         val s = super.onTouchEvent(o); if (o.actionMasked == MotionEvent.ACTION_UP && abs(o.x - bx) + abs(o.y - by) <= t.dp(14) && o.eventTime - o.downTime < android.view.ViewConfiguration.getLongPressTimeout()) altaIn(o.y); return s }
     /** Yazının altındaki boş yere dokununca imleç dokunulan satıra gelir; aradaki boş satırlar kendiliğinden açılır. Bir şey yazılmazsa kaydedilirken atılır. */
     private fun altaIn(y: Float) { val l = layout ?: return; val e = text ?: return; if (e.isEmpty()) return; val alt = totalPaddingTop + l.getLineBottom(l.lineCount - 1) - scrollY; if (y <= alt) return
