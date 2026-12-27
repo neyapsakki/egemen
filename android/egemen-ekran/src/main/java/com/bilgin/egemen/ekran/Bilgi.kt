@@ -12,7 +12,7 @@ import java.util.concurrent.Executors
 /** İnternetten kısa bilgi: haber başlıkları (Google Haberler'in herkese açık yayını) ve Vikipedi özeti. Ücretsizdir, hesap istemez; yalnız sorulan söz gider. */
 object Bilgi {
     class Haber(val baslik: String, val kaynak: String, val an: Long, val adres: String, /** haberin kendi bir iki cümlelik açıklaması */ val ozet: String = "")
-    class Bulgu(val yazi: String, val kaynak: String, val adres: String)
+    class Bulgu(val yazi: String, val kaynak: String, val adres: String, /** gösterilmez, yalnız kısa cevabı yazan beyne verilir */ val ek: Boolean = false)
     class Ozet(val ad: String, val yazi: String, val adres: String)
     private val hv = Executors.newFixedThreadPool(2); private val ana = Handler(Looper.getMainLooper())
     private fun kod(m: String) = URLEncoder.encode(m, "UTF-8")
