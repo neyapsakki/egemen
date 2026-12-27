@@ -49,17 +49,17 @@ try:
     net(False); sh("am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % OR); time.sleep(4)
     # ---- basılı tutunca dinler, sözü yazıya döker, bilmediğini dürüstçe söyler
     adb("push", B + "/ses.pcm", "/data/local/tmp/soz.pcm"); sh("chmod 644 /data/local/tmp/soz.pcm; run-as %s cp /data/local/tmp/soz.pcm files/soz.pcm" % PK)
-    h = [x for x in dokum() if x["m"] == "Egemen"]; d("kenar düğmesi var", h, dokum()[:3])
+    yay("--es ayar dugme --ez v true"); time.sleep(1.5); h = [x for x in dokum() if x["m"] == "Egemen"]; d("kenar düğmesi var", h, dokum()[:3])
     if h:
         sh("input swipe %d %d %d %d 900" % (h[0]["x"], h[0]["y"], h[0]["x"], h[0]["y"])); time.sleep(2.5); dr = [x["m"] for x in dokum() if x["m"] == "Durum"] and [x["t"] for x in dokum() if x["m"] == "Durum"][0]; gor("dinliyor"); t = time.time(); canli = dr
         while time.time() - t < 45 and not cevaplar(): canli = max([canli] + [x["t"] for x in dokum() if x["m"] == "Durum"], key=len); time.sleep(.4)
         c = cevaplar(); d("basılı tutunca dinledi, konuşurken yazdı", "mantıklı" in canli.lower() or "düşünüyorum" in canli.lower(), canli); d("internet yok: bilmediğini söyledi", c and "yapamıyorum" in c[-1], c); gor("bilmedi"); d("sözü not olarak saklayabilir", dugme("Not olarak sakla") and "Not aldım" in (cevaplar() or [""])[-1], cevaplar()[-1:])
     sh("run-as %s rm files/soz.pcm" % PK)
     # ---- hatırlatma
-    c = soyle("Yarın sabah 8'de un siparişini hatırlat."); d("hatırlatma kuruldu", "Kurdum: yarın saat 08:00: «Un siparişini»" in c, c); gor("kurdu"); d("telefonun alarmına girdi", PK in sh("dumpsys alarm | grep -A3 'Alarm clock'") or "HATIRLAT_CAL" in sh("dumpsys alarm"))
+    c = soyle("Yarın sabah 8'de un siparişini hatırlat."); d("hatırlatma kuruldu", "Hatırlatma kuruldu: yarın saat 08:00: «Un siparişini»" in c, c); gor("kurdu"); d("telefonun alarmına girdi", PK in sh("dumpsys alarm | grep -A3 'Alarm clock'") or "HATIRLAT_CAL" in sh("dumpsys alarm"))
     c = soyle("Maya almayı hatırlat."); d("zamanı sordu", "ne zaman" in c, c); c = soyle("Yarın onda."); d("cevapla tamamladı", "yarın saat 10:00: «Maya almayı»" in c, c)
     c = soyle("Her gün saat 9'da ilacımı hatırlat."); d("tekrarlı kuruldu", "her gün saat 09:00" in c, c)
-    c = soyle("Sekizde Ahmet'i aramayı, dokuzda depoyu kapatmayı hatırlat."); d("bir sözde iki hatırlatma", c.startswith("2 hatırlatma kurdum"), c); d("geri al", dugme("Geri al"))
+    c = soyle("Sekizde Ahmet'i aramayı, dokuzda depoyu kapatmayı hatırlat."); d("bir sözde iki hatırlatma", c.startswith("2 hatırlatma kuruldu"), c); d("geri al", dugme("Geri al"))
     c = soyle("Hatırlatmalarım neler?"); d("liste doğru (geri alınan yok)", all(x in c for x in ("Un siparişini", "Maya almayı", "İlacım")) and "depoyu" not in c.lower(), c); gor("liste")
     c = soyle("İlaç hatırlatmasını sil."); d("silmeden önce sordu", "silinsin mi" in c, c); gor("silsin-mi"); c = soyle("Evet."); d("evet deyince sildi", c == "Silindi.", c); c = soyle("Hatırlatmalarım neler?"); d("tekrarlı olan bütün günleriyle gitti", "İlacım" not in c and "Un siparişini" in c, c)
     c = soyle("Un siparişi hatırlatmasını sil."); c2 = soyle("Hayır."); d("hayır deyince silmedi", "silinsin mi" in c and c2 == "Silmedim." and "Un siparişini" in soyle("Hatırlatmalarım neler?"), (c, c2))

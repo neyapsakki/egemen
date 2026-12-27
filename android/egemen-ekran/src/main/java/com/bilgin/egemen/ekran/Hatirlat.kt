@@ -37,7 +37,7 @@ object Hatirlat {
     private val hv = Executors.newSingleThreadExecutor(); private val ana = Handler(Looper.getMainLooper()); private val kilit = Any()
     /** Telefon yeniden başlamış, kilidi daha hiç açılmamış: uygulamanın öbür verileri okunamaz. */
     fun kilitli(c: Context) = Build.VERSION.SDK_INT >= 24 && !(c.getSystemService(Context.USER_SERVICE) as android.os.UserManager).isUserUnlocked
-    private val AYNA = listOf("liste", "kurallar", "bekleyen", "gecmis", "kuyruk"); private val AYNA_KUME = listOf("calinan", "israrli"); private var aynaBakildi = false
+    private val AYNA = listOf("liste", "kurallar", "bekleyen", "gecmis", "kuyruk", "ekranda"); private val AYNA_KUME = listOf("calinan", "israrli", "sessiz", "alarm"); private var aynaBakildi = false
     @android.annotation.TargetApi(24) private fun ayna(c: Context) = c.applicationContext.createDeviceProtectedStorageContext().getSharedPreferences("egemen_hatirlat_kilitli", Context.MODE_PRIVATE)
     private fun kopyala(k: android.content.SharedPreferences, h: android.content.SharedPreferences): Boolean { val e = h.edit(); var n = 0; for (a in AYNA) { val v = k.getString(a, null); if (v != h.getString(a, null)) { e.putString(a, v); n++ } }; for (a in AYNA_KUME) { val v = k.getStringSet(a, null)?.toSet(); if (v != h.getStringSet(a, null)) { e.putStringSet(a, v); n++ } }; if (n > 0) e.commit(); return n > 0 }
     /**
@@ -69,14 +69,37 @@ object Hatirlat {
     /** «Kapatana kadar çal»: ses susmaz, kilitli ekranda tam sayfa açılır. İki dakikada kendiliğinden susar, 5 dakika sonra yine çalar. */
     fun israrli(c: Context, metin: String) = metin in p(c).getStringSet("israrli", emptySet())!!
     fun israr(c: Context, metin: String, v: Boolean) { val s = p(c).getStringSet("israrli", emptySet())!!; if ((metin in s) != v) p(c).edit().putStringSet("israrli", if (v) s + metin else s - metin).commit() }
-    private fun susKur(c: Context, i: Is) { val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager; val z = System.currentTimeMillis() + 120_000; try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, z, niyet(c, SUS, i)) } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, z, niyet(c, SUS, i)) } }
-    /** Hâlâ duran bildirim sessizce yenilenir; çalan ses kesilir. */
-    fun sus(c: Context, i: Is) { val n = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager; if (n.activeNotifications.any { it.tag == "hatirlat" && it.id == no(i) }) goster(c, i, false, true) }
+    // ---- 1.0.36: alarm ve hatırlatma kapatılana kadar sesli çalar. Alarm hep seslidir; hatırlatmayı kullanıcı sessiz yapabilir.
+    private const val CALAN = "egemen_alarm_calan"
+    fun alarmMi(c: Context, metin: String) = metin in p(c).getStringSet("alarm", emptySet())!!
+    fun alarm(c: Context, metin: String, v: Boolean) = kume(c, "alarm", metin, v)
+    fun sessizMi(c: Context, metin: String) = !alarmMi(c, metin) && metin in p(c).getStringSet("sessiz", emptySet())!!
+    fun sessiz(c: Context, metin: String, v: Boolean) { kume(c, "sessiz", metin, v); aynala(c) }
+    private fun kume(c: Context, ad: String, metin: String, v: Boolean) { val s = p(c).getStringSet(ad, emptySet())!!; if ((metin in s) != v) p(c).edit().putStringSet(ad, if (v) s + metin else s - metin).commit() }
+    @android.annotation.TargetApi(26) private fun calanKanal(c: Context) { val n = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager; if (n.getNotificationChannel(CALAN) == null) n.createNotificationChannel(NotificationChannel(CALAN, "Çalan alarm", NotificationManager.IMPORTANCE_HIGH).apply { description = "Ses Egemen'in kendisinden gelir"; enableVibration(false); setSound(null, null); lockscreenVisibility = Notification.VISIBILITY_PUBLIC; setBypassDnd(true) }) }
+    /** Telefon elde ve açıkken kart zaten ekranda: bildirim onun altında ikinci kez belirmesin diye sessizce çekmecede durur. */
+    private const val SAKIN = "egemen_calan_sakin"
+    private fun elde(c: Context) = EkranServisi.BU != null && (c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive && !(c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
+    @android.annotation.TargetApi(26) private fun calanYer(c: Context): String { if (!elde(c)) { calanKanal(c); return CALAN }; val n = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager; if (n.getNotificationChannel(SAKIN) == null) n.createNotificationChannel(NotificationChannel(SAKIN, "Çalan alarm (telefon elinizdeyken)", NotificationManager.IMPORTANCE_LOW).apply { enableVibration(false); setSound(null, null); lockscreenVisibility = Notification.VISIBILITY_PUBLIC }); return SAKIN }
+    /** Çalarken görünen bildirim; sesi [CalServisi] çalar. */
+    @android.annotation.TargetApi(26) fun calanBildirim(c: Context, i: Is): Notification { val yer = calanYer(c); return bildirim(c, i, yer, saatYaz(i.ms).replaceFirstChar { if (it == 'i') "İ" else it.uppercase() } + if (i.tekrar.isNotEmpty()) " · " + i.tekrar else "", true).setOngoing(true).setDeleteIntent(niyet(c, SUS, i)).apply { if (yer == CALAN) setFullScreenIntent(calSayfa(c, i), true) }.build() }
+    private fun calSayfa(c: Context, i: Is) = PendingIntent.getActivity(c, no(i), Intent(c, CalActivity::class.java).setData(Uri.parse("egemen-hatirlat://cal/" + i.ms + "/" + i.metin.hashCode())).putExtra("k", yaz(listOf(i))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    // ---- çalan hatırlatma ekranda, bütün uygulamaların üstünde durur; yalnız ✕ (ya da erteleme) kaldırır. Kartı EkranServisi çizer.
+    fun ekranda(c: Context): List<Is> = oku(p(c).getString("ekranda", null))
+    private fun ekrandaYaz(c: Context, l: List<Is>) { p(c).edit().putString("ekranda", yaz(l)).commit(); ana.post { EkranServisi.BU?.uyariCiz() } }
+    /** Ses kesilir, yeniden çalmaz; hatırlatma ekranda kalır. Ekran yardımcısı kapalıysa sessiz bildirim olarak durur. */
+    @android.annotation.TargetApi(26) fun sustur(c: Context, i: Is) = synchronized(kilit) { CalServisi.dur(c); val b = bekleyen(c); b.keys.filter { it.substringAfter('|') == i.metin }.forEach { b.remove(it) }; bekleyenYaz(c, b); val n = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (EkranServisi.BU != null) n.cancel("hatirlat", no(i)) else { calanKanal(c); n.notify("hatirlat", no(i), bildirim(c, i, CALAN, saatYaz(i.ms)).setOngoing(true).setOnlyAlertOnce(true).build()) }; kur(c); ana.post { EkranServisi.BU?.uyariCiz() }; Unit }
+    /** Sık kurulan saatler (dakika olarak), saat sırasıyla; en az iki kez kurulmuş olanlar. */
+    fun sikSaatler(c: Context, en: Int = 6): List<Int> = try { val o = JSONObject(p(c).getString("sik", "{}")!!); o.keys().asSequence().map { it.toInt() to o.getInt(it) }.filter { it.second >= 2 }.sortedByDescending { it.second }.take(en).map { it.first }.sorted().toList() } catch (_: Exception) { emptyList() }
+    fun saatSay(c: Context, dk: Int) { try { val o = JSONObject(p(c).getString("sik", "{}")!!); o.put("$dk", o.optInt("$dk") + 1); p(c).edit().putString("sik", o.toString()).apply() } catch (_: Exception) {} }
     /** Hatırlatmanın bağlı olduğu not (metniyle bulunur). */
     fun notu(c: Context, metin: String): String? = try { JSONObject(p(c).getString("notu", "{}")!!).optString(metin).ifEmpty { null }?.takeIf { com.bilgin.defter.Defter.al(c).al(it) != null } } catch (_: Exception) { null }
     fun bagla(c: Context, metin: String, not: String?) { val o = try { JSONObject(p(c).getString("notu", "{}")!!) } catch (_: Exception) { JSONObject() }; if (not == null) o.remove(metin) else o.put(metin, not); p(c).edit().putString("notu", o.toString()).commit() }
     /** Çalan bildirime dokununca: ne yapılacağı sorulan sayfa. */
     private fun caldi(c: Context, i: Is): PendingIntent = PendingIntent.getActivity(c, no(i), Intent(c, EvActivity::class.java).setData(Uri.parse("egemen-hatirlat://caldi/" + i.ms + "/" + i.metin.hashCode())).putExtra("ac", "caldi").putExtra("k", yaz(listOf(i))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    /** Karttaki yazıya dokununca: «Yarın sabah», «Notunu aç» gibi bütün seçenekler. */
+    fun sayfasi(c: Context, i: Is) { try { c.startActivity(Intent(c, EvActivity::class.java).putExtra("ac", "caldi").putExtra("k", yaz(listOf(i))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
     fun coz(s: String?): Is? = oku(s).firstOrNull()
     private fun ac(c: Context): PendingIntent = PendingIntent.getActivity(c, 7, Intent(c, EvActivity::class.java).putExtra("ac", "hatirlat").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
@@ -96,6 +119,8 @@ object Hatirlat {
         if (tekrar.isNullOrEmpty()) p(c).edit().putString("liste", yaz((liste(c).filterNot { it.metin == metin && it.ms == ms } + Is(0, metin, ms, "", true)).sortedBy { it.ms })).commit()
         else kurallarYaz(c, kurallar(c).filterNot { it.metin == metin && it.tekrar == tekrar && it.ilk == ms } + Kural(System.nanoTime(), metin, ms, tekrar, 0))
         }; kur(c); return ms }
+    /** Son çalanlar (en yenisi başta). */
+    fun gecmis(c: Context): List<Is> = oku(p(c).getString("gecmis", null)).sortedByDescending { it.ms }
     /** Aynı metinli, birbirinin tekrarı olanlar tek satır: silme ve gösterme bunlarla yapılır. */
     fun gruplar(c: Context): List<Is> = liste(c).filter { it.ms > System.currentTimeMillis() }.groupBy { it.metin + "|" + it.tekrar + (if (it.tekrar.isEmpty()) "|" + it.ms else "") }.map { (_, l) -> l.minBy { it.ms } }.sortedBy { it.ms }
     /** Telefondan siler. Depo'da kayıtlı olan da telefonda bir daha çalmaz; tek seferlikse Depo'ya bildirilir. */
@@ -133,17 +158,21 @@ object Hatirlat {
     }
 
     @android.annotation.TargetApi(26)
+    private fun bildirim(c: Context, i: Is, kanal: String, yazi: String, calar: Boolean = false): Notification.Builder { val b = Notification.Builder(c, kanal).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("⏰ " + i.metin).setContentText(yazi)
+            .setStyle(Notification.BigTextStyle().bigText(i.metin)).setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(false).setAutoCancel(false).setShowWhen(true).setWhen(i.ms).setContentIntent(caldi(c, i)).setDeleteIntent(niyet(c, TAMAM, i))
+            .addAction(Notification.Action.Builder(null, if (calar) "Sustur" else "Kapat", niyet(c, if (calar) SUS else TAMAM, i)).build()).addAction(Notification.Action.Builder(null, "10 dakika sonra", niyet(c, ERTELE, i)).build())
+        return if (!i.sikMi) b.addAction(Notification.Action.Builder(null, "1 saat sonra", niyet(c, ERTELE1, i)).build()) else b.addAction(Notification.Action.Builder(null, "Bugünlük yeter", niyet(c, YETER, i)).build()) }
+    @android.annotation.TargetApi(26)
     private fun goster(c: Context, i: Is, gec: Boolean, sessiz: Boolean = false) {
-        if (Build.VERSION.SDK_INT < 26) return
-        kanal(c); val b = Notification.Builder(c, KANAL).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("⏰ " + i.metin).setContentText(if (gec) saatYaz(i.ms) + " · telefon kapalıyken geçti" else saatYaz(i.ms).replaceFirstChar { if (it == 'i') "İ" else it.uppercase() } + if (i.tekrar.isNotEmpty()) " · " + i.tekrar else "")
-            .setStyle(Notification.BigTextStyle().bigText(i.metin)).setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(false).setAutoCancel(false).setOnlyAlertOnce(sessiz).setShowWhen(true).setWhen(i.ms).setContentIntent(caldi(c, i)).setDeleteIntent(niyet(c, TAMAM, i))
-            .addAction(Notification.Action.Builder(null, "Tamam", niyet(c, TAMAM, i)).build()).addAction(Notification.Action.Builder(null, "10 dakika sonra", niyet(c, ERTELE, i)).build())
-        if (!i.sikMi) b.addAction(Notification.Action.Builder(null, "1 saat sonra", niyet(c, ERTELE1, i)).build()) else b.addAction(Notification.Action.Builder(null, "Bugünlük yeter", niyet(c, YETER, i)).build())
-        val israr = !sessiz && !i.sikMi && israrli(c, i.metin); if (israr) { b.setFullScreenIntent(PendingIntent.getActivity(c, no(i), Intent(c, CalActivity::class.java).setData(Uri.parse("egemen-hatirlat://cal/" + i.ms + "/" + i.metin.hashCode())).putExtra("k", yaz(listOf(i))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true); susKur(c, i) }
-        (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify("hatirlat", no(i), b.build().apply { if (israr) flags = flags or Notification.FLAG_INSISTENT })
-        // tam sayfayı bildirim açmazsa (bazı telefonlar kısıyor) ekran kapalıyken / kilitliyken doğrudan açılır
-        if (israr) try { val kilitli = !(c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive || (c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked; if (kilitli) ana.postDelayed({ try { if (!CalActivity.acik && (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).activeNotifications.any { it.tag == "hatirlat" && it.id == no(i) }) c.startActivity(Intent(c, CalActivity::class.java).putExtra("k", yaz(listOf(i))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }, 1200) } catch (_: Exception) {}
+        ekrandaYaz(c, (ekranda(c).filter { it.metin != i.metin } + i).takeLast(12))
+        if (Build.VERSION.SDK_INT < 26) return; val n = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // geç kalmış (telefon kapalıyken geçmiş) ya da kullanıcının sessiz yaptığı hatırlatma yalnız yazıyla gelir
+        if (!sessiz && !gec && !sessizMi(c, i.metin)) { val oldu = CalServisi.basla(c, yaz(listOf(i))); if (oldu) { n.cancel("hatirlat", no(i)); sayfaAc(c, i); return } }
+        val sz = sessiz || sessizMi(c, i.metin); val yer = if (sz) calanYer(c) else { kanal(c); KANAL }
+        n.notify("hatirlat", no(i), bildirim(c, i, yer, if (gec) saatYaz(i.ms) + " · telefon kapalıyken geçti" else saatYaz(i.ms).replaceFirstChar { if (it == 'i') "İ" else it.uppercase() } + (if (i.tekrar.isNotEmpty()) " · " + i.tekrar else "") + if (sz && !sessiz) " · sessiz" else "").setOnlyAlertOnce(sessiz).build())
     }
+    /** Tam sayfa: bildirim açmazsa (kimi telefon kısıyor) doğrudan açılır. */
+    private fun sayfaAc(c: Context, i: Is) = ana.postDelayed({ try { val kapali = !(c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive || (c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked; if (!CalActivity.acik && CalServisi.su == i.anahtar && (kapali || alarmMi(c, i.metin) || EkranServisi.BU == null)) c.startActivity(Intent(c, CalActivity::class.java).putExtra("k", yaz(listOf(i))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }, 900)
     private fun no(i: Is) = i.metin.hashCode()      // aynı hatırlatmanın yenisi eskisinin yerine geçer, ekran dolmaz
 
     /** Alarm geldi (ya da telefon yeni açıldı). */
@@ -151,13 +180,15 @@ object Hatirlat {
         val s = System.currentTimeMillis(); val l = liste(c); val b = bekleyen(c)
         val gelen = HatirlatMantik.zamaniGelen(l, calinan(c), s)
         gelen.groupBy { it.metin }.values.forEach { g -> val son = g.maxBy { it.ms }; b.keys.filter { it.substringAfter('|') == son.metin }.forEach { b.remove(it) }; goster(c, son, s - son.ms > 20 * 60_000L); b[son.anahtar] = s to 1 }
-        for ((k, v) in b.toMap()) if (gelen.none { it.anahtar == k } && v.second < HatirlatMantik.EN_COK_CALMA && s - v.first >= HatirlatMantik.YINE_MS - 3000) { val ms = k.substringBefore('|').toLong(); l.plus(oku(p(c).getString("gecmis", null))).firstOrNull { it.anahtar == k }?.let { goster(c, it, false) } ?: goster(c, Is(0, k.substringAfter('|'), ms), false); b[k] = s to v.second + 1 }
+        for ((k, v) in b.toMap()) if (gelen.none { it.anahtar == k } && v.second < HatirlatMantik.EN_COK_CALMA && s - v.first >= HatirlatMantik.YINE_MS - 3000) { if (CalServisi.su == k) { b[k] = s to v.second; continue };  val ms = k.substringBefore('|').toLong(); l.plus(oku(p(c).getString("gecmis", null))).firstOrNull { it.anahtar == k }?.let { goster(c, it, false) } ?: goster(c, Is(0, k.substringAfter('|'), ms), false); b[k] = s to v.second + 1 }
         calindi(c, gelen.map { it.anahtar }); bekleyenYaz(c, b.filterValues { it.second < HatirlatMantik.EN_COK_CALMA })
         p(c).edit().putString("gecmis", yaz((gelen + oku(p(c).getString("gecmis", null))).take(20))).putString("liste", yaz(l.filter { i -> gelen.none { it.anahtar == i.anahtar } })).commit(); kur(c); esitle(c)
     }
 
     /** [an]: seçilen başka zaman (yarın sabah gibi). */
     fun basildi(c: Context, i: Is, ne: String, an: Long = 0) = synchronized(kilit) {
+        if (CalServisi.su == i.anahtar || CalServisi.su.substringAfter('|') == i.metin) CalServisi.dur(c)
+        ekrandaYaz(c, ekranda(c).filter { it.metin != i.metin })
         (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel("hatirlat", no(i)); val b = bekleyen(c); b.keys.filter { it.substringAfter('|') == i.metin }.forEach { b.remove(it) }; bekleyenYaz(c, b); val s = System.currentTimeMillis()
         when (ne) {
             ERTELE, ERTELE1 -> { p(c).edit().putString("liste", yaz((liste(c) + Is(0, i.metin, if (an > s) an else s + if (ne == ERTELE1) 3600_000L else HatirlatMantik.ERTELE_MS, "", true)).sortedBy { it.ms })).commit(); kuyrugaKoy(c, i, "tamam") }
@@ -203,8 +234,8 @@ class HatirlatAlici : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         when (i.action) {
             Hatirlat.TAMAM, Hatirlat.ERTELE, Hatirlat.ERTELE1, Hatirlat.YETER -> { val o = try { JSONArray(i.getStringExtra("is")).getJSONObject(0) } catch (e: Exception) { return }; Hatirlat.basildi(c, Is(o.optInt("id"), o.getString("metin"), o.getLong("ms"), o.optString("tekrar"), o.optBoolean("yerel")), i.action!!) }
-            Sabah.EYLEM -> if (!Hatirlat.kilitli(c)) Sabah.goster(c)
-            Hatirlat.SUS -> Hatirlat.coz(i.getStringExtra("is"))?.let { Hatirlat.sus(c, it) }
+            Sabah.EYLEM -> if (!Hatirlat.kilitli(c)) { val b = goAsync(); Sabah.goster(c) { try { b.finish() } catch (_: Exception) {} } }
+            Hatirlat.SUS -> Hatirlat.coz(i.getStringExtra("is"))?.let { if (Build.VERSION.SDK_INT >= 26) Hatirlat.sustur(c, it) }
             else -> Hatirlat.cal(c)      // alarm, telefon açıldı, uygulama güncellendi, saat değişti: zamanı gelen çalar, sıradaki yeniden kurulur
         }
     }
@@ -241,7 +272,13 @@ object Sabah {
         val y = com.bilgin.defter.Defter.al(c).liste(en = 40).flatMap { n -> n.satirlar.filter { it.bicim == "todo" && !it.tamam && it.metin.isNotBlank() } }; if (tek.isEmpty() && y.isEmpty()) return null
         val b = listOfNotNull(if (tek.isNotEmpty()) "${tek.size} hatırlatma" else null, if (y.isNotEmpty()) "${y.size} yapılacak" else null).joinToString(", "); val l = tek.take(6).map { com.bilgin.soz.An.ms(it.ms).saatYazi + "  " + it.metin } + (if (tek.size > 6) listOf("ve ${tek.size - 6} hatırlatma daha") else emptyList()) + y.take(4).map { "☐  " + it.metin.lines()[0] } + (if (y.size > 4) listOf("ve ${y.size - 4} yapılacak daha") else emptyList()); return "Bugün $b" to l.joinToString("\n") }
     @android.annotation.TargetApi(26)
-    fun goster(c: Context) { kur(c); if (Build.VERSION.SDK_INT < 26 || Ayar(c).sabah < 0) return; val (b, y) = ozet(c) ?: return; val n = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    fun goster(c: Context, bitti: () -> Unit = {}) { kur(c); if (Build.VERSION.SDK_INT < 26 || Ayar(c).sabah < 0) { bitti(); return }; val o = ozet(c); if (o != null) bildir(c, o.first, o.second); ek(c) { e -> if (e.isNotEmpty()) bildir(c, o?.first ?: "Günaydın", listOfNotNull(o?.second, e).joinToString("\n\n")); bitti() } }
+    /** İstenmişse hava ve haber başlıkları. Önce hatırlatmalar gösterilir, bunlar gelince altına eklenir; internet yoksa ya da dokuz saniyede gelmezse eklenmez. */
+    fun ek(c: Context, sonra: (String) -> Unit) { val a = Ayar(c); val konu = a.sabahHaber.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(4); val sh = a.sehir.takeIf { a.sabahHava && it.isNotBlank() }; if (konu.isEmpty() && sh == null) { sonra(""); return }
+        val h = Handler(Looper.getMainLooper()); var hava = ""; val hb = arrayOfNulls<String>(konu.size); var kalan = konu.size + (if (sh != null) 1 else 0); var oldu = false; fun son() { if (oldu) return; oldu = true; sonra((listOf(hava) + hb.map { it ?: "" }).filter { it.isNotEmpty() }.joinToString("\n\n")) }; fun bir() { if (--kalan == 0) son() }; h.postDelayed({ son() }, 9000)
+        if (sh != null) Bilgi.yer(sh) { y, _ -> if (y == null) bir() else Bilgi.hava(y) { x -> if (x != null) hava = Bilgi.havaSoz(x, 0, com.bilgin.soz.An.simdi().gun); bir() } }
+        for ((i, k) in konu.withIndex()) Bilgi.haber(if (k == "*") "" else k) { l -> hb[i] = if (l.isNullOrEmpty()) "" else (if (k == "*") "Haberler" else com.bilgin.soz.ZamanSoz.buyut(k)) + ":\n" + l.take(if (konu.size == 1) 4 else 2).joinToString("\n") { "• " + it.baslik }; bir() } }
+    @android.annotation.TargetApi(26) private fun bildir(c: Context, b: String, y: String) { val n = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (n.getNotificationChannel(KANAL) == null) n.createNotificationChannel(NotificationChannel(KANAL, "Sabah özeti", NotificationManager.IMPORTANCE_DEFAULT).apply { enableVibration(false) })
-        n.notify("sabah", 1, Notification.Builder(c, KANAL).setSmallIcon(R.drawable.eg_zil).setContentTitle(b).setContentText(y.lines()[0]).setStyle(Notification.BigTextStyle().bigText(y)).setAutoCancel(true).setContentIntent(PendingIntent.getActivity(c, 8, Intent(c, EvActivity::class.java).putExtra("ac", "hatirlat").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()) }
+        n.notify("sabah", 1, Notification.Builder(c, KANAL).setSmallIcon(R.drawable.eg_zil).setContentTitle(b).setContentText(y.lines()[0]).setStyle(Notification.BigTextStyle().bigText(y)).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(PendingIntent.getActivity(c, 8, Intent(c, EvActivity::class.java).putExtra("ac", "hatirlat").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()) }
 }

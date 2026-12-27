@@ -58,7 +58,14 @@ class YazMikrofonu(
         /** Parmak ilk değdiği yerden bu kadar uzakta (piksel). */
         fun surukle(dx: Int, dy: Int)
         fun birak()
+        /** Basılı tutunca: Egemen açılır ve hemen dinler. */
+        fun asistan() = menu()
+        /** Basılı tutup sürükledi: dinletmek değil, taşımak istemiş. */
+        fun asistanBirak() {}
+        /** Üç kez üst üste basınca. */
         fun menu()
+        /** Kısa dokunuş Egemen'in dinlemesini bitiriyorsa (ya da sorduğuna cevap veriliyorsa) true. */
+        fun asistanBas(): Boolean = false
     }
 
     companion object {
@@ -93,23 +100,34 @@ class YazMikrofonu(
     /** 1.0.33: düğme klavyeye bağlı değil, hep ekranda. Konuşma yalnız yazılan kutu ekrandan gidince biter; düğme durur. */
     fun hepAcik() { val d = is_; if (d != null && d.suruyor) { if (d.alan.surer()) { kayip = 0; d.oturum.bak() } else if (++kayip >= 3) { kayip = 0; is_ = null; d.birak(); durum = ""; cerceve.yazi(""); dugme?.zemin(R_.VURGU); dugme?.contentDescription = "Konuşarak yaz" } } else { kayip = 0; ac() } }
 
+    /** Egemen dinliyor: düğme turuncu olur, sesle büyür. */
+    fun asistanHal(v: Boolean) { if (is_?.suruyor == true) return; dugme?.zemin(if (v) R_.ASISTAN else R_.VURGU); dugme?.contentDescription = if (v) "Asistan açık, durdur" else "Konuşarak yaz" }
+    fun asistanSes(s: Float) { if (is_?.suruyor != true) dugme?.seviye(s) }
+
     fun kapat() { kayip = 0; val b = is_; is_ = null; b?.birak(); durum = ""; cerceve.yazi(""); dugme?.let { cerceve.kapat(it) }; dugme = null }
 
     private fun ac() {
         if (dugme != null) return
-        val m = MikDugme(c, cz).apply { contentDescription = "Konuşarak yaz"; setOnClickListener { basildi() } }
+        val m = MikDugme(c, cz).apply { contentDescription = "Konuşarak yaz"; setOnClickListener { if (is_?.suruyor == true || !cerceve.asistanBas()) basildi() } }
         dokunma(m); dugme = m; cerceve.ac(m)
+    }
+
+    private var tikSon = 0L; private var tikSay = 0; private var tikBasladi = false; private var ucSon = -9999L
+    /** Tek basış hemen yazmaya başlar (beklenmez). Hemen ardından gelen ikinci basış sayılmaz: çift dokunan elin yazması kesilmesin. Üçüncüsü menüyü açar, ilk basışın başlattığı dinleme bırakılır. */
+    private fun tikla(v: View) {
+        val z = android.os.SystemClock.uptimeMillis(); tikSay = if (z - tikSon < 450) tikSay + 1 else 1; tikSon = z
+        when (tikSay) { 1 -> { tikBasladi = is_?.suruyor != true; v.performClick() }; 3 -> { ucSon = z; val d = is_; if (tikBasladi && d != null && d.suruyor) { is_ = null; d.birak(); durum = ""; cerceve.yazi(""); dugme?.zemin(R_.VURGU); dugme?.contentDescription = "Konuşarak yaz" }; cerceve.menu() } }
     }
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun dokunma(v: View) {
-        var bx = 0f; var by = 0f; var tas = false; var uzun = false
-        val menu = Runnable { if (!tas) { uzun = true; cerceve.menu() } }
+        var bx = 0f; var by = 0f; var tas = false; var uzun = false; var yazBitti = false
+        val menu = Runnable { if (!tas) { uzun = true; yazBitti = is_?.suruyor == true; v.isPressed = false; val d = is_; if (d != null && d.suruyor) d.bas() else cerceve.asistan() } }      // yazarken basılı tutmak yalnız yazmayı bitirir
         v.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { bx = e.rawX; by = e.rawY; cerceve.degdi(bx.toInt(), by.toInt()); tas = false; uzun = false; v.isPressed = true; ana.postDelayed(menu, 600) }
-                MotionEvent.ACTION_MOVE -> if (!uzun && (tas || abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(10))) { if (!tas) { tas = true; v.isPressed = false; ana.removeCallbacks(menu) }; cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()) }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { ana.removeCallbacks(menu); v.isPressed = false; if (tas) { if (e.actionMasked == MotionEvent.ACTION_UP) cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()); cerceve.birak() } else if (!uzun && e.actionMasked == MotionEvent.ACTION_UP) v.performClick() }
+                MotionEvent.ACTION_DOWN -> { bx = e.rawX; by = e.rawY; cerceve.degdi(bx.toInt(), by.toInt()); tas = false; uzun = false; v.isPressed = true; ana.postDelayed(menu, 450) }
+                MotionEvent.ACTION_MOVE -> if (uzun && !yazBitti && abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(36)) { uzun = false; tas = true; cerceve.asistanBirak(); cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()) } else if (!uzun && (tas || abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(10))) { if (!tas) { tas = true; v.isPressed = false; ana.removeCallbacks(menu) }; cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()) }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { ana.removeCallbacks(menu); v.isPressed = false; if (tas) { if (e.actionMasked == MotionEvent.ACTION_UP) cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()); cerceve.birak() } else if (!uzun && e.actionMasked == MotionEvent.ACTION_UP) tikla(v) }
             }
             true
         }
@@ -122,8 +140,8 @@ class YazMikrofonu(
 
     private fun basildi(deneme: Int = 0) {
         val d = is_
-        if (d != null && d.suruyor) { d.bas(); return }
-        val al = bul() ?: run { if (deneme < 2 && acik) ana.postDelayed({ basildi(deneme + 1) }, 120) else if (hazirMi()) yerBul { a -> if (a != null && acik && is_?.suruyor != true) { val y = Dinleme(a); is_ = y; y.bas() } }; return }      // kutu bir an görünmediyse basış boşa gitmez, yeniden bakılır
+        if (d != null && d.suruyor) { d.bas(); return }; if (deneme > 0 && android.os.SystemClock.uptimeMillis() - ucSon < 1500) return
+        val al = bul() ?: run { if (deneme < 2 && acik) ana.postDelayed({ basildi(deneme + 1) }, 120) else if (hazirMi()) yerBul { a -> if (a != null && acik && is_?.suruyor != true && android.os.SystemClock.uptimeMillis() - ucSon > 1500) { val y = Dinleme(a); is_ = y; y.bas() } }; return }      // kutu bir an görünmediyse basış boşa gitmez, yeniden bakılır
         if (!hazirMi()) return
         val y = Dinleme(al); is_ = y; y.bas()
     }

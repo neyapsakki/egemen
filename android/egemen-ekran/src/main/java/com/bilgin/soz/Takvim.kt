@@ -40,6 +40,12 @@ object Tekrar {
     private val DK = rx("^dk:(\\d{1,3})@([0-2]\\d:[0-5]\\d)-([0-2]\\d:[0-5]\\d)(?:#(\\d{4}-\\d\\d-\\d\\d))?$")
     private fun dk(s: String) = s.substring(0, 2).toInt() * 60 + s.substring(3).toInt()
 
+    private val ARA = rx("^(gun|nay):(\\d{1,3})@(\\d{4}-\\d\\d-\\d\\d)$")
+    /** Arayla tekrar: [birim] «gun» ya da «nay» (ay), [gun] ilk günü. */
+    fun arayla(birim: String, n: Int, gun: Int) = "$birim:$n@${An.iso(gun)}"
+    fun araylaMi(t: String?) = t != null && ARA.containsMatchIn(t)
+    /** Aynı aralık, başka günden başlayarak; arayla tekrar değilse olduğu gibi. */
+    fun tasi(t: String?, gun: Int) = if (t == null) null else ARA.find(t)?.let { arayla(it[1]!!, it[2]!!.toInt(), gun) } ?: t
     /** [z]den ve [simdi]den sonraki ilk an; bittiyse null. */
     fun sonraki(z0: An, tekrar: String, simdi: An): An? {
         var z = z0
@@ -50,6 +56,10 @@ object Tekrar {
         }
         if (tekrar.startsWith("ay:")) { var (y, a, _) = An.tarih(simdi.gun); while (true) { val k = An(An.gunNo(y, a, minOf(tekrar.substring(3).toInt(), An.ayGun(y, a))), z.dk); if (k > simdi && k > z) return k; if (a == 12) { y++; a = 1 } else a++ } }
         if (tekrar.startsWith("yil:")) { val a = tekrar.substring(4, 6).toInt(); val d = tekrar.substring(7).toInt(); var y = An.tarih(simdi.gun).first; while (true) { val k = An(An.gunNo(y, a, minOf(d, An.ayGun(y, a))), z.dk); if (k > simdi && k > z) return k; y++ } }
+        // gün aşırı, üç günde bir, iki haftada bir, altı ayda bir: başladığı günden sayılır
+        ARA.find(tekrar)?.let { m -> val n = m[2]!!.toInt(); val b = An.coz(m[3]!!).gun
+            if (m[1] == "gun") { val g = maxOf(z.gun, simdi.gun, b); var k = An(b + (g - b + n - 1) / n * n, z.dk); while (k <= z || k <= simdi) k = An(k.gun + n, z.dk); return k }
+            val (y0, a0, d0) = An.tarih(b); var i = 0; while (true) { val s = a0 - 1 + i; val y = y0 + s / 12; val a = s % 12 + 1; val k = An(An.gunNo(y, a, minOf(d0, An.ayGun(y, a))), z.dk); if (k > z && k > simdi) return k; i += n } }
         val g = tekrar.split(",").map { it.toInt() }.toSet()
         if (z.gun < simdi.gun) z = An(simdi.gun - 1, z.dk)
         while (true) { z = An(z.gun + 1, z.dk); if (z.hafta in g && z > simdi) return z }
@@ -57,6 +67,7 @@ object Tekrar {
     fun yazi(t: String?, kisa: Boolean = false): String {
         if (t.isNullOrEmpty()) return ""
         DK.find(t)?.let { m -> val n = m[1]!!.toInt(); val a = if (n == 60 && m[2]!!.endsWith(":00")) "saat başı" else if (n % 60 == 0) "${n / 60} saatte bir" else if (n == 90) "1,5 saatte bir" else "$n dakikada bir"; return if (kisa) a else (if (m[4] != null) "" else "her gün ") + a + " (${m[2]}–${m[3]})" }
+        ARA.find(t)?.let { m -> val n = m[2]!!.toInt(); return if (m[1] == "nay") "$n ayda bir" else if (n == 2) "gün aşırı" else if (n % 7 == 0) "${n / 7} haftada bir" else "$n günde bir" }
         if (t.startsWith("ay:")) return if (t == "ay:31") "her ayın son günü" else "her ayın ${t.substring(3)}. günü"
         if (t.startsWith("yil:")) return "her yıl ${t.substring(7).toInt()} ${AY_AD[t.substring(4, 6).toInt() - 1]}"
         val g = t.split(",").map { it.toInt() }

@@ -61,7 +61,7 @@ object Uygulamada {
     /** «Trendyol'da en ucuz powerbank ne kadar» → Trendyol'da fiyata göre sıralı; mağaza söylenmezse fiyat karşılaştırma sayfası. */
     private fun ucuz(k: String): Zincir.Adim? { if (!UCUZ.containsMatchIn(k)) return null; val g = ACIP.find(k) ?: ICINDE.find(k); val u = g?.let { bul(it[1]!!) }?.takeIf { it.ucuz.isNotEmpty() }; if (g != null && u == null && bul(g[1]!!) != null) return null
         val s = FIYAT_FAZLA.replace(UCUZ.replace(if (u != null) g!![2]!! else k, " "), " ").replace(Regex("['’]\\p{L}{1,3}(?=\\s|$)|[.,!?]"), " ").replace(Regex("\\s+"), " ").trim(); if (s.length !in 2..80 || KARISIK.containsMatchIn(s)) return null
-        return if (u != null) Zincir.Adim.Adres(u.ad, u.paket, u.ara.replace("%s", kod(s)) + u.ucuz, "${u.ad}'${yerEki(u.ad)} «$s», ucuzdan pahalıya.") else Zincir.Adim.Adres("Akakçe", emptyList(), "https://www.akakce.com/arama/?q=" + kod(s), "«$s» için mağaza fiyatları açıldı.") }
+        return if (u != null) Zincir.Adim.Adres(u.ad, u.paket, u.ara.replace("%s", kod(s)) + u.ucuz, "${u.ad}'${yerEki(u.ad)} «$s», ucuzdan pahalıya.", s) else Zincir.Adim.Adres("Akakçe", emptyList(), "https://www.akakce.com/arama/?q=" + kod(s), "«$s» için mağaza fiyatları açıldı.", s) }
 
     // ---- tablo, haber, kısa bilgi
     private val TABLO_EKLE = rx("^(?:bana |şu |benim )*(.{2,40}?)\\s+(?:tablosuna|tablosunun altına|tabloya|excel(?:in)?e)\\s+(?:şunu\\s+|bunu\\s+)?(.{2,140}?)\\s+(?:ekle|yaz|işle|gir|kaydet|not et)$KIP[\\s.!?]*$", true)
@@ -114,6 +114,8 @@ object Uygulamada {
     private fun tek(m: String, var_: (String) -> Boolean): List<Zincir.Adim>? {
         if (m.length !in 4..400) return null
         sira(m)?.let { return listOf(it) }
+        modelli(m)?.let { (x, ne) -> val l = tek(x, var_); if (l != null && l.size == 2 && l[0] is Zincir.Adim.Ac && l[1] is Zincir.Adim.Yaz) return listOf(l[0], Zincir.Adim.Model(ne), l[1]); val g = MODEL_AC.find(x.trim().trimEnd('.', '!', '?', ',')); if (g != null) return listOf(Zincir.Adim.Ac(SOHBETCI[Komut.sade(g.groupValues[1])] ?: g.groupValues[1]), Zincir.Adim.Model(ne)) }
+        ARASTIR.firstNotNullOfOrNull { it.find(m.trim()) }?.let { g -> val s = g.groupValues[1].trim().trim(',', '.', ':', '"', '«', '»', ' ').replace(Regex("(?iu)^(?:bana |şunu |bir )+"), ""); if (s.length in 3..200 && !Regex("(?iu)^(?:bunu|şunu|onu|bu|şu|biraz|iyice|güzelce)$").matches(s)) return listOf(Zincir.Adim.Arastir(s)) }
         val (govde, sonra) = ayir(m); val k = govde.trimEnd('.', '!', '?', ',', ' '); fun son(l: List<Zincir.Adim>) = if (sonra == null) l else l + sonra
         ayarSayfa(k)?.let { return listOf(it) }
         AC_SOR.find(m)?.let { return sor(it[1]!!, (it[2] ?: it[3])!!) }
@@ -144,6 +146,23 @@ object Uygulamada {
     }
     private fun yakini(s: String) = yalin(s.trim().replace(Regex("^(?:en yakın|yakındaki|yakınımdaki|en yakındaki)\\s+", RegexOption.IGNORE_CASE), ""))
     private fun sor(ad: String, ne: String): List<Zincir.Adim>? { val a = SOHBETCI[Komut.sade(ad)] ?: ad; return listOf(Zincir.Adim.Ac(a), Zincir.Adim.Yaz(ZamanSoz.buyut(ne.trim().trim('"', '«', '»')), true)) }
+
+    // ---- «Gemini'yi aç, yüksek modelde şunu sor»
+    private val MODEL = Regex("(?iu)[\\s,]*(?:(?:en|daha)\\s+)?(?<!\\p{L})(yüksek|güçlü|iyi|akıllı|büyük|üst|gelişmiş|pahalı|pro|düşünen|thinking|ultra|opus|sonnet|haiku|hızlı|küçük|flash|fast)(?:\\s+olan)?\\s+(?:model|mod)(?:de|le|i|a|e|ini|inde|una|unda|una|u|da|la)?(?!\\p{L})(?:\\s+(?:seçip|seçerek|seçin|seç|geçip|geçerek|geç|kullanarak|kullanıp|kullan|alıp|al|açıp|aç|ile))?(?:\\s+(?:ve|sonra|orada|oradan))*[\\s,.;:]*")
+    private val MODEL_AC = Regex("(?iu)^(claude|klod|cloud|chat ?gpt|çet ?cipiti|gemini|cemini|copilot|deepseek|perplexity|grok)['’]?(?:yı|yi|ya|ye|a|e|u|ü|ı|i)?(?:\\s+(?:uygulamasını\\s+)?aç)?(?:\\s+(?:ve|sonra))?$")
+    private fun modelli(m: String): Pair<String, String>? { if (!Regex("(?iu)(?<!\\p{L})(?:claude|klod|cloud|chat ?gpt|çet ?cipiti|gemini|cemini|copilot|deepseek|perplexity|grok)").containsMatchIn(m.take(60))) return null; val g = MODEL.find(m.take(140)) ?: return null; val b = m.substring(0, g.range.first).trimEnd(' ', ','); val s = m.substring(g.range.last + 1).trim(); val x = Komut.duz(g.groupValues[1])
+        return (if (b.isEmpty()) s else if (s.isEmpty()) b else if (Regex("(?iu)(?:aç|açıp|gir|girip)$").containsMatchIn(b)) "$b, $s" else "$b $s") to (if (x in listOf("hizli", "kucuk", "flash", "fast", "haiku")) (if (x == "haiku") "haiku" else "hizli") else if (x in listOf("opus", "sonnet", "ultra")) x else "yuksek") }
+    private val MODEL_AD = Regex("(?:gemini|gpt|chatgpt|claude|grok|deepseek)?[ -]?(?:\\d(?:\\.\\d)?o?)?[ -]*(?:flash|pro|ultra|opus|sonnet|haiku|fable|thinking|dusunen|hizli|fast|instant|otomatik|auto|uzman|expert)\\b|^(?:gemini|gpt|chatgpt|claude|grok)[ -]?\\d|^model")
+    private val MODEL_DEGIL = Regex("yukselt|upgrade|abone|satin|dene\\b|premium|plan|fiyat|gonder|resim|goruntu|video|projeler|profil|profile")
+    private fun modelPuan(s: String, ne: String): Int = if (ne == "hizli") (if (Regex("lite|instant").containsMatchIn(s)) 5 else if (Regex("flash|hizli|fast|haiku").containsMatchIn(s)) 4 else 0) else if (ne != "yuksek") (if (ne in s) 5 else 0) else if (Regex("ultra|opus").containsMatchIn(s)) 6 else if (Regex("\\bpro\\b|expert|uzman").containsMatchIn(s)) 5 else if (Regex("thinking|dusunen").containsMatchIn(s)) 4 else if (Regex("sonnet").containsMatchIn(s)) 3 else 0
+    /** Ekrandaki öğelerden model düğmesi; [menu]: açılmış listeden istenen model. Bulunmazsa -1. [secili]: düğmenin yazısı zaten isteneni söylüyorsa -2. */
+    fun modelSec(l: List<String>, ne: String, menu: Boolean): Int { val s = l.map { Komut.duz(it).trim() }; val a = s.indices.filter { s[it].length in 2..(if (menu) 140 else 48) && MODEL_AD.containsMatchIn(s[it]) && !MODEL_DEGIL.containsMatchIn(s[it].take(60)) }
+        if (!menu) return a.firstOrNull()?.let { if (modelPuan(s[it], ne) >= 4) -2 else it } ?: -1
+        return a.filter { modelPuan(s[it].take(60), ne) > 0 }.maxByOrNull { modelPuan(s[it].take(60), ne) * 100 - it } ?: -1 }
+
+    // ---- «şunu araştır»
+    private val ARASTIR = listOf(Regex("(?iu)^(?:(?:bana|benim için|internette|internetten|google'da|google’da|nette|şunu|hadi|bir)\\s+)*(?:şunu\\s+)?araştır(?:\\s+(?:bakalım|bakayım|lütfen))?\\s*[:,.]\\s*(.{3,200}?)[\\s.!?]*$"),
+        Regex("(?iu)^(?:(?:bana|benim için|internette|internetten|google'da|google’da|nette|hadi|bir)\\s+)*(.{3,200}?)[,.?]?\\s+(?:(?:hakkında|konusunda|ile ilgili|konusunu|diye|bunu|internette|internetten|google'da|nette|biraz|bana|bir|detaylı|iyice|güzelce)\\s+)*(?:araştır(?:ma yap|ıp (?:özetle|anlat|söyle|yaz)|ır mısın|sana|ıver|ın)?|araştırma yap(?:ar mısın|sana)?)(?:\\s+(?:bakalım|bakayım|lütfen|özetle|bana|anlat|söyle))*[\\s.!?]*$"))
 
     // ================================================================ ekrandaki sıra
     class Oge(val yazi: String, val sol: Int, val ust: Int, val sag: Int, val alt: Int) { val en get() = sag - sol; val boy get() = alt - ust }

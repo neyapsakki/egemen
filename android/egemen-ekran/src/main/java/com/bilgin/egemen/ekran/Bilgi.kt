@@ -11,14 +11,35 @@ import java.util.concurrent.Executors
 
 /** İnternetten kısa bilgi: haber başlıkları (Google Haberler'in herkese açık yayını) ve Vikipedi özeti. Ücretsizdir, hesap istemez; yalnız sorulan söz gider. */
 object Bilgi {
-    class Haber(val baslik: String, val kaynak: String, val an: Long, val adres: String)
+    class Haber(val baslik: String, val kaynak: String, val an: Long, val adres: String, /** haberin kendi bir iki cümlelik açıklaması */ val ozet: String = "")
+    class Bulgu(val yazi: String, val kaynak: String, val adres: String)
     class Ozet(val ad: String, val yazi: String, val adres: String)
     private val hv = Executors.newFixedThreadPool(2); private val ana = Handler(Looper.getMainLooper())
     private fun kod(m: String) = URLEncoder.encode(m, "UTF-8")
     private fun <T> al(adres: String, coz: (java.io.InputStream) -> T, sonra: (T?) -> Unit) = hv.execute { val r = bir(adres, coz) ?: run { Thread.sleep(700); bir(adres, coz) }; ana.post { sonra(r) } }
     private fun <T> bir(adres: String, coz: (java.io.InputStream) -> T): T? = try { val h = (URL(adres).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 10000; setRequestProperty("User-Agent", "Egemen/1.0 (Android; kisisel kullanim)"); setRequestProperty("Accept-Language", "tr") }; try { if (h.responseCode == 200) h.inputStream.use(coz) else { android.util.Log.w("EgemenAg", URL(adres).host + " " + h.responseCode); null } } finally { h.disconnect() } } catch (e: Exception) { android.util.Log.w("EgemenAg", URL(adres).host + " " + e.javaClass.simpleName); null }
 
-    fun haber(konu: String, sonra: (List<Haber>?) -> Unit) = al("https://news.google.com/rss" + (if (konu.isBlank()) "?" else "/search?q=" + kod("$konu when:3d") + "&") + "hl=tr&gl=TR&ceid=TR:tr", { haberCoz(it) }) { l -> if (l != null || konu.isBlank()) sonra(l) else al("https://www.bing.com/news/search?q=" + kod(konu) + "&format=rss&setlang=tr&cc=TR", { haberCoz(it) }, sonra) }
+    /** Günün haberleri: üç ayrı kaynağın kendi yayınından, sırayla birer tane; her birinin açıklaması da gelir. Konu söylenirse Google Haberler'in başlıkları. */
+    private val KAYNAK = listOf("AA" to "https://www.aa.com.tr/tr/rss/default?cat=guncel", "NTV" to "https://www.ntv.com.tr/gundem.rss", "TRT Haber" to "https://www.trthaber.com/manset_articles.rss")
+    fun haber(konu: String, sonra: (List<Haber>?) -> Unit) { if (konu.isNotBlank()) return haberAra(konu, sonra)
+        val g = arrayOfNulls<List<Haber>>(KAYNAK.size); var kalan = KAYNAK.size; for ((i, k) in KAYNAK.withIndex()) hv.execute { val l = bir(k.second) { yayinCoz(it, k.first) }; ana.post { g[i] = l; if (--kalan == 0) { val h = sirala(g.map { it ?: emptyList() }); if (h.size >= 3) sonra(h) else haberAra("", sonra) } } } }
+    /** Kaynaklardan sırayla birer haber; aynı olay iki kaynakta varsa bir kez. */
+    fun sirala(g: List<List<Haber>>, en: Int = 6): List<Haber> { val l = ArrayList<Haber>(); for (i in 0 until (g.maxOfOrNull { it.size } ?: 0)) for (k in g) { val h = k.getOrNull(i) ?: continue; if (l.size < en && l.none { com.bilgin.soz.Ozetle.benzer(it.baslik, h.baslik) }) l.add(h) }; return l }
+    /** Haber kaynağının kendi yayını (RSS ya da Atom): başlık, açıklama, saat, adres. Yayın yalnız özet verir. */
+    fun yayinCoz(i: java.io.InputStream, kaynak: String, en: Int = 12): List<Haber> { val x = org.xmlpull.v1.XmlPullParserFactory.newInstance().newPullParser(); x.setInput(i, null); val l = ArrayList<Haber>(); var ic = false; var b = ""; var o = ""; var t = ""; var a = ""
+        while (x.next() != XmlPullParser.END_DOCUMENT && l.size < en) when (x.eventType) { XmlPullParser.START_TAG -> { val n = x.name; if (n == "item" || n == "entry") { ic = true; b = ""; o = ""; t = ""; a = "" } else if (ic) when (n) { "title" -> if (b.isEmpty()) b = x.nextText(); "description", "summary" -> o = x.nextText(); "pubDate", "published" -> t = x.nextText(); "link" -> { val h = x.getAttributeValue(null, "href"); if (h != null) a = h else a = x.nextText() } } }
+            XmlPullParser.END_TAG -> if (x.name == "item" || x.name == "entry") { ic = false; val bb = com.bilgin.soz.Ozetle.duzYazi(b); val oo = com.bilgin.soz.Ozetle.duzYazi(o.replace(Regex("(?s)<!--.*?-->"), "")); if (bb.length > 8 && a.trim().startsWith("http")) l.add(Haber(bb, kaynak, zaman(t), a.trim(), if (oo.length > 260) oo.take(260).substringBeforeLast(' ') + "…" else oo)) } }
+        return l }
+    private fun zaman(t: String): Long { for (f in listOf("EEE, dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm:ss zzz", "yyyy-MM-dd'T'HH:mm:ssXXX")) try { return java.text.SimpleDateFormat(f, java.util.Locale.US).parse(t.trim())!!.time } catch (_: Exception) {}; return 0 }
+
+    // ---- «şunu araştır»: Vikipedi'nin tamamında aranır, bulunan sayfaların içinden sorulana uyan cümleler yazıldığı gibi alınır. Yetmezse Google sayfası telefonda açılıp ekrandan okunur (EkranServisi.arastir).
+    /** Birkaç sayfanın bütün yazısı okunur, en çok [en] madde. null: ulaşılamadı. */
+    fun arastir(ne: String, en: Int = 5, sonra: (List<Bulgu>?) -> Unit) = hv.execute { val s = com.bilgin.soz.Ozetle.sozler(ne).joinToString(" "); val l = bir("https://tr.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + kod(s) + "&srlimit=5&srprop=&format=json&formatversion=2") { i -> JSONObject(i.bufferedReader().readText()).optJSONObject("query")?.optJSONArray("search")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("title") } } ?: emptyList() }
+        if (l == null) { ana.post { sonra(null) }; return@execute }; val y = l.map { ad -> bir("https://tr.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&titles=" + kod(ad) + "&format=json&formatversion=2") { i -> JSONObject(i.bufferedReader().readText()).getJSONObject("query").getJSONArray("pages").getJSONObject(0).optString("extract") } ?: "" }
+        val m = y.map { com.bilgin.soz.Ozetle.sec(it.lines().filter { p -> p.length > 40 && !p.startsWith("=") }, ne, 3) }; val c = ArrayList<Bulgu>(); for (kez in 0..2) for ((i, ad) in l.withIndex()) { val x = m[i].getOrNull(kez) ?: continue; if (c.size < en && c.none { com.bilgin.soz.Ozetle.benzer(it.yazi, x) }) c.add(Bulgu(x, "Vikipedi: $ad", "https://tr.wikipedia.org/wiki/" + kod(ad.replace(' ', '_')))) }
+        ana.post { sonra(c) } }
+
+    private fun haberAra(konu: String, sonra: (List<Haber>?) -> Unit) = al("https://news.google.com/rss" + (if (konu.isBlank()) "?" else "/search?q=" + kod("$konu when:3d") + "&") + "hl=tr&gl=TR&ceid=TR:tr", { haberCoz(it) }) { l -> sonra(l) }
     /** Aynı haberin tekrarı ve boş başlık atılır; başlığın sonundaki kaynak adı ayrılır. */
     fun haberCoz(i: java.io.InputStream, en: Int = 6): List<Haber> { val x = org.xmlpull.v1.XmlPullParserFactory.newInstance().newPullParser(); x.setInput(i, null); val l = ArrayList<Haber>(); val gor = ArrayList<Set<String>>(); var ic = false; var b = ""; var k = ""; var t = ""; var a = ""
         while (x.next() != XmlPullParser.END_DOCUMENT && l.size < en) when (x.eventType) { XmlPullParser.START_TAG -> when (x.name) { "item" -> { ic = true; b = ""; k = ""; t = ""; a = "" }; "title" -> if (ic) b = x.nextText(); "link" -> if (ic) a = x.nextText(); "pubDate" -> if (ic) t = x.nextText(); "source", "News:Source" -> if (ic) k = x.nextText() }

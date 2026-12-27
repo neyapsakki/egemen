@@ -77,13 +77,16 @@ object SesModeli {
     fun durdur() { dur = true }
     private fun kaynak(c: Context) = if (c.packageName.endsWith(".deneme")) c.getSharedPreferences("deneme", 0).getString("ses", KAYNAK)!! else KAYNAK
     private fun ozet(f: File): String { val o = MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; o.update(b, 0, k) } }; return o.digest().joinToString("") { "%02x".format(it) } }
-    fun sil(c: Context) { val a = c.applicationContext; a.getSharedPreferences("ses_modeli", 0).edit().putBoolean("istemiyor", true).apply(); arka { kapatHemen(); File(yer(a), "tamam").delete(); for (d in DOSYA) { File(yer(a), d.ad).delete(); File(yer(a), d.ad + ".yarim").delete() }; yaz("") } }
+    fun sil(c: Context) { val a = c.applicationContext; a.getSharedPreferences("ses_modeli", 0).edit().putBoolean("istemiyor", true).apply(); arka { val t = tut; tut = false; kapatHemen(); tut = t; File(yer(a), "tamam").delete(); for (d in DOSYA) { File(yer(a), d.ad).delete(); File(yer(a), d.ad + ".yarim").delete() }; yaz("") } }
 
     // ------------------------------------------------------------------ kullanma: hepsi tek arka iplikte, sırayla
     private val sira = Executors.newSingleThreadExecutor { Thread(it, "egemen-ses").apply { isDaemon = true; priority = Thread.NORM_PRIORITY + 1 } }
     fun arka(f: () -> Unit) { sira.execute { try { f() } catch (e: Throwable) { android.util.Log.w("Egemen", "ses", e) } } }
     private var tanima: SesTanima? = null; private var nokta: Noktala? = null; private var kullanan = 0; private var sayac = 0
-    private fun kapatHemen() { if (kullanan > 0) return; tanima?.close(); nokta?.close(); tanima = null; nokta = null }
+    /** 1.0.36: mikrofon beklemeden başlasın diye ses tanıma bellekte hazır durur (belleği az telefonda durmaz). */
+    @Volatile var tut = false; fun sicak(c0: Context) { val c = c0.applicationContext; if (!tut || !hazirMi(c)) return; arka { if (tanima == null) tanima = SesTanima(yer(c), 2); if (nokta == null) nokta = try { Noktala(yer(c)) } catch (e: Exception) { null } } }
+    fun bosalt() { tut = false; arka { kapatHemen() } }
+    private fun kapatHemen() { if (kullanan > 0 || tut) return; tanima?.close(); nokta?.close(); tanima = null; nokta = null }
     /** Yalnız [arka] içinden. İki dakika kullanılmayınca belleği boşaltır. */
     fun ac(c: Context, ipucu: com.bilgin.yaz.Ipucu? = null): SesYolu.Tanima {
         val y = yer(c); val s = tanima ?: SesTanima(y, 2).also { tanima = it }

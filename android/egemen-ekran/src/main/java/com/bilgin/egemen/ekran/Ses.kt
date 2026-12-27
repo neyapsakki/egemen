@@ -22,12 +22,15 @@ class Dinleyici(private val seviye: (Float) -> Unit, private val parca: ((ByteAr
     @Volatile private var sur = true
     private val ana = Handler(Looper.getMainLooper())
     fun dur() { sur = false }
+    /** İlk ses alındı: bu andan sonra söylenen kaçmaz. */
+    var acildi: (() -> Unit)? = null
     @Volatile private var yazilan = false; @Volatile private var sonYazi = 0
     /** Telefon söz yakaladı: alçak sesle ya da gürültüde konuşulduğunda yalnız ses yüksekliğine bakmak yetmiyordu. */
     fun duyuldu() { yazilan = true; sonYazi = 0 }
 
     @SuppressLint("MissingPermission")
-    fun basla(beklemeSn: Int = 8, enCokSn: Int = 60) = Thread {
+    /** [ara]: söz bittikten sonra bu kadar sessizlikte kendiliğinden biter (ms). Düğmeyle bitirilen dinlemede uzun tutulur ki düşünürken kesilmesin. */
+    fun basla(beklemeSn: Int = 8, enCokSn: Int = 60, ara: Int = 950) = Thread {
         val hz = 16000; val n = 480      // 30 ms
         var r: AudioRecord? = null; var kayit = dosya?.readBytes(); var ki = 0      // [dosya] yalnız deneme kabuğunda: mikrofon yerine kayıt
         var ses: ByteArray? = null; var hata = ""
@@ -39,7 +42,7 @@ class Dinleyici(private val seviye: (Float) -> Unit, private val parca: ((ByteAr
             val o = ByteArrayOutputStream(); val b = ShortArray(n); val bb = ByteArray(n * 2)
             val yig = ByteArrayOutputStream(); var taban = -50f; var konus = 0; var sessiz = 0; var t = 0; var basladi = false
             while (sur && t < enCokSn * 1000 / 30) {
-                val k = if (kayit != null) { for (i in 0 until n) { b[i] = if (ki + 1 < kayit.size) ((kayit[ki].toInt() and 255) or (kayit[ki + 1].toInt() shl 8)).toShort() else (i % 7 - 3).toShort(); ki += 2 }; Thread.sleep(30); n } else r!!.read(b, 0, n); if (k <= 0) break
+                val k = if (kayit != null) { for (i in 0 until n) { b[i] = if (ki + 1 < kayit.size) ((kayit[ki].toInt() and 255) or (kayit[ki + 1].toInt() shl 8)).toShort() else (i % 7 - 3).toShort(); ki += 2 }; Thread.sleep(30); n } else r!!.read(b, 0, n); if (k <= 0) break; if (t == 0) acildi?.invoke()
                 var e = 0.0
                 for (i in 0 until k) { e += b[i] * b[i].toDouble(); bb[2 * i] = b[i].toInt().toByte(); bb[2 * i + 1] = (b[i].toInt() shr 8).toByte() }
                 o.write(bb, 0, k * 2); if (parca != null) { yig.write(bb, 0, k * 2); if (yig.size() >= 9600) { parca.invoke(yig.toByteArray()); yig.reset() } }      // telefon konuşurken de yazıya döker (300 ms)
@@ -50,8 +53,8 @@ class Dinleyici(private val seviye: (Float) -> Unit, private val parca: ((ByteAr
                 if (konus >= 6) basladi = true
                 if (t % 3 == 0) ana.post { seviye(((db + 55) / 45).coerceIn(0f, 1f)) }
                 if (yazilan) sonYazi++      // söz bitti: ses kesildi ve yazı durdu; gürültü sürse de yazı iki buçuk saniyedir değişmiyorsa biter
-                if (basladi && sessiz * 30 > 950 && (!yazilan || sonYazi * 30 > 700)) break
-                if (yazilan && sonYazi * 30 > (if (basladi) 2500 else 1700)) { basladi = true; break }
+                if (basladi && sessiz * 30 > ara && (!yazilan || sonYazi * 30 > 700)) break
+                if (yazilan && sonYazi * 30 > (if (basladi) maxOf(2500, ara + 1000) else maxOf(1700, ara))) { basladi = true; break }
                 if (!basladi && !yazilan && t * 30 > beklemeSn * 1000) break
                 t++
             }
@@ -85,6 +88,7 @@ class Okuyucu(c: Context) {
         val s = m.replace(Regex("[*_#`>|]"), " ").replace(Regex("https?://\\S+"), "bağlantı").take(3000)
         t.speak(s, TextToSpeech.QUEUE_FLUSH, Bundle().apply { putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC) }, "e")
     }
+    val konusuyor get() = son != null || bekleyen != null
     fun sus() { son = null; bekleyen = null; try { t.stop() } catch (_: Exception) {} }
     fun kapat() = t.shutdown()
 }

@@ -21,6 +21,7 @@ def bul(m, s=8):
         time.sleep(.3)
 def bas(x): sh("input tap %d %d" % (x["x"], x["y"])); time.sleep(.6)
 def cek(x, a, b): sh("input swipe %d %d %d %d 700" % (x["x"], x["y"], a, b)); time.sleep(1.2)
+def mikmenu(x): sh("; ".join(["input tap %d %d" % (x["x"], x["y"])] * 3)); time.sleep(1.2); y = bul("Mikrofon", 3); y and bas(y); time.sleep(.6)
 def uzun(x): sh("input swipe %d %d %d %d 1000" % (x["x"], x["y"], x["x"], x["y"])); time.sleep(.6)
 yakin = lambda x, a, b, p=25: bool(x) and abs(x["x"] - a) < p and abs(x["y"] - b) < p
 async def ws(w):
@@ -71,12 +72,12 @@ try:
         cek(m, 250, 900); y1 = bul("Konuşarak yaz"); gor("tasindi"); d("sürüklenen yerde durur", yakin(y1, 250, 900), y1); d("sürüklemek dinlemeyi başlatmaz", not bul("Bitir", 1)); time.sleep(2); d("az sonra da orada", yakin(bul("Konuşarak yaz"), 250, 900), bul("Konuşarak yaz"))
         d("uygulama kapanıp açılınca aynı yerde", yakin(ac(0), 250, 900)); d("başka kutuda da aynı yerde", yakin(ac(1), 250, 900)); d("şifre kutusunda çıkmaz", not ac(2))
         m = ac(0); cek(m, 540, 1950); y2 = bul("Konuşarak yaz"); gor("klavyenin-uzerinde"); d("klavyenin üzerine de konabilir", yakin(y2, 540, 1950, 40), y2)
-        uzun(y2); x = bul("Yerini başa al", 3); gor("menu"); d("basılı tutunca menü açılır", x, dokum())
+        mikmenu(y2); x = bul("Yerini başa al", 3); gor("menu"); d("menüden mikrofon ayarları açılır", x, dokum())
         if x: bas(x); d("yerini başa al", yakin(bul("Konuşarak yaz"), ilk["x"], ilk["y"], 15), (ilk, bul("Konuşarak yaz")))
     # --- internetsiz yazma
     y, dr = konus("internetsiz", 17); d("internetsiz olduğunu söyler", "internetsiz" in str(dr), dr); d("söz doğru ve noktalı yazıldı", all(q in y.replace("Ç", "ç") for q in DOGRU) and "Bu bana" in y and "." in y, y[:300])
     # --- bu uygulamada gösterme
-    m = ac(0); uzun(m); x = bul("Bu uygulamada gösterme", 3)
+    m = ac(0); mikmenu(m); x = bul("Bu uygulamada gösterme", 3)
     if d("menüde gizle var", x, ""): bas(x); d("gizlenince gider", not bul("Konuşarak yaz", 2)); d("yeniden açınca da çıkmaz", not ac(0))
     sh("am start -W -n %s/com.bilgin.egemen.ekran.AyarActivity" % PK); time.sleep(2); gor("ayar-gizlenen"); m = re.search(r'text="Gizlenen 1 uygulamada yeniden göster"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', adb("exec-out", "uiautomator dump /dev/tty"))
     if d("ayarda geri açma düğmesi var", m): sh("input tap %d %d" % ((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2)); time.sleep(1)

@@ -116,14 +116,13 @@ object Isler {
     private fun gunu(g: String?, simdi: An) = when (g) { "bugun" -> simdi.gun; "yarin" -> simdi.gun + 1; "obur gun" -> simdi.gun + 2; "dun" -> simdi.gun - 1; else -> null }
     fun uzunGun(g: Int): String { val (y, a, d) = An.tarih(g); return "$d ${listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")[a - 1]} $y, ${Tekrar.GUN_AD[Math.floorMod(g + 3, 7)]}" }
 
-    fun coz(metin: String, simdi: An): Is? {
+    fun coz(metin: String, simdi: An): Is? { val t = TarihYazi.al(metin, simdi); val u = Uyandir.duz(t.metin); val i = TarihYazi.tasi(coz0(u, simdi), t.gun).let { if (it is Is.Kur && Uyandir.alarmMi(u)) it.copy(l = Uyandir.duzelt(it.l, u, simdi)) else it }; return if (t.gecmis && (i is Is.Kur || i is Is.NeZaman)) Is.Cevap(An.tarih(t.gun!!).let { "Söylediğiniz tarih geçmiş (%02d.%02d.%d). Hatırlatma kurmadım.".format(java.util.Locale.ROOT, it.third, it.second, it.first) }) else i }
+    private fun coz0(metin: String, simdi: An): Is? {
         val ham = ZamanSoz.harfle(Gundelik.sadele(metin)); val s = sade(ham); if (s.isEmpty() || s.length > 400) return null
         // gürültüde «hatırlat» sonu «hatırlattı» diye duyulabiliyor: zamanı açıksa sorularak kurulur
         if (DUY_H.containsMatchIn(s) && !r("^(?:ne|neden|niye|nasil|kim|neyi|hangi|dun|gecen)\\b|\\b(?:ne|dun|bana mi)\\b").containsMatchIn(s)) ZamanSoz.coz(rx("hatırlatt\\w*", true).replace(ham, "hatırlat"), simdi)?.let { l -> if (l.all { it.zaman != null && it.metin != "Hatırlatma" }) return Is.Kur(l, "tahmin") }
         val m0 = yonelme(Gundelik.saatDuz(rx("^(?:hey\\s+)?egemen[,.]?\\s+", true).replace(ham, "")))
         if (YARDIM.matches(s)) return Is.Yardim
-        // kurulamayan tekrar tek seferlik gibi kurulmaz, söylenir
-        if (GUN_ASIRI.containsMatchIn(s) && r("hatirlat|uyandir|alarm|unuttur|haber ver").containsMatchIn(s)) return Is.Cevap("Gün aşırı tekrarı kuramıyorum. Günlerini söylerseniz kurarım: «Her pazartesi, çarşamba, cuma sekizde çiçekleri sula diye hatırlat» gibi.")
         if (SAAT.matches(s)) return Is.Cevap("Saat ${simdi.saatYazi}.")
         GUNSOR.find(s)?.let { val g = gunu(it.groupValues[1].ifEmpty { "bugun" }, simdi)!!; return Is.Cevap((if (it.groupValues[1].isEmpty()) "Bugün" else mapOf("bugun" to "Bugün", "yarin" to "Yarın", "dun" to "Dün", "obur gun" to "Öbür gün")[it.groupValues[1]]!!) + " " + uzunGun(g) + ".") }
         if (PIL.matches(s)) return Is.Pil
@@ -140,6 +139,7 @@ object Isler {
         if (!ZAMAN_SORUSU.containsMatchIn(s)) ZamanSoz.coz(Gundelik.zamanDuz(m0, simdi), simdi)?.let { l0 -> var l = Gundelik.adla(l0); if (l.size == 1 && l[0].zaman == null) return Is.NeZaman(m0, l[0].metin); if (l.size == 1) saatliBol(m0, simdi)?.let { l = it }; return Is.Kur(l, if (l.size > 1) "" else ZamanSoz.supheli(l[0], ZamanSoz.sureSozu(Gundelik.zamanDuz(m0, simdi)))) }
         // hesap ve tarih
         SayiSoz.bol(s)?.let { return Is.Cevap(it) }
+        if (r("^(?:\\d|yarim|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|yuz|bin).* (?:yarisi|(?:ucte|dortte|beste|onda) (?:bir|iki|uc|dort)\\w*)(?: (?:kac|ne|nedir|lira|tl|eder|yapar|kadar|olur))*$").matches(s)) SayiSoz.gundelik(s)?.let { return Is.Cevap(it) }
         SayiSoz.hesap(AYRIK.replace(s, "$1'$2"))?.let { return Is.Cevap(it) }
         Birim.coz(s)?.let { return Is.Cevap(it) }; Gundelik.doviz(s)?.let { return it }; Gundelik.hava(m0, s, simdi)?.let { return it }
         KAC_GUN.find(s)?.let { m -> gunBul(m.groupValues[1], simdi)?.let { g -> return Is.Cevap(if (g == simdi.gun) "Bugün." else "${g - simdi.gun} gün kaldı: ${uzunGun(g)}.") } }
@@ -175,9 +175,14 @@ object Isler {
     }
     private val OZEL = mapOf("yilbasi" to (1 to 1), "yeni yil" to (1 to 1), "cumhuriyet bayrami" to (10 to 29), "23 nisan" to (4 to 23), "19 mayis" to (5 to 19), "30 agustos" to (8 to 30), "15 temmuz" to (7 to 15))
     // Diyanet'in yayımladığı 2027 takvimi; sonraki yıl yayımlanınca eklenir, bilinmeyen yıl uydurulmaz
-    private val GUN_ASIRI = r("\\b(?:iki|uc|dort|bes|on|[2-9]|1\\d) (?:gunde|haftada|ayda) bir\\b|\\bgun ?asiri\\b")
     private val DINI = listOf("ramazan bayram" to An.gunNo(2027, 3, 9), "seker bayram" to An.gunNo(2027, 3, 9), "kurban bayram" to An.gunNo(2027, 5, 16), "ramazan" to An.gunNo(2027, 2, 8), "bayram" to An.gunNo(2027, 3, 9), "bayram" to An.gunNo(2027, 5, 16)); private val SABIT = listOf("yilbasi|yeni yil" to (1 to 1), "sevgililer" to (2 to 14), "cocuk bayram|ulusal egemenlik" to (4 to 23), "isci bayram|emek" to (5 to 1), "genclik" to (5 to 19), "zafer" to (8 to 30), "cumhuriyet" to (10 to 29))
     /** «bayram», «kurban bayramı», «yılbaşı»: sıradaki tarihi. */
+    // «dişçi ne zamandı», «toplantı kaçtaydı», «dişçiyi ne zamana kurmuştum»
+    private val NEYDI = r("^(.{2,40}?)(?: (?:hatirlatma\\w*|randevu\\w*|alarm\\w*))? (?:(ne zamandi|ne zamana kur\\w*|ne zaman kur\\w*|(?:saat )?kacta(?:ydi|di)|hangi gundu|ne gundu)|ne zaman|saat kacta|kacta|hangi gun)$")
+    /** Kurulu bir hatırlatma mı soruluyor: (aranan sözler, kesin mi). Kesin değilse yalnız uyan hatırlatma varsa cevaplanır, yoksa söz başka yoldan sürer. */
+    fun neydi(m: String): Pair<List<String>, Boolean>? { val s = sade(m); val g = NEYDI.find(s) ?: return null; val w = g.groupValues[1].split(" ").filter { it.length > 2 && !r("benim|bizim|bugun\\w*|yarin\\w*|simdi|acaba|egemen|hatirlatma\\w*|randevu\\w*|alarm\\w*").matches(it) }; return if (w.isEmpty() || w.size > 4) null else w to g.groupValues[2].isNotEmpty() }
+    /** Aranan sözlerin hepsi hatırlatmanın metninde geçiyor mu; ekler sayılmaz («dişçim» = «Dişçiye git»). */
+    fun neydiUyar(w: List<String>, metin: String): Boolean { val d = sade(metin).split(" "); return w.all { a -> d.any { b -> val n = a.commonPrefixWith(b).length; n >= 3 && n >= minOf(a.length, b.length) - 2 && n * 10 > maxOf(a.length, b.length) * 5 } } }
     fun ozelGun(s: String, b: Int): Int? { SABIT.firstOrNull { r("\\b(?:${it.first})").containsMatchIn(s) }?.second?.let { (a, g) -> val y = An.tarih(b).first; return An.gunNo(y, a, g).let { if (it < b) An.gunNo(y + 1, a, g) else it } }; val ad = DINI.firstOrNull { r("\\b" + it.first).containsMatchIn(s) }?.first ?: return null; return DINI.firstOrNull { it.first == ad && it.second >= b }?.second }
     private fun gunBul(s: String, simdi: An): Int? {
         ozelGun(s, simdi.gun)?.let { return it }

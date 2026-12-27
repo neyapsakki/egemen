@@ -15,7 +15,11 @@ object Zincir {
         data class Yerel(val k: Komut.K) : Adim()
         data class Yap(val i: Is) : Adim()
         /** Uygulamanın herkese açık adresi doğrudan açılır; [soz] açılınca söylenir. */
-        data class Adres(val ad: String, val paket: List<String>, val uri: String, val soz: String) : Adim()
+        data class Adres(val ad: String, val paket: List<String>, val uri: String, val soz: String, /** doluysa açılan sayfadan bu ürünün fiyatları okunur */ val fiyat: String = "") : Adim()
+        /** Yapay zekâ uygulamasında model seçme: «yüksek», «hızlı» ya da modelin adı. */
+        data class Model(val ne: String) : Adim()
+        /** İnternette aranır, sayfalar okunur, uyan cümleler kaynağıyla gösterilir. */
+        data class Arastir(val ne: String) : Adim()
         /** Müzik uygulamasında aranıp çalınır; [paket] boşsa kurulu olan kullanılır. */
         data class Cal(val ad: String, val paket: String, val aranan: String) : Adim()
         /** Ekrandaki listenin [n]. öğesi (-1 sonuncu): «ilk videoyu aç». */

@@ -88,7 +88,7 @@ try:
     # ---- resimdeki yazıyı seçme (Chrome)
     sh("echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome"); sh("am start -a android.intent.action.VIEW -d http://10.0.2.2:5901/sayfa com.android.chrome"); time.sleep(12); gor("chrome")
     e = dokum(True); d("Chrome sayfasının yazısı ve adresi görüldü", "300 ml su" in e["yazi"] and "10.0.2.2" in e["adres"], {k: str(e[k])[:300] for k in e})
-    dok("Egemen"); gor("menu"); dok("Yazı seç"); s = bul("Parmağınızla", 25); d("resimdeki yazılar bulundu", s); gor("sec-bos")
+    yay("--es ayar dugme --ez v true"); time.sleep(1); dok("Egemen"); gor("menu"); dok("Yazı seç"); s = bul("Parmağınızla", 25); d("resimdeki yazılar bulundu", s); gor("sec-bos")
     sh("input swipe 30 %d %d %d 600" % (sz[1] * 0.12, sz[0] - 30, sz[1] * 0.75)); time.sleep(1); y = (bul("Seçilen yazı", 3, True) or {}).get("t", ""); gor("sec-dolu"); d("parmakla seçince RESMİN içindeki yazı da seçildi", "FIYAT" in y.upper() and "249" in y, y)
     dok("Nota gönder"); l = notta("249"); d("resimdeki yazı nota gitti, kaynağı Chrome", l and any(s["bicim"] == "kaynak" and "Chrome" in s["metin"] for s in l), l)
     # ---- kalem

@@ -20,7 +20,7 @@ try:
     m = ac("1", "Claude'a sorun"); d("klavyeyle açıldı", m and klavye(), klavye()); m and bas(m); time.sleep(2); once = kutu(); sh("input keyevent BACK"); time.sleep(1.5); gor("klavye-indi"); d("klavye indi, hâlâ dinliyor", not klavye() and bul("Bitir", 2), dokum()); time.sleep(7); x = bul("Bitir", 1); x and bas(x); time.sleep(5); y = kutu(); gor("sonuc"); d("konuşmanın sonu da yazıldı", y and "geldi" in y.lower() and "Ugreen" in y, (once, y))
     # ana ekran: konuşma biter, düğme kalır; basınca Egemen dinler
     m = ac("1", "Gemini'a sorun"); m and bas(m); time.sleep(3); sh("input keyevent HOME"); time.sleep(4); gor("ana-ekran"); d("ana ekranda dinleme bitti", not bul("Bitir", 1), dokum()); m = bul("Konuşarak yaz", 5); d("ana ekranda düğme duruyor", m)
-    if m: bas(m); time.sleep(2); gor("ana-dinliyor"); y = [q["m"] or q["t"] for q in dokum()]; d("yazı yeri yokken Egemen açıldı", "Durum" in y or "Konuş" in y, y[:8]); sh("input keyevent BACK"); x = bul("Kapat", 2); x and bas(x)
+    if m: bas(m); time.sleep(2); gor("ana-dinliyor"); y = [q["m"] or q["t"] for q in dokum()]; d("yazı yeri yokken asistan kendiliğinden açılmadı", "Asistanı kapat" not in y, y[:8]); sh("input keyevent BACK"); x = bul("Kapat", 2); x and bas(x)
     time.sleep(2); p = sh("pidof %s" % PK).split()[0]; t0 = sh("cat /proc/%s/stat" % p).split(); time.sleep(20); t1 = sh("cat /proc/%s/stat" % p).split(); yuk = (int(t1[13]) + int(t1[14]) - int(t0[13]) - int(t0[14])) / 20; d("boşta beklerken telefonu yormuyor", yuk < 5, "yüzde %.1f" % yuk)
 except Exception: d("beklenmedik", False, traceback.format_exc()[-900:])
 co = adb("logcat", "-d", "-b", "crash"); d("uygulama çökmedi", "com.bilgin" not in co, co[-1500:]); open(O + "/logcat.txt", "w").write(adb("logcat", "-d")[-300000:])

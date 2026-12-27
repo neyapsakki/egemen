@@ -5,7 +5,7 @@ package com.bilgin.soz
  * Depo'daki sistem/depo/jarvis.py + anla.py söz kurallarının telefondaki eşidir; ikisi sistem/testler/telefon/soz_karsilastir.py ile yan yana denenir.
  */
 object ZamanSoz {
-    data class Hatirlatma(val zaman: An?, val metin: String, val tekrar: String?)
+    data class Hatirlatma(val zaman: An?, val metin: String, val tekrar: String?, /** «alarm kur», «uyandır»: hep sesli çalar */ val alarm: Boolean = false)
 
     val SAYI = linkedMapOf("bir" to 1, "iki" to 2, "üç" to 3, "dört" to 4, "beş" to 5, "altı" to 6, "yedi" to 7, "sekiz" to 8, "dokuz" to 9, "on" to 10, "on bir" to 11, "on iki" to 12, "yirmi" to 20, "otuz" to 30, "kırk" to 40, "kırk beş" to 45, "elli" to 50)
     private val SAYI_EK = linkedMapOf("birde" to 1, "ikide" to 2, "üçte" to 3, "dörtte" to 4, "beşte" to 5, "altıda" to 6, "yedide" to 7, "sekizde" to 8, "dokuzda" to 9, "onda" to 10, "on birde" to 11, "on ikide" to 12)
@@ -71,6 +71,9 @@ object ZamanSoz {
     private val GAD = GUNLER.keys.sortedByDescending { it.length }.joinToString("|"); private val GAD_R = rx(GAD)
     private val GUNLERI = rx("\\bher (?:(?:$GAD)\\b[\\s,]*(?:ve |ile )?)+(?:günü|gün)?|\\b(?:(?:$GAD)\\b[\\s,]*(?:ve |ile )?)+günleri|\\b(?:$GAD)l[ea]r[iı]\\b"); private val HER_GUN = rx("\\b(?:her ?gün\\b|her (?=sabah|akşam|gece|öğlen))\\s*")
     private val YILLIK = rx("\\bher (?:yıl|sene)\\b|\\b(?:yılda|senede) bir(?: kere| kez| defa)?\\b")
+    /** «gün aşırı», «iki günde bir», «her 3 haftada bir», «altı ayda bir» */
+    private val ARAYLA by lazy { rx("\\b(?:her )?(?:(\\d{1,2}|${SAYI.keys.sortedByDescending { it.length }.joinToString("|")}) (gün|hafta|ay)(?:de|da|te|ta) bir(?: kere| kez| defa)?|gün ?aşırı)\\b") }
+    private val GAD_GUN = rx("(?<!\\p{L})(?:$GAD)(?!\\p{L})"); private val BASLA = rx("\\b(?:itibaren|başla\\w*)\\b|(?<=yarın|bugün)(?:dan|den)\\b")
     /** (tekrar ya da null, tekrar sözü çıkarılmış metin) */
     fun tekrarCoz(t: String): Pair<String?, String> {
         val u = gunSayisi(T3.replace(T2.replace(T1.replace(t, "her ayın 1inde"), "her ayın "), "her ayın 1inde"))
@@ -202,6 +205,10 @@ object ZamanSoz {
         coklu(ham, simdi)?.let { return it }
         aralikCoz(t, simdi)?.let { return listOf(it.copy(metin = buyut(temizMetin(it.metin).ifEmpty { "Hatırlatma" }))) }
         if (YILLIK.containsMatchIn(t)) { val (g, k) = tarihCoz(saatKumeTemizle(YILLIK.replace(t, " ")), simdi); if (g != null) { val (z, kalan) = zamanCoz(k, An(simdi.gun, 0), true); val tk = Tekrar.yil(g); val dk = z?.dk ?: 540; return listOf(Hatirlatma(Tekrar.sonraki(An(simdi.gun - 1, dk), tk, simdi), buyut(temizMetin(kalan).ifEmpty { "Hatırlatma" }), tk)) } }
+        val tr = IKILI.replace(t) { (ONLAR[it[1]!!]!! + BIRLER[it[2]!!]!!).toString() }
+        ARAYLA.find(tr)?.let { m -> val (n, br) = if (m[2] == null) 2 to "gün" else (m[1]!!.toIntOrNull() ?: SAYI[m[1]!!] ?: 0) to m[2]!!; if (n in 2..99) { val (g, k) = tarihCoz(saatKumeTemizle(BASLA.replace(HER_GUN.replace(tr.replace(m.value, " "), " "), " ")), simdi); val gunlu = g == null && GAD_GUN.containsMatchIn(k); val (z0, kalan) = if (gunlu) zamanCoz(k, simdi) else zamanCoz(k, An(simdi.gun, 0), true); val dk = z0?.dk ?: 540
+            var b = g ?: if (gunlu && z0 != null) z0.gun else simdi.gun; if (An(b, dk) <= simdi) b = if (g == null) b + 1 else b + 7; val ic = temizMetin(kalan).let { if (it.isEmpty() || it == "uyandır" || it == "uyan") (if (UYANDIR.containsMatchIn(t)) "Uyanma vakti" else "Hatırlatma") else it }
+            return listOf(Hatirlatma(An(b, dk), buyut(ic), if (br == "ay") Tekrar.arayla("nay", n, b) else Tekrar.arayla("gun", if (br == "hafta") n * 7 else n, b))) } }
         val (tk, t1) = tekrarCoz(t); val t2 = saatKumeTemizle(t1); val (g, t3) = if (tk != null) null to t2 else tarihCoz(t2, simdi)
         var (z, kalan) = if (tk == null && g == null) zamanCoz(t3, simdi) else zamanCoz(t3, An(simdi.gun, 0), true)
         if (g != null) { z = An(g, z?.dk ?: 540); if (z <= simdi) z = null }
@@ -233,7 +240,7 @@ object ZamanSoz {
         if (n.zaman == null) return "ne zaman olduğu"
         val h = kucuk(ham); val tk = n.tekrar ?: ""
         if (tk.startsWith("ay:") && !AYLI.containsMatchIn(h)) return "bu ay mı, her ay mı olduğu"
-        if (tk.startsWith("yil:")) return if (HATIRLAT_SAY.findAll(h).count() <= 1 && ham.length <= 110 && soz(n.metin) <= 7) "" else TAMAMI
+        if (tk.startsWith("yil:") || Tekrar.araylaMi(tk)) return if (HATIRLAT_SAY.findAll(h).count() <= 1 && ham.length <= 110 && soz(n.metin) <= 7) "" else TAMAMI
         if (tk.startsWith("dk:")) return if (HATIRLAT_SAY.findAll(h).count() == 1 && ham.length <= 110 && soz(n.metin) <= 7) "" else TAMAMI
         if (SAAT_R.findAll(sayiDegistir(saatSozu(h))).count() > 1 && !DEGISTI.containsMatchIn(h)) return "birden çok saat"
         return if (!sadeMi(ham) || HATIRLAT_SAY.findAll(h).count() > 1 || ham.length > 110) TAMAMI else ""

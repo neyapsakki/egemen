@@ -26,7 +26,9 @@ object Kisayol {
     fun kur(c: Context) { if (Build.VERSION.SDK_INT < 25) return; try { val m = c.getSystemService(ShortcutManager::class.java)
         m.dynamicShortcuts = listOf(Triple("konus", "Konuşarak not", R.drawable.kisa_mik), Triple("yeni", "Yeni not", R.drawable.kisa_not), Triple("hatirlat_yeni", "Hatırlat", R.drawable.kisa_zil)).mapIndexed { i, (k, ad, r) -> ShortcutInfo.Builder(c, k).setShortLabel(ad).setLongLabel(ad).setIcon(Icon.createWithResource(c, r)).setIntent(niyet(c, k)).setRank(i).build() } } catch (_: Exception) {} }
     fun aracEkle(c: Context): Boolean { if (Build.VERSION.SDK_INT < 26) return false; val m = AppWidgetManager.getInstance(c); return m.isRequestPinAppWidgetSupported && m.requestPinAppWidget(ComponentName(c, EvAraci::class.java), null, null) }
-    fun hizliEkle(c: Context, sonra: (Boolean) -> Unit) { if (Build.VERSION.SDK_INT < 33) { sonra(false); return }; c.getSystemService(StatusBarManager::class.java).requestAddTileService(ComponentName(c, HizliNot::class.java), "Yeni not", Icon.createWithResource(c, R.drawable.eg_not), c.mainExecutor) { r -> sonra(r == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || r == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) } }
+    fun soyleEkle(c: Context, sonra: (Boolean) -> Unit) = karo(c, HizliSoyle::class.java, "Egemen'e söyle", R.drawable.eg_mik, sonra)
+    fun hizliEkle(c: Context, sonra: (Boolean) -> Unit) = karo(c, HizliNot::class.java, "Yeni not", R.drawable.eg_not, sonra)
+    private fun karo(c: Context, k: Class<*>, ad: String, r_: Int, sonra: (Boolean) -> Unit) { if (Build.VERSION.SDK_INT < 33) { sonra(false); return }; c.getSystemService(StatusBarManager::class.java).requestAddTileService(ComponentName(c, k), ad, Icon.createWithResource(c, r_), c.mainExecutor) { r -> sonra(r == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || r == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) } }
 }
 
 /** Yukarıdan inen hızlı düğmelerdeki «Yeni not». Telefon kilitliyken önce kilit açılır. */
@@ -34,6 +36,13 @@ class HizliNot : TileService() {
     override fun onStartListening() { qsTile?.apply { state = Tile.STATE_INACTIVE; label = "Yeni not"; icon = Icon.createWithResource(this@HizliNot, R.drawable.eg_not); updateTile() } }
     @SuppressLint("StartActivityAndCollapseDeprecated") @Suppress("DEPRECATION")
     override fun onClick() { val ac = { if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(Kisayol.bekleyen(this, 41, "yeni")) else startActivityAndCollapse(Kisayol.niyet(this, "yeni")) }; if (isLocked) unlockAndRun { ac() } else ac() }
+}
+
+/** Yukarıdan inen hızlı düğmelerdeki «Egemen'e söyle»: panel kapanır, önde duran uygulama kapanmadan Egemen dinler. */
+class HizliSoyle : TileService() {
+    override fun onStartListening() { qsTile?.apply { state = Tile.STATE_INACTIVE; label = "Egemen'e söyle"; icon = Icon.createWithResource(this@HizliSoyle, R.drawable.eg_mik); updateTile() } }
+    @SuppressLint("StartActivityAndCollapseDeprecated") @Suppress("DEPRECATION")
+    override fun onClick() { val i = Intent(this, AsistanActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); val ac = { if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 46, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)) else startActivityAndCollapse(i) }; if (isLocked) unlockAndRun { ac() } else ac() }
 }
 
 /** Ana ekran aracı: sıradaki hatırlatmalar ve üç düğme (konuş, yaz, hatırlat). */

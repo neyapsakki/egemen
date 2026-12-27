@@ -42,7 +42,23 @@ class Ayar(c: Context) {
     }
 
     private fun b(ad: String, v: Boolean) = p.getBoolean(ad, v)
-    var dugme: Boolean get() = b("dugme", true); set(v) { p.edit().putBoolean("dugme", v).apply() }
+    /** 1.0.36: ikinci yuvarlak düğme. Mikrofon hep ekrandaysa gerekmez (menüsü mikrofona üç kez basınca açılır); kullanıcı açarsa durur. */
+    var dugme: Boolean get() = if (p.contains("dugme2")) b("dugme2", true) else b("dugme", true) && !(yazMik && mikHep); set(v) { p.edit().putBoolean("dugme2", v).apply() }
+    /** Mikrofon henüz çalışamıyorsa (ses dosyası inmemişse) ekranda hiç düğme kalmasın diye. */
+    val dugmeYedek: Boolean get() = !p.contains("dugme2") && b("dugme", true)
+    /** 1.0.37: mikrofon kenarda ince çizgi olarak dursun: "" (düğme), "sag", "sol". */
+    var kenar: String get() = p.getString("kenar", "")!!; set(v) { p.edit().putString("kenar", v).apply() }
+    /** Çizginin yeri, ekran boyunun binde kaçı. */
+    var kenarY: Int get() = p.getInt("kenar_y", 420); set(v) { p.edit().putInt("kenar_y", v.coerceIn(60, 860)).apply() }
+    /** Ekranda duran hatırlatma kartının yeri (üstten piksel); -1 baştaki yer. */
+    var uyariY: Int get() = p.getInt("uyari_y", -1); set(v) { p.edit().putInt("uyari_y", v).apply() }
+    /** Az önce kopyalanan IBAN, kargo no, telefon, tarih için öneri. */
+    /** Banka bildiriminden masraf önerisi: kullanıcı açmadıkça bildirimlere hiç bakılmaz. */
+    var harcama: Boolean get() = b("harcama", false); set(v) { p.edit().putBoolean("harcama", v).apply() }
+    var harcamaYok: Set<String> get() = p.getStringSet("harcama_yok", emptySet())!!.toSet(); set(v) { p.edit().putStringSet("harcama_yok", v).apply() }
+    var pano: Boolean get() = b("pano", true); set(v) { p.edit().putBoolean("pano", v).apply() }
+    /** Ses tanıma ve söz anlama bellekte hazır beklesin. */
+    var hazirBekle: Boolean get() = b("hazir_bekle", true); set(v) { p.edit().putBoolean("hazir_bekle", v).apply() }
     var hemen: Boolean get() = b("hemen", false); set(v) { p.edit().putBoolean("hemen", v).apply() }
     var secince: Boolean get() = b("secince", true); set(v) { p.edit().putBoolean("secince", v).apply() }
     var sesli: Boolean get() = b("sesli", true); set(v) { p.edit().putBoolean("sesli", v).apply() }
@@ -83,6 +99,9 @@ class Ayar(c: Context) {
     /** Hava sorulunca bir kez söylenen şehir: «ad|enlem|boylam». */
     var sehir: String get() = p.getString("sehir", "")!!; set(v) { p.edit().putString("sehir", v).apply() }
     var yaziBoy: Int get() = p.getInt("yazi_boy", 1); set(v) { p.edit().putInt("yazi_boy", v).apply() }
+    /** Sabah özetine kullanıcı isterse eklenenler: hava ve seçtiği haber konuları («*»: günün haberleri, boş: kapalı). */
+    var sabahHava: Boolean get() = p.getBoolean("sabah_hava", false); set(v) { p.edit().putBoolean("sabah_hava", v).apply() }
+    var sabahHaber: String get() = p.getString("sabah_haber", "")!!; set(v) { p.edit().putString("sabah_haber", v).apply() }
     /** Sabah özeti: gün içindeki dakikası; kapalıysa -1. */
     var sabah: Int get() = p.getInt("sabah", 480); set(v) { p.edit().putInt("sabah", v).apply() }
     var notId: Int get() = p.getInt("not_id", 0); set(v) { p.edit().putInt("not_id", v).apply() }

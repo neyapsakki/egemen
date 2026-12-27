@@ -32,13 +32,15 @@ object Kafa {
                 PARCA.filter { "onnx" in it.ad }.forEach { File(y, it.ad).delete() }; File(y, "tamam").writeText("1"); suruyor = false; soyle("")
             } catch (e: Exception) { suruyor = false; soyle(if (e is IllegalStateException) e.message ?: "Olmadı." else "İnternet kesildi; kaldığı yerden sürer.") } finally { try { if (uyanik?.isHeld == true) uyanik.release() } catch (_: Exception) {} } }.start() }
     fun durdur() { dur = true }
+    fun sicak(c0: Context) { val c = c0.applicationContext; if (SesModeli.tut && hazirMi(c)) sira.execute { if (motor == null) try { motor = KafaMotor(yer(c)) } catch (e: Throwable) { android.util.Log.w("Egemen", "kafa", e) } } }
+    fun bosalt() { sira.execute { motor?.close(); motor = null } }
     fun sil(c0: Context) { val c = c0.applicationContext; p(c).edit().putBoolean("istemiyor", true).apply(); sira.execute { motor?.close(); motor = null; yer(c).listFiles()?.forEach { it.delete() }; soyle("") } }
     private fun ozet(f: File): String { val o = MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; o.update(b, 0, k) } }; return o.digest().joinToString("") { "%02x".format(it) } }
 
     private val sira = Executors.newSingleThreadExecutor { Thread(it, "egemen-kafa").apply { isDaemon = true } }; private var motor: KafaMotor? = null; private var sayac = 0
     /** Sonuç ana iplikte gelir; kafa yoksa ya da açılamazsa boş liste. */
     fun sor(c0: Context, m: String, sonra: (List<Pair<String, Float>>) -> Unit) { val c = c0.applicationContext; if (!hazirMi(c)) { sonra(emptyList()); return }
-        sira.execute { val t0 = System.currentTimeMillis(); val r = try { (motor ?: KafaMotor(yer(c)).also { motor = it }).bak(m) } catch (e: Throwable) { android.util.Log.w("Egemen", "kafa", e); emptyList() }; android.util.Log.i("EgemenKafa", "%s %.2f %d ms".format(r.firstOrNull()?.first, r.firstOrNull()?.second ?: 0f, System.currentTimeMillis() - t0)); val k = ++sayac; ana.post { sonra(r) }; ana.postDelayed({ sira.execute { if (k == sayac) { motor?.close(); motor = null } } }, 120000) } }
+        sira.execute { val t0 = System.currentTimeMillis(); val r = try { (motor ?: KafaMotor(yer(c)).also { motor = it }).bak(m) } catch (e: Throwable) { android.util.Log.w("Egemen", "kafa", e); emptyList() }; android.util.Log.i("EgemenKafa", "%s %.2f %d ms".format(r.firstOrNull()?.first, r.firstOrNull()?.second ?: 0f, System.currentTimeMillis() - t0)); val k = ++sayac; ana.post { sonra(r) }; ana.postDelayed({ sira.execute { if (k == sayac && !SesModeli.tut) { motor?.close(); motor = null } } }, 120000) } }
 
     // ---- seçtirilen sözler: bir daha sorulmaz (yalnız bu telefonda durur)
     private var secim: com.bilgin.soz.Secim? = null; private fun sec(c: Context) = secim ?: com.bilgin.soz.Secim(p(c).getString("secim", "") ?: "").also { secim = it }

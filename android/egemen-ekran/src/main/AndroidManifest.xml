@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
@@ -37,6 +39,7 @@
         </receiver>
         <provider android:name=".HatirlatBaslat" android:authorities="${applicationId}.hatirlat" android:exported="false" />
         <provider android:name=".DosyaVer" android:authorities="${applicationId}.dosya" android:exported="false" android:grantUriPermissions="true" />
+        <service android:name=".CalServisi" android:exported="false" android:directBootAware="true" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".YedekServisi" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".KuyrukServisi" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name="com.bilgin.defter.EsitleServisi" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
@@ -45,6 +48,9 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/ev_araci" />
         </receiver>
         <service android:name=".HizliNot" android:label="Yeni not" android:icon="@drawable/eg_not" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".HizliSoyle" android:label="Egemen'e söyle" android:icon="@drawable/eg_mik" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
         <activity android:name=".EvActivity" android:label="Egemen" android:exported="true" android:launchMode="singleTask" android:theme="@style/EvTema"
