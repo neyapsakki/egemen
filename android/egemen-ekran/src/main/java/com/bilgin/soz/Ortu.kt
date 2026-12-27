@@ -6,7 +6,7 @@ import com.bilgin.egemen.ekran.Komut
 object Ortu {
     class D(val yazi: String, val kimlik: String, val sol: Int, val ust: Int, val sag: Int, val alt: Int)
     private val KAPAT = Regex("^(?:x|[✕✖×╳❌]|kapat(?: dugmesi| butonu|in)?|reklami kapat|pencereyi kapat|close(?: ad| button| dialog)?|dismiss|(?:belki )?daha sonra(?: hatirlat)?|(?:belki )?sonra|simdi degil|hayir,? tesekkurler|tesekkurler,? istemiyorum|atla|gec|istemiyorum|ilgilenmiyorum|vazgec|not now|skip|no,? thanks|maybe later)$")
-    private val KIMLIK = Regex("(?:^|[/_])(?:\\w*(?:close|dismiss|kapat|skip)\\w*)$", RegexOption.IGNORE_CASE)
+    private val KIMLIK = Regex(trDesen("(?:^|[/_])(?:\\w*(?:close|dismiss|kapat|skip)\\w*)$"), RegexOption.IGNORE_CASE)
     /** [l]: ekrandaki dokunulabilen yerler. [en], [boy]: ekran ölçüsü. Dönen: sırası ya da -1. */
     fun bul(l: List<D>, en: Int, boy: Int): Int {
         val i = l.indexOfFirst { KAPAT.matches(Komut.duz(it.yazi).trim().trimEnd('.', '!', '>').trim()) || it.yazi.trim() in listOf("✕", "✖", "×", "╳", "❌", "X") }; if (i >= 0) return i

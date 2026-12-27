@@ -5,7 +5,7 @@ object Fis {
     class Sonuc(val tutar: String, val gun: Triple<Int, Int, Int>?, val ad: String)
     private const val T = "(\\d{1,3}(?:[. ]\\d{3})+[.,]\\s?\\d{2}|\\d{1,6}[.,]\\s?\\d{2})"
     private val TUTAR = Regex("[*xX₺]?\\s?$T(?!\\d)"); private val GUN = Regex("(?<!\\d)(\\d{1,2})\\s?[./-]\\s?(\\d{1,2})\\s?[./-]\\s?(20\\d{2}|\\d{2})(?!\\d)")
-    private val AD_DEGIL = Regex("(?iu)^(?:tarih|saat|fiş|fis|sicil|vergi|vkn|tckn|tel|adres|no|eku|mersis|fatura|e-?arşiv|sayın|teşekkür|bilgi fişi|hoş ?geldiniz|müşteri)|\\d{4,}|mah\\.|cad\\.|sok\\.|(?:v\\.?\\s?d\\.?)$")
+    private val AD_DEGIL = trR("(?iu)^(?:tarih|saat|fiş|fis|sicil|vergi|vkn|tckn|tel|adres|no|eku|mersis|fatura|e-?arşiv|sayın|teşekkür|bilgi fişi|hoş ?geldiniz|müşteri)|\\d{4,}|mah\\.|cad\\.|sok\\.|(?:v\\.?\\s?d\\.?)$")
     private fun duz(s: String) = com.bilgin.egemen.ekran.Komut.duz(s)
     /** «1.234,50», «1 234.50», «480,5 0» → «1234,50» */
     private fun oku(s: String): java.math.BigDecimal? { val x = s.replace(" ", ""); val k = x.takeLast(2); val t = x.dropLast(3).replace(Regex("[.,]"), ""); return "$t.$k".toBigDecimalOrNull() }

@@ -15,8 +15,9 @@ object SesKaynagi {
     fun yenile(c: Context) { adlar = null; hazirla(c) }
     fun turkceMi(s: String) = adlar?.turkce(s) ?: true
     private fun duz(m0: String): String { val m = com.bilgin.soz.Plan.harf(m0); val x = adlar ?: return m; return guvenli(m) { synchronized(x) { x.duzelt(m) } } }
-    private fun ipucu(): com.bilgin.yaz.Ipucu? { val x = adlar ?: return null; bakan?.join(150); return com.bilgin.yaz.Ipucu(x.ipuclari + ekranda.map { it.lowercase(java.util.Locale.ROOT) + "*" }, emptyList(), IPUCU) }
-    fun ipucular() = adlar?.let { com.bilgin.yaz.Ipucu(it.ipuclari, emptyList(), IPUCU) }
+    private fun ipucu(): com.bilgin.yaz.Ipucu? { val x = adlar ?: return null; bakan?.join(150); return com.bilgin.yaz.Ipucu(ekranda.map { it.lowercase(java.util.Locale.ROOT) + "*" }, x.ipuclari, IPUCU)      // 1.0.49: geniş ad listesi yarım ağırlıkla: 68 gerçek kayıtta düz Türkçe 1.0.44 ile aynı, 400 adda 219 → 249
+         }
+    fun ipucular() = adlar?.let { com.bilgin.yaz.Ipucu(emptyList(), it.ipuclari, IPUCU) }
     /** İkinci kulağın duyduğu yabancı adlar yazıya konur. */
     fun birles(m: String, ikinci: String?): String { val x = adlar ?: return m; if (ikinci.isNullOrBlank()) return m; return guvenli(m) { synchronized(x) { com.bilgin.yaz.IkiKulak.birles(m, ikinci, x) } } }
     fun adDuzelt(m: String) = duz(m); fun adIpucu(): List<String> = adlar?.ipuclari?.toList() ?: emptyList()

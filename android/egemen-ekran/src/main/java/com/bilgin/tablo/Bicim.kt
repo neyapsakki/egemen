@@ -1,5 +1,7 @@
 package com.bilgin.tablo
 
+import com.bilgin.soz.trDesen
+
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.abs
@@ -17,7 +19,7 @@ object Bicim {
     fun genel(v: Double): String { if (v == 0.0) return "0"; val a = abs(v); if (a >= 1e15 || a < 1e-9) return BigDecimal(v).round(java.math.MathContext(6)).let { d -> val e = d.precision() - d.scale() - 1; d.movePointLeft(e).stripTrailingZeros().toPlainString().replace('.', ',') + "E" + (if (e < 0) "-" else "+") + "%02d".format(abs(e)) }
         val tam = if (a >= 1) log10(a).toInt() + 1 else 1; val d = BigDecimal(v).setScale(maxOf(0, 11 - tam).coerceAtMost(10), RoundingMode.HALF_UP).stripTrailingZeros(); return d.toPlainString().replace('.', ',') }
     /** Türkçe yazılmış kalıp («#.##0,00», «gg.aa.yyyy») → Excel'in içteki kalıbı. */
-    fun trKalip(k: String): String { val t = Regex("[gay]", RegexOption.IGNORE_CASE).containsMatchIn(k.replace(Regex("\"[^\"]*\""), "")) && k.none { it == '#' || it == '0' }; if (t || k.contains("ss") || k.contains("yy")) return k.replace(Regex("[gG]"), "d").replace(Regex("[aA]"), "m").replace(Regex("s{1,2}(?=:)")) { "h".repeat(it.value.length) }.replace("dk", "mm").replace("sn", "ss")
+    fun trKalip(k: String): String { val t = Regex(trDesen("[gay]"), RegexOption.IGNORE_CASE).containsMatchIn(k.replace(Regex("\"[^\"]*\""), "")) && k.none { it == '#' || it == '0' }; if (t || k.contains("ss") || k.contains("yy")) return k.replace(Regex("[gG]"), "d").replace(Regex("[aA]"), "m").replace(Regex("s{1,2}(?=:)")) { "h".repeat(it.value.length) }.replace("dk", "mm").replace("sn", "ss")
         return if (k.contains(',') && Regex("#\\.##0|0,0|,0+").containsMatchIn(k) && !Regex("#,##0").containsMatchIn(k)) k.replace('.', '\u0001').replace(',', '.').replace('\u0001', ',') else k }
     fun tarihMi(k: String): Boolean { val s = k.replace(Regex("\"[^\"]*\"|\\\\.|\\[[^\\]]*\\]"), ""); return s.any { it in "dmyhsDMYHS" } && s.none { it == '#' || it == '0' && !s.contains("ss.0") } }
 

@@ -1,5 +1,6 @@
 package com.bilgin.egemen.ekran
 
+import com.bilgin.soz.trR
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -160,7 +161,7 @@ class NotEkrani(private val e: EvActivity) {
     private fun boyut(b: Long) = if (b > 1 shl 20) "%.1f MB".format(TR, b / 1048576f) else "${maxOf(1, b / 1024)} KB"
 
     /** Yazılan satırda gün ve saat geçiyorsa altta «hatırlat» önerilir; kendiliğinden hiçbir şey kurulmaz. */
-    private val GECMIS = Regex("(?iu)(?<!\\p{L})(?:dün|geçen|önceki|evvelsi)(?!\\p{L})")
+    private val GECMIS = trR("(?iu)(?<!\\p{L})(?:dün|geçen|önceki|evvelsi)(?!\\p{L})")
     /** Boş notta hazır düzenler; yazmaya başlayınca kaybolur. */
     private fun sablonlar(): List<Triple<String, String, List<com.bilgin.defter.Paragraf>>> { val g = SimpleDateFormat("d MMMM EEEE", TR).format(java.util.Date()); fun p(m: String, b: String) = com.bilgin.defter.Paragraf(m, b)
         return listOf(Triple("Yapılacaklar", "Yapılacaklar", listOf(p("", "todo"))), Triple("Alışveriş", "Alışveriş", listOf(p("", "todo"))), Triple("Toplantı", "Toplantı, $g", listOf(p("Konuşulanlar", "h"), p("", "li"), p("Kararlar", "h"), p("", "li"), p("Yapılacaklar", "h"), p("", "todo"))), Triple("Günlük", g, listOf(p("", "p")))) }

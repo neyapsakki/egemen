@@ -14,6 +14,7 @@ class Dokum : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val a = Ayar(c)
         i.getStringExtra("qr")?.let { setResultData("bagla " + a.bagla(it)); return }
+        if (i.hasExtra("sozdok")) { Thread { val o = java.io.File(c.filesDir, "sozler.gec"); o.bufferedWriter().use { w -> java.io.File(c.filesDir, "sozler.txt").forEachLine { w.write(it + " → " + SozDok.coz(it).take(300) + "\n") } }; o.renameTo(java.io.File(c.filesDir, "sozler.out")) }.start(); setResultData("ok"); return }
         if (i.hasExtra("hatirlat")) { Hatirlat.dene(c); setResultData("ok"); return }
         i.getStringExtra("soz")?.let { EkranServisi.BU?.denemeSoz(String(Base64.decode(it, 0))); setResultData("ok"); return }
         i.getStringExtra("tablo")?.let { val d = com.bilgin.defter.Defter.al(c); val j = org.json.JSONArray(d.tablolar().map { x -> val kt = com.bilgin.tablo.Kitap.coz(d.tabloAl(x.k)!!.second).also { it.hepsiniHesapla() }; org.json.JSONObject().put("k", x.k).put("ad", x.ad).put("ozet", x.ozet).put("sayfalar", org.json.JSONArray(kt.sayfalar.map { sf -> org.json.JSONObject().put("ad", sf.ad).put("donukS", sf.donukS).put("h", org.json.JSONObject().also { o -> for ((k, h) in sf.h.entries.take(400)) if (!h.bosMu) { val r = com.bilgin.tablo.Sayfa.s(k); val q = com.bilgin.tablo.Sayfa.c(k); o.put(com.bilgin.tablo.Yer(r, q).toString(), org.json.JSONArray().put(kt.girdi(sf, r, q)).put(kt.goster(sf, r, q)).put(h.stil.kalin)) } }) })) }); setResultData(Base64.encodeToString(j.toString().toByteArray(), Base64.NO_WRAP)); return }

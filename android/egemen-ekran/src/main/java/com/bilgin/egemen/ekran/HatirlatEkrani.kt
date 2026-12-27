@@ -1,5 +1,7 @@
 package com.bilgin.egemen.ekran
 
+import com.bilgin.soz.trDesen
+
 import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -86,7 +88,7 @@ object ZamanSayfasi {
                 e.sayfaKapat(); e.bilgi((if (alarm) "Alarm kuruldu: " else "Hatırlatma kuruldu: ") + Hatirlat.saatYaz(z.ms()) + if (tekrar != null) ", " + Tekrar.yazi(tekrar) else "", ms = 3500); tazele(e) }, LinearLayout.LayoutParams(0, -2, 1.4f)); alt.addView(d) }
         kutu = EditText(e).apply { setText(metin0); hint = "Ne hatırlatayım?"; setHintTextColor(t.soluk); setTextColor(t.yazi); textSize = 18f; background = t.kutu(t.girinti, 14); setPadding(t.dp(16), t.dp(14), t.dp(16), t.dp(14)); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT; setHorizontallyScrolling(false); maxLines = 4; contentDescription = "Ne hatırlatayım"; isHapticFeedbackEnabled = false }
         // «Yarın sekizde un siparişi» yazılırsa gün ve saat kendiliğinden seçilir
-        val coz = Runnable { val m = kutu.text.toString().trim(); sozMetni = null; if (m.length > 4) { val i = Isler.coz(if (Regex("hatırla|kur|ayarla", RegexOption.IGNORE_CASE).containsMatchIn(m)) m else m.trimEnd('.', '!') + " hatırlat", An.simdi()); val h = (i as? Is.Kur)?.l?.singleOrNull(); if (h?.zaman != null && h.metin.isNotBlank()) { sozMetni = h.metin; if (!turElle && h.alarm != alarm) { alarm = h.alarm; ciz() }; if (!elle || h.zaman != z) { z = h.zaman; tekrar = h.tekrar ?: tekrar; ciz() } } } }
+        val coz = Runnable { val m = kutu.text.toString().trim(); sozMetni = null; if (m.length > 4) { val i = Isler.coz(if (Regex(trDesen("hatırla|kur|ayarla"), RegexOption.IGNORE_CASE).containsMatchIn(m)) m else m.trimEnd('.', '!') + " hatırlat", An.simdi()); val h = (i as? Is.Kur)?.l?.singleOrNull(); if (h?.zaman != null && h.metin.isNotBlank()) { sozMetni = h.metin; if (!turElle && h.alarm != alarm) { alarm = h.alarm; ciz() }; if (!elle || h.zaman != z) { z = h.zaman; tekrar = h.tekrar ?: tekrar; ciz() } } } }
         kutu.addTextChangedListener(object : TextWatcher { override fun beforeTextChanged(c: CharSequence, b: Int, n: Int, x: Int) {}; override fun onTextChanged(c: CharSequence, b: Int, n: Int, x: Int) {}; override fun afterTextChanged(x: Editable) { sozMetni = null; e.ana.removeCallbacks(coz); e.ana.postDelayed(coz, 450) } })
         s.addView(t.metin(if (eski != null) "Hatırlatmayı değiştir" else "Hatırlat", 21f, tip = t.baslikYazi).apply { setPadding(0, 0, 0, t.dp(14)) }); s.addView(kutu, LinearLayout.LayoutParams(-1, -2)); s.addView(alt); cizim = { ciz() }; ciz(); if (eski == null && metin0.isNotEmpty()) coz.run(); e.sayfaAc(s) { e.ana.removeCallbacks(coz) }; if (metin0.isEmpty()) e.klavyeAc(kutu) }
     /** Çalan hatırlatma: tamam, ertele ya da notunu aç. */

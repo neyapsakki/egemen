@@ -13,7 +13,7 @@ object GonderDugme {
     /** [emin]: adında «gönder» yazıyor ya da kullanıcıdan öğrenildi. */
     class Sonuc(val i: Int, val emin: Boolean)
     private val AD = Regex("^(?:(?:mesaj|yanit|yorum|soru)\\w* )?(?:gonder|yolla|ilet)(?:mek icin\\b.*|in|iniz)?(?: (?:mesaj|dugme)\\w*)?$|^(?:send|submit)(?: (?:message|prompt|now|button))?$|^(?:kuyruga|siraya) (?:ekle|al)\\w*$|^queue(?: message)?$")
-    private val KIM = Regex("(?:^|[_/])(?:send|submit|gonder)(?:$|[_-])|send_?(?:button|btn)|btn_?send", RegexOption.IGNORE_CASE)
+    private val KIM = Regex(trDesen("(?:^|[_/])(?:send|submit|gonder)(?:$|[_-])|send_?(?:button|btn)|btn_?send"), RegexOption.IGNORE_CASE)
     private val DEGIL = Regex("\\b(?:ses|sesli|voice|mikrofon\\w*|mic\\w*|dikte|dictat\\w*|konus\\w*|ekle\\w*|attach\\w*|add|plus|kamera\\w*|camera|foto\\w*|photo\\w*|galeri|gallery|model\\w*|durdur|stop|menu|emoji|cikartma\\w*|sticker\\w*|gif|arama|call|video|kapat|close|temizle|clear|sil|delete|arac\\w*|tools?|dosya\\w*|file\\w*|konum|odeme|satin|geri|back|opus|sonnet|haiku|fable)\\b")
     private fun ad(m: String) = Komut.duz(m).replace(Regex("[^a-z0-9 ]+"), " ").replace(Regex("\\s+"), " ").trim()
     /** [k]: yazı kutusu; [dp]: bir dp kaç piksel; [en]: ekran eni. Bulunamazsa -1. */

@@ -43,7 +43,7 @@ object Beceri {
     private fun iz(s: String) = Komut.duz(s).replace(Regex("[^a-z0-9 ]+"), " ").replace(Regex("\\b(?:isini|isi|yap|yapar misin|yapsana|baslat|calistir|hadi|simdi|bana|su|bir|ve)\\b"), " ").replace(Regex("\\s+"), " ").trim()
     /** Söz ezberlenen işlerden birini mi istiyor. Yazılacak yeni söz varsa ikinci parça: «Trendyol araması, powerbank». */
     fun sec(m: String, l: List<Is>): Pair<Is, String>? { val s = m.trim().trimEnd('.', '!', '?'); l.firstOrNull { iz(it.ad).isNotEmpty() && iz(it.ad) == iz(s) }?.let { return it to "" }
-        for (x in l.sortedByDescending { it.ad.length }) { if (x.adimlar.none { it.degisir }) continue; val g = Regex("(?iu)^" + Regex.escape(x.ad) + "\\s*(?:yap)?\\s*[,:;]\\s*(.{1,120})$").find(s) ?: continue; return x to g.groupValues[1].trim() }; return null }
+        for (x in l.sortedByDescending { it.ad.length }) { if (x.adimlar.none { it.degisir }) continue; val g = trR("(?iu)^" + Regex.escape(x.ad) + "\\s*(?:yap)?\\s*[,:;]\\s*(.{1,120})$").find(s) ?: continue; return x to g.groupValues[1].trim() }; return null }
     /** Adımın kullanıcıya söylenişi. */
     fun tarif(a: Adim, uygulama: String = ""): String { val y = a.yazi.lines().firstOrNull()?.split(" · ")?.first()?.trim()?.take(40) ?: ""; return when (a.tur) { Tur.AC -> "${uygulama.ifEmpty { "Uygulama" }} aç"; Tur.BAS -> if (y.isEmpty()) "Simgeye bas" else "«$y» düğmesine bas"; Tur.YAZ -> if (a.degisir) "Söylediğinizi yaz" else "«${a.metin.take(40)}» yaz"; Tur.SIFRE -> "Şifreyi siz yazın"; Tur.KAYDIR -> "Kaydır"; Tur.GERI -> "Geri dön" } }
     /** Sorulmadan basılmayacak adım var mı (gönder, öde, sil…). */

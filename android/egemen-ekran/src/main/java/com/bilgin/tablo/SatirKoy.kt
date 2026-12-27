@@ -1,11 +1,15 @@
 package com.bilgin.tablo
 
+import com.bilgin.soz.trDesen
+
+import com.bilgin.soz.trR
+
 /** Söylenen kaydı tablonun altına yeni satır olarak ekler: «450 TL benzin» → tarih, ne, tutar. Sütunların ne olduğuna başlıktan, yoksa üstteki satırlardan bakılır. */
 object SatirKoy {
     class Kayit(val ne: String, val sayilar: List<Pair<Double, String>>, val gun: Int)      // gun: 0 bugün, -1 dün
-    private val SAYI = Regex("(?<![\\p{L}\\d.,])(\\d{1,3}(?:\\.\\d{3})+(?:,\\d+)?|\\d+(?:,\\d+)?)\\s*(tl|lira(?:lık|dan|ya)?|₺|adet|tane|kg|kilo(?:gram)?|çuval|litre|lt|metre|koli|paket|gram|gr)?(?!\\p{L}|\\d)", RegexOption.IGNORE_CASE)
-    fun coz(m: String): Kayit? { var s = m.trim().trimEnd('.', '!'); var g = 0; s = s.replace(Regex("(?iu)(?<!\\p{L})(dünkü|dün|bugünkü|bugün)(?!\\p{L})")) { if (it.value.lowercase(Hesap.TR).startsWith("dün")) g = -1; " " }
-        val l = SAYI.findAll(s).map { (Bicim.sayiOku(it.groupValues[1]) ?: 0.0) to birim(it.groupValues[2]) }.toList(); val ne = SAYI.replace(s, " ").replace(Regex("(?iu)(?<!\\p{L})(?:için|olarak|diye|ve|ile|tutarında|bir de)(?!\\p{L})"), " ").replace(Regex("[,;:]+"), " ").replace(Regex("\\s+"), " ").trim()
+    private val SAYI = Regex(trDesen("(?<![\\p{L}\\d.,])(\\d{1,3}(?:\\.\\d{3})+(?:,\\d+)?|\\d+(?:,\\d+)?)\\s*(tl|lira(?:lık|dan|ya)?|₺|adet|tane|kg|kilo(?:gram)?|çuval|litre|lt|metre|koli|paket|gram|gr)?(?!\\p{L}|\\d)"), RegexOption.IGNORE_CASE)
+    fun coz(m: String): Kayit? { var s = m.trim().trimEnd('.', '!'); var g = 0; s = s.replace(trR("(?iu)(?<!\\p{L})(dünkü|dün|bugünkü|bugün)(?!\\p{L})")) { if (it.value.lowercase(Hesap.TR).startsWith("dün")) g = -1; " " }
+        val l = SAYI.findAll(s).map { (Bicim.sayiOku(it.groupValues[1]) ?: 0.0) to birim(it.groupValues[2]) }.toList(); val ne = SAYI.replace(s, " ").replace(trR("(?iu)(?<!\\p{L})(?:için|olarak|diye|ve|ile|tutarında|bir de)(?!\\p{L})"), " ").replace(Regex("[,;:]+"), " ").replace(Regex("\\s+"), " ").trim()
         if (l.size > 4 || l.isEmpty() && ne.isEmpty() || ne.length > 120) return null; return Kayit(ne.replaceFirstChar { it.titlecase(Hesap.TR) }, l, g) }
     private fun birim(b: String) = b.lowercase(Hesap.TR).let { if (it.startsWith("lira") || it == "tl" || it == "₺") "TL" else it }
     private fun s(m: String) = Fonk.sade(m)

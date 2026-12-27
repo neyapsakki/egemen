@@ -12,19 +12,19 @@ object Fiyat {
     data class Urun(val ad: String, val kurus: Long) { val yazi: String get() = para(kurus) }
 
     private const val TUTAR = "\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,7}(?:,\\d{1,2})?"
-    private val PARA = Regex("(?:₺|\\bTL)\\s?($TUTAR)(?![\\d.,]*\\d)|(?<![\\d.,])($TUTAR)\\s?(?:TL|₺|lira)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val PARA = Regex(trDesen("(?:₺|\\bTL)\\s?($TUTAR)(?![\\d.,]*\\d)|(?<![\\d.,])($TUTAR)\\s?(?:TL|₺|lira)(?!\\p{L})"), RegexOption.IGNORE_CASE)
     /** Fiyata benzeyen ama ürünün fiyatı olmayan tutarlar */
-    private val DEGIL = Regex("kupon|kargo|taksit|üzeri|indirim kazan|hediye|puan|peşin|x\\s*\\d|/\\s*ay|aylık|aydan|değerinde|bakiye|cüzdan|limit|ilk sipariş", RegexOption.IGNORE_CASE)
-    private val AD_DEGIL = Regex("^(?:sponsorlu|reklam|sepete ekle|favori|hızlı teslimat|kargo bedava|ücretsiz kargo|en çok satan|çok satan|son \\d+ ürün|yarın kapında|filtrele|sırala|kategori|marka|ana sayfa|sepetim|hesabım|fiyatları? gör|satıcı|mağaza)|değerlendirme|\\byorum|^[\\d\\s.,()%+★]+$|ucuzdan pahalıya|arama sonu|için sonuç|sonuç listeleniyor|için \\d", RegexOption.IGNORE_CASE)
+    private val DEGIL = Regex(trDesen("kupon|kargo|taksit|üzeri|indirim kazan|hediye|puan|peşin|x\\s*\\d|/\\s*ay|aylık|aydan|değerinde|bakiye|cüzdan|limit|ilk sipariş"), RegexOption.IGNORE_CASE)
+    private val AD_DEGIL = Regex(trDesen("^(?:sponsorlu|reklam|sepete ekle|favori|hızlı teslimat|kargo bedava|ücretsiz kargo|en çok satan|çok satan|son \\d+ ürün|yarın kapında|filtrele|sırala|kategori|marka|ana sayfa|sepetim|hesabım|fiyatları? gör|satıcı|mağaza)|değerlendirme|\\byorum|^[\\d\\s.,()%+★]+$|ucuzdan pahalıya|arama sonu|için sonuç|sonuç listeleniyor|için \\d"), RegexOption.IGNORE_CASE)
     /** Sayfa ürün göstermek yerine «insan mısınız» diye soruyor. */
-    private val ENGEL = Regex("robot olmad|captcha|insan olduğunuzu|bir dakika lütfen|just a moment|verify you are human|bağlantınızın güvenli|erişiminiz engellendi|access denied", RegexOption.IGNORE_CASE)
+    private val ENGEL = Regex(trDesen("robot olmad|captcha|insan olduğunuzu|bir dakika lütfen|just a moment|verify you are human|bağlantınızın güvenli|erişiminiz engellendi|access denied"), RegexOption.IGNORE_CASE)
     fun engelMi(yazi: String) = yazi.length < 1500 && ENGEL.containsMatchIn(yazi)
 
     fun para(k: Long): String { val t = (k / 100).toString().reversed().chunked(3).joinToString(".").reversed(); return t + (if (k % 100 == 0L) "" else "," + (k % 100).toString().padStart(2, '0')) + " TL" }
     private fun kurus(s: String): Long? = s.replace(".", "").replace(',', '.').toBigDecimalOrNull()?.movePointRight(2)?.toLong()?.takeIf { it in 100..99_999_999_99 }
     private fun paralar(m: String): List<Long> = if (DEGIL.containsMatchIn(m) && m.length > 14) emptyList() else PARA.findAll(m).mapNotNull { kurus(it.groupValues[1].ifEmpty { it.groupValues[2] }) }.toList()
     private fun adMi(m: String): Boolean { val s = m.trim(); return s.length in 8..260 && s.count { it.isLetter() } >= 6 && ' ' in s && !AD_DEGIL.containsMatchIn(s) && !DEGIL.containsMatchIn(s.take(24)) }
-    private val AD_SONU = Regex("(?iu)\\s+(?:en ucuz|alarm kur|sepete ekle|hızlı teslimat|\\+\\d+ fiyat|%\\d+).*$")
+    private val AD_SONU = trR("(?iu)\\s+(?:en ucuz|alarm kur|sepete ekle|hızlı teslimat|\\+\\d+ fiyat|%\\d+).*$")
     private fun duzAd(m: String) = PARA.replace(m, " ").replace(Regex("\\s*[|·•]\\s*"), " ").replace(Regex("\\s+"), " ").trim().let { AD_SONU.replace(it, "") }.trim(',', '-', ' ')
 
     private class Kart(val adlar: ArrayList<Pair<String, Int>> = ArrayList(), val fiyat: ArrayList<Pair<Long, Int>> = ArrayList())

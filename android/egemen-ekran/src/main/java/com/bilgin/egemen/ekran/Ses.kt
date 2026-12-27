@@ -34,7 +34,7 @@ class Dinleyici(private val seviye: (Float) -> Unit, private val parca: ((ByteAr
     /** [ara]: söz bittikten sonra bu kadar sessizlikte kendiliğinden biter (ms). Düğmeyle bitirilen dinlemede uzun tutulur ki düşünürken kesilmesin. */
     fun basla(beklemeSn: Int = 8, enCokSn: Int = 60, ara: Int = 950) = Thread {
         val hz = 16000; val n = 480      // 30 ms
-        var r: AudioRecord? = null; var kayit = dosya?.readBytes(); var ki = 0      // [dosya] yalnız deneme kabuğunda: mikrofon yerine kayıt
+        var r: AudioRecord? = null; var kayit = try { dosya?.readBytes() } catch (_: java.io.IOException) { null }; var ki = 0      // [dosya] yalnız deneme kabuğunda: mikrofon yerine kayıt
         var ses: ByteArray? = null; var hata = ""
         try {
             if (kayit == null) { r = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, hz, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(AudioRecord.getMinBufferSize(hz, 16, 2), hz))

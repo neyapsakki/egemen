@@ -7,7 +7,7 @@ import com.bilgin.egemen.ekran.Komut
  * İş olmayan ayrı cümle («Bugün kimler var?») öteki işin adına karışmaz, atlananlarda döner. Android'e bağımlı değildir.
  */
 object Plan {
-    private val ISTEK = Regex("(?iu)(?<!\\p{L})(\\p{L}{2,}?)(?:manız[ıi]|meniz[ıi]|man[ıi]|men[ıi])\\s+(?:istiyorum|isterim|istiyom|istiyoruz|rica ediyorum|rica ederim|istedim)(?!\\p{L})")
+    private val ISTEK = trR("(?iu)(?<!\\p{L})(\\p{L}{2,}?)(?:manız[ıi]|meniz[ıi]|man[ıi]|men[ıi])\\s+(?:istiyorum|isterim|istiyom|istiyoruz|rica ediyorum|rica ederim|istedim)(?!\\p{L})")
     private val SAYI_AD = "BİR|İKİ|ÜÇ|DÖRT|DÖRD|BEŞ|ALTI|YEDİ|SEKİZ|DOKUZ|ON|YİRMİ|OTUZ|KIRK|ELLİ|BUÇUK|BUÇUĞ"; private val BUYUK = Regex("(?<!\\p{L})(?:$SAYI_AD)\\p{Lu}{0,5}(?!\\p{L})|(?<=\\d['’])\\p{Lu}+(?!\\p{L})")
     /** Ses tanımanın büyük yazdığı ekler: «saat ALTIYA», «5.35'E» → «saat altıya», «5.35'e». */
     fun harf(m: String) = SONFIIL.replace(BUYUK.replace(m) { it.value.lowercase(java.util.Locale("tr", "TR")) }) { it.value.lowercase(java.util.Locale("tr", "TR")) }
@@ -15,28 +15,28 @@ object Plan {
     private val SONFIIL = Regex("(?<=\\p{Ll}[ ,])(?:Sun|Al|Ver|Gel|Git|Yap|Koy|Bak|At|Tut|Kur|Aç|Yaz|Sor|Kal|Dur|Çık|Gir|İn|Bul|Say|Oku|Söyle|Getir|Götür)(?=[.!?…]*$)")
     /** «Alarm kurmanı istiyorum» → «alarm kur» */
     fun sade(m: String) = ISTEK.replace(simdiki(kopuk(harf(m))), "$1")
-    private val SIMDIKI = Regex("(?iu)(?<!\\p{L})(?<!(?:ne|niye|neden|niçin|nasıl|kimi|kime|neyi|hangisini|kaçta)\\s)(kur|aç|kapat|sil|çal|hatırlat|uyandır|gönder|kıs|yaz|ek|başlat|durdur)(?:[ıiuü]yor|l[ıi]yor|[ae]cak|l?eyecek|ayacak)s[ıiuü]n(?:[ıiuü]z)?(?!\\p{L})(?! (?:m[ıiuü]|de|diye))")
+    private val SIMDIKI = trR("(?iu)(?<!\\p{L})(?<!(?:ne|niye|neden|niçin|nasıl|kimi|kime|neyi|hangisini|kaçta)\\s)(kur|aç|kapat|sil|çal|hatırlat|uyandır|gönder|kıs|yaz|ek|başlat|durdur)(?:[ıiuü]yor|l[ıi]yor|[ae]cak|l?eyecek|ayacak)s[ıiuü]n(?:[ıiuü]z)?(?!\\p{L})(?! (?:m[ıiuü]|de|diye))")
     /** «Alarm kuruyorsun», «listeye ekleyeceksin» → «alarm kur», «listeye ekle» */
     fun simdiki(m: String) = SIMDIKI.replace(m) { g -> when (g.groupValues[1].lowercase()) { "ek" -> "ekle"; else -> g.groupValues[1] } }
-    private val AMA_ONCE = Regex("(?iu)^(.{6,200}?)[\\s,.]+(?:ama|fakat|yalnız) (?:ondan |bundan )?önce (.{4,200}?)[.!]*$"); private val DUSEN = Regex("(?iu)(?<!alarm )(?<!alarmı )(?<!sayaç )(?<!sayacı )(?<!hatırlatma )(?<!hatırlatıcı )(?<=[ea]) kur(?=[.!]*$)"); private val YENI_AL = Regex("(?iu)(?<!\\p{L})yeni (?:bir )?(?=alarm|hatırlatma|sayaç)")
+    private val AMA_ONCE = trR("(?iu)^(.{6,200}?)[\\s,.]+(?:ama|fakat|yalnız) (?:ondan |bundan )?önce (.{4,200}?)[.!]*$"); private val DUSEN = trR("(?iu)(?<!alarm )(?<!alarmı )(?<!sayaç )(?<!sayacı )(?<!hatırlatma )(?<!hatırlatıcı )(?<=[ea]) kur(?=[.!]*$)"); private val YENI_AL = trR("(?iu)(?<!\\p{L})yeni (?:bir )?(?=alarm|hatırlatma|sayaç)")
     /** «… bir de dokuza kur»: düşen «alarm» sözü yerine konur. */
-    private fun tam(x: String) = DUSEN.replace(DEKINI.replace(YENI_AL.replace(x, ""), "$1 alarmı"), " alarm kur"); private val DEKINI = Regex("(?iu)([dt][ae]ki)n[ıi](?=\\s+(?:sil|kapat|iptal))")
+    private fun tam(x: String) = DUSEN.replace(DEKINI.replace(YENI_AL.replace(x, ""), "$1 alarmı"), " alarm kur"); private val DEKINI = trR("(?iu)([dt][ae]ki)n[ıi](?=\\s+(?:sil|kapat|iptal))")
     private const val KISA = "kur|aç|kapat|ekle|sil|çal|hatırlat|uyandır|ara|gönder|kıs|yaz|oku|bul|göster|durdur|başlat|ertele"
-    private val KOPUK = Regex("(?iu)(?<=(?:^|\\s))(?!(?:$KISA|yap|al|et|geç|gir|git|dön|dur|in|çık|bak|ver|koy|say|söyle|tamam|evet|hayır|peki|lütfen|hadi|haydi|merhaba|selam|egemen|yok|olur|olmaz|sus)[.])([\\p{L}\\d:.'’]+)(?<!(?:d[ıiuü]m|r[ıi]m|yorum|ler|lar|yor|cek|cak))[.]\\s+($KISA)(?!\\p{L})")
+    private val KOPUK = trR("(?iu)(?<=(?:^|\\s))(?!(?:$KISA|yap|al|et|geç|gir|git|dön|dur|in|çık|bak|ver|koy|say|söyle|tamam|evet|hayır|peki|lütfen|hadi|haydi|merhaba|selam|egemen|yok|olur|olmaz|sus)[.])([\\p{L}\\d:.'’]+)(?<!(?:d[ıiuü]m|r[ıi]m|yorum|ler|lar|yor|cek|cak))[.]\\s+($KISA)(?!\\p{L})")
     /** Ses tanıma duraksamaya nokta koyar: «beşe alarm. Kur feneri aç» → «beşe alarm kur feneri aç». Yarım kalan cümle fiiliyle birleşir. */
     fun kopuk(m: String) = KOPUK.replace(m) { it.groupValues[1] + " " + it.groupValues[2].lowercase(java.util.Locale("tr", "TR")) }
     class P(val isler: List<String>, val atlanan: List<String>)
     private enum class S { CUMLE, ACIK, VE, VIRGUL, YUMUSAK }
     private class Atom(val yazi: String, /** kendinden önceki sınır */ val once: S?, val bag: String)
     private const val B = "(?iu)"; private const val SURE = "saat|dakika|dk|saniye|gün|hafta|ay|yıl|öğleden|den|dan|ten|tan"
-    private val SINIR = Regex("$B(?<=[.!?…])(?<!(?:^|\\s)\\p{L}\\.)\\s+(?=[\\p{L}\\d])|\\s*[,;]\\s+(?:(?:ve |hem )?(?:bir de|bi de|bide|ayrıca|(?:on|bun)dan sonra(?: da)?|daha sonra|sonra da|sonra|ardından|arkasından)\\s+)?|\\s+(?:ve |hem )?(?:bir de|bi de|bide|ayrıca|(?:on|bun)dan sonra(?: da)?|daha sonra|ardından|arkasından|hem de)\\s+|(?<!$SURE)\\s+(?:ve )?sonra(?: da)?\\s+|\\s+ve\\s+(?!(?:bir de|bi de|sonra))")
-    private val ACIK = Regex("${B}bir de|bi de|bide|ayrıca|sonra|ardından|arkasından|hem de")
-    private val EMIR = Regex("$B(?<=(?:^|\\s)(?:aç|kapat|kur|sil|ekle|çal|göster|hatırlat|uyandır|gönder|durdur|kıs|yükselt|azalt|artır|kaydet|çıkar|başlat|sustur|ertele|ara|yaz|bul|iptal et|not al|not et|oku|kapa|yap|geç))\\s+(?=\\p{L}|\\d)")
+    private val SINIR = trR("$B(?<=[.!?…])(?<!(?:^|\\s)\\p{L}\\.)\\s+(?=[\\p{L}\\d])|\\s*[,;]\\s+(?:(?:ve |hem )?(?:bir de|bi de|bide|ayrıca|(?:on|bun)dan sonra(?: da)?|daha sonra|sonra da|sonra|ardından|arkasından)\\s+)?|\\s+(?:ve |hem )?(?:bir de|bi de|bide|ayrıca|(?:on|bun)dan sonra(?: da)?|daha sonra|ardından|arkasından|hem de)\\s+|(?<!$SURE)\\s+(?:ve )?sonra(?: da)?\\s+|\\s+ve\\s+(?!(?:bir de|bi de|sonra))")
+    private val ACIK = trR("${B}bir de|bi de|bide|ayrıca|sonra|ardından|arkasından|hem de")
+    private val EMIR = trR("$B(?<=(?:^|\\s)(?:aç|kapat|kur|sil|ekle|çal|göster|hatırlat|uyandır|gönder|durdur|kıs|yükselt|azalt|artır|kaydet|çıkar|başlat|sustur|ertele|ara|yaz|bul|iptal et|not al|not et|oku|kapa|yap|geç))\\s+(?=\\p{L}|\\d)")
     private fun atomlar(m: String): List<Atom> { val l = ArrayList<Atom>(); var i = 0; var once: S? = null; var bag = ""
         fun koy(p: String, s: S?, b: String) { var j = 0; var q = s; var c = b; for (e in EMIR.findAll(p)) { val y = p.substring(j, e.range.first).trim(); if (y.isNotEmpty()) { l.add(Atom(y, q, c)); q = S.YUMUSAK; c = " " }; j = e.range.last + 1 }; val y = p.substring(j).trim(); if (y.isNotEmpty()) l.add(Atom(y, q, c)) }
         for (g in SINIR.findAll(m)) { koy(m.substring(i, g.range.first), once, bag); bag = g.value; once = if (ACIK.containsMatchIn(g.value)) S.ACIK else if (g.value.isBlank()) S.CUMLE else if (',' in g.value || ';' in g.value) S.VIRGUL else S.VE; i = g.range.last + 1 }
         koy(m.substring(i), once, bag); return l }
-    private val BAS = Regex("$B^(?:(?:ve|hem|bir de|bi de|bide|ayrıca|(?:on|bun)dan sonra(?: da)?|daha sonra|sonra da|sonra|ardından|arkasından|en son|önce|ilk önce)[ ,]+)+(?=\\p{L}|\\d)")
+    private val BAS = trR("$B^(?:(?:ve|hem|bir de|bi de|bide|ayrıca|(?:on|bun)dan sonra(?: da)?|daha sonra|sonra da|sonra|ardından|arkasından|en son|önce|ilk önce)[ ,]+)+(?=\\p{L}|\\d)")
     /** Cümle başındaki «sonra», «bir de», «önce» işin parçası değildir. */
     fun bassiz(x: String) = BAS.replace(x, "").replaceFirstChar { if (it == 'i') 'İ' else it.uppercaseChar() }
     /** 0 anlaşılmadı, 1 kuşkulu, 2 anlaşıldı, 3 içinde söz taşıyan iş (not, mesaj, yapay zekâya soru). */
@@ -46,10 +46,10 @@ object Plan {
         val t = Zincir.temizle(x); when (val i = Isler.coz(t, simdi)) { null -> {}; is Is.NeZaman, is Is.NotYeni, is Is.Bas -> return 0; is Is.Kur -> return if (i.suphe.isEmpty()) 2 else 1; is Is.Not, is Is.Mesaj -> return 3; else -> return 2 }
         val z = Uygulamada.coz(x, var_) ?: Zincir.coz(x, simdi, var_); if (z != null && z.none { it is Zincir.Adim.Bilinmez }) return if (z.any { it is Zincir.Adim.Yaz }) 3 else 2
         return when (val k = Komut.coz(t)) { is Komut.Yerel -> if (k.eylem != "ac" || var_(k.deger)) 2 else 0; is Komut.KisiAra -> if (KISI_ARA.containsMatchIn(x)) 2 else 1; is Komut.Ara -> 2; else -> if (AraSoz.coz(x) != null) 1 else 0 } }
-    private val BAGLI = Regex("$B^(?:oraya|orada|ona|onda|burada)(?!\\p{L})|(?<!\\p{L})(?:yaz|ara|çal|bul|izle|oynat|gönder|sor|çek|paylaş)[.!?…]*$"); private val UYG_AC = Regex("$B(?<!\\p{L})(?:aç|gir|geç)[.!?…]*$")
-    private val VAZ = Regex("$B(?<!\\p{L})(?:pardon|yani|yok yok|daha doğrusu|düzeltiyorum)(?!\\p{L})")      // sözünü düzeltiyor: iki iş değil (Duzelt)
-    private val KISI_ARA = Regex("(?iu)['’][yn]?[ıiuü]\\s+ara[.!]*$")
-    private val FIIL_SON = Regex("$B(?:^|\\s)((?:not |iptal )?\\S+)[.!?…]*$")
+    private val BAGLI = trR("$B^(?:oraya|orada|ona|onda|burada)(?!\\p{L})|(?<!\\p{L})(?:yaz|ara|çal|bul|izle|oynat|gönder|sor|çek|paylaş)[.!?…]*$"); private val UYG_AC = trR("$B(?<!\\p{L})(?:aç|gir|geç)[.!?…]*$")
+    private val VAZ = trR("$B(?<!\\p{L})(?:pardon|yani|yok yok|daha doğrusu|düzeltiyorum)(?!\\p{L})")      // sözünü düzeltiyor: iki iş değil (Duzelt)
+    private val KISI_ARA = trR("(?iu)['’][yn]?[ıiuü]\\s+ara[.!]*$")
+    private val FIIL_SON = trR("$B(?:^|\\s)((?:not |iptal )?\\S+)[.!?…]*$")
     fun coz(m0: String, simdi: An, var_: (String) -> Boolean): P? { val m = simdiki(kopuk(harf(m0.trim()))).let { y -> AMA_ONCE.find(y)?.let { "${it.groupValues[2]}, sonra ${it.groupValues[1]}" } ?: y }; if (m.length !in 8..600 || VAZ.containsMatchIn(m)) return null; val a = atomlar(m); if (a.size !in 2..12) return null; val n = a.size
         val son = HashMap<String, Int>(); fun p(x: String) = son.getOrPut(x) { try { puan(x, simdi, var_) } catch (_: Exception) { 0 } }
         val zn = HashMap<String, Boolean>(); fun zincir(x: String) = zn.getOrPut(x) { try { (Uygulamada.coz(x, var_) ?: Zincir.coz(x, simdi, var_))?.let { z -> z.size > 1 && z.none { it is Zincir.Adim.Bilinmez || it is Zincir.Adim.Yap && it.i !is Is.Ses && it.i !is Is.Fener && it.i !is Is.Medya && it.i !is Is.Pil } } ?: false } catch (_: Exception) { false } }

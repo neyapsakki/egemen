@@ -20,7 +20,7 @@ object SatirIci {
     // ---------------------------------------------------------------- dokununca açılabilenler
     enum class Tur { TELEFON, IBAN, ADRES, EPOSTA }
     class Bulunan(val tur: Tur, val deger: String, val bas: Int, val son: Int)
-    private val IBAN = Regex("(?<![A-Za-z0-9])[Tt][Rr] ?\\d{2}(?: ?\\d){22}(?!\\d)"); private val WEB = Regex("(?:https?://|www\\.)[^\\s«»\"<>]+", RegexOption.IGNORE_CASE); private val EPOSTA = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
+    private val IBAN = Regex("(?<![A-Za-z0-9])[Tt][Rr] ?\\d{2}(?: ?\\d){22}(?!\\d)"); private val WEB = Regex(trDesen("(?:https?://|www\\.)[^\\s«»\"<>]+"), RegexOption.IGNORE_CASE); private val EPOSTA = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
     private val TELEFON = Regex("(?<![\\d.,])(?:\\+90|0090|0)[ .-]?\\(?[2-5]\\d{2}\\)?(?:[ .-]?\\d){7}(?!\\d)|(?<![\\d.,])5\\d{2}[ -]?\\d{3}[ -]?\\d{2}[ -]?\\d{2}(?!\\d)|(?<![\\d.,])444[ -]?\\d[ -]?\\d{3}(?!\\d)|(?<![\\d.,])0850(?:[ -]?\\d){7}(?!\\d)")
     fun hepsi(s: String): List<Bulunan> { val l = ArrayList<Bulunan>(); fun ek(t: Tur, r: Regex, f: (String) -> String?) { for (m in r.findAll(s)) if (l.none { m.range.first < it.son && m.range.last >= it.bas }) f(m.value)?.let { l.add(Bulunan(t, it, m.range.first, m.range.last + 1)) } }
         ek(Tur.EPOSTA, EPOSTA) { it }; ek(Tur.ADRES, WEB) { it.trimEnd('.', ',', ')', ';', ':', '!', '?') }; ek(Tur.IBAN, IBAN) { val x = it.uppercase(java.util.Locale.ROOT).replace(" ", ""); if (ibanMi(x)) x else null }; ek(Tur.TELEFON, TELEFON) { x -> x.filter { it.isDigit() || it == '+' } }; return l.sortedBy { it.bas } }

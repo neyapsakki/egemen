@@ -5,10 +5,19 @@ package com.bilgin.soz
  * Yalnız sözü çözer; yapmak EkranServisi'ndedir. Android'e bağımlı değildir.
  */
 object Gunluk {
+    private const val KIME = "(\\p{L}+(?: \\p{L}+)?)['’]?(?:y?[ea])"; private const val NE_ = "(?:(?:bu |son |şu |benim )?((?:\\p{L}+ ){0,3}?))(liste|not)(?:yi|sini|mi|u|unu|umu)"
+    private val PAYLAS = trR("(?iu)^(?:bana |lütfen )*$NE_(?: (?:whatsapp['’]?t?[ta]n )?$KIME)? (?:gönder|paylaş|at|yolla|ilet)(?:ir misin|er misin|sana)?[.!]*$"); private val PAYLAS2 = trR("(?iu)^$KIME $NE_ (?:gönder|at|yolla|ilet)(?:ir misin|er misin|sana)?[.!]*$")
+    private val REHBER = trR("(?iu)^(?:rehbere )?(.{2,40}?)['’]?n?[ıiuü]n (?:telefon )?numarasını (?:rehbere )?(?:kaydet|ekle)[ :,]*((?:\\+?9)?0?[ ]?5[\\d ]{9,14})$|^(?:rehbere )?(.{2,40}?)['’]?n?[ıiuü]n (?:telefon )?numarası ((?:\\+?9)?0?[ ]?5[\\d ]{9,14}) (?:kaydet|rehbere ekle|rehbere kaydet)$")
+    private val CAGRI_AC = trR("(?iu)^(?:(?:çalan )?(?:telefonu|aramayı|çağrıyı) (?:cevapla|yanıtla|aç)|telefona (?:bak|cevap ver))[.!]*$"); private val CAGRI_KAPAT = trR("(?iu)^(?:aramayı|çağrıyı|görüşmeyi) (?:kapat|bitir|sonlandır|reddet)[.!]*$")
+    private fun dahaOzel(m0: String): G? { val m = m0.trim(); if (CAGRI_AC.matches(m)) return G.Cagri(true); if (CAGRI_KAPAT.matches(m)) return G.Cagri(false)
+        REHBER.find(m)?.groupValues?.let { g -> val ad = (g[1] + g[3]).trim(); val no = (g[2] + g[4]).filter { it.isDigit() }; if (no.length in 10..13) return G.RehberEkle(ad.replaceFirstChar { it.titlecase(java.util.Locale("tr", "TR")) }, no) }
+        PAYLAS.find(m)?.groupValues?.let { g -> return G.Paylas(g[2].lowercase() == "liste", g[1].trim(), g[3].trim()) }; PAYLAS2.find(m)?.groupValues?.let { g -> return G.Paylas(g[3].lowercase() == "liste", g[2].trim(), g[1].trim()) }; return null }
     sealed class G {
         /** Aklında tut. */ data class Tut(val metin: String) : G()
         /** Aklındakini sor: aranan sözler. */ data class Sor(val sozler: List<String>) : G()
         object Aklimdakiler : G(); object Tekrar : G(); object Kisaca : G(); object Gunaydin : G(); object GunOzeti : G(); object IyiGeceler : G(); object SonAramalar : G(); object Mesajlar : G(); object Depolama : G(); object Trafik : G(); object SesKaydi : G(); object Reklam : G(); object Buradayim : G(); object Internet : G(); object Surum : G(); object Tablolar : G(); object Acil : G(); object Taksi : G(); object Karekod : G(); object AlarmSesi : G(); data class Tusla(val no: String) : G(); data class SesliMesaj(val kim: String) : G(); /** [alinan]: yalnız işaretliler. */ data class ListeBosalt(val ad: String, val alinan: Boolean) : G(); /** Adıyla yeni not; o adda not varsa o açılır. */ data class YeniNot(val ad: String) : G()
+        /** Liste ya da not bir kişiye gönderilir (önce gösterilip sorulur) ya da paylaşma penceresi açılır; [kim] boş olabilir. */ data class Paylas(val liste: Boolean, val ad: String, val kim: String) : G()
+        data class RehberEkle(val ad: String, val no: String) : G(); /** Çalan aramayı açar ya da süren aramayı kapatır. */ data class Cagri(val ac: Boolean) : G()
         /** «300 lira mazot aldım»: sorularak masraf tablosuna yazılır. */ data class Masraf(val kayit: String) : G(); object Konum : G()
         /** basla, dur, bak */ data class Kronometre(val ne: String) : G()
         data class Adres(val yer: String, val adres: String) : G(); data class Yol(val yer: String) : G()
@@ -63,6 +72,7 @@ object Gunluk {
         MASRAF.find(s)?.let { g -> val t = sayi(g.groupValues[2]) ?: SayiSoz.tek(g.groupValues[2])?.toInt(); val ne = (g.groupValues[3].ifBlank { g.groupValues[1] }).trim(); if (t != null && t > 0 && ne.length > 1 && (g.groupValues[3].isNotBlank() || Regex("^(?:mazot|benzin|yakit|elektri|su|kira|market|yemek|telefon|internet|dogalgaz|tup|vergi|sigorta|tamir|fatura|otopark|taksi|ilac|bakim|komur|odun|kargo|muayene)").containsMatchIn(ne)) && !Regex("\\b(?:borc|dun|gecen|hafta|kime|neden|niye|kac)").containsMatchIn(s)) return G.Masraf("$t lira " + kes(h2, s, ne).lowercase(java.util.Locale("tr", "TR")).let { if (it.endsWith("ğ")) it.dropLast(1) + "k" else it }) }
         BOL2.find(s)?.let { g -> val k = sayi(g.groupValues[1]) ?: return@let; val t = sayi(g.groupValues[2]) ?: return@let; if (k in 2..500) return coz0("$t lirayı $k kişiye böl") }
         YENI_NOT.find(s)?.let { g -> return G.YeniNot(ZamanSoz.buyut(kes(h2, s, g.groupValues[1]))) }
+        dahaOzel(m0)?.let { return it }
         if (ACIL.matches(s)) return G.Acil; if (TAKSI.matches(s)) return G.Taksi; if (KAREKOD.matches(s)) return G.Karekod; if (ALARM_SES.matches(s)) return G.AlarmSesi; if (YAZMIS.matches(s)) return G.Mesajlar; TUSLA.find(s)?.let { val n = it.groupValues[1].filter { c -> c.isDigit() }; val acik = Regex("\\b(?:ara|tusla|cevir|numara)").containsMatchIn(s); if (!Regex("[.:,/]").containsMatchIn(ham) && (if (acik) n.length in 7..12 else n.length == 11 && n.startsWith("0"))) return G.Tusla(n) }
         SESLI_M.find(s)?.let { return G.SesliMesaj(ZamanSoz.buyut(kes(h2, s, it.groupValues[1]))) }; if (MUZIK_SONRA.matches(s)) return G.Cevap("Müziği ileri bir saatte kendim başlatamıyorum. O saate alarm kurarım, o da şarkınızla çalar: «Sabah yediye alarm kur» deyin. Şarkıyı «Alarmın sesini değiştir» deyip seçersiniz.")
         BOSALT.find(s)?.let { g -> return G.ListeBosalt(kes(h2, s, g.groupValues[1] + g.groupValues[2]).trim(), false) }; ALINAN.find(s)?.let { g -> return G.ListeBosalt(kes(h2, s, g.groupValues[1]).trim(), true) }
@@ -72,11 +82,11 @@ object Gunluk {
         for ((x, g) in SAYFA) if (x.matches(s)) return g
         UYKU.find(s)?.let { g -> val t = (g.groupValues[1] + g.groupValues[2] + g.groupValues[3]).trim(); dakika(t)?.let { return G.MuzikKapat(it) } }
         YOL.find(s)?.let { return G.Yol(if (it.groupValues[1].startsWith("ev")) "ev" else "iş") }
-        ADRES.find(s)?.let { g -> val a = kes(h2, s, g.groupValues[2]); if (Regex("(?iu)\\b(?:mah|mahalle|sok|cad|cadde|bulvar|no|apt|apartman|sitesi|köy|ilçe|merkez|\\d+)").containsMatchIn(a)) return G.Adres(if (g.groupValues[1].startsWith("ev")) "ev" else "iş", ZamanSoz.buyut(a)) }
+        ADRES.find(s)?.let { g -> val a = kes(h2, s, g.groupValues[2]); if (trR("(?iu)\\b(?:mah|mahalle|sok|cad|cadde|bulvar|no|apt|apartman|sitesi|köy|ilçe|merkez|\\d+)").containsMatchIn(a)) return G.Adres(if (g.groupValues[1].startsWith("ev")) "ev" else "iş", ZamanSoz.buyut(a)) }
         NEREYE.find(s)?.let { g -> sozler(g.groupValues[1] + g.groupValues[2])?.let { return G.Sor(it) } }; NEREDEYDI.find(s)?.let { g -> sozler(g.groupValues[1])?.let { return G.Sor(it) } }
         TUT_BAS.find(s)?.let { g -> val x = kes(h2, s, g.groupValues[1]); if (x.length > 3 && ZAMANLI.none { it.containsMatchIn(s) }) return G.Tut(ZamanSoz.buyut(x)) }
         TUT_SON.find(s)?.let { g -> val x = kes(h2, s, g.groupValues[1] + g.groupValues[2]); if (ZAMANLI.none { it.containsMatchIn(s) }) return G.Tut(ZamanSoz.buyut(x)) }
-        TUT.find(s)?.let { g -> if (!Regex("(?iu)aştım").containsMatchIn(ham) && !Regex("\\d+ ?(?:lira|tl)\\b|\\b(?:lira|sipariş)").containsMatchIn(s)) return G.Tut(ZamanSoz.buyut(kes(h2, s, g.groupValues[1]))) }
+        TUT.find(s)?.let { g -> if (!trR("(?iu)aştım").containsMatchIn(ham) && !Regex("\\d+ ?(?:lira|tl)\\b|\\b(?:lira|sipariş)").containsMatchIn(s)) return G.Tut(ZamanSoz.buyut(kes(h2, s, g.groupValues[1]))) }
         return null }
     /** «Yarın onda dişçiyi unutma» hatırlatmadır, akılda tutma değil. */
     private val ZAMANLI = listOf(r("\\b(?:yarin|obur gun|haftaya|aksam|sabaha|saat|dakika|pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar gunu|gelecek|sonra)\\b"))

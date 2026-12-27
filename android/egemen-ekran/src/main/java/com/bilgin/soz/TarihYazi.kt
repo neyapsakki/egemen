@@ -10,7 +10,7 @@ object TarihYazi {
     private val AY = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
     private const val EK = "(?:['’]?(?:de|da|te|ta|deki|daki|teki|taki|ye|ya|e|a)(?!\\p{L}))?(?:\\s+(?:tarihinde|tarihindeki|tarihine|tarihli|günü)(?!\\p{L}))?"
     private const val HAFTA = "(?:\\s*,?\\s*\\(?(?:pazartesi|salı|çarşamba|perşembe|cumartesi|cuma|pazar)(?:\\s+günü)?\\)?(?!\\p{L}))?"
-    private val TAM = Regex("(?iu)(?<![\\d.,/])(\\d{1,2})\\s?([./-])\\s?(\\d{1,2})\\s?\\2\\s?(20\\d{2}|\\d{2})(?![\\d/]|[.,]\\d)$EK$HAFTA"); private val YILLI = Regex("(?iu)(?<!\\d)(\\d{1,2})\\s+(${AY.joinToString("|")})\\s+(20\\d{2})(?!\\d)$EK$HAFTA")
+    private val TAM = trR("(?iu)(?<![\\d.,/])(\\d{1,2})\\s?([./-])\\s?(\\d{1,2})\\s?\\2\\s?(20\\d{2}|\\d{2})(?![\\d/]|[.,]\\d)$EK$HAFTA"); private val YILLI = trR("(?iu)(?<!\\d)(\\d{1,2})\\s+(${AY.joinToString("|")})\\s+(20\\d{2})(?!\\d)$EK$HAFTA")
     /** Yılsız «05.01»: ikinci sayı saatin dakikası gibi durmuyorsa (01, 07 gibi) ve sözde ayrıca saat varsa tarihtir. */
     private val KISA = Regex("(?<![\\d.,:/])(\\d{1,2})[./](0[1-46-9])(?![\\d.,/])$EK"); private val SAATLI = Regex("\\d{1,2}[:.]\\d{2}\\s*[^\\d]*$|(?iu:saat\\s+\\d)")
     /** «saat 09:15'tedir» → «saat 09:15» */

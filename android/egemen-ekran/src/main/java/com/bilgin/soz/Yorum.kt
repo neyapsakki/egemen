@@ -7,7 +7,7 @@ import com.bilgin.egemen.ekran.Komut
  * Beyin uydurabilir: çıkan sözdeki her sayı, ad ve ürün kullanıcının sözünde de geçmelidir, yoksa kabul edilmez. Android'e bağımlı değildir.
  */
 object Yorum {
-    private val DOLGU = Regex("(?<!\\p{L})(?:şey\\p{L}*|sen|bana|sana|burada|hepsi|yani|ya|işte|hani|falan|filan|en güzeli|en iyisi|dur|yok|ara|bul|bakalım|sonra)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val DOLGU = Regex(trDesen("(?<!\\p{L})(?:şey\\p{L}*|sen|bana|sana|burada|hepsi|yani|ya|işte|hani|falan|filan|en güzeli|en iyisi|dur|yok|ara|bul|bakalım|sonra)(?!\\p{L})"), RegexOption.IGNORE_CASE)
     /** Aranacak söz, konuşma dolgusuyla karışmış mı? */
     fun dolgulu(aranan: String): Boolean { val w = Komut.duz(aranan).split(Regex("\\s+")).filter { it.isNotEmpty() }; return DOLGU.containsMatchIn(aranan) || w.size > 7 || w.filter { it.length > 3 }.let { it.toSet().size < it.size } }
     /** Kurallar bir şey anladı ama sonuç şüpheli: beyne sorulmaya değer. */
@@ -67,7 +67,7 @@ Hiçbirine uymuyorsa, soru ya da sohbetse yalnız SOHBET yaz.
     private fun vakit(asil: String, w: String): Boolean { val s = w.substringBefore(':').toIntOrNull() ?: return false; if (!w.endsWith(":00")) return false; return "sabah" in asil && s in 7..9 || Regex("\\bogle").containsMatchIn(asil) && s in 12..13 || "aksam" in asil && s in 18..20 || "gece" in asil && s in 21..23 }
     /** Beynin kalıbı telefonun işine çevrilir; hazır kuralların başka türlü okuyacağı iki kalıp: mesaj ve masraf. */
     fun dogrudan(k: String): List<Zincir.Adim>? { MESAJ.find(k.trim())?.let { g -> return listOf(Zincir.Adim.Yap(Is.Mesaj(ZamanSoz.buyut(g[1]!!.trim()), ZamanSoz.buyut(g[2]!!.trim()), false))) }
-        MASRAF.find(k.trim())?.let { g -> val y = Regex("(?iu)(?<=\\p{L}{3})(?:y[ae]|(?<=[bcçdfgğhjklmnprsştvyz])[ae])$").replace(g[1]!!.trim(), ""); return listOf(Zincir.Adim.TabloSatir("masraf", "$y ${g[2]} lira")) }; return null }
+        MASRAF.find(k.trim())?.let { g -> val y = trR("(?iu)(?<=\\p{L}{3})(?:y[ae]|(?<=[bcçdfgğhjklmnprsştvyz])[ae])$").replace(g[1]!!.trim(), ""); return listOf(Zincir.Adim.TabloSatir("masraf", "$y ${g[2]} lira")) }; return null }
     private val MESAJ = rx("^(.{2,30}?)\\s+kişisine\\s+(.{1,300}?)\\s+(?:yaz|gönder|söyle|de)[.]?$", true); private val MASRAF = rx("^(.{2,40}?)\\s+(\\d[\\d.,]*)\\s*(?:lira|tl)\\s+masraf(?:a)?\\s+(?:yaz|ekle|işle)[.]?$", true)
     fun uydurma(soz: String, komut: String): List<String> { val asil = Komut.duz(Gundelik.magazalar(soz)); val bitisik = asil.replace(Regex("[^a-z0-9]"), ""); val sayilar = sayi(soz)
         return Komut.duz(komut).replace(Regex("['’]\\w{1,4}"), " ").split(Regex("[^a-z0-9:.]+")).map { it.trim('.', ':') }.filter { it.isNotEmpty() }.filter { w -> if (w[0].isDigit()) !(vakit(asil, w) || w in asil || w.split(':', '.').map { it.trimStart('0') }.filter { it.isNotEmpty() }.all { it in sayilar }) else !BILINEN.matches(w) && kok(w) !in bitisik } }

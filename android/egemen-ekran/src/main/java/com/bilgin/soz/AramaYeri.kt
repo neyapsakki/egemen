@@ -6,7 +6,7 @@ object AramaYeri {
     class Yer(val kod: String, val ad: String, val de: String, val adres: String)
     val HEPSI = listOf(Yer("google", "Google", "Google'da", "https://www.google.com/search?q=%s"), Yer("yandex", "Yandex", "Yandex'te", "https://yandex.com.tr/search/?text=%s"), Yer("bing", "Bing", "Bing'de", "https://www.bing.com/search?q=%s"), Yer("duckduckgo", "DuckDuckGo", "DuckDuckGo'da", "https://duckduckgo.com/?q=%s"), Yer("brave", "Brave", "Brave'de", "https://search.brave.com/search?q=%s"))
     fun al(kod: String): Yer = HEPSI.firstOrNull { it.kod == kod } ?: HEPSI[0]
-    private fun r(s: String) = Regex("(?iu)$s")
+    private fun r(s: String) = trR("(?iu)$s")
     private const val DE = "['’]?\\s?(?:da|de|ta|te|dan|den|tan|ten)(?!\\p{L})"; private const val TARAYICISI = "\\s+(?:tarayıcı(?:sı)?(?:n)?|uygulaması(?:n)?|browser)"
     private const val MOTOR = "google|gugıl|gugil|yandex|yandeks|bing|duck ?duck ?go|brave"; private const val TARAYICI = "chrome|krom|firefox|fayrfoks|opera|edge|samsung internet|vivaldi|kiwi"
     private val YER_T = r("(?<!\\p{L})(?:($TARAYICI)(?:$TARAYICISI)?|($MOTOR)$TARAYICISI)$DE"); private val YER_M = r("(?<!\\p{L})($MOTOR)(?: arama motorunda)?$DE"); private val NET = r("(?<!\\p{L})(?:internet(?:te|ten)|nette[n]?|(?:kendi |benim )?tarayıcı(?:m)?(?:da|dan))(?!\\p{L})")

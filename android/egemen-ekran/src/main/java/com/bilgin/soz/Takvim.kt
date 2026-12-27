@@ -6,7 +6,7 @@ import java.util.regex.Pattern
 /** Türkçe harfleri sözcükten sayan düzenli ifade (bilgisayardaki denemede bayrak ister, Android'de kendiliğinden öyledir ve bayrağı kabul etmez). */
 fun rx(s: String, buyukKucuk: Boolean = false): Regex {
     val f = if (buyukKucuk) Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE else 0
-    return (try { Pattern.compile(s, f or 0x100) } catch (_: IllegalArgumentException) { Pattern.compile(s, f) }).toRegex()
+    val d = if (buyukKucuk) trDesen(s) else s; return (try { Pattern.compile(d, f or 0x100) } catch (_: IllegalArgumentException) { Pattern.compile(d, f) }).toRegex()
 }
 operator fun MatchResult.get(i: Int): String? = groups[i]?.value
 
