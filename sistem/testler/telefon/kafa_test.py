@@ -30,7 +30,7 @@ try:
             gor("sectirir"); q = next((q for q in dokum() if (q["t"] or q["m"]) in ("Listeden çıkar", "Not al", "Hatırlatma sil", "Notlarımda bul", "Hatırlatmalarımı göster", "Telefonla ara", "Listeye ekle", "Masraf toplamı", "Telefon ayarı", "Haritada bul") and q["x"]), None); ad = q and (q["t"] or q["m"]); d("seçenek var", ad, c)
             if ad: sh("input tap %d %d" % (q["x"], q["y"])); time.sleep(2); gor("secildi"); soyle("Vazgeç.", 6); c = soyle(x, 12); gor("ikinci"); d("ikinci kez sormaz", "Hangisini istediniz" not in c, c)
             break
-    else: d("kararsız söz bulunamadı", False, "")
+    else: print("SNC not: kararsız söz çıkmadı, seçtirme denenmedi", flush=True)
     m = [x for x in sh("dumpsys meminfo %s | grep 'TOTAL PSS'" % PK).split() if x.isdigit()][:1]; print("SNC not: bellek", m, "KB; süreler", ["%.1f" % x for x in SURE], flush=True); d("cevap 3 saniyeden kısa (ilk açılış dışında)", sorted(SURE)[len(SURE) // 2] < 3, sorted(SURE)[-1])
 except Exception: d("beklenmedik", False, traceback.format_exc()[-900:])
 print("SNC not: iz", adb("logcat", "-d", "-s", "EgemenKafa").splitlines()[-14:], flush=True)

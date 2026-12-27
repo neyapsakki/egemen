@@ -19,4 +19,13 @@ object Topla {
     /** «mazota» / «mazot», «ekmeği» / «ekmek». */
     private fun kok(a: String, b: String): Boolean { var i = 0; while (i < a.length && i < b.length && a[i] == b[i]) i++; return i >= 4 && i >= b.length - 1 && a.length - i <= 3 }
     fun yaz(v: Double, para: Boolean): String = String.format(Hesap.TR, if (Math.abs(v - Math.rint(v)) < 0.005) "%,.0f" else "%,.2f", v) + if (para) " TL" else ""
+
+    /** Yazısı olup tutarı boş kalan satırlar: (satır, tutar sütunu, yazının sütunu, bulunan tutar, temiz yazı). [duz] yazıyla söylenen sayıyı rakama çevirir («üç yüz elli» → «350»). Tutar yazıdan çıkmıyorsa null. */
+    class Eksik(val r: Int, val c: Int, val yc: Int, val tutar: Double?, val yazi: String)
+    fun eksikler(k: Kitap, duz: (String) -> String): List<Eksik> { k.hepsiniHesapla(); val sf = k.sayfalar.firstOrNull() ?: return emptyList(); val (_, cn) = sf.sinir(); val (bas, _, son) = SatirKoy.yerler(sf); if (bas < 0) return emptyList()
+        val ad = { c: Int -> Fonk.sade((sf.al(bas, c)?.deger as? Deger.Yazi)?.v ?: "") }; val pc = (0 until cn).filter { PARA.containsMatchIn(ad(it)) && !DEGIL.containsMatchIn(ad(it)) }; val c = pc.lastOrNull { "TUTAR" in ad(it) || "TOPLAM" in ad(it) } ?: pc.singleOrNull() ?: return emptyList(); if ((bas + 1..son).any { sf.al(it, c)?.formul != null }) return emptyList()
+        return (bas + 1..son).mapNotNull { r -> if (sf.al(r, c)?.bosMu == false) return@mapNotNull null; val y = (0 until cn).filter { it != c }.mapNotNull { x -> (sf.al(r, x)?.deger as? Deger.Yazi)?.v?.takeIf { it.isNotBlank() }?.let { x to it } }.ifEmpty { return@mapNotNull null }
+            val b = y.firstNotNullOfOrNull { (x, m) -> SatirKoy.coz(duz(m))?.takeIf { it.sayilar.size == 1 && it.sayilar[0].second in listOf("", "TL") && it.ne.isNotBlank() }?.let { Triple(x, it.sayilar[0].first, it.ne) } }; Eksik(r, c, b?.first ?: y[0].first, b?.second, b?.third ?: y[0].second) } }
+    /** Tutarı yazısından çıkan satırları doldurur; döner: doldurulan sayı. */
+    fun doldur(k: Kitap, l: List<Eksik>): Int { val sf = k.sayfalar[0]; val d = l.filter { it.tutar != null }; for (e in d) { val v = java.math.BigDecimal(e.tutar!!).stripTrailingZeros().toPlainString().replace('.', ','); k.yaz(sf, e.r, e.c, v); k.yaz(sf, e.r, e.yc, e.yazi) }; k.hepsiniHesapla(); return d.size }
 }

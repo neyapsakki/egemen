@@ -58,7 +58,7 @@ object Komut {
     /** Arama sayfası doğrudan açılabilen uygulama: «YouTube» → youtube. */
     fun aramaYeri(ad: String): String? { val x = sade(ad).replace(" ", ""); return when { x.startsWith("youtube") && "music" !in x || x.startsWith("yutub") || x.startsWith("yutup") -> "youtube"; x == "haritalar" || x == "harita" || x == "maps" || x == "googlemaps" || x == "googleharitalar" -> "harita"; x.startsWith("playstore") || x == "googleplaystore" || x == "playmagaza" -> "play"; x == "google" || x == "chrome" || x == "krom" -> "google"; else -> null } }
 
-    private val KISI = Regex("^(?:telefonla |rehberden )?(.{2,40}?) (?:bir )?(?:telefonla |telefondan |cepten )?ara$")
+    private val KISI = Regex("^(?:telefonla |rehberden )?(.{2,40}?) (?:bir )?(?:telefonla |telefondan |cepten |hoparlorden |hoparlore alip |hoparlorle )?ara$")
     private val KISI_DEGIL = Regex("\\b(google|gugil|gogil|you ?tube|yutub|yutup|harita\\w*|maps|internet\\w*|tarif\\w*|video\\w*|sarki\\w*|fiyat\\w*|haber\\w*|hava|nerede|bunu|sunu|onu|tekrar|yeniden|not\\w*|ve|sonra|ac|yaz|gir)\\b|['’]?[dt][ae]n?$")
     /** Rehberdeki kişiler: söylenen adın her sözü kişinin adında geçmeli. «annemi», «Ahmet'i», «Ayşe Hanım'ı» gibi ekler atılır; tam uyan önce gelir. */
     fun kisiBul(ad: String, l: List<Pair<String, String>>): List<Pair<String, String>> {

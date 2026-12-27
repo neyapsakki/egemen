@@ -12,7 +12,8 @@ object Bol {
     private fun iyi(l: List<String>) = l.size in 2..4 && l.all { p -> p.split(" ").size >= 2 && p.split(Regex("\\s+")).any { !ISARET.matches(duz(it)) } } && l.dropLast(1).all { p -> BITIK.matches(duz(p.split(Regex("\\s+")).last())) }
     private fun kes(m: String, r: Regex) = m.split(r).map { it.trim().trim(',', '.', ';', '!') .trim() }.filter { it.isNotEmpty() }
     private val DE = Regex("^((?:\\S+\\s+){1,3}?)d[ae]\\s+(?=\\S)")
-    fun coz(m: String): Parca? { val a = kes(m, BAG); if (a.size >= 2 && iyi(a)) { val b = a.flatMap { p -> kes(p, VIRGUL).let { if (it.size > 1 && iyi(it)) it else listOf(p) } }; return Parca(if (iyi(b)) b else a, true) }
+    fun coz(m: String): Parca? { Duzelt.ikiSaat(m)?.let { return Parca(it, true) }; return ayir(m)?.let { Parca(Duzelt.gunTasi(it.l.map { p -> yalin(p) }), it.acik) } }
+    private fun ayir(m: String): Parca? { val a = kes(m, BAG); if (a.size >= 2 && iyi(a)) { val b = a.flatMap { p -> kes(p, VIRGUL).let { if (it.size > 1 && iyi(it)) it else listOf(p) } }; return Parca(if (iyi(b)) b else a, true) }
         for (r in listOf(VE, VIRGUL)) { val b = kes(m, r); if (iyi(b)) return Parca(b, false) }; return null }
     /** «yarın da gelecek» → «yarın gelecek»: önceki işe bağlayan «da / de» düşer. */
     fun yalin(p: String) = DE.replace(p, "$1")

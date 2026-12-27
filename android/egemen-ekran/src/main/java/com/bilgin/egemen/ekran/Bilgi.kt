@@ -33,6 +33,11 @@ object Bilgi {
         val l = (0 until p.length()).map { p.getJSONObject(it) }.sortedBy { it.optInt("index", 9) }; val uy = { o: JSONObject -> val ad = Komut.duz(o.optString("title")).split(Regex("[^a-z0-9]+")); s.isNotEmpty() && s.all { w -> ad.any { it == w || w.length >= 4 && (it.startsWith(w) || w.startsWith(it) && it.length >= 4) } } }
         val o = l.firstOrNull { uy(it) && it.optString("extract").length > 40 } ?: return null; val y = o.getString("extract").replace(Regex("\\s*\\([^()]{0,120}\\)"), "").replace(Regex("\\s+"), " ").trim(); return Ozet(o.getString("title"), if (y.length > 600) y.take(600).substringBeforeLast(' ') + "…" else y, o.optString("fullurl")) }
 
+    /** Kısa bilgi sorusu: sayfanın girişinden sorulanı içeren cümle, yazıldığı gibi. */
+    fun soru(q: com.bilgin.soz.Soru, sonra: (Ozet?, Boolean) -> Unit) = al("https://tr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=" + kod(q.ara) + "&gsrlimit=5&prop=extracts%7Cinfo&exintro=1&explaintext=1&exlimit=max&inprop=url&redirects=1&format=json&formatversion=2", { it.bufferedReader().readText() }) { m -> if (m == null) sonra(null, false) else sonra(try { soruCoz(m, q) } catch (_: Exception) { null }, true) }
+    fun soruCoz(m: String, q: com.bilgin.soz.Soru): Ozet? { val p = JSONObject(m).optJSONObject("query")?.optJSONArray("pages") ?: return null
+        return (0 until p.length()).map { p.getJSONObject(it) }.sortedBy { it.optInt("index", 9) + if (it.optString("title") == q.ozne) -10 else 0 }.also { l -> android.util.Log.i("EgemenAg", "sayfa " + l.joinToString("|") { it.optString("title") + ":" + it.optString("extract").length }.take(200)) }.filter { q.uyar(it.optString("title")) || it.optInt("index", 9) == 1 && q.takma(it.optString("extract")) }.firstNotNullOfOrNull { o -> q.cumle(o.optString("extract"))?.let { Ozet(o.getString("title"), it, o.optString("fullurl")) } } }
+
     // ---- döviz: Merkez Bankası'nın herkese açık günlük kuru
     class Kur(val alis: java.math.BigDecimal, val satis: java.math.BigDecimal, val gun: String)
     fun doviz(kod: String, sonra: (Kur?) -> Unit) = al("https://www.tcmb.gov.tr/kurlar/today.xml", { kurCoz(it, kod) }, sonra)

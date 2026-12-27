@@ -61,7 +61,7 @@ class AyarActivity : Activity() {
     private fun ikiDokunus(m: String, ac: String, f: () -> Unit) = satir(if (sor == m) "Emin misiniz? Yeniden dokunun" else m, ac, renk = t.tehlike) { if (sor == m) { sor = ""; f() } else sor = m; ciz() }
 
     // ================================================================ sayfa
-    private fun ciz() { s.removeAllViews(); eksikler()
+    private fun ciz() { hal = halNe(); s.removeAllViews(); eksikler()
         if (yeni != null || Guncelleyici.suruyor || intent?.getBooleanExtra("guncelle", false) == true) guncelleme()
         baslik("Görünüm"); secenek("Renk", listOf("Açık", "Koyu", "Telefona uyar"), listOf(1, 2, 0).indexOf(a.tema).coerceAtLeast(0)) { a.tema = listOf(1, 2, 0)[it]; kur(); ciz() }; secenek("Yazı boyu", listOf("Küçük", "Orta", "Büyük"), a.yaziBoy.coerceIn(0, 2)) { a.yaziBoy = it; ciz() }
         baslik("Depo ile eşitleme"); val (n, b) = Defter.al(this).say()
@@ -69,7 +69,7 @@ class AyarActivity : Activity() {
         if (a.bagli) { anahtar("Mobil veride de eşitle", "Kapalıyken yalnız Wi-Fi'de eşitlenir", a.mobilEsit) { a.mobilEsit = it; Esitleme.ayarDegisti(this); ciz() }
             satir(if (Esitleme.suruyor) "Eşitleniyor…" else "Şimdi eşitle", "$n not" + (if (b > 0) ", $b tanesi bekliyor" else "") + (if (a.esitSon > 0) " · son: " + Hatirlat.saatYaz(a.esitSon) else "") + (if (Esitleme.hata.isNotEmpty()) "\n" + Esitleme.hata else "")) { if (Esitleme.izinli(this)) Esitleme.simdi(this) { if (!isFinishing) ciz() } else soyle("Wi-Fi yok. Mobil veride de eşitlensin isterseniz üstteki ayarı açın.") } }
         (Defter.al(this).cop().size + Defter.al(this).tabloCop().size).let { c -> satir("Silinenler", if (c == 0) "Çöp kutusu boş" else "$c öğe, 30 gün durur") { startActivity(Kisayol.niyet(this, "cop")) } }
-        yedek(); hatirlatma(); mikrofon(); kafa(); kisayollar()
+        yedek(); hatirlatma(); mikrofon(); kafa(); anlamadiklari(); kisayollar()
         baslik("Kenar düğmesi"); anahtar("Kenar düğmesi", "Her uygulamada kenarda durur. Dokununca menü açılır, basılı tutunca dinler", a.dugme) { a.dugme = it }; asistan(); anahtar("Seçtiğim yazıyı nota ekle", "Başka uygulamada yazı seçince «Nota gönder» çıkar", a.secince) { a.secince = it; ciz() }; anahtar("Sesli cevap", "Kapalıyken yalnız yazıyla cevap verir", a.sesli) { a.sesli = it }
         if (!(yeni != null || Guncelleyici.suruyor || intent?.getBooleanExtra("guncelle", false) == true)) guncelleme()
         eskiler() }
@@ -118,6 +118,10 @@ class AyarActivity : Activity() {
         if (a.mikGizli.isNotEmpty()) satir("Gizlenen uygulamalarda göster", "${a.mikGizli.size} uygulamada gizli") { a.mikGizli = emptySet(); ciz() }
         if (hz) { anahtar("Hep telefonda yaz", "Sesiniz telefondan çıkmaz. Kapalıyken internet varken daha doğru yazar", a.mikTelefonda) { a.mikTelefonda = it } }
         else satir(if (SesModeli.suruyor) "İnternetsiz çalışma iniyor" else "İnternetsiz çalışmayı indir", if (SesModeli.durum.isNotEmpty()) SesModeli.durum else "Bir kez ${SesModeli.BOYUT / 1000000} MB iner; sonra internet olmadan da yazar", if (SesModeli.suruyor) "Durdur" else "İndir") { if (SesModeli.suruyor) SesModeli.durdur() else SesModeli.indir(this) } }
+    /** Anlaşılmayan sözler: telefondan çıkmaz, kullanıcı isterse kendisi paylaşır. */
+    private fun anlamadiklari() { val l = Kafa.anlamadiklari(this); if (l.isEmpty()) return
+        satir("Anlamadığım sözler: ${l.size}", "Yalnız bu telefonda durur. Paylaşırsanız Egemen'e öğretilebilir", "Paylaş") { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Egemen'in anlamadığı sözler:\n" + l.joinToString("\n") { "• $it" }), null)) }
+        ikiDokunus("Bu listeyi temizle", "«${l.last().take(60)}» ve öncekiler silinir") { Kafa.anlamadiSil(this); ciz() } }
     /** Dağınık sözü anlayan küçük, internetsiz model. */
     private fun kafa() { if (Kafa.BOYUT == 0L) return; baslik("Söz anlama"); val mb = Kafa.BOYUT / 1000000
         if (Kafa.hazirMi(this)) { satir("Egemen'in kafası", "Kalıba uymayan sözü de anlamaya çalışır. İnternetsiz çalışır, sözünüz telefondan çıkmaz", "Açık") {}; Kafa.ogrenilenSayi(this).let { n -> if (n > 0) ikiDokunus("Öğrendiklerini unut", "«Hangisini istediniz?» sorusuna verdiğiniz $n cevabı hatırlıyor") { Kafa.unut(this); ciz() } }; ikiDokunus("Kafayı kaldır", "$mb MB yer açılır; Egemen yalnız bildiği kalıpları anlar") { Kafa.sil(this); ciz() } }
@@ -137,7 +141,11 @@ class AyarActivity : Activity() {
         fun eskiDosyalar(c: android.content.Context): List<File> { val k = c.filesDir; val v = File(c.applicationInfo.dataDir, "databases")
             return (listOf("models", "tts", "asr", "mmkv", "pals", "sessions", "session-metadata.json", "BridgeReactNativeDevBundle.js", "ReactNativeDevBundle.js").map { File(k, it) } + listOf("RKStorage", "RKStorage-journal", "download_database", "download_database-wal", "download_database-shm").map { File(v, it) } + listOf("pocketpalai.db", "pocketpalai.db-wal", "pocketpalai.db-shm").map { File(c.applicationInfo.dataDir, it) } + listOfNotNull(c.getExternalFilesDir(null)?.let { File(it, "models") })).filter { it.exists() } }
     }
-    private val izleyen: () -> Unit = { if (!isFinishing) ciz() }
+    /** İnerken her yüzdede bütün sayfa yeniden çizilmez (dokunuş kaçıyordu): yalnız o satırın yazısı değişir. */
+    private var hal = ""; private fun halNe() = listOf(Kafa.suruyor, Kafa.hazirMi(this), SesModeli.suruyor, SesModeli.hazirMi(this), Guncelleyici.suruyor, yeni?.ad).joinToString()
+    private val izleyen: () -> Unit = { if (!isFinishing) { val h = halNe(); if (h != hal || !(Kafa.suruyor || SesModeli.suruyor || Guncelleyici.suruyor)) ciz() else for ((m, x) in listOf("Egemen'in kafası iniyor" to Kafa.durum, "İnternetsiz çalışma iniyor" to SesModeli.durum, (yeni?.let { "Yeni sürüm hazır: ${it.ad}" } ?: "Egemen ${Guncelleyici.surumum(this)}") to Guncelleyici.durum)) if (x.isNotEmpty()) altYazi(s, m)?.text = x } }
+    private fun altYazi(g: android.view.ViewGroup, m: String): android.widget.TextView? { for (i in 0 until g.childCount) { val c = g.getChildAt(i); if (c is android.view.ViewGroup) { if (c.contentDescription == m) return yazilar(c).getOrNull(1); altYazi(c, m)?.let { return it } } }; return null }
+    private fun yazilar(g: android.view.ViewGroup): List<android.widget.TextView> = (0 until g.childCount).flatMap { val c = g.getChildAt(it); if (c is android.widget.TextView) listOf(c) else if (c is android.view.ViewGroup) yazilar(c) else emptyList() }
     override fun onStart() { super.onStart(); Guncelleyici.izle = izleyen; SesModeli.izle = izleyen; Kafa.izle = izleyen; Kafa.oto(this); Esitleme.izleyen.add(izleyen); if (a.yazMik) SesModeli.oto(this); if (yeni == null && !Guncelleyici.suruyor) Guncelleyici.bak(this) { x, _ -> yeni = x; if (x != null && !isFinishing) ciz() } }
     override fun onStop() { super.onStop(); if (Guncelleyici.izle === izleyen) Guncelleyici.izle = null; if (SesModeli.izle === izleyen) SesModeli.izle = null; if (Kafa.izle === izleyen) Kafa.izle = null; Esitleme.izleyen.remove(izleyen) }
     override fun onRequestPermissionsResult(k: Int, p: Array<out String>, g: IntArray) { super.onRequestPermissionsResult(k, p, g); ciz() }

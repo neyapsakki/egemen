@@ -44,4 +44,8 @@ object Kafa {
     private var secim: com.bilgin.soz.Secim? = null; private fun sec(c: Context) = secim ?: com.bilgin.soz.Secim(p(c).getString("secim", "") ?: "").also { secim = it }
     fun ogrenilen(c: Context, m: String) = sec(c).bul(m); fun ogren(c: Context, m: String, niyet: String) { sec(c).let { it.ekle(m, niyet); p(c).edit().putString("secim", it.yaz()).apply() } }
     fun ogrenilenSayi(c: Context) = sec(c).sayi; fun unut(c: Context) { p(c).edit().remove("secim").apply(); secim = null }
+
+    // ---- anlaşılmayan sözler: yalnız telefonda durur; kullanıcı isterse kendisi paylaşır
+    fun anlamadi(c: Context, m: String) { val x = m.trim().replace('\n', ' ').take(200); if (x.length < 4) return; val l = anlamadiklari(c).filter { it != x }.takeLast(59) + x; p(c).edit().putString("anlamadi", l.joinToString("\n")).apply() }
+    fun anlamadiklari(c: Context) = (p(c).getString("anlamadi", "") ?: "").split("\n").filter { it.isNotBlank() }; fun anlamadiSil(c: Context) = p(c).edit().remove("anlamadi").apply()
 }

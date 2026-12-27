@@ -1,0 +1,30 @@
+import com.bilgin.egemen.ekran.Bilgi
+import com.bilgin.soz.Soru
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [35])
+class SoruTest {
+    private fun s(m: String) = Soru.coz(m)?.let { it.ozne + (if (it.ek.isEmpty()) "" else " + " + it.ek) } ?: "yok"
+    @Test fun tanir() { for ((m, b) in listOf("Everest kaç metre" to "Everest", "Everest'in yüksekliği ne kadar?" to "Everest", "Ağrı Dağı'nın yüksekliği kaç metre" to "Ağrı Dağı", "Türkiye'nin başkenti neresi" to "Türkiye", "dünyanın yüzölçümü ne kadar" to "dünya", "İstanbul ne zaman fethedildi" to "İstanbul + fethi", "Atatürk ne zaman doğdu" to "Atatürk", "Fatih Sultan Mehmet ne zaman öldü" to "Fatih Sultan Mehmet", "telefonu kim icat etti" to "telefon", "Kapadokya nerede" to "Kapadokya", "İzmir'in nüfusu kaç" to "İzmir", "acaba Nil Nehri kaç kilometre" to "Nil Nehri")) assertEquals(m, b, s(m)) }
+    @Test fun tanimaz() { for (m in listOf("maaş ne zaman yatacak", "bu nerede", "annem ne zaman gelecek", "yarın kaç derece", "alarm ne zaman çalacak", "hamur neden ekşir", "ben kaç kilo oldum", "saat kaç", "notlarım nerede")) assertEquals(m, "yok", s(m)) }
+    private fun sayfa(vararg l: Pair<String, String>) = "{\"query\":{\"pages\":[" + l.withIndex().joinToString(",") { (i, x) -> "{\"index\":${i + 1},\"title\":\"${x.first}\",\"extract\":\"${x.second}\",\"fullurl\":\"https://tr.wikipedia.org/wiki/x\"}" } + "]}}"
+    @Test fun cumleyi_bulur() { val q = Soru.coz("Everest kaç metre")!!; val o = Bilgi.soruCoz(sayfa("Everest treni" to "Everest treni bir oyuncaktır.", "Everest Dağı" to "Everest Dağı, Himalayalar'da yer alır. Deniz seviyesinden 8.849 metre yüksekliğiyle Dünya'nın en yüksek dağıdır. Nepal ile Çin sınırındadır."), q)!!; assertEquals("Everest Dağı", o.ad); assertEquals("Deniz seviyesinden 8.849 metre yüksekliğiyle Dünya'nın en yüksek dağıdır.", o.yazi)
+        assertNull("cümle yoksa uydurmaz", Bilgi.soruCoz(sayfa("Everest Dağı" to "Everest Dağı, Himalayalar'da yer alır."), q)); assertNull("başka sayfa cevap sayılmaz", Bilgi.soruCoz(sayfa("Ağrı Dağı" to "Ağrı Dağı 5.137 metre yüksekliğindedir."), q))
+        assertEquals("Ankara, Türkiye'nin başkentidir.", Bilgi.soruCoz(sayfa("Türkiye" to "Türkiye, Asya ve Avrupa'da bir ülkedir. Ankara, Türkiye'nin başkentidir."), Soru.coz("Türkiye'nin başkenti neresi")!!)!!.yazi)
+        assertTrue(Bilgi.soruCoz(sayfa("İstanbul'un Fethi" to "İstanbul'un Fethi, 29 Mayıs 1453'te şehrin fethedilmesidir."), Soru.coz("İstanbul ne zaman fethedildi")!!)!!.yazi.contains("1453")) }
+    @Test fun yanlis_sayfadan_cevap_vermez() { fun q(m: String, vararg l: Pair<String, String>) = Bilgi.soruCoz(sayfa(*l), Soru.coz(m)!!)?.yazi
+        assertNull(q("İstanbul ne zaman fethedildi", "İstanbul Fetih Cemiyeti" to "İstanbul Fetih Cemiyeti, Temmuz 1950'de kurulan dernektir. Fetih için kuruldu.")); assertNull(q("Türkiye Cumhuriyeti ne zaman kuruldu", "Türkiye Cumhuriyet Merkez Bankası" to "Banka 11 Haziran 1930 tarihli kanun ile kurulmuştur."))
+        assertNull(q("Van Gölü'nün derinliği ne kadar", "Van Gölü" to "Ancak ortalama olarak denizden yüksekliği 1646 metredir.")); assertNull(q("telefonu kim icat etti", "Telefon" to "Daha sonra çeşitli radyo sistemleri icat edildi.")); assertEquals("Telefon, 1876'da Alexander Graham Bell tarafından icat edildi.", q("telefonu kim icat etti", "Telefon" to "Telefon, 1876'da Alexander Graham Bell tarafından icat edildi."))
+        assertNotNull(q("Atatürk ne zaman doğdu", "Mustafa Kemal Atatürk" to "Mustafa Kemal Atatürk (1881, Selanik - 10 Kasım 1938, İstanbul), Türk mareşaldir.")); assertNull(q("Atatürk ne zaman doğdu", "Atatürk Orman Çiftliği" to "Çiftlik 1925 yılında kuruldu.")) }
+    @Test fun gercek_girisler() { fun q(m: String, vararg l: Pair<String, String>) = Bilgi.soruCoz(sayfa(*l), Soru.coz(m)!!)?.yazi
+        assertEquals("Nil, 6650 km. uzunluğu ile dünyanın en uzun nehridir.", q("Nil Nehri kaç kilometre", "Nil" to "Nil, 6650 km. uzunluğu ile dünyanın en uzun nehridir. Havzası Afrika kıtasının onda birini kaplar."))
+        assertTrue(q("Fatih Sultan Mehmet ne zaman öldü", "II. Mehmed" to "II. Mehmed (Osmanlıca: x), bilinen adıyla Fâtih Sultan Mehmed ya da kısaca Fâtih (30 Mart 1432, Edirne - 3 Mayıs 1481, Gebze), Osmanlı İmparatorluğu'nun yedinci padişahıdır.")!!.contains("1481"))
+        assertEquals("De facto başkenti ve en büyük şehri Tokyo'dur.", q("Japonya'nın başkenti neresi", "Japonya" to "Japonya, Doğu Asya'da yer alan bir ada ülkesidir. De facto başkenti ve en büyük şehri Tokyo'dur. Adını oluşturan karakterler güneş demektir."))
+        assertNull(q("Türkiye Cumhuriyeti ne zaman kuruldu", "Türkiye cumhurbaşkanı" to "Türkiye Cumhuriyeti cumhurbaşkanı, Türkiye Cumhuriyeti'nin devlet başkanıdır. Makam 1923 yılında kuruldu.")) }
+    @Test fun ayni_adli_iki_sayfadan_tam_adi() = assertEquals("Tuz Gölü, Türkiye'nin İç Anadolu Bölgesi'nde yer alan tuz gölüdür.", Bilgi.soruCoz(sayfa("Tuz gölü" to "Tuz gölü, kara ile çevrili göllerin yaygın adıdır.", "Tuz Gölü" to "Tuz Gölü, Türkiye'nin İç Anadolu Bölgesi'nde yer alan tuz gölüdür."), Soru.coz("Tuz Gölü nerede")!!)!!.yazi)
+    @Test fun olcu_yaninda_degilse_cevap_sayilmaz() { val q = Soru.coz("Tuna Nehri'nin uzunluğu ne kadar")!!; assertNull(Bilgi.soruCoz(sayfa("Tuna" to "Tuna deltasından nehrin yukarısına doğru 2.411 km boyunca gemilerle nehirde yol almak mümkün olup, bu da toplam nehir uzunluğunun % 87'sine tekabül etmektedir."), q)); assertNotNull(Bilgi.soruCoz(sayfa("Tuna" to "Tuna, 2.850 km uzunluğuyla Avrupa'nın ikinci uzun nehridir."), q)); assertNotNull(Bilgi.soruCoz(sayfa("Ağrı Dağı" to "Ağrı Dağı, 5.137 metrelik rakımıyla, Türkiye'nin en yüksek dağıdır."), Soru.coz("Ağrı Dağı'nın yüksekliği ne kadar")!!)); assertNotNull(Bilgi.soruCoz(sayfa("İzmir" to "3,5 milyona yakın merkez nüfusuyla ülkenin en kalabalık üçüncü şehridir. İzmir güzeldir."), Soru.coz("İzmir'in nüfusu kaç")!!)) }
+}

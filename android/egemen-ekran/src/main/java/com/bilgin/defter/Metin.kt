@@ -75,9 +75,9 @@ object Metin {
     fun baslikCikar(m: String): String { val s = m.trim().replace(Regex("\\s+"), " "); if (s.length <= 60) return s.trimEnd('.', ',', ';', ':'); val c = Regex("^.{8,60}?[.!?:](?=\\s)").find(s)?.value; if (c != null) return c.trimEnd('.', ':'); return s.take(48).substringBeforeLast(' ').trimEnd('.', ',', ';', ':') + "…" }
     private val TR = java.util.Locale("tr"); private val AKS = Regex("\\p{Mn}+")
     fun sade(s: String) = java.text.Normalizer.normalize(s.lowercase(TR).replace('ı', 'i'), java.text.Normalizer.Form.NFD).replace(AKS, "").replace(Regex("['’]"), "")
-    private val LISTE = Regex("\\blistesi?\\b")
+    private val LISTE = Regex("\\bliste(?:si|m|miz|ler|leri)?\\b"); fun listeMi(baslik: String) = LISTE.containsMatchIn(sade(baslik))
     /** «Alışveriş listesi» gibi bir nota eklenen «süt, yumurta ve peynir» ayrı ayrı yapılacak olur. */
     fun ekParagraflar(baslik: String, metin: String, sonBicim: String): List<Paragraf> { val yap = sonBicim == "todo" || LISTE.containsMatchIn(sade(baslik)); if (!yap) return listOf(Paragraf(ilkBuyuk(metin), if (sonBicim == "li") "li" else "p"))
-        val l = metin.split(Regex("\\s*,\\s*|\\s+ve\\s+")).map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }; return (if (l.size > 1 && l.all { it.split(' ').size <= 4 }) l else listOf(metin.trimEnd('.'))).map { Paragraf(ilkBuyuk(it), "todo") } }
+        return Kalem.ayir(metin).map { Paragraf(ilkBuyuk(it), "todo") } }
     fun ilkBuyuk(s: String) = s.trim().let { if (it.isEmpty()) it else it.substring(0, 1).uppercase(TR) + it.substring(1) }
 }

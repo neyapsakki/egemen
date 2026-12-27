@@ -21,7 +21,7 @@ object Zincir {
         /** Ekrandaki listenin [n]. öğesi (-1 sonuncu): «ilk videoyu aç». */
         data class Sira(val n: Int, val ne: String) : Adim()
         /** Kişiyle WhatsApp sohbeti açılır, hiçbir şey yazılmaz. */
-        data class Sohbet(val kim: String) : Adim()
+        data class Sohbet(val kim: String, val arama: Boolean = false) : Adim()
         /** Söylenen kayıt tablonun altına satır olur; geri alınabilir. */
         data class TabloSatir(val ad: String, val kayit: String) : Adim()
         data class TabloAc(val ad: String) : Adim()
@@ -45,6 +45,7 @@ object Zincir {
 
     private const val KIP = "(?:ar mısın|er misin|ır mısın|ir misin|ur musun|ür müsün|r mısın|r misin|abilir misin|ebilir misin|sana|sene|ıver|iver|uver|üver|ın|in|un|ün)?"
     private const val ARA = "(?:[\\s,.;:!?]+(?:bakalım|bakayım|hadi|lütfen|bir|tamam mı|sonra|ondan sonra|ardından|ve|da|de|bir de|şimdi|hemen))*[\\s,.;:!?]*"
+    private val GEC = rx("['’]?(?:tan|ten|dan|den)\\s+geç", true)      // «WhatsApp'tan geç kalacağım yaz» uygulamaya geçmek değildir
     private val AC = rx("^(.{2,48}?)\\s+(?:uygulamasını\\s+|uygulamasına\\s+|programını\\s+)?(?:aç$KIP|açıp|gir$KIP|girip|git|gidip|gider misin|geç|geçip)(?=[\\s,.;:!?]|$)$ARA", true)
     private const val ORAYA = "(?:oraya|orada|ordan|oradan|buraya|burada|şuraya|içine|içinde|ona|oradaki|(?:mesaj |yazı |sohbet |arama |yazma )?(?:kutusuna|kutuya|yerine|kısmına|bölümüne|alanına|çubuğuna))"
     private val YAZ = rx("^(?:$ORAYA\\s*[,:]?\\s+)*(?:(?:da|de|şunu|bunu|bir)\\s+)?(.{1,1500}?)\\s*[,.:;]?\\s+(?:diye\\s+)?(?:yaz$KIP|yazıp)(?:$ARA(gönder$KIP|yolla$KIP|enter'?a bas$KIP))?[\\s.!?]*$", true)
@@ -66,7 +67,7 @@ object Zincir {
         val m = temizle(metin); val l = ArrayList<Adim>(); var k = m
         if (KENDI.containsMatchIn(Komut.duz(m)) && !rx("^.{2,40}\\s+(?:aç|gir)", true).containsMatchIn(m)) return bol(m, simdi)
         if (NOTLA.containsMatchIn(m)) return null; var sade = true
-        while (true) { val x = AC.find(k) ?: break; val ad = uygulama(x[1]!!, uygulamaVar) ?: break; if (DURUM.containsMatchIn(x[1]!!)) sade = false; l.add(Adim.Ac(ad)); k = temizle2(k.substring(x.range.last + 1)); if (k.isEmpty()) break }
+        while (true) { val x = AC.find(k) ?: break; if (GEC.containsMatchIn(x.value)) break; val ad = uygulama(x[1]!!, uygulamaVar) ?: break; if (DURUM.containsMatchIn(x[1]!!)) sade = false; l.add(Adim.Ac(ad)); k = temizle2(k.substring(x.range.last + 1)); if (k.isEmpty()) break }
         if (k.isEmpty()) return if (l.size > 1 || !sade) l else null
         // baştaki söz iş değilse ve arkasında açılacak bir uygulama varsa atlanır («Sana şunu soracağım. Claude'u aç …»)
         if (l.isEmpty()) { val i = Regex("[.!?,;]\\s+").findAll(k).firstOrNull { val s = k.substring(it.range.last + 1); val x = AC.find(s); x != null && x.range.last + 1 < s.length && uygulama(x[1]!!, uygulamaVar) != null }
