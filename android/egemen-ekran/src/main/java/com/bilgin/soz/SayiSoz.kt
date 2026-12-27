@@ -40,6 +40,11 @@ object SayiSoz {
             i++ }
         return l.filter { !(it is P.I && it.c == ' ') }
     }
+    /** Söylenen tek sayı: «elli», «2 bin 500», «1,5». */
+    fun tek(s: String): BigDecimal? = (ayir(s.trim())?.singleOrNull() as? P.S)?.v
+    private val KISIYE = Regex("^(.{1,40}?)(?: (?:lira|tl|lirayi|liray\\w*))? (\\S+(?: \\S+)?) (kisi|parca|esit parca|ay|gun|hafta|taksit|ortak|kardes|cocuk)\\w* (?:bol|pay|dusen|kisi basi|kac)\\w*.*$")
+    /** «2450 lira üç kişiye bölünürse» */
+    fun bol(s: String): String? { val g = KISIYE.find(s)?.groupValues ?: return null; if ("bol" !in s && "pay" !in s) return null; val a = tek(g[1]) ?: return null; val b = tek(g[2]) ?: return null; if (b.signum() == 0) return null; return "${yaz(a)} ÷ ${yaz(b)} = ${yaz(a.divide(b, MathContext(20)))}" }
     fun yaz(v: BigDecimal): String { val r = v.setScale(if (v.abs() < BigDecimal(1)) 4 else 2, RoundingMode.HALF_UP).stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }; val p = r.abs().toPlainString().split("."); return (if (r.signum() < 0) "-" else "") + p[0].reversed().chunked(3).joinToString(".").reversed() + if (p.size > 1) "," + p[1] else "" }
 
     /** «250 × 12 = 3.000» ya da null (hesap sorusu değil). */

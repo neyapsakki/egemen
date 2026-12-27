@@ -49,6 +49,8 @@ class Ayar(c: Context) {
     var sohbet: Boolean get() = b("sohbet", false); set(v) { p.edit().putBoolean("sohbet", v).apply() }
     /** Egemen'de yazı yerine dokununca: 0 önce mikrofon (yeniden dokununca klavye), 1 klavye ve mikrofon birlikte. */
     var giris: Int get() = p.getInt("giris", 0); set(v) { p.edit().putInt("giris", v).apply() }
+    /** 1.0.33: mikrofon klavye kapalıyken de ekranda durur. */
+    var mikHep: Boolean get() = b("mik_hep", true); set(v) { p.edit().putBoolean("mik_hep", v).apply() }
     var yazMik: Boolean get() = b("yaz_mik", true); set(v) { p.edit().putBoolean("yaz_mik", v).apply() }
     /** Klavye mikrofonu: yeri (dik ve yatay ekran ayrı), boyu (dp), gösterilmeyeceği uygulamalar, hep telefonda yazma. */
     fun mikYer(yatay: Boolean): String? = p.getString(if (yatay) "mik_yer_y" else "mik_yer", null)
@@ -78,6 +80,8 @@ class Ayar(c: Context) {
     var esitSon: Long get() = p.getLong("esit_son", 0); set(v) { p.edit().putLong("esit_son", v).apply() }
     var tema: Int get() = p.getInt("tema", 1); set(v) { p.edit().putInt("tema", v).apply() }
     var izinSoruldu: Boolean get() = b("izin_soruldu", false); set(v) { p.edit().putBoolean("izin_soruldu", v).apply() }
+    /** Hava sorulunca bir kez söylenen şehir: «ad|enlem|boylam». */
+    var sehir: String get() = p.getString("sehir", "")!!; set(v) { p.edit().putString("sehir", v).apply() }
     var yaziBoy: Int get() = p.getInt("yazi_boy", 1); set(v) { p.edit().putInt("yazi_boy", v).apply() }
     /** Sabah özeti: gün içindeki dakikası; kapalıysa -1. */
     var sabah: Int get() = p.getInt("sabah", 480); set(v) { p.edit().putInt("sabah", v).apply() }

@@ -70,7 +70,7 @@ try:
     c = soyle("Veli'ye geliyorum diye mesaj at."); d("rehberde olmayanı söyledi", "bulamadım" in c, c)
     # ---- hesap, telefon
     for m, b in (("250 çarpı 12 kaç eder?", "= 3.000"), ("480 liraya yüzde 20 zam yap.", "= 576"), ("Saat kaç?", "Saat "), ("Pilim ne kadar?", "Pil yüzde"), ("Sesi yüzde 40 yap.", "Ses %4"), ("Sesi kıs.", "kısıldı"), ("Müziği durdur.", "çalan bir şey yok"), ("Neler yapabilirsin?", "İnternet olmadan")): c = soyle(m); d(m, b in c, c)
-    gor("yardim"); c = soyle("Feneri aç."); d("fener: çökmedi, durumu söyledi", "ener" in c, c); c = soyle("Bugün hava nasıl?"); d("internet isteyeni söyledi", "yapamıyorum" in c, c)
+    gor("yardim"); c = soyle("Feneri aç."); d("fener: çökmedi, durumu söyledi", "ener" in c, c); c = soyle("Bugün hava nasıl?"); d("internet isteyeni söyledi", "internet" in c, c)
     # ---- ekrandaki düğme
     sh("am start -W -n %s/com.bilgin.egemen.deneme.OrnekActivity" % OR); time.sleep(3); c = soyle("Videolar'a bas."); time.sleep(1); e = dokum(True).get("yazi", ""); d("ekrandaki düğmeye bastı", "Videolar basildi" in e, (c, e[:80])); soyle("Sil düğmesine bas.", 3); e = dokum(True).get("yazi", ""); d("riskli düğmede sordu, basmadı", "Sil basildi" not in e and "basayım mı" in str([x["m"] + x["t"] for x in dokum()]), e[:60]); dugme("Hayır")
     # ---- not ve internet gelince

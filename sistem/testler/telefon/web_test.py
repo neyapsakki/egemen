@@ -61,7 +61,7 @@ def izle(ad, s=9):
     while time.time() - b < 3 and not D["gitti"]: time.sleep(.1)
     n = len(D["iz"]); time.sleep(s); gor(ad); g = [x for x in D["iz"][n:] if x]; d(ad + " · gönderilen kutuya dönmedi", not kutu() and not g, (kutu(), g[:2])); d(ad + " · bir kez gitti", len(D["gitti"]) == 1, D["gitti"]); d(ad + " · «Dinliyorum» ekranda kalmadı", not yazilar(), dokum())
 try:
-    sh("pm disable-user --user 0 com.google.android.googlesdksetup; settings put global window_animation_scale 0; settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 1; input keyevent 82; wm dismiss-keyguard; echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; pm grant com.android.chrome android.permission.POST_NOTIFICATIONS"); adb("install", "-r", "/tmp/deneme.apk"); sh("pm grant %s android.permission.RECORD_AUDIO" % PK); sh("am start -W -n %s/com.bilgin.egemen.ekran.EvActivity" % PK); time.sleep(3); servis(); d("yardımcı bağlandı", hazirla(True)); b = time.time()
+    sh("settings put global window_animation_scale 0; settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 1; input keyevent 82; wm dismiss-keyguard; echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; pm grant com.android.chrome android.permission.POST_NOTIFICATIONS"); adb("install", "-r", "/tmp/deneme.apk"); sh("pm grant %s android.permission.RECORD_AUDIO" % PK); sh("am start -W -n %s/com.bilgin.egemen.ekran.EvActivity" % PK); time.sleep(3); servis(); d("yardımcı bağlandı", hazirla(True)); b = time.time()
     while time.time() - b < 280 and "tamam" not in sh("run-as %s find . -name tamam" % PK): time.sleep(4)
     d("ses tanıma indi", "tamam" in sh("run-as %s find . -name tamam" % PK))
     konus("ad.pcm")
@@ -70,7 +70,7 @@ try:
         if not m: gor(ad); continue
         bas(m); time.sleep(6); y = kutu(); d(ad + " · yazı alta kaymadı", y and "\n" not in y, repr(y)); gor(ad + "-konustu"); say = "bilinmeyen soluk" not in ad and "2. kez" not in ad; print("SNC not:", ad, "→", y, flush=True); d(ad + " · yazdı", y, y); say and d(ad + " · soluk yazı başa eklenmedi", y and ph.split()[0] not in y, y); yolla(); izle(ad)
     # konuşurken çıkıp gitmek: yazı da mikrofon da kalmaz
-    for ad, k_ in (("ana ekrana dönünce", "input keyevent HOME"), ("klavye kapanınca", "input keyevent BACK"), ("başka uygulamaya geçince", "am start -n com.android.settings/.Settings")):
+    for ad, k_ in (("ana ekrana dönünce", "input keyevent HOME"), ("başka uygulamaya geçince", "am start -n com.android.settings/.Settings")):
         sh("input keyevent HOME"); time.sleep(1); m = ac("1", "Gemini'a sorun") or ac("1", "Gemini'a sorun"); d(ad + " · düğme çıktı", m, sh("dumpsys input_method | grep -m3 -iE 'mInputShown|mServedView|mCurFocusedWindow'")); m and bas(m); time.sleep(3); d(ad + " · dinliyordu", bul("Bitir", 3), dokum()); d(ad + " · yazısı kısa sürede çekildi", not yazilar(), dokum()); sh(k_); time.sleep(4); gor(ad); d(ad + " · «Dinliyorum» gitti", not yazilar(), dokum()); time.sleep(12); d(ad + " · geri de gelmedi", not yazilar(), dokum())
 except Exception: d("beklenmedik", False, traceback.format_exc()[-900:])
 print('SNC not: iz', adb('logcat', '-d', '-s', 'EgemenYaz').splitlines()[-8:], flush=True)

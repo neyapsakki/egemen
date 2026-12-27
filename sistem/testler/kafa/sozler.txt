@@ -1,0 +1,61 @@
+ya bana yarın sabah dokuzda un siparişini hatırlatsana|hatirlat|un sipari
+iki saat sonra fırını kapatmam lazım|hatirlat|fırın
+Beni beşi kırk, beşe alarm, kur uyandır.|hatirlat|
+perşembe günü saat 11 de toplantım var|hatirlat|toplantı
+hanımın ilacını unutuyorum hep, akşamları dürt beni dokuz gibi|hatirlat|ilaç|ilac
+yarın kombici gelecekti ya saat ona doğru, aklımda tut|hatirlat|kombi
+bu hafta neler yapacağım|hatirlatma_liste|
+yarın bir işim gücüm var mı benim|hatirlatma_liste|
+o dişçi meselesini iptal et, gitmiyorum artık|hatirlatma_sil|dişçi
+dokuzdaki alarmı ona al|hatirlatma_tasi|
+toplantı ertelenmiş, cumaya kaydırıver|hatirlatma_tasi|toplantı
+10 dakika sayaç kur|sayac|
+yumurta kaynıyor, sekiz dakika tut|sayac|
+şunu not alır mısın kapının anahtarı komşuda|not_al|anahtar
+bir kenara yaz, elektrikçinin istediği kablo 2.5 luk|not_al|kablo
+unutmadan, dolabın ölçüsü yüz seksene altmış, kaydet bunu|not_al|180|yüz seksen|ölçü
+alışveriş listesine süt ekmek yumurta ekle|listeye_ekle|süt
+süt de bitmiş, listeye at|listeye_ekle|süt
+sütü aldım, listeden çıkar|listeden_cikar|süt
+kapının ölçüsünü nereye yazmıştım ben|not_ara|kapı|ölçü
+geçen gün bir kargo numarası vermişti adam, bul bakalım|not_ara|kargo
+masraf tablosuna dün 750 liraya mazot aldım ekle|tabloya_ekle|750
+bugün 1200 lira elektriğe verdim, masrafa işle|tabloya_ekle|1200
+bu ay ne kadar masraf yapmışım|tablo_toplam|
+mazota çok para gidiyor, ne kadar vermişim bu ay|tablo_toplam|mazot
+1250 çarpı 3 kaç|hesap|
+2450 lirayı üç kişi bölüşecek, adam başı ne düşer|hesap|
+50 dolar kaç lira|doviz|
+euro almış başını gitmiş, kaç olmuş|doviz|
+hava nasıl bugün|hava|
+yarın çamaşır assam kurur mu, yağmur yağar mı|hava|
+üstüme kalın bir şey alayım mı dışarı çıkarken|hava|
+Haberlere bir bak bakalım neler varmış.|haber|
+memlekette ne var ne yok, bir bak|haber|
+deprem mi olmuş, bir baksana|haber|deprem
+kardeşimi ara|kisi_ara|kardeş
+Orhan'a bir telefon aç|kisi_ara|orhan
+Orhan'a mesaj at yarın müsait mi|mesaj|müsait
+anneme söyle akşama yemeğe geliyoruz|mesaj|gel
+WhatsApp'ı aç|uygulama_ac|whatsapp
+şu fotoğraflara bir bakayım, aç|uygulama_ac|foto|galeri
+YouTube'dan Neşet Ertaş aç|uygulamada_ara|neşet
+Trendyol'da şarj aleti bak, ucuzundan|uygulamada_ara|şarj
+buralarda nöbetçi eczane var mı|harita|eczane
+Ankara'ya kaç saatte varırım|harita|ankara
+benzin bitiyor, en yakın pompa nerede|harita|benzin|pompa
+sesi biraz kıs|telefon_ayar|
+kulağım patladı, kıs şunu|telefon_ayar|
+feneri aç|telefon_ayar|
+çok karanlık, ışık yak telefondan|telefon_ayar|
+ekran gözümü alıyor, kıs biraz|telefon_ayar|
+wifi yi kapat|telefon_ayar|
+müziği durdur|muzik|
+sıradaki şarkıya geç|muzik|
+saat kaç|saat_tarih|
+bugün günlerden ne|saat_tarih|
+şarjım yüzde kaç|telefon_durum|
+Atatürk kaç yılında doğdu|soru|
+bana bir fıkra anlat|soru|
+hamur neden ekşir|soru|
+canım çok sıkılıyor|soru|

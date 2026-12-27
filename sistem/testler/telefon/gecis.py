@@ -10,6 +10,8 @@ def d(ad, k, ek=""):
 def agac():
     for _ in range(4):
         sh("uiautomator dump --compressed /sdcard/u.xml"); x = sh("cat /sdcard/u.xml")
+        z = re.search(r'text="Close app"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)      # sanal telefonun kendi ana ekranı donarsa
+        if z: a = [int(q) for q in z.groups()]; sh("input tap %d %d" % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)); time.sleep(2); continue
         if "<node" in x: return [(t, [int(q) for q in b]) for t, *b in re.findall(r'(<node[^>]*?)bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)]
         time.sleep(2)
     return []

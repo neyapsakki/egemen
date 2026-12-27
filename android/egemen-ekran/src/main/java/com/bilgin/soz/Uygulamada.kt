@@ -65,7 +65,7 @@ object Uygulamada {
 
     // ---- tablo, haber, kısa bilgi
     private val TABLO_EKLE = rx("^(?:bana |şu |benim )*(.{2,40}?)\\s+(?:tablosuna|tablosunun altına|tabloya|excel(?:in)?e)\\s+(?:şunu\\s+|bunu\\s+)?(.{2,140}?)\\s+(?:ekle|yaz|işle|gir|kaydet|not et)$KIP[\\s.!?]*$", true)
-    private val YAPILACAK = rx("^(?:benim )?(?:notlar[ıi]mdaki |b[üu]t[üu]n |t[üu]m )?(?:yap[ıi]lacaklar[ıi]m|yap[ıi]lacaklar(?: listem| listesi)?|a[çc][ıi]k i[şs]lerim|yap[ıi]lmam[ıi][şs] i[şs]ler(?:im)?)(?: ne(?:ler)?(?: var)?| var m[ıi]| g[öo]ster| a[çc]| listele)?\\s*[?.!]*$", true)
+    private val YAPILACAK = rx("^(?:benim )?(?:notlar[ıi]mdaki |b[üu]t[üu]n |t[üu]m )?(?:yap[ıi]lacaklar[ıi]m|yap[ıi]lacaklar(?: listem| listesi)?|a[çc][ıi]k i[şs]lerim|yap[ıi]lmam[ıi][şs] i[şs]ler(?:im)?|yap(?:acakl|mam gerekenl)[ae]r(?:[ıi]m)?)(?: ne(?:ler)?(?: var| kald[ıi])?| var m[ıi]| g[öo]ster| a[çc]| listele)?\\s*[?.!]*$", true)
     private val TABLO_AC = rx("^(?:bana |şu |benim )*(.{2,40}?)\\s+(?:tablosunu|tablosuna|excelini)\\s+(?:aç|göster|bak|gir|getir)$KIP[\\s.!?]*$", true)
     private val HABER = rx("^(?:(?:bana|google'da|google’da|internette|internetten|hemen|şu|bir)\\s+)*(?:(?:bugünkü|bugünün|günün|son dakika|son|güncel|bugün|gündem|sıcak)\\s+)*(?:(.{2,40}?)\\s+)??(?:son dakika\\s+)?haber(?:ler|leri|lerini|lerine|lerinde|lerde|lere|i|e|de)?(?:\\s+(?:neler|ne var|ne|var mı|bak|oku|göster|getir|ver|söyle|özetle|aç|ara|bul|anlat|neymiş|nedir)$KIP)*[\\s.!?]*$", true)
     private val HABER_DEGIL = Regex("(?<!\\p{L})(?:ver(?:elim|eyim)?|beni|bana|ona|annem|kardeşim|olunca|gelince|bitince|iyi|kötü|ne|bir)(?!\\p{L})", RegexOption.IGNORE_CASE)
@@ -120,9 +120,11 @@ object Uygulamada {
         KAMERA.find(Komut.duz(k).replace(Regex("[,.!?]"), ""))?.let { return listOf(Zincir.Adim.Kamera(it.groupValues[2].isNotEmpty())) }
         SOHBET.find(k)?.let { g -> val kim = g[1]!!.trim(); if (!Regex("(?<!\\p{L})(?:ara|yaz|gönder|mesaj|sor|uygulama\\p{L}*|ayarlar\\p{L}*|durum\\p{L}*|kamera\\p{L}*|web|yeni|ilk|son)(?!\\p{L})", RegexOption.IGNORE_CASE).containsMatchIn(kim)) return son(listOf(Zincir.Adim.Sohbet(kim))) }
         TABLO_EKLE.find(k)?.let { g -> val ad = g[1]!!.trim(); if (com.bilgin.tablo.SatirKoy.coz(g[2]!!) != null) return listOf(Zincir.Adim.TabloSatir(ad, g[2]!!.trim())) }
+        Gundelik.masrafa(k)?.let { (ad, x) -> if (com.bilgin.tablo.SatirKoy.coz(x) != null) return listOf(Zincir.Adim.TabloSatir(ad, x)) }
         if (YAPILACAK.containsMatchIn(k)) return listOf(Zincir.Adim.Yapilacak)
         TABLO_AC.find(k)?.let { g -> return listOf(Zincir.Adim.TabloAc(g[1]!!.trim())) }
-        HABER.find(k)?.let { g -> val ko = (g[1] ?: "").trim(); if (!HABER_DEGIL.containsMatchIn(ko) && !Regex("(?iu)haber (?:ver|et|gönder)(?!\\p{L}*\\s)").containsMatchIn(k)) return listOf(Zincir.Adim.Haber(ko)) }
+        Gundelik.chromeda(k)?.let { x -> Gundelik.haber(x)?.let { ko -> return listOf(Zincir.Adim.Adres("Chrome", listOf("com.android.chrome"), "https://news.google.com/" + (if (ko.isEmpty()) "home?" else "search?q=" + kod(ko) + "&") + "hl=tr&gl=TR&ceid=TR:tr", if (ko.isEmpty()) "Haberler açıldı." else "«$ko» haberleri açıldı.")) } }
+        HABER.find(k)?.let { g -> val ko = Gundelik.konu((g[1] ?: "").trim()); if (!HABER_DEGIL.containsMatchIn(ko) && !Regex("(?iu)haber (?:ver|et|gönder)(?!\\p{L}*\\s)").containsMatchIn(k)) return listOf(Zincir.Adim.Haber(ko)) }
         ucuz(k)?.let { return son(listOf(it)) }
         for (g in listOfNotNull(ACIP.find(k), ICINDE.find(k))) { val u = bul(g[1]!!) ?: continue; if (u.ad == "X" && Komut.duz(g[1]!!) == "x" && !var_("X")) continue
             val f = FIIL.find(g[2]!!.trim()) ?: continue; val s = aranan(f[1]!!) ?: continue; val fiil = Komut.duz(f[2]!!)
@@ -131,6 +133,8 @@ object Uygulamada {
             val l = arrayListOf(ara(u, s)); if (sonra == null && u.ne == "video" && fiil in listOf("ac", "oynat", "izlet", "izle", "cal", "dinlet", "baslat", "dinle", "koy")) l.add(Zincir.Adim.Sira(1, "video")); return son(l) }
         YAKIN.find(k)?.let { g -> val s = aranan(g[1]!!); if (s != null && !YOL.containsMatchIn(k) && !KARISIK.containsMatchIn(s)) return son(listOf(Zincir.Adim.Yerel(Komut.Ara("harita", s)))) }
         YOL.find(k)?.let { g -> val y = yakini(g[1]!!); if (y.length in 2..70 && !YERINE.containsMatchIn(y) && !KARISIK.containsMatchIn(y)) return listOf(Zincir.Adim.Adres("Haritalar", listOf("com.google.android.apps.maps"), "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + kod(y), "«$y» için yol tarifi açıldı.")) }
+        Gundelik.haber(k)?.let { return listOf(Zincir.Adim.Haber(it)) }
+        Gundelik.uzaklik(k)?.let { (x, y) -> return listOf(Zincir.Adim.Adres("Haritalar", listOf("com.google.android.apps.maps"), "https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=" + kod(x) + "&destination=" + kod(y), "$x – $y yolu haritada açıldı.")) }
         BILGI.find(k)?.let { g -> val s = g[1]!!.trim(); if (!BILGI_DEGIL.containsMatchIn(s) && s.split(" ").size <= 6) return listOf(Zincir.Adim.Bilgi(s.replace(Regex("['’]\\p{L}{1,4}$"), ""))) }
         CAL.find(k)?.let { g -> val s = aranan(g[1]!!); if (s != null && !CAL_DEGIL.containsMatchIn(s) && bul(s) == null) return listOf(Zincir.Adim.Cal("", "", s)) }
         return null

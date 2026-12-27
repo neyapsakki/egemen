@@ -31,12 +31,16 @@ class YazMikrofonu(
     /** İzin / bağlantı eksikse nedenini söyleyip yönlendirir; tamamsa true. */
     private val hazirMi: () -> Boolean,
     private val kopyala: (String) -> Unit,
+    /** Odakta kutu yokken basıldı: ekrandaki yazı yerini bulur; yoksa null döner (Egemen dinler). */
+    private val yerBul: ((Alan?) -> Unit) -> Unit = { it(null) },
 ) {
     interface Alan {
         /** Bu yazının kutunun soluk ipucusu olduğu anlaşıldı; bir daha gerçek yazı sayılmasın. */
         fun soluk(yazi: String) {}
         /** Alan hâlâ ekranda ve odakta mı; içeriği tazeler. */
         fun tazele(): Boolean
+        /** Konuşma sürerken: klavye inip odak gitse de kutu ekranda duruyorsa yazmayı sürdürür. */
+        fun surer(): Boolean = tazele()
         val metin: String
         val imlec: Int
         fun yaz(metin: String, imlec: Int): Boolean
@@ -82,10 +86,12 @@ class YazMikrofonu(
      */
     fun denetle(klavyeAcik: Boolean, kesin: Boolean = true) {
         val d = is_; val dinliyor = d != null && d.suruyor
-        if (klavyeAcik && (if (dinliyor) d!!.alan.tazele() else bul() != null)) { kayip = 0; if (dinliyor) d!!.oturum.bak() else ac(); return }
+        if (klavyeAcik && (if (dinliyor) d!!.alan.surer() else bul() != null)) { kayip = 0; if (dinliyor) d!!.oturum.bak() else ac(); return }
         if (acik && !kesin && ++kayip < 3) return
         kapat()
     }
+    /** 1.0.33: düğme klavyeye bağlı değil, hep ekranda. Konuşma yalnız yazılan kutu ekrandan gidince biter; düğme durur. */
+    fun hepAcik() { val d = is_; if (d != null && d.suruyor) { if (d.alan.surer()) { kayip = 0; d.oturum.bak() } else if (++kayip >= 3) { kayip = 0; is_ = null; d.birak(); durum = ""; cerceve.yazi(""); dugme?.zemin(R_.VURGU); dugme?.contentDescription = "Konuşarak yaz" } } else { kayip = 0; ac() } }
 
     fun kapat() { kayip = 0; val b = is_; is_ = null; b?.birak(); durum = ""; cerceve.yazi(""); dugme?.let { cerceve.kapat(it) }; dugme = null }
 
@@ -117,7 +123,7 @@ class YazMikrofonu(
     private fun basildi(deneme: Int = 0) {
         val d = is_
         if (d != null && d.suruyor) { d.bas(); return }
-        val al = bul() ?: run { if (deneme < 5 && acik) ana.postDelayed({ basildi(deneme + 1) }, 150) else kapat(); return }      // kutu bir an görünmediyse basış boşa gitmez, yeniden bakılır
+        val al = bul() ?: run { if (deneme < 2 && acik) ana.postDelayed({ basildi(deneme + 1) }, 120) else if (hazirMi()) yerBul { a -> if (a != null && acik && is_?.suruyor != true) { val y = Dinleme(a); is_ = y; y.bas() } }; return }      // kutu bir an görünmediyse basış boşa gitmez, yeniden bakılır
         if (!hazirMi()) return
         val y = Dinleme(al); is_ = y; y.bas()
     }
@@ -125,11 +131,11 @@ class YazMikrofonu(
     inner class Dinleme(val alan: Alan) {
         private var yazabilir = true; private var bitiriliyor = false; private var uyari = ""; private var yazilamadi = false
         private val alici = object : Oturum.Alan {
-            override fun oku(): Pair<String, Int> = if (yazabilir && alan.tazele()) alan.metin to alan.imlec else "" to 0
-            override fun okunuyor() = yazabilir && alan.tazele()
+            override fun oku(): Pair<String, Int> = if (yazabilir && alan.surer()) alan.metin to alan.imlec else "" to 0
+            override fun okunuyor() = yazabilir && alan.surer()
             override fun soluk(yazi: String) = alan.soluk(yazi)
             override fun iz(ne: () -> String) { if (c.packageName.endsWith(".deneme")) android.util.Log.d("EgemenYaz", ne()) }
-            override fun yaz(yazi: String, imlec: Int) { if (!yazabilir) return; if (!alan.tazele() || !alan.yaz(yazi, imlec)) yazilamadi = true else yazilamadi = false }
+            override fun yaz(yazi: String, imlec: Int) { if (!yazabilir) return; if (!alan.surer() || !alan.yaz(yazi, imlec)) yazilamadi = true else yazilamadi = false }
         }
         private val geri: DepoBaglansi.GeriCagri = object : DepoBaglansi.GeriCagri {
             override fun hazir() { ana.post { oturum.hazir(); goster() } }
