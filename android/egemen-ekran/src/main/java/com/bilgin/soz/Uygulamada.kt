@@ -157,6 +157,7 @@ object Uygulamada {
         Gundelik.haber(k)?.let { return listOf(Zincir.Adim.Haber(it)) }
         Gundelik.uzaklik(k)?.let { (x, y) -> return listOf(Zincir.Adim.Adres("Haritalar", listOf("com.google.android.apps.maps"), "https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=" + kod(x) + "&destination=" + kod(y), "$x – $y yolu haritada açıldı.")) }
         BILGI.find(k)?.let { g -> val s = g[1]!!.trim(); if (!BILGI_DEGIL.containsMatchIn(s) && s.split(" ").size <= 6) return listOf(Zincir.Adim.Bilgi(s.replace(Regex("['’]\\p{L}{1,4}$"), ""))) }
+        Muzik.coz(k)?.let { x -> if (x.isEmpty()) return if (k.trim().split(" ").size <= 2) null else listOf(Zincir.Adim.Yap(Is.Medya("cal"))); if (bul(x) == null && ICINDE.find(k)?.let { bul(it[1]!!) } == null) return listOf(Zincir.Adim.Cal("", "", x)) }
         CAL.find(k)?.let { g -> val s = aranan(g[1]!!); if (s != null && !CAL_DEGIL.containsMatchIn(s) && bul(s) == null) return listOf(Zincir.Adim.Cal("", "", s)) }
         return null
     }

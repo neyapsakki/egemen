@@ -22,10 +22,13 @@ class SesTanima(yer: File, cekirdek: Int = 2) : AutoCloseable {
         private const val K = SesOzellik.KANAL
         /** Tam geçişte bir seferde bakılan en uzun ses (kare = 10 ms). */
         private const val PARCA = 2600; private const val PARCA_EN_AZ = 1700
-        private const val DIL = 0.45f; private const val IC = -0.2f; private const val ISIN = 6
+        private const val ISIN = 6
     }
     private val o = OrtEnvironment.getEnvironment()
     private fun ac(f: File, n: Int): OrtSession = OrtSession.SessionOptions().use { s -> s.setIntraOpNumThreads(n); s.setInterOpNumThreads(1); s.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT); s.addConfigEntry("session.intra_op.allow_spinning", "0"); o.createSession(f.path, s) }
+    /** Dil modelinin ve iç dilin ağırlığı ses modeliyle birlikte gelir (ayar.txt: «0.3 -0.1»); dosya yoksa ilk modelinki. */
+    private val agir = try { File(yer, "ayar.txt").readText().trim().split(Regex("\\s+")).map { it.toFloat() } } catch (_: Exception) { emptyList() }
+    private val DIL = agir.getOrElse(0) { 0.45f }; private val IC = agir.getOrElse(1) { -0.2f }
     private val canliM = ac(File(yer, "canli.onnx"), cekirdek)
     private var tamAcik = false
     private val tamM by lazy { ac(File(yer, "tam.onnx"), cekirdek).also { tamAcik = true } }

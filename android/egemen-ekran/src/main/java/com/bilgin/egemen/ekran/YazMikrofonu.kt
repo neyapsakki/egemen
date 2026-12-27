@@ -35,6 +35,8 @@ class YazMikrofonu(
     private val yerBul: ((Alan?) -> Unit) -> Unit = { it(null) },
     /** Yazılan söz ve kullanıcının onu elle düzelttikten sonraki hâli: kişisel sözlük buradan öğrenir. */
     private val duzeltildi: (String, String) -> Boolean = { _, _ -> true },
+    /** 1.0.45: kaç dokunuş ne yapar (1, 2, 3; 0 basılı tutma). Kullanıcı Ayarlar'dan seçer: yaz, asistan, ayar, menu, yeni, notlar, hatirlat, yok. */
+    private val hareket: (Int) -> String = { n -> when (n) { 0 -> "asistan"; 1 -> "yaz"; 3 -> "menu"; else -> "yok" } },
 ) {
     interface Alan {
         /** Bu yazının kutunun soluk ipucusu olduğu anlaşıldı; bir daha gerçek yazı sayılmasın. */
@@ -64,8 +66,10 @@ class YazMikrofonu(
         fun asistan() = menu()
         /** Basılı tutup sürükledi: dinletmek değil, taşımak istemiş. */
         fun asistanBirak() {}
-        /** Üç kez üst üste basınca. */
+        /** Menü istenince. */
         fun menu()
+        /** Seçilen öteki iş: ayar, yeni (not), notlar, hatirlat. */
+        fun eylem(ad: String) {}
         /** Kısa dokunuş Egemen'in dinlemesini bitiriyorsa (ya da sorduğuna cevap veriliyorsa) true. */
         fun asistanBas(): Boolean = false
     }
@@ -110,26 +114,39 @@ class YazMikrofonu(
 
     private fun ac() {
         if (dugme != null) return
-        val m = MikDugme(c, cz).apply { contentDescription = "Konuşarak yaz"; setOnClickListener { if (is_?.suruyor == true || !cerceve.asistanBas()) basildi() } }
+        val m = MikDugme(c, cz).apply { contentDescription = "Konuşarak yaz"; setOnClickListener { asistanTik = false; if (is_?.suruyor == true) basildi() else if (cerceve.asistanBas()) asistanTik = true else basildi() } }
         dokunma(m); dugme = m; cerceve.ac(m)
     }
 
     private var tikSon = 0L; private var tikSay = 0; private var tikBasladi = false; private var ucSon = -9999L
-    /** Tek basış hemen yazmaya başlar (beklenmez). Hemen ardından gelen ikinci basış sayılmaz: çift dokunan elin yazması kesilmesin. Üçüncüsü menüyü açar, ilk basışın başlattığı dinleme bırakılır. */
+    private var asistanTik = false; private var bekle: Runnable? = null
+    private fun sonra(ms: Long, f: () -> Unit) { bekle?.let { ana.removeCallbacks(it) }; bekle = Runnable { bekle = null; f() }.also { ana.postDelayed(it, ms) } }
+    /** İlk dokunuşun başlattığı yazma bırakılır (yeni başlamış, bir şey yazmamıştır). Önceden süren yazma atılmaz. */
+    private fun ilkiBirak() { ucSon = android.os.SystemClock.uptimeMillis(); val d = is_; if (tikBasladi && d != null && d.suruyor) { is_ = null; d.birak(); durum = ""; cerceve.yazi(""); dugme?.zemin(R_.VURGU); dugme?.contentDescription = "Konuşarak yaz" } }
+    private fun yap(ad: String) { when (ad) { "yaz" -> { ucSon = -9999L; basildi() }; "asistan" -> cerceve.asistan(); "menu" -> cerceve.menu(); "yok" -> {}; else -> cerceve.eylem(ad) } }
+    /**
+     * Bir dokunuş yazmaksa beklenmeden başlar; ikinci dokunuş gelirse o yazma bırakılıp çift dokunuşun işi yapılır. Yazma ya da asistan dinliyorsa ilk dokunuş hep onu bitirir.
+     * Üçüncü dokunuşun da bir işi varsa çift dokunuş çeyrek saniye bekler.
+     */
     private fun tikla(v: View) {
-        val z = android.os.SystemClock.uptimeMillis(); tikSay = if (z - tikSon < 450) tikSay + 1 else 1; tikSon = z
-        when (tikSay) { 1 -> { tikBasladi = is_?.suruyor != true; v.performClick() }; 3 -> { ucSon = z; val d = is_; if (tikBasladi && d != null && d.suruyor) { is_ = null; d.birak(); durum = ""; cerceve.yazi(""); dugme?.zemin(R_.VURGU); dugme?.contentDescription = "Konuşarak yaz" }; cerceve.menu() } }
+        val z = android.os.SystemClock.uptimeMillis(); tikSay = if (z - tikSon < 450) tikSay + 1 else 1; tikSon = z; val bir = hareket(1); val iki = hareket(2); val uc = hareket(3)
+        when (tikSay) {
+            1 -> { tikBasladi = is_?.suruyor != true; if (bir == "yaz" || !tikBasladi) v.performClick() else { asistanTik = cerceve.asistanBas(); if (!asistanTik) { if (iki == "yok" && uc == "yok") yap(bir) else sonra(460) { yap(bir) } } } }
+            2 -> if (iki != "yok") { ilkiBirak(); val f = { if (!(iki == "asistan" && asistanTik)) yap(iki) }; if (uc == "yok") { bekle?.let { ana.removeCallbacks(it) }; f() } else sonra(270, f) }
+            3 -> if (uc != "yok") { bekle?.let { ana.removeCallbacks(it) }; bekle = null; ilkiBirak(); yap(uc) }
+        }
     }
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun dokunma(v: View) {
         var bx = 0f; var by = 0f; var tas = false; var uzun = false; var yazBitti = false
-        val menu = Runnable { if (!tas) { uzun = true; yazBitti = is_?.suruyor == true; v.isPressed = false; val d = is_; if (d != null && d.suruyor) d.bas() else cerceve.asistan() } }      // yazarken basılı tutmak yalnız yazmayı bitirir
+        var bekUzun = false; val uzunIs = Runnable { if (bekUzun) { bekUzun = false; yap(hareket(0)) } }      // asistandan başkası biraz geç açılır: basılı tutup sürükleyen düğmeyi taşımak istemiştir
+        val menu = Runnable { val d = is_; val ne = hareket(0); if (!tas && (ne != "yok" || d?.suruyor == true)) { uzun = true; yazBitti = d?.suruyor == true; v.isPressed = false; if (d != null && d.suruyor) d.bas() else if (ne == "asistan" || ne == "yaz") yap(ne) else { bekUzun = true; ana.postDelayed(uzunIs, 250) } } }      // yazarken basılı tutmak yalnız yazmayı bitirir
         v.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { bx = e.rawX; by = e.rawY; cerceve.degdi(bx.toInt(), by.toInt()); tas = false; uzun = false; v.isPressed = true; ana.postDelayed(menu, 450) }
-                MotionEvent.ACTION_MOVE -> if (uzun && !yazBitti && abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(36)) { uzun = false; tas = true; cerceve.asistanBirak(); cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()) } else if (!uzun && (tas || abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(10))) { if (!tas) { tas = true; v.isPressed = false; ana.removeCallbacks(menu) }; cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()) }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { ana.removeCallbacks(menu); v.isPressed = false; if (tas) { if (e.actionMasked == MotionEvent.ACTION_UP) cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()); cerceve.birak() } else if (!uzun && e.actionMasked == MotionEvent.ACTION_UP) tikla(v) }
+                MotionEvent.ACTION_MOVE -> if (uzun && !yazBitti && (bekUzun || hareket(0) == "asistan") && abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(if (bekUzun) 14 else 36)) { uzun = false; tas = true; if (bekUzun) { bekUzun = false; ana.removeCallbacks(uzunIs) } else cerceve.asistanBirak(); cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()) } else if (!uzun && (tas || abs(e.rawX - bx) + abs(e.rawY - by) > cz.dp(10))) { if (!tas) { tas = true; v.isPressed = false; ana.removeCallbacks(menu) }; cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()) }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { ana.removeCallbacks(menu); v.isPressed = false; if (bekUzun) { ana.removeCallbacks(uzunIs); if (e.actionMasked == MotionEvent.ACTION_UP) uzunIs.run() else bekUzun = false }; if (tas) { if (e.actionMasked == MotionEvent.ACTION_UP) cerceve.surukle((e.rawX - bx).toInt(), (e.rawY - by).toInt()); cerceve.birak() } else if (!uzun && e.actionMasked == MotionEvent.ACTION_UP) tikla(v) }
             }
             true
         }

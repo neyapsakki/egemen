@@ -52,7 +52,7 @@ object Zincir {
     private val GEC = rx("['’]?(?:tan|ten|dan|den)\\s+geç", true)      // «WhatsApp'tan geç kalacağım yaz» uygulamaya geçmek değildir
     private val AC = rx("^(.{2,48}?)\\s+(?:uygulamasını\\s+|uygulamasına\\s+|programını\\s+)?(?:aç$KIP|açıp|gir$KIP|girip|git|gidip|gider misin|geç|geçip)(?=[\\s,.;:!?]|$)$ARA", true)
     private const val ORAYA = "(?:oraya|orada|ordan|oradan|buraya|burada|şuraya|içine|içinde|ona|oradaki|(?:mesaj |yazı |sohbet |arama |yazma )?(?:kutusuna|kutuya|yerine|kısmına|bölümüne|alanına|çubuğuna))"
-    private val YAZ = rx("^(?:$ORAYA\\s*[,:]?\\s+)*(?:(?:da|de|şunu|bunu|bir)\\s+)?(.{1,1500}?)\\s*[,.:;]?\\s+(?:diye\\s+)?(?:yaz$KIP|yazıp)(?:$ARA(gönder$KIP|yolla$KIP|enter'?a bas$KIP))?[\\s.!?]*$", true)
+    private val YAZ = rx("^(?:$ORAYA\\s*[,:]?\\s+)*(?:(?:da|de|şunu|bunu|bir)\\s+)?(.{1,1500}?)\\s*[,.:;]?\\s+(?:diye\\s+)?(?:yaz$KIP|yazıp)(?:$ARA(gönder$KIP|yolla$KIP|(?:gönder|yolla) gitsin|gönder(?:e| tuşuna| düğmesine)? bas$KIP|enter'?a bas$KIP))?[\\s.!?]*$", true)
     private val YAZ_ONCE = rx("^(?:$ORAYA\\s*[,:]?\\s+)*(?:(?:da|de)\\s+)?(?:şunu\\s+|bunu\\s+|bir\\s+)?yaz$KIP\\s*(?::|,|\\.)?\\s*(?:de ki\\s+|ki\\s+)?(.{2,1500}?)[\\s.]*$", true)
     private val ARADA = rx("^(.+?\\s(?:yaz$KIP|yazıp))(?:\\s*[,.;]\\s*|\\s+)(?:(?:sonra|ve|ardından|ondan sonra)\\s+)*(.{3,})$", true)
     private val DEKI = rx("^(?:$ORAYA)\\s+(?:de ki|şöyle de|şunu de|şunu sor|sor)\\s*[:,.]?\\s+(.{2,1500}?)[\\s.]*$", true)

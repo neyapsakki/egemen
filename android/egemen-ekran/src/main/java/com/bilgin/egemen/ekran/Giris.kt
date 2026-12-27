@@ -52,10 +52,12 @@ class Giris(private val e: EvActivity, private val t: Tema) {
         /** Bu düğme taşınmaz: parmak biraz kaysa da basılmış sayılır. */
         override fun birak() { if (uzak < t.dp(48)) mik.gorunum?.performClick(); uzak = 0 }
         override fun menu() {}
+        override fun asistan() { EkranServisi.BU?.asistan() }
+        override fun eylem(ad: String) { if (ad == "ayar") e.startActivity(android.content.Intent(e, AyarActivity::class.java)) }
     }
     private val mik: YazMikrofonu by lazy { YazMikrofonu(e, Cizer(e), { kutu?.takeIf { it.isFocused && it.isAttachedToWindow }?.let { KutuAlan(it) } }, cerceve, { g -> SesKaynagi.yol(e, a, e.ana, g) { mik.yerel = true } }, { p -> SesKaynagi.mikrofon(e, p) },
         { if (e.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) true else { e.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), IZIN); false } },
-        { m -> (e.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Egemen", m)) }) }
+        { m -> (e.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Egemen", m)) }, hareket = { a.hareket(it).let { x -> if (x == "menu" || x in listOf("yeni", "notlar", "hatirlat")) "yok" else x } }) }
     private val suruyor get() = mik.is_?.suruyor == true
     fun izinGeldi(v: Boolean) { if (v) { if (acik) mik.gorunum?.performClick() } else e.bilgi("Konuşarak yazmak için mikrofon izni gerekiyor. Klavyeyle yazabilirsiniz.") }
 

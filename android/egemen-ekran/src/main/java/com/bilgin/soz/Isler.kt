@@ -93,6 +93,7 @@ object Isler {
     private fun yazdirma(m: String) = r("(?:^|\\s)(?:kisa|guzel|kibar|nazik|resmi|samimi|bir|ozur|tesekkur|kutlama|tebrik|davet|dogum gunu|bayram|taziye|hatirlatma|sikayet)\\s+(?:\\w+\\s+)?(?:mesaji?|yazisi|metni|metin|maili?|e-posta(?:si)?|cevabi?|mektubu?)$").containsMatchIn(duz(m).trim())
     private fun mesajMetni(x: String) = buyuk(x.trim().replace(rx("^(?:(?:bakalım|bakayım|hadi|şunu|de ki|ki|şöyle)[\\s,:]+)+", true), "").replace(rx("(?<=\\S\\s\\S{2,30}|\\S{5,30})[\\s,]+(?:de|diye|diye yaz|diye söyle|yaz)[.!]*$", true), "").trim())
     private val MESAJ2 = rx("^(?:whatsapp(?:['’]?(?:tan|ten|dan|den))?\\s+)?(\\S{2,20}?(?:\\s\\S{2,20}?){0,2}?)(?:['’][yn]?[ea]|[yn]?[ea])\\s+(?:whatsapp(?:['’]?(?:tan|ten|dan|den))?\\s+)?(.{2,300}?)\\s+(diye\\s+)?(?:bir\\s+)?(?:(mesaj|sms|whatsapp mesajı)\\s+)?(?:yaz|at|gönder|yolla|ilet)(?:ıver|ar mısın|er misin|sana)?[.!]*$", true)
+    private val YAZ_GONDER = rx("\\s+(?:yaz|yazıp|yazarak)(?:ıver|sana)?[\\s,]*(?:ve\\s+|sonra\\s+)?(?:gönder|yolla|ilet)(?:er misin|sene|sana|iver)?(?:\\s+gitsin)?[.!]*$", true)      // «Orhan'a merhaba yaz gönder»: yazılacak söz «gönder» değildir
     private val POSTA = r("\\b(?:e ?-?posta|email|e-mail|mail|tweet)\\w*")
     private fun kisiMi(m0: String, m: MatchResult): Boolean { val g = m.groups[1]!!; return !DEGIL.containsMatchIn(duz(m0.substring(g.range.first).split(" ").take(g.value.split(" ").size).joinToString(" "))) }
     private val SESSIZ = r("^(?:telefon\\w* |sesi |sesini )?(?:sessiz\\w*(?: (?:al|yap|gec|moda al|mod\\w*(?: ac| gec)?))?$KIP|sustur\\w*|sesi (?:tamamen )?(?:kapat|kes)$KIP|sesini (?:kapat|kes)$KIP)$"); private val SES_GERI = r("^(?:telefon\\w* )?(?:sesli\\w*(?: (?:al|yap|gec|moda al))?|sessiz\\w* (?:cikar|kapat|cik|kaldir)|sesi geri ac)$KIP$")
@@ -126,7 +127,7 @@ object Isler {
     private fun gunu(g: String?, simdi: An) = when (g) { "bugun" -> simdi.gun; "yarin" -> simdi.gun + 1; "obur gun" -> simdi.gun + 2; "dun" -> simdi.gun - 1; else -> null }
     fun uzunGun(g: Int): String { val (y, a, d) = An.tarih(g); return "$d ${listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")[a - 1]} $y, ${Tekrar.GUN_AD[Math.floorMod(g + 3, 7)]}" }
 
-    fun coz(metin: String, simdi: An): Is? { val t = TarihYazi.al(metin, simdi); val u = Uyandir.duz(t.metin); val i = TarihYazi.tasi(coz0(u, simdi), t.gun).let { if (it is Is.Kur && Uyandir.alarmMi(u)) it.copy(l = Uyandir.duzelt(it.l, u, simdi)) else it }; return if (t.gecmis && (i is Is.Kur || i is Is.NeZaman)) Is.Cevap(An.tarih(t.gun!!).let { "Söylediğiniz tarih geçmiş (%02d.%02d.%d). Hatırlatma kurmadım.".format(java.util.Locale.ROOT, it.third, it.second, it.first) }) else i }
+    fun coz(metin: String, simdi: An): Is? { val t = TarihYazi.al(metin, simdi); val u = Uyandir.duz(t.metin); val i = TarihYazi.tasi(coz0(u, simdi), t.gun).let { if (it is Is.Kur && Uyandir.alarmMi(u)) it.copy(l = Uyandir.duzelt(it.l, u, simdi)) else it }.let { if (it is Is.Kur) it.copy(l = Genis.metinler(it.l, u)) else it }; return if (t.gecmis && (i is Is.Kur || i is Is.NeZaman)) Is.Cevap(An.tarih(t.gun!!).let { "Söylediğiniz tarih geçmiş (%02d.%02d.%d). Hatırlatma kurmadım.".format(java.util.Locale.ROOT, it.third, it.second, it.first) }) else i }
     private fun coz0(metin: String, simdi: An): Is? {
         val ham = ZamanSoz.harfle(Gundelik.sadele(metin)); val s = sade(ham); if (s.isEmpty() || s.length > 400) return null
         // gürültüde «hatırlat» sonu «hatırlattı» diye duyulabiliyor: zamanı açıksa sorularak kurulur
@@ -167,6 +168,7 @@ object Isler {
         NOT2.find(m0)?.let { m -> val x = m[1]!!.trim(); if (!GOSTERME.matches(sade(x)) && x.length > 2) return Is.Not(buyuk(x.replace(rx("^(?:şunu|bunu|bana)\\s+(?=\\S+\\s)", true), ""))) }
         NOT3.find(m0)?.let { m -> if (!GOSTERME.matches(sade(m[1]!!))) return Is.Not(buyuk(m[1]!!)) }
         // mesaj
+        if (YAZ_GONDER.containsMatchIn(m0)) return coz0(YAZ_GONDER.replace(m0, " yaz"), simdi).let { if (it is Is.Mesaj || it == null) it else null }
         MESAJ1.find(m0)?.let { m -> if (kisiMi(m0, m) && !yazdirma(m[3]!!) && !POSTA.containsMatchIn(s) && m[1]!!.split(" ").size <= 3) return Is.Mesaj(m[1]!!.trim(), mesajMetni(m[3]!!), m[2] != null || r("whatsapp|mesaj|sms").containsMatchIn(s)) }
         NUMARA.find(m0)?.let { m -> (m[3] ?: m[1] ?: m[2])?.let { return Is.Numara(it.trim()) } }
         (MESAJ3.find(m0) ?: MESAJ4.find(m0))?.let { m -> kim3(m)?.let { k -> if (!yazdirma(m[3]!!) && !POSTA.containsMatchIn(s)) return Is.Mesaj(k, mesajMetni(m[3]!!), false) } }

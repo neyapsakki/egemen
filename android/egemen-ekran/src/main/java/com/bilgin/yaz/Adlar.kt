@@ -15,7 +15,8 @@ class Adlar(liste: InputStream, sozluk: InputStream) {
     init { liste.use { i -> i.bufferedReader(Charsets.UTF_8).forEachLine { s -> val p = s.split('\t'); when (p[0]) { "T" -> { serbest[p[1]] = p[2]; adlar[kucuk(p[2])] = p[2]; if (p[1].length >= 6 && p[2] != p[2].lowercase()) yakin.getOrPut(p[1].length) { ArrayList() }.add(p[1] to p[2]) }; "S" -> { siki[p[1]] = p[2]; adlar[kucuk(p[2])] = p[2] }; "C" -> cok.add(p[1]); "I" -> ipuclari.add(p[1]) } } } }
 
     /** 1.0.40: kişisel sözlük. [l]: doğru yazılış ve mikrofonun yazdığı yanlış hâller; hazır listeden önce gelir. Kurulduktan sonra bir kez çağrılır. */
-    fun kisisel(l: List<Pair<String, List<String>>>) { for ((a, d) in l) { val k = kucuk(a); adlar[k] = a; siki[k] = a; if (' ' in k) cok.add(k); for (o in if (' ' in k) emptySet() else okunus(a)) anahtar(o).let { if (it.length >= 4) { serbest[it] = a; if (it.length >= 6) yakin.getOrPut(it.length) { ArrayList() }.add(it to a) } }
+    fun kisisel(l: List<Pair<String, List<String>>>) { for ((a, d) in l) { val k = kucuk(a); if (siki[k]?.let { kucuk(it) != k } == true) continue      // «Cemini» yanlışlıkla öğrenilmiş olabilir: bilinen bir adın yanlış yazılışı ad sayılmaz
+            adlar[k] = a; siki[k] = a; if (' ' in k) cok.add(k); for (o in if (' ' in k) emptySet() else okunus(a)) anahtar(o).let { if (it.length >= 4) { serbest[it] = a; if (it.length >= 6) yakin.getOrPut(it.length) { ArrayList() }.add(it to a) } }
         for (y in d) { siki[y] = a; if (' ' in y) cok.add(y) }; if (ipuclari.none { it == "$k*" }) ipuclari.add("$k*") }; bellek.clear() }
     /** Sözcük Türkçede var mı (Bloom süzgeci). */
     fun turkce(s: String): Boolean { var h = -3750763034362895579L; for (b in s.toByteArray(Charsets.UTF_8)) { h = h xor (b.toLong() and 255); h *= 1099511628211L }; val a = h and 0xffffffffL; val b = (h ushr 32) or 1L; for (i in 0 until 7) { val x = (a + i * b) % m; if (bit[(x shr 3).toInt()].toInt() and (1 shl (x and 7).toInt()) == 0) return false }; return true }
@@ -55,7 +56,8 @@ class Adlar(liste: InputStream, sozluk: InputStream) {
                 val w = (0 until s step 2).map { kucuk(q[it]) }.toMutableList(); var kes = ""; val t = w.last().indexOfFirst { it == '\'' || it == '’' }; if (t > 0) { kes = w.last().substring(t + 1); w[w.size - 1] = w.last().substring(0, t) }
                 val r = bul(w) ?: continue; if (kes.isNotEmpty() && r.ek.isNotEmpty()) continue
                 val h = w.joinToString(" "); if (q[0].length > 1 && q[0].all { !it.isLetter() || it.isUpperCase() } && (h == kucuk(r.ad) || h.replace('ı', 'i') == kucuk(r.ad).replace('ı', 'i'))) continue
-                val e = kes.ifEmpty { r.ek }; val genel = r.ad == r.ad.lowercase(); o.append(if (genel && q[0][0].isUpperCase()) r.ad.replaceFirstChar { if (it == 'i') 'İ' else it.uppercaseChar() } else r.ad); if (e.isNotEmpty()) { if (!genel) o.append('\''); o.append(e) }
+                val e = kes.ifEmpty { r.ek }.let { if (it == "n") "" else it };      // «ceminin nedir»: ardından gelen sözün başı eke yapışmış; «Gemini'n» diye bir yazılış yok
+                val genel = r.ad == r.ad.lowercase(); o.append(if (genel && q[0][0].isUpperCase()) r.ad.replaceFirstChar { if (it == 'i') 'İ' else it.uppercaseChar() } else r.ad); if (e.isNotEmpty()) { if (!genel) o.append('\''); o.append(e) }
                 i += s; continue@dis
             }
             o.append(p[i++])

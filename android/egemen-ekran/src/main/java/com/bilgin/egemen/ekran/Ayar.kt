@@ -78,6 +78,11 @@ class Ayar(c: Context) {
     var giris: Int get() = p.getInt("giris", 0); set(v) { p.edit().putInt("giris", v).apply() }
     /** 1.0.33: mikrofon klavye kapalıyken de ekranda durur. */
     var mikHep: Boolean get() = b("mik_hep", true); set(v) { p.edit().putBoolean("mik_hep", v).apply() }
+    /** 1.0.45: mikrofon düğmesinin hareketleri. [n]: 1, 2, 3 dokunuş; 0 basılı tutma. */
+    fun hareket(n: Int): String = p.getString("har$n", null) ?: when (n) { 0 -> "ayar"; 1 -> "yaz"; 2 -> "asistan"; else -> "menu" }
+    fun hareketYaz(n: Int, v: String) { p.edit().putString("har$n", v).apply() }
+    fun hareketDegisti(n: Int) = p.contains("har$n"); fun hareketSil() { val e = p.edit(); for (n in 0..3) e.remove("har$n"); e.apply() }
+    var araTarayici: Boolean get() = b("ara_tarayici", true); set(v) { p.edit().putBoolean("ara_tarayici", v).apply() }
     var yazMik: Boolean get() = b("yaz_mik", true); set(v) { p.edit().putBoolean("yaz_mik", v).apply() }
     /** Klavye mikrofonu: yeri (dik ve yatay ekran ayrı), boyu (dp), gösterilmeyeceği uygulamalar, hep telefonda yazma. */
     fun mikYer(yatay: Boolean): String? = p.getString(if (yatay) "mik_yer_y" else "mik_yer", null)

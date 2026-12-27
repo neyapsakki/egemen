@@ -23,6 +23,7 @@ try:
     while time.time() - b < 300 and "tamam" not in sh("run-as %s find . -name tamam" % PK): time.sleep(4)
     d("ses tanıma indi", "tamam" in sh("run-as %s find . -name tamam" % PK)); m = anaE(); time.sleep(3); p = pencere(); d("ekranda tek düğme var", p == ["EgemenMik"], (p, mt()))
     sh("input keyevent SLEEP; sleep 2; input keyevent WAKEUP; wm dismiss-keyguard"); time.sleep(15); m = anaE(); print("SNC not: hazır beklerken bellek MB", bellek(), flush=True)
+    yay("--es ayar eski_hareket")      # 1.0.45: bu betik basılı tutunca asistan seçeneğini dener; yeni varsayılanı dugme.py dener
     # kısa dokunuş asistanı açmaz
     ses(False); bas(m); time.sleep(2.5); d("kısa dokunuş asistanı açmadı", "EgemenKart" not in pencere() and not bul(ACIK, 1), pencere()); gor("kisa")
     # basılı tut: açılır, dinler, cevap verir, kendisi yeniden dinler
