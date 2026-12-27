@@ -1,12 +1,16 @@
-name: Baglanti deneme
+name: Beyin deneme
 on: { push: { branches: [baglanti-deneme] } }
 permissions: { contents: read }
 jobs:
-  anlam:
+  yorum:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { m: [E4B, E2B] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q onnxruntime tokenizers==0.21.4 numpy && python anlam.py
+      - run: |
+          pip install -q litert-lm-api==0.21.0
+          curl -sL -o m.litertlm https://huggingface.co/litert-community/gemma-4-${{ matrix.m }}-it-litert-lm/resolve/main/gemma-4-${{ matrix.m }}-it.litertlm
+          python yorum.py m.litertlm
