@@ -73,6 +73,6 @@ object Tekrar {
         if (t.startsWith("ay:")) return if (t == "ay:31") "her ayın son günü" else "her ayın ${t.substring(3)}. günü"
         if (t.startsWith("yil:")) return "her yıl ${t.substring(7).toInt()} ${AY_AD[t.substring(4, 6).toInt() - 1]}"
         val g = t.split(",").map { it.toInt() }
-        return if (g.size == 7) "her gün" else if (g == listOf(0, 1, 2, 3, 4)) "hafta içi her gün" else if (g == listOf(5, 6)) "hafta sonu" else "her " + g.joinToString(", ") { GUN_AD[it] }
+        return if (g.size == 7) "her gün" else if (g == listOf(0, 1, 2, 3, 4)) "hafta içi her gün" else if (g == listOf(5, 6)) "hafta sonu" else if (g.size == 6) "${GUN_AD[(0..6).first { it !in g }]} hariç her gün" else "her " + g.joinToString(", ") { GUN_AD[it] }
     }
 }

@@ -144,7 +144,7 @@ object Uygulamada {
         Gundelik.masrafa(k)?.let { (ad, x) -> if (com.bilgin.tablo.SatirKoy.coz(x) != null) return listOf(Zincir.Adim.TabloSatir(ad, x)) }
         if (YAPILACAK.containsMatchIn(k)) return listOf(Zincir.Adim.Yapilacak)
         TABLO_AC.find(k)?.let { g -> return listOf(Zincir.Adim.TabloAc(g[1]!!.trim())) }
-        Gundelik.chromeda(k)?.let { x -> Gundelik.haber(x)?.let { ko -> return listOf(Zincir.Adim.Adres("Chrome", listOf("com.android.chrome"), "https://news.google.com/" + (if (ko.isEmpty()) "home?" else "search?q=" + kod(ko) + "&") + "hl=tr&gl=TR&ceid=TR:tr", if (ko.isEmpty()) "Haberler açıldı." else "«$ko» haberleri açıldı.")) } }
+        Gundelik.chromeda(k)?.let { x -> Gundelik.haber(x)?.let { ko -> return listOf(Zincir.Adim.Adres("Chrome", listOf("com.android.chrome"), "https://www.google.com/search?q=" + kod(AramaYeri.haberAranan(ko)), if (ko.isEmpty()) "Haberler açıldı." else "«$ko» haberleri açıldı.")) } }
         HABER.find(k)?.let { g -> val ko = Gundelik.konu((g[1] ?: "").trim()); if (!HABER_DEGIL.containsMatchIn(ko) && !Regex("(?iu)haber (?:ver|et|gönder)(?!\\p{L}*\\s)").containsMatchIn(k)) return listOf(Zincir.Adim.Haber(ko)) }
         ucuz(k)?.let { return son(listOf(it)) }; cokSatan(k)?.let { return son(listOf(it)) }
         for (g in listOfNotNull(ACIP.find(k), ICINDE.find(k))) { val u = bul(g[1]!!) ?: continue; if (u.ad == "X" && Komut.duz(g[1]!!) == "x" && !var_("X")) continue

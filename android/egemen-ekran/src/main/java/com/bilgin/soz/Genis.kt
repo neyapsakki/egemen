@@ -34,7 +34,7 @@ object Genis {
     fun once(m0: String, s: String, simdi: An): Is? {
         if (COGUL.matches(s) || BENIM.matches(s)) return gunler(s, simdi)
         if (AD.containsMatchIn(s) && SOR.containsMatchIn(s) && !EMIR.containsMatchIn(s)) return gunler(s, simdi)
-        if (SIL_AD.containsMatchIn(s) && SIL_FIIL.containsMatchIn(s) && !YENIDEN.containsMatchIn(s.replace(r("\\b(?:kurulu|kurulmus|kurdugum)\\b"), " "))) { val hepsi = HEPSI.containsMatchIn(s) || r("\\b(?:alarmlar|hatirlat(?:ma|ici)lar)").containsMatchIn(s); val a = SIL_DOLGU.replace(HEPSI.replace(s, " "), " ").replace(Regex("\\s+"), " ").trim(); return Is.Sil(a, hepsi && a.isEmpty()) }
+        if (SIL_AD.containsMatchIn(s) && SIL_FIIL.containsMatchIn(s) && !YENIDEN.containsMatchIn(s.replace(r("\\b(?:kurulu|kurulmus|kurdugum)\\b"), " "))) { val hepsi = HEPSI.containsMatchIn(s) || r("\\b(?:alarmlar|hatirlat(?:ma|ici)lar)").containsMatchIn(s); val a = SIL_DOLGU.replace(HEPSI.replace(s, " "), " ").replace(Regex("\\s+"), " ").trim(); val gn = r("^(bugun|yarin|sabah|aksam)\\w*").find(a)?.groupValues?.get(1); if (hepsi && gn != null && a.split(" ").size <= 2) return Is.Sil(gn, true); return Is.Sil(a, hepsi && a.isEmpty()) }
         return null }
     /** Başka kurala uymayan döviz ve liste soruları. */
     fun sonra(m0: String, s: String): Is? {

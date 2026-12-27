@@ -69,7 +69,7 @@ class Ayar(c: Context) {
     var kronometre: Long get() = p.getLong("kronometre", 0); set(v) { p.edit().putLong("kronometre", v).apply() }
     /** Ayarlar'da bütün bölümler açık dursun (deneme uygulamasında baştan açık). */
     var ayarHepsi: Boolean get() = b("ayar_hepsi", deneme); set(v) { p.edit().putBoolean("ayar_hepsi", v).apply() }
-    var kulak: Boolean get() = b("kulak", true); set(v) { p.edit().putBoolean("kulak", v).apply() }
+    var kulak: Boolean get() = b("kulak", false); set(v) { p.edit().putBoolean("kulak", v).apply() }
     var anlamAra: Boolean get() = b("anlam_ara", true); set(v) { p.edit().putBoolean("anlam_ara", v).apply() }
     var gurultu: Boolean get() = b("gurultu", true); set(v) { p.edit().putBoolean("gurultu", v).apply() }
     var ceviri: Boolean get() = b("ceviri", false); set(v) { p.edit().putBoolean("ceviri", v).apply() }
@@ -111,6 +111,7 @@ class Ayar(c: Context) {
     var beyinYok: Long get() = p.getLong("beyin_yok", 0); set(v) { p.edit().putLong("beyin_yok", v).apply() }
     /** Bilgisayardaki yapay zekâya sorma (1.0.26'da kaldırıldı; yalnız deneme kabuğu açabilir). */
     /** Kullanıcının seçtiği tarayıcının paketi; boşsa telefonun varsayılanı. */
+    /** Nerede aransın: google, yandex… Tarayıcı uygulamasından ayrıdır. */ var aramaYeri: String get() = p.getString("arama_yeri", "google")!!; set(v) { p.edit().putString("arama_yeri", v).apply() }
     var tarayici: String get() = p.getString("tarayici", "")!!; set(v) { p.edit().putString("tarayici", v).apply() }
     /** «Haberleri bul» denince haber sayfası kullanıcının tarayıcısında da açılır (27.12.2026'da istedi). */
     var haberTarayici: Boolean get() = b("haber_tarayici", true); set(v) { p.edit().putBoolean("haber_tarayici", v).apply() }

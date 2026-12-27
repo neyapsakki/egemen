@@ -249,7 +249,7 @@ object ZamanSoz {
     private val ARALIK_YAZI = rx("@(\\d\\d:\\d\\d)-(\\d\\d:\\d\\d)")
     fun gunYazi(z: An, simdi: An) = when (z.gun - simdi.gun) { 0 -> "bugün"; 1 -> "yarın"; in 2..6 -> Tekrar.GUN_AD[z.hafta] + " günü"; else -> An.tarih(z.gun).let { (y, a, g) -> "$g ${buyut(AYLAR[a - 1])}" + (if (y != An.tarih(simdi.gun).first) " $y" else "") + " " + Tekrar.GUN_AD[z.hafta] } }
     /** «yarın saat 08:00: «Un siparişini»» */
-    fun tarif(n: Hatirlatma, simdi: An): String { val z = n.zaman!!; val gun = gunYazi(z, simdi); val t = n.tekrar ?: ""
+    fun tarif(n: Hatirlatma, simdi: An): String { val z = n.zaman!!; val gun = if (z.gun == simdi.gun + 1 && z.dk < 300 && simdi.dk >= 1080) "bu gece" else gunYazi(z, simdi); val t = n.tekrar ?: ""
         if (t.startsWith("dk:")) { val a = ARALIK_YAZI.find(t)!!; return "${if ("#" in t && "#g" !in t) gun else Tekrar.dkGun(t)}, ${a[1]} ile ${a[2]} arası, ${Tekrar.yazi(t, true)}: «${n.metin}»" }
         return if (t.isNotEmpty()) "${Tekrar.yazi(t)} saat ${z.saatYazi}, ilki $gun: «${n.metin}»" else "$gun saat ${z.saatYazi}: «${n.metin}»" }
 }

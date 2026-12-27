@@ -62,7 +62,7 @@ object Hatirlat {
 
     fun izinVar(c: Context) = (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).let { n -> n.areNotificationsEnabled() && Build.VERSION.SDK_INT >= 26 && (n.getNotificationChannel(KANAL)?.importance ?: 4) >= 3 }
     fun saatYaz(ms: Long): String { val b = Calendar.getInstance(); val z = Calendar.getInstance().apply { timeInMillis = ms }; val s = SimpleDateFormat("HH:mm", Locale.US).format(z.time)
-        val f = z.get(Calendar.DAY_OF_YEAR) - b.get(Calendar.DAY_OF_YEAR) + 365 * (z.get(Calendar.YEAR) - b.get(Calendar.YEAR)); return (if (f == 0) "bugün " else if (f == 1) "yarın " else SimpleDateFormat("d MMMM ", Locale("tr")).format(z.time)) + s }
+        val f = z.get(Calendar.DAY_OF_YEAR) - b.get(Calendar.DAY_OF_YEAR) + 365 * (z.get(Calendar.YEAR) - b.get(Calendar.YEAR)); return (if (f == 0) "bugün " else if (f == 1) (if (z.get(Calendar.HOUR_OF_DAY) < 5 && b.get(Calendar.HOUR_OF_DAY) >= 18) "bu gece " else "yarın ") else SimpleDateFormat("d MMMM ", Locale("tr")).format(z.time)) + s }
 
     // ---- alarm
     private fun niyet(c: Context, eylem: String, i: Is? = null, no: Int = 0): PendingIntent = PendingIntent.getBroadcast(c, no, Intent(c, HatirlatAlici::class.java).setAction(eylem).apply { if (i != null) { data = Uri.parse("egemen-hatirlat://" + eylem.hashCode() + "/" + i.ms + "/" + i.metin.hashCode()); putExtra("is", yaz(listOf(i))) } }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

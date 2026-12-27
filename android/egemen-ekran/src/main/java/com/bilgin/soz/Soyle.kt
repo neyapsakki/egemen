@@ -8,10 +8,15 @@ object Soyle {
     private fun r(s: String) = Regex("(?iu)$s"); private const val U = "(?<![\\p{L}])"
     private val TASIYAN = r("$U(?:not|nota|notum|mesaj|yaz|yazar|yazsana|diye|de ki|söyle ona|sor|çevir|ingilizce\\p{L}*|listeye|listesine(?! ne)|gönder|at)(?!\\p{L})"); private const val B = "[\\s.!?…]*$"; private const val L = "(?:\\s+(?:lütfen|artık|sakın|bir daha|bakalım|bana|egemen))*"
     /** Taşıyan söz denetiminden önce bakılanlar */ private val ILK = listOf(
+        r("^(\\p{L}+(?: \\p{L}+)?['’]?(?:y?[ea])) (?:whatsapp['’]?t?[ta]n |mesajla )(.{3,120}?) diye sor$L$B") to "$1 WhatsApp'tan $2 yaz",
         r("^(?:bana |yeni |bir )*(.{2,40}?) (?:diye|adında|adlı|isminde|isimli) (?:bir |yeni )*(not|liste|tablo)\\p{L}* (?:aç|yap|oluştur|başlat)$L$B") to "yeni $2 aç adı $1 olsun", r("^(?:bana |bir )*(not|liste|tablo) (?:aç|yap|oluştur) adı (.{2,40}?) olsun$B") to "yeni $1 aç adı $2 olsun",
         r("^(.{4,60}? için) (.{0,40}?)(?:bir )?(?:uyarı|hatırlatma|hatırlatıcı|bildirim) (?:gönder|at|yolla|ver)$L$B") to "$1 $2 hatırlat",
-        r("^(.{3,70}?) (?:bir )?(?:hatırlatıcıya|hatırlatmaya|alarma|uyarıya) ihtiyacım (?:var|olacak)$L$B") to "$1 hatırlatma kur")
+        r("^(.{3,70}?)(?: için)? (?:bir )?alarma ihtiyacım (?:var|olacak)$L$B") to "$1 için alarm kur",
+        r("^(.{3,70}?) (?:bir )?(?:hatırlatıcıya|hatırlatmaya|uyarıya) ihtiyacım (?:var|olacak)$L$B") to "$1 hatırlatma kur")
     private val L_ = listOf(
+        r("^(?:bana )?yeni (?:bir )?(?:hatırlatma|hatırlatıcı)$B") to "hatırlatma kur", r("^(?:bana )?yeni (?:bir )?alarm$B") to "alarm kur",
+        r("^(?:iptal|vazgeçtim|vazgeç|boş ?ver|neyse)$B") to "teşekkürler",
+        r("gece ?yarısı(?:nda|na)?(?!\\p{L})") to "gece on ikide",
         r("^(?:bu yıl |bu sene )?(ramazan(?: ayı| bayramı)?|kurban bayramı|kadir gecesi|miraç kandili|berat kandili|bayram)(?:na|ya|a|e)?(?: hangi gün| ne zaman)(?: başlıyor| başlayacak| geliyor|)$B") to "$1 kaç gün kaldı", r("^(ramazan|kadir gecesi|bayram)(?:a|ın başlamasına|ne|na)? ne kadar (?:var|kaldı)$B") to "$1 kaç gün kaldı",
         r("^(bugün |yarın |öbür gün |bu akşam |)(?:sabah |akşam |öğleden sonra |öğleden önce )?(?:boş muyum|müsait miyim|işim var mı|bir işim var mı|programım ne|programım nedir)$B") to "$1ne var", r("^(bugün |yarın |)(?:akşam|öğleden sonra|sabah)(?: \\S+?[dt][ae]n sonra)? ne(?:ler)? var$B") to "$1ne var",
         r("^(?:kaç para|ne kadar|kaç lira) harcadım (bugün|dün|bu hafta|bu ay|geçen ay|geçen hafta)$B") to "$1 ne kadar harcadım", r("^uçak mod(?:una|unu) (?:al|geç|geçir|getir)$B") to "uçak modunu aç", r("^(?:bir )?(?:sonraki|sıradaki) (?:şarkı|parça)$B") to "sonraki şarkıya geç", r("^(?:bir )?önceki (?:şarkı|parça)$B") to "önceki şarkıya geç",
@@ -25,7 +30,7 @@ object Soyle {
         r("^(.{2,25}?['’]?[dt][ea]) (?:mevcut |şu anki |şu an )?(?:hava )?sıcaklı(?:k|ğı) (?:nedir|ne|kaç|kaç derece|ne kadar)$L$B") to "$1 hava kaç derece", r("^(?:buralarda|dünyada|memlekette|ülkede|türkiye['’]?de|gündemde) (?:neler|ne) (?:oluyor|var|var ne yok|oldu)$L$B") to "son haberler neler",
         r("^(?:(?:beni|sakın|lütfen|artık) )*(.{0,30}?)\\s*(?:(?:beni|sakın|artık) )*uyandırma(?:yın|sın|yınız)?$L$B") to "$1 alarmını iptal et",
         r("^(.*?\\b(?:alarm|hatırlatma|hatırlatıcı|uyarı)\\p{L}*)$L (?:kapa|sustur|durdur|sıfırla|devre dışı bırak|kalıcı olarak (?:kapat|sustur|durdur)|istemiyorum|olmasın|çalmasın|çalma|kurma(?:yın|sana)?|koyma|gerek yok|gerekmiyor|lazım değil|boş ver|vazgeçtim)$L$B") to "$1 iptal et",
-        r("^(?:bana )?(?!.{0,38}(?<!\\p{L})(?:toplantı|için|günü|saatlik|dakikalık) hatırlatma)(.{2,40}?)(?:[yn]?[ıiuü]) (?:hatırlatma(?:yın|sana)?|hatırlatmasan olur)$L$B") to "$1 hatırlatmasını iptal et",
+        r("^(?:bana )?(?!.{0,38}(?<!\\p{L})(?:toplantı|için|günü|saatlik|dakikalık|yeni|eski|iki|hangi|şimdi) hatırlatma)(.{2,40}?)(?:[yn]?[ıiuü]) (?:hatırlatma(?:yın|sana)?|hatırlatmasan olur)$L$B") to "$1 hatırlatmasını iptal et",
         r("^(?:benim )?(?:kurduğum|kurulu|ayarladığım) (?:olan )?(?:bütün |tüm )?(?:alarm|hatırlatma|hatırlatıcı)\\p{L}*(?: (?:göster|söyle|neler|listele|oku))?$B") to "hatırlatmalarım neler",
         r("^(?:bugün |yarın )?(?:hatırlamam|unutmamam) gereken (?:bir |başka )*(?:şey|bir şey)\\p{L}* (?:var mı|neler|ne)$B") to "hatırlatmalarım neler",
         r("^(?:yaklaşan |sıradaki |bütün |tüm )*(?:toplantı|randevu|etkinlik|görüşme)(?:ları|leri|larım|lerim|larımı|lerimi)(?: (?:göster|söyle|neler|listele|oku|var mı))?$B") to "hatırlatmalarım neler",

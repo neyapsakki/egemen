@@ -14,7 +14,7 @@ object SesKaynagi {
     /** Kişisel sözlük değişti: liste yeniden kurulur. */
     fun yenile(c: Context) { adlar = null; hazirla(c) }
     fun turkceMi(s: String) = adlar?.turkce(s) ?: true
-    private fun duz(m: String): String { val x = adlar ?: return m; return guvenli(m) { synchronized(x) { x.duzelt(m) } } }
+    private fun duz(m0: String): String { val m = com.bilgin.soz.Plan.harf(m0); val x = adlar ?: return m; return guvenli(m) { synchronized(x) { x.duzelt(m) } } }
     private fun ipucu(): com.bilgin.yaz.Ipucu? { val x = adlar ?: return null; bakan?.join(150); return com.bilgin.yaz.Ipucu(x.ipuclari + ekranda.map { it.lowercase(java.util.Locale.ROOT) + "*" }, emptyList(), IPUCU) }
     fun ipucular() = adlar?.let { com.bilgin.yaz.Ipucu(it.ipuclari, emptyList(), IPUCU) }
     /** İkinci kulağın duyduğu yabancı adlar yazıya konur. */
