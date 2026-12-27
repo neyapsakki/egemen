@@ -5,6 +5,9 @@ import com.bilgin.egemen.ekran.Komut
 /** 1.0.42 — Yazı kutusunun yanındaki gönder düğmesini bulur: önce adıyla, adı yoksa yeriyle (kutunun sağında ya da hemen altındaki satırın en sağında). Android'e bağımlı değildir. */
 object GonderDugme {
     class D(val yazi: String, val kimlik: String, val sol: Int, val ust: Int, val sag: Int, val alt: Int) { val x get() = (sol + sag) / 2; val y get() = (ust + alt) / 2 }
+    private val YAPAY = setOf("com.anthropic.claude", "com.openai.chatgpt", "com.google.android.apps.bard", "com.deepseek.chat", "ai.perplexity.app.android", "com.microsoft.copilot", "ai.x.grok", "ai.mistral.chat", "com.bilgin.egemen.grok")
+    /** Karşısında insan olmayan, yapay zekâ sohbet uygulaması mı? Liste kapalıdır; bilinmeyen uygulamada hep sorulur. */
+    fun yapayMi(paket: String) = paket in YAPAY
     /** Kullanıcının bastığı yerden öğrenilen: yer, kutunun sağ alt köşesine göre dp olarak saklanır; klavye açılınca kayması önemsizdir. */
     data class K(val paket: String, val kimlik: String, val yazi: String, val dx: Float, val dy: Float)
     /** [emin]: adında «gönder» yazıyor ya da kullanıcıdan öğrenildi. */

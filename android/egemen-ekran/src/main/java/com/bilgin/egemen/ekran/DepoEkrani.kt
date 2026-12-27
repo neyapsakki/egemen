@@ -39,7 +39,7 @@ class DepoEkrani(private val e: EvActivity) {
         v.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false; allowFileAccess = false; allowContentAccess = false; mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW; builtInZoomControls = false; userAgentString = "$userAgentString EgemenTelefon" }
         CookieManager.getInstance().setAcceptCookie(true)
         v.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(x: WebView, r: WebResourceRequest): Boolean { val u = r.url; if (u.host == ev && (u.scheme == "https" || u.scheme == "http")) return false; try { e.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}; return true }
+            override fun shouldOverrideUrlLoading(x: WebView, r: WebResourceRequest): Boolean { val u = r.url; if (u.host == ev && (u.scheme == "https" || u.scheme == "http")) return false; try { Tarayici.ac(e, u) } catch (_: Exception) {}; return true }
             override fun onPageStarted(x: WebView, u: String?, b: Bitmap?) { hataKapat() }
             override fun onPageFinished(x: WebView, u: String?) { if (a.tema != 0) x.evaluateJavascript("document.documentElement.dataset.tema='" + (if (t.koyu) "koyu" else "acik") + "'", null); bekleyen?.takeIf { u?.contains("/giris") != true }?.let { bekleyen = null; x.evaluateJavascript("location.hash=" + org.json.JSONObject.quote(it), null) }; CookieManager.getInstance().flush() }
             override fun onReceivedError(x: WebView, r: WebResourceRequest, h: WebResourceError) { if (r.isForMainFrame) hata() }

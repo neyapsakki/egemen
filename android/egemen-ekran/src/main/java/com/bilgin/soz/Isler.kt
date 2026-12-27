@@ -143,7 +143,7 @@ object Isler {
         LISTE2.find(s)?.let { return Is.Listele(gunu(it.groupValues[1].ifEmpty { it.groupValues[2] }, simdi)) }
         LISTE3.find(s)?.let { return Is.Listele(gunu(it.groupValues[1], simdi)) }
         GOSTER.find(s)?.let { return Is.Listele(gunu(it.groupValues[1], simdi)) }
-        Gundelik.aralik(s, simdi)?.let { return it }
+        Gundelik.aralik(s, simdi)?.let { return it }; Genis.once(m0, s, simdi)?.let { return it }
         SIL.find(s)?.let { m -> val a = m.groupValues[1].trim().removePrefix("bana ").trim(); val hp = HEPSI.containsMatchIn(s) || a.isEmpty() && r("^(?:hatirlatma|hatirlatici|alarm)l[ae]r").containsMatchIn(m.groupValues[2]); return Is.Sil(if (hp || SON.matches(a)) "" else a.replace(r("\\b(?:kurdugum|kurulu|olan|icin|kurulan)\\b"), " ").trim(), hp, SON.matches(a)) }
         SIL2.find(s)?.let { m -> if (!ZAMAN_SORUSU.containsMatchIn(s) && HATIR.findAll(s).count() == 1) return Is.Sil(m.groupValues[1]) }
         SAYAC.find(s)?.let { m -> val g = m.groupValues; val (a, b) = if (g[1].isNotEmpty()) g[1] to g[2] else if (g[3].isNotEmpty()) g[3] to g[4] else g[5] to g[6]; val n = if (a == "yarim" && b == "saat") 30 * 60 else (sayi(a) ?: return@let) * if (b.startsWith("sa") && b != "saniye") 3600 else if (b == "saniye" || b == "sn") 1 else 60; if (n in 5..86400) return Is.Sayac(n) }
@@ -171,7 +171,7 @@ object Isler {
         NUMARA.find(m0)?.let { m -> (m[3] ?: m[1] ?: m[2])?.let { return Is.Numara(it.trim()) } }
         (MESAJ3.find(m0) ?: MESAJ4.find(m0))?.let { m -> kim3(m)?.let { k -> if (!yazdirma(m[3]!!) && !POSTA.containsMatchIn(s)) return Is.Mesaj(k, mesajMetni(m[3]!!), false) } }
         MESAJ2.find(m0)?.let { m -> if (!yazdirma(m[2]!!) && !r("^(?:bir )?(?:mesaj|sms|whatsapp)$").matches(duz(m[2]!!)) && kisiMi(m0, m) && !POSTA.containsMatchIn(s) && !r("\\b(?:para|havale|eft|dosya|resim|foto\\w*|konum\\w*)\\b").containsMatchIn(s)) return Is.Mesaj(m[1]!!.trim(), buyuk(m[2]!!), m[3] != null || m[4] != null || r("whatsapp|mesaj|sms").containsMatchIn(s)) }
-        return telefon(s.replace(Regex("['’]"), ""), m0) ?: Gundelik.fiilsiz(m0, simdi)
+        return telefon(s.replace(Regex("['’]"), ""), m0) ?: Genis.sonra(m0, s) ?: Gundelik.fiilsiz(m0, simdi)
     }
     /** Telefonun kendisi: ses, fener, müzik, ayar sayfaları, ekran. */
     private fun telefon(s: String, m0: String): Is? {

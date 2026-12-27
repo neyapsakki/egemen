@@ -114,6 +114,7 @@ object Uygulamada {
 
     /** Tanınan söz için adımlar; tanınmıyorsa null. [var_]: bu adda uygulama kurulu mu. Birkaç cümle söylendiyse hepsi tanınmalıdır; aynı istek iki kez söylendiyse bir kez yapılır. */
     fun coz(metin: String, var_: (String) -> Boolean): List<Zincir.Adim>? {
+        if (Genis.postaMi(metin)) listOf("Gmail", "Outlook", "E-posta").firstOrNull(var_)?.let { return listOf(Zincir.Adim.Ac(it)) }
         val m = Zincir.temizle(metin).trim(); bastan(m)?.let { s -> tek(s, var_)?.let { return it } }; tek(m, var_)?.let { return it }
         val p = m.split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }; if (p.size !in 2..6) return null; val l = ArrayList<Zincir.Adim>(); var i = 0
         while (i < p.size) { val j = (p.size downTo i + 1).firstOrNull { tek(p.subList(i, it).joinToString(" "), var_) != null } ?: return null; for (a in tek(p.subList(i, j).joinToString(" "), var_)!!) if (l.lastOrNull() != a) l.add(a); i = j }

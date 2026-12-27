@@ -100,6 +100,12 @@ class Ayar(c: Context) {
     /** Depo'nun «düşünecek beyin yok» dediği son an; 6 saat boyunca telefonun kendi yolu öne geçer. */
     var beyinYok: Long get() = p.getLong("beyin_yok", 0); set(v) { p.edit().putLong("beyin_yok", v).apply() }
     /** Bilgisayardaki yapay zekâya sorma (1.0.26'da kaldırıldı; yalnız deneme kabuğu açabilir). */
+    /** Kullanıcının seçtiği tarayıcının paketi; boşsa telefonun varsayılanı. */
+    var tarayici: String get() = p.getString("tarayici", "")!!; set(v) { p.edit().putString("tarayici", v).apply() }
+    /** «Haberleri bul» denince haber sayfası kullanıcının tarayıcısında da açılır (27.12.2026'da istedi). */
+    var haberTarayici: Boolean get() = b("haber_tarayici", true); set(v) { p.edit().putBoolean("haber_tarayici", v).apply() }
+    /** Yapay zekâ uygulamasında «gönder» denince sormadan gönder (kullanıcı 27.12.2026'da istedi). */
+    var yzSormadan: Boolean get() = b("yz_sormadan", true); set(v) { p.edit().putBoolean("yz_sormadan", v).apply() }
     var beyin: Boolean get() = b("beyin", false); set(v) { p.edit().putBoolean("beyin", v).apply() }
     fun beyinKapali() = !beyin || System.currentTimeMillis() - beyinYok in 0..6 * 3600000L
     /** Notlar: mobil veride de eşitlensin mi; son başarılı eşitleme; görünüm (1 açık, 2 koyu, 0 telefona uyar). */

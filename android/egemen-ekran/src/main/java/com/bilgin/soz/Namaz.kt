@@ -39,11 +39,3 @@ object Namaz {
         if (v < 6 && g[v] > simdi.dk) return "$n ${Isler.saatEki(sa(g[v]))}, ${sure(g[v] - simdi.dk)} var.$son"
         val y = vakitler(simdi.gun + 1, en, boy)[v % 6]; return if (v == 6) "Sıradaki vakit yarın: imsak ${Isler.saatEki(sa(y))}.$son" else "$n bugün ${Isler.saatEki(sa(g[v]))}ydi".replace("teydi", "ydi").replace("taydi", "ydı") + ", yarın ${Isler.saatEki(sa(y))}.$son" }
 }
-
-/** Sözün içindeki yer adı: bilinen sözler çıkınca kalan bir iki sözcük. Boş: yer söylenmemiş; null: tanınmayan başka söz var. */
-object Yerler {
-    private val EK = Regex("^(.{3,30}?)(?:n?[dt][ae]|n[iu]n|[iu]n)?$")
-    fun ayikla(m0: String, kalan0: String): String? { val kalan = kalan0.replace(Regex("(?<= )(?:da|de|ta|te|nin|in|un|nun)(?= |$)"), "").replace(Regex("\\s+"), " ").trim(); if (kalan.isEmpty()) return ""; if (kalan.split(' ').size > 2) return null
-        val g = EK.find(kalan)?.groupValues?.get(1) ?: return null; val w = m0.split(Regex("\\s+")); val i = w.indexOfFirst { duz(it).startsWith(g.split(' ')[0]) }; if (i < 0) return null; val ham = w.subList(i, minOf(w.size, i + g.split(' ').size)).joinToString(" "); if (g.length == kalan.length && !ham[0].isUpperCase() && !ham.contains('\'') && !ham.contains('’')) return null
-        return ZamanSoz.buyut(ham.substringBefore('\'').substringBefore('’').take(maxOf(g.length, 3))) }
-}

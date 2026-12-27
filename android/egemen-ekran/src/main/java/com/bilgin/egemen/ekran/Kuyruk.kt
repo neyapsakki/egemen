@@ -43,7 +43,7 @@ object Kuyruk {
     private fun haberVer(c: Context, b: String, y: String, k: String?, adres: String = "") { val n = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager; if (Build.VERSION.SDK_INT >= 26 && n.getNotificationChannel(KANAL) == null) n.createNotificationChannel(NotificationChannel(KANAL, "Araştırma sonuçları", NotificationManager.IMPORTANCE_DEFAULT).apply { enableVibration(false) })
         @Suppress("DEPRECATION") val x = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, KANAL) else Notification.Builder(c)).setSmallIcon(R.drawable.eg_not).setContentTitle(b).setContentText(if (adres.isNotEmpty()) y else if (k == null) "" else "Notlarınıza yazdım").setAutoCancel(true); if (y.isNotEmpty()) x.setStyle(Notification.BigTextStyle().bigText(y))
         if (k != null) x.setContentIntent(PendingIntent.getActivity(c, k.hashCode(), Intent(c, EvActivity::class.java).setData(android.net.Uri.parse("egemen-not://$k")).putExtra("ac", "not").putExtra("k", k).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-        if (adres.startsWith("https://")) x.setContentIntent(PendingIntent.getActivity(c, adres.hashCode(), Intent(Intent.ACTION_VIEW, android.net.Uri.parse(adres)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        if (adres.startsWith("https://")) x.setContentIntent(PendingIntent.getActivity(c, adres.hashCode(), Tarayici.niyet(c, android.net.Uri.parse(adres)), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         try { n.notify("arastir", b.hashCode(), x.build()) } catch (_: SecurityException) { } }
 }
 class KuyrukServisi : JobService() {
