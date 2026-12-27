@@ -13,4 +13,4 @@ jobs:
       - run: |
           pip install -q litert-lm-api==0.21.0
           curl -sL -o m.litertlm https://huggingface.co/litert-community/gemma-4-${{ matrix.m }}-it-litert-lm/resolve/main/gemma-4-${{ matrix.m }}-it.litertlm
-          python -u yorum3.py m.litertlm
+          python -u ozet.py m.litertlm
