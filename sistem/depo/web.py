@@ -19,7 +19,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, esitle as ES, fis as F, kanun as KN, guncelle as GU, kesin as KE, ogren as OG, olcer as OL, telefon as TE, telefon_yap as TY, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y
+from . import aktar as A, anlam as AN, asildisk as AD_, ayar, bildirim as BL, celiskiler as CL, dugme as DG, ekran as ER, esitle as ES, fis as F, kanun as KN, guncelle as GU, kesin as KE, ogren as OG, olcer as OL, telefon as TE, telefon_yap as TY, sozler as SZ, uygulamacik as UY, linuxs as LX, takip as TK, jarvis as J, kisi_sesi as KS, blog as B, dosya as D, ekip as EP, eklenti as EK, kimlik as K, notlar as N, ses as S, video as V, vt, yedek as Y, yerel_ses
 
 STATIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statik")
 SITE_AD = os.environ.get("DEPO_SITE_AD", "Furkan Bilgin")
@@ -2442,7 +2442,7 @@ def uygulama():
         Route("/api/video/ara", api_video_ara), Route("/api/video/tv", api_video_tv, methods=["GET", "POST"]),
         Route("/api/video/benim", api_video_benim, methods=["GET", "POST"]), Route("/api/video/kesfet", api_video_kesfet), Route("/api/video/muzik-dosya", api_video_muzik_dosya),
         Route("/api/video/coz", api_video_coz), Route("/api/video/bilgi", api_video_bilgi), Route("/api/video/kanal", api_video_kanal), Route("/video/akis", video_akis),
-        WebSocketRoute("/ws/ses", ws_ses),
+        WebSocketRoute("/ws/ses", ws_ses), Route("/yerel/ses-yazi", yerel_ses.ses_yazi, methods=["POST"]),      # 2.9.0: fırın programının ses kapısı
         Route("/linux", lambda r: RedirectResponse("/linux/linux.html", 303)), Route("/linux/{ad}", linux_dosya),
         Route("/api/arac", api_arac, methods=["GET", "POST"]), Route("/api/kanun", api_kanun, methods=["GET", "POST"]), Route("/api/celiski", api_celiski, methods=["GET", "POST"]), Route("/api/takip", api_takip, methods=["GET", "POST"]), Route("/api/takip/{tid:int}", api_takip_bir, methods=["GET", "POST"]),
         Route("/api/jarvis/durum", api_jarvis_durum), Route("/api/jarvis/sor", api_jarvis_sor, methods=["POST"]),

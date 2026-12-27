@@ -1,9 +1,9 @@
 {
-"depo": "2.8.0",
+"depo": "2.9.0",
 "ekip": "2.9.80",
 "yenilikler": [
-"Telefondaki tabloların Excel kopyası kendiliğinden gelir (Dosyalar / Tablolar)",
-"Telefonda nota eklenen fotoğraf ve belgeler Depo'daki nota da eklenir"
+"Fırın programı, Depo'nun ses tanımasını bu bilgisayarın içinden kullanabilir",
+"Fırından gelen ses sırada öne geçer; ses ve yazı hiçbir yere kaydedilmez"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -13,7 +13,7 @@
 "depo/anla.py": "c120100af301b593fc918da466c26a2326f23a123c8146f35288537bd0e7bc35",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "50c1bc0d809b806e895cceff154fd80047a6d3fbd67622a87c47f39a13072272",
+"depo/ayar.py": "7a5f162a47f4403ce80e73fed89e736f8ca8256e1cdb407133712a5156334abb",
 "depo/bildirim.py": "468504782f0daf980861d332b0c51c46c742cb54408cc79eda26dc5288570cf0",
 "depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
@@ -45,7 +45,7 @@
 "depo/olcer.py": "f7c6873d25e9e218485a23d8aef93fa93ff7001a9bda4edad76f2d5b4decb022",
 "depo/pg_kur.py": "80b22ef5135e9af3170dc82d2d541a6010dfd6c79dfb14c14f82a4e23cc0b709",
 "depo/pgvt.py": "a854deefd171a6936a8d35d06b08c47261284c445c9234025c15d4fb689ab9e0",
-"depo/ses.py": "d633dcd24d532bf2a6f561ff3d5f202c53146ffe8f6f34b6509b83ec0d0cad2a",
+"depo/ses.py": "1b93596a48b0c2416b52df6975f79defa5b8e260af6f4090cd74dc61939fd06f",
 "depo/site_kutu.py": "dc1ca426b09f0c0d280b1c4c0bf9bb0be72088d6f3e7403d0ec1a07137898a59",
 "depo/soz_havuzu.py": "c89fdd02c967d1ae75765075afbabf482aee605f7f16f91b9b66db3b9293450d",
 "depo/soz_yonu.py": "337e86e46efdc2fc6ca254a3dcd9efa4ee7f3620c62c2146c65c09cac525a966",
@@ -142,10 +142,11 @@
 "depo/video.py": "a667d956bacb300f1a1add5b2fe8c10b32efb73f55971c827b015962e0c58b98",
 "depo/vt.py": "7753f91e3302c4cac20b58ea9630843f9f42a7b15f4abbc6246cf559f7d99092",
 "depo/vt_tasi.py": "84eb0c6e251d47fe447696d0f7fbf3649e410e99d0956e2760ca8605734dea30",
-"depo/web.py": "f4e2fa8baf24954d18a402ebedb0a9884e506d1e803b96751850ed0f2107c993",
+"depo/web.py": "4bdbad6009663f0d586b758ed489cb64a9c1ca38d15f25133399514915b31f0f",
 "depo/yanilgi.py": "cf1984fc5e326082a88e117e900475ea643ec0e327d886396ecb9bdccd6f7f21",
 "depo/yedek.py": "4509aa3334e7d8c56f9c9d961651c64911fb8bfc9e9df57b5884a6adb26d2880",
-"depo/yerel_ag.py": "7be4e27180104b6fd075fac10792b0a32b8065d3bcb3894d572c5627acfdd4d8"
+"depo/yerel_ag.py": "7be4e27180104b6fd075fac10792b0a32b8065d3bcb3894d572c5627acfdd4d8",
+"depo/yerel_ses.py": "fd88f091e5de8fc1d6643730c450cd51eba60e750e6cbd045b559b3a1f76aaa3"
 },
 "ekip_dosyalar": {
 "ekip/ARAMA-ANAHTARI.cmd": "055fd7789ae296dd19f26b5644f776033aa2ad7cf7c0dfa5ea7f19bc08a109db",

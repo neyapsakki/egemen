@@ -55,7 +55,40 @@ UYDURMA = ("izlediğiniz için teşekkür ederim", "izlediğiniz için teşekkü
            "altyazı m.k.", "altyazı mk", "altyazılar", "abone olmayı unutmayın", "kanalıma abone olmayı unutmayın", "bir sonraki videoda görüşmek üzere",
            "videoyu beğenmeyi unutmayın", "beğenmeyi ve abone olmayı unutmayın", "dinlediğiniz için teşekkür ederim", "hoşça kalın")
 
-_YURUTUCU = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="whisper")
+
+
+class SiraliYurutucu(concurrent.futures.Executor):
+    """2.9.0: tek iş parçacığı, iki sıra. Öncelikli iş (fırın programı) bekleyenlerin önüne geçer; süren iş kesilmez."""
+
+    def __init__(self, ad):
+        import itertools
+        import queue
+        self._q, self._no = queue.PriorityQueue(), itertools.count()
+        threading.Thread(target=self._don, name=ad, daemon=True).start()
+
+    def submit(self, fn, /, *a, **k):
+        return self._koy(1, fn, a, k)
+
+    def oncelikli(self, fn, /, *a, **k):
+        return self._koy(0, fn, a, k)
+
+    def _koy(self, sira, fn, a, k):
+        f = concurrent.futures.Future()
+        self._q.put((sira, next(self._no), f, fn, a, k))
+        return f
+
+    def _don(self):
+        while True:
+            _, _, f, fn, a, k = self._q.get()
+            if f.set_running_or_notify_cancel():
+                try:
+                    f.set_result(fn(*a, **k))
+                except BaseException as h:      # noqa: BLE001
+                    f.set_exception(h)
+            del f, fn, a, k      # sıra boşken son sesin bellekte kalmaması için
+
+
+_YURUTUCU = SiraliYurutucu("whisper")
 _DURUM = {"model": None, "cihaz": None, "hata": "", "son": 0.0, "yukleniyor": False, "yukleme_sn": None, "son_olcum": None}
 _KILIT = threading.Lock()
 
@@ -526,6 +559,45 @@ def _cevir1(m, ses, kesin, onceki, tekrar=False):
 
 async def cevir(ses, kesin=False, onceki=""):
     return await asyncio.get_running_loop().run_in_executor(_YURUTUCU, contextvars.copy_context().run, _cevir, ses, kesin, onceki)      # 1.6
+
+
+def yuklu():
+    return _DURUM["model"] is not None
+
+
+async def sessiz_isit():
+    try:
+        await isit()
+    except Exception:      # noqa: BLE001 — durum ekranında yazar
+        pass
+
+
+def _cevir_yabanci(ses, ipucu):
+    """Fırın programının sesi: kişinin sözlüğü ve düzeltmeleri karışmaz; süre dışında hiçbir şey kaydedilmez."""
+    m = _yukle()
+    uzun = len(ses) / ORNEK > 12
+    parcalar, _ = m.transcribe(ses, language="tr", task="transcribe", beam_size=1 if uzun else 5, best_of=1, vad_filter=True,
+                               vad_parameters={"min_silence_duration_ms": 400}, condition_on_previous_text=False,
+                               initial_prompt="Türkçe konuşma." + (" " + ipucu if ipucu else ""), without_timestamps=False,
+                               temperature=(0.0, 0.2, 0.4), compression_ratio_threshold=2.2, no_speech_threshold=0.6)
+    metin = " ".join(t for t in (turkce_harf(p.text.strip()) for p in parcalar if not uydurma_mi(p.text)) if t).strip()
+    _DURUM["son"] = time.time()
+    return metin
+
+
+async def cevir_oncelikli(ses, ipucu, bekleme_sn):
+    """Sıranın başına geçer. [bekleme_sn] içinde sırası gelmezse vazgeçilir (asyncio.TimeoutError); başladıysa sonuna kadar beklenir."""
+    f = _YURUTUCU.oncelikli(_cevir_yabanci, ses, ipucu)
+    son = time.monotonic() + bekleme_sn
+    w = asyncio.wrap_future(f)
+    while not w.done():
+        kalan = son - time.monotonic()
+        if kalan <= 0 and f.cancel():      # başlamış iş iptal edilemez → sonucu beklenir
+            raise asyncio.TimeoutError
+        await asyncio.wait({w}, timeout=max(0.05, kalan) if kalan > 0 else 0.2)
+        if f.running():
+            break
+    return await w
 
 
 async def isit():
