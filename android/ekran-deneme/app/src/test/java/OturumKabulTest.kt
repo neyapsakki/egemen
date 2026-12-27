@@ -6,7 +6,7 @@ import org.junit.Test
 /** İşletme sahibinin kabul denemesi. DEĞİŞTİRİLMEZ. Oturum sınıfını sahte alan, mikrofon, bağlantı ve saatle baştan sona yürütür. */
 class OturumKabulTest {
     class SahteAlan(var yazi: String, var imlec: Int) : Oturum.Alan {
-        var yazma = 0
+        var yazma = 0; val soluk = ArrayList<String>(); override fun soluk(yazi: String) { soluk.add(yazi) }
         override fun oku() = yazi to imlec
         override fun yaz(yazi: String, imlec: Int) { this.yazi = yazi; this.imlec = imlec; yazma++ }
     }

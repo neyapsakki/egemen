@@ -26,8 +26,9 @@
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/ekran_servisi" />
         </service>
         <receiver android:name=".GuncelleAlici" android:exported="false" />
-        <receiver android:name=".HatirlatAlici" android:exported="false">
+        <receiver android:name=".HatirlatAlici" android:exported="false" android:directBootAware="true">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
@@ -36,6 +37,7 @@
         </receiver>
         <provider android:name=".HatirlatBaslat" android:authorities="${applicationId}.hatirlat" android:exported="false" />
         <provider android:name=".DosyaVer" android:authorities="${applicationId}.dosya" android:exported="false" android:grantUriPermissions="true" />
+        <service android:name=".KuyrukServisi" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name="com.bilgin.defter.EsitleServisi" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".EvAraci" android:label="Egemen" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

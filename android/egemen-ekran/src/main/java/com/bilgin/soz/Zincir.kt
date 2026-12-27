@@ -22,6 +22,13 @@ object Zincir {
         data class Sira(val n: Int, val ne: String) : Adim()
         /** Kişiyle WhatsApp sohbeti açılır, hiçbir şey yazılmaz. */
         data class Sohbet(val kim: String) : Adim()
+        /** Söylenen kayıt tablonun altına satır olur; geri alınabilir. */
+        data class TabloSatir(val ad: String, val kayit: String) : Adim()
+        data class TabloAc(val ad: String) : Adim()
+        /** Haber başlıkları; [konu] boşsa günün öne çıkanları. */
+        data class Haber(val konu: String) : Adim()
+        /** «… nedir», «… kimdir»: Vikipedi'den birkaç cümle. */
+        data class Bilgi(val ne: String) : Adim()
         /** Telefonun ayar sayfası açılır; hiçbir şey değiştirilmez. */
         data class Sayfa(val ad: String, val eylem: String) : Adim()
         data class Kamera(val video: Boolean) : Adim()

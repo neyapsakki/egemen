@@ -35,7 +35,19 @@ object Hatirlat {
     private const val KANAL = "egemen_hatirlatma"
     const val CAL = "com.bilgin.egemen.HATIRLAT_CAL"; const val TAMAM = "com.bilgin.egemen.HATIRLAT_TAMAM"; const val ERTELE = "com.bilgin.egemen.HATIRLAT_ERTELE"; const val ERTELE1 = "com.bilgin.egemen.HATIRLAT_ERTELE1"; const val YETER = "com.bilgin.egemen.HATIRLAT_YETER"; const val SUS = "com.bilgin.egemen.HATIRLAT_SUS"
     private val hv = Executors.newSingleThreadExecutor(); private val ana = Handler(Looper.getMainLooper()); private val kilit = Any()
-    private fun p(c: Context) = c.applicationContext.getSharedPreferences("egemen_hatirlat", Context.MODE_PRIVATE)
+    /** Telefon yeniden başlamış, kilidi daha hiç açılmamış: uygulamanın öbür verileri okunamaz. */
+    fun kilitli(c: Context) = Build.VERSION.SDK_INT >= 24 && !(c.getSystemService(Context.USER_SERVICE) as android.os.UserManager).isUserUnlocked
+    private val AYNA = listOf("liste", "kurallar", "bekleyen", "gecmis", "kuyruk"); private val AYNA_KUME = listOf("calinan", "israrli"); private var aynaBakildi = false
+    @android.annotation.TargetApi(24) private fun ayna(c: Context) = c.applicationContext.createDeviceProtectedStorageContext().getSharedPreferences("egemen_hatirlat_kilitli", Context.MODE_PRIVATE)
+    private fun kopyala(k: android.content.SharedPreferences, h: android.content.SharedPreferences): Boolean { val e = h.edit(); var n = 0; for (a in AYNA) { val v = k.getString(a, null); if (v != h.getString(a, null)) { e.putString(a, v); n++ } }; for (a in AYNA_KUME) { val v = k.getStringSet(a, null)?.toSet(); if (v != h.getStringSet(a, null)) { e.putStringSet(a, v); n++ } }; if (n > 0) e.commit(); return n > 0 }
+    /**
+     * Hatırlatmaların kaydı. 1.0.31: gece kendiliğinden yeniden başlayan telefonda kilit açılmadan da çalsın diye listenin bir kopyası kilitliyken okunabilen yerde durur;
+     * kilitliyken o kullanılır, kilit açılınca orada olanlar (çalan, ertelenen, kapatılan) asıl kayda geçer.
+     */
+    private fun p(c: Context): android.content.SharedPreferences { val asil = { c.applicationContext.getSharedPreferences("egemen_hatirlat", Context.MODE_PRIVATE) }; if (Build.VERSION.SDK_INT < 24 || aynaBakildi) return asil()
+        val y = ayna(c); if (kilitli(c)) { if (!y.getBoolean("kilitliyken", false)) y.edit().putBoolean("kilitliyken", true).commit(); return y }
+        aynaBakildi = true; if (y.getBoolean("kilitliyken", false)) { if (y.contains("liste")) kopyala(y, asil()); y.edit().remove("kilitliyken").commit() }; return asil() }
+    private fun aynala(c: Context) { if (Build.VERSION.SDK_INT >= 24 && !kilitli(c)) try { kopyala(p(c), ayna(c)) } catch (_: Exception) {} }
 
     // ---- saklama
     private fun oku(s: String?): List<Is> = try { val a = JSONArray(s ?: "[]"); (0 until a.length()).map { val o = a.getJSONObject(it); Is(o.optInt("id"), o.getString("metin"), o.getLong("ms"), o.optString("tekrar"), o.optBoolean("yerel")) } } catch (e: Exception) { emptyList() }
@@ -103,8 +115,7 @@ object Hatirlat {
     /** Sıradakine alarm kurar. Her değişiklikte, açılışta ve her çalmadan sonra çağrılır. Döner: kurulan an ya da null. */
     fun kur(c: Context): Long? = synchronized(kilit) {
         try { kurallariAc(c) } catch (_: Exception) {}
-        try { Sabah.kur(c) } catch (_: Exception) {}
-        EvAraci.tazele(c)
+        if (!kilitli(c)) { try { Sabah.kur(c) } catch (_: Exception) {}; EvAraci.tazele(c) }; aynala(c)
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager; val pi = niyet(c, CAL)
         val t = HatirlatMantik.siradaki(liste(c), calinan(c), bekleyen(c), System.currentTimeMillis())
         if (t == null) { am.cancel(pi); return null }
@@ -158,7 +169,7 @@ object Hatirlat {
 
     // ---- Depo ile eşitleme (internet varsa). [sonra]: (tamam mı, yeni gelen ilk hatırlatma)
     fun esitle(c0: Context, sonra: ((Boolean, Is?) -> Unit)? = null) {
-        val c = c0.applicationContext
+        val c = c0.applicationContext; if (kilitli(c)) return
         if (!com.bilgin.defter.Esitleme.izinli(c)) { if (sonra != null) ana.post { sonra(false, null) }; return }      // 1.0.26: yalnız Wi-Fi (ayardan mobil veri de açılabilir)
         hv.execute {
             var ok = false; var yeni: Is? = null
@@ -192,7 +203,7 @@ class HatirlatAlici : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         when (i.action) {
             Hatirlat.TAMAM, Hatirlat.ERTELE, Hatirlat.ERTELE1, Hatirlat.YETER -> { val o = try { JSONArray(i.getStringExtra("is")).getJSONObject(0) } catch (e: Exception) { return }; Hatirlat.basildi(c, Is(o.optInt("id"), o.getString("metin"), o.getLong("ms"), o.optString("tekrar"), o.optBoolean("yerel")), i.action!!) }
-            Sabah.EYLEM -> Sabah.goster(c)
+            Sabah.EYLEM -> if (!Hatirlat.kilitli(c)) Sabah.goster(c)
             Hatirlat.SUS -> Hatirlat.coz(i.getStringExtra("is"))?.let { Hatirlat.sus(c, it) }
             else -> Hatirlat.cal(c)      // alarm, telefon açıldı, uygulama güncellendi, saat değişti: zamanı gelen çalar, sıradaki yeniden kurulur
         }

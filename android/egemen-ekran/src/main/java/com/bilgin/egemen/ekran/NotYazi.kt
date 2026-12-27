@@ -74,6 +74,10 @@ class NotYazi(c: Context, private val t: Tema, private val boy: Float) : EditTex
             val y = l.getLineTop(l.getLineForOffset((a + on + s.second).coerceAtMost(e.length))).toFloat() + totalPaddingTop; val m = "${no + 2}. sayfa"; val yz = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = t.dp(11).toFloat(); color = t.soluk }; val w = yz.measureText(m); k.drawLine(0f, y, width - w - t.dp(8), y, kesik); k.drawText(m, width - w, y + t.dp(4), yz) } }
     /** İmlecin bulunduğu satırın yazısı (kutucuk / madde işareti olmadan); işaretlenmiş yapılacaksa boş. */
     fun simdikiYazi(): String { val e = text ?: return ""; val a = parBas(e, selectionStart.coerceAtLeast(0)); val b = parSon(e, a); val p = Metin.paragrafOku(e.subSequence(a, b).toString(), baslikMi(e, a, b)); return if (p.tamam) "" else p.metin }
+    /** İmlecin bulunduğu paragrafın bütün yazısı ve imlecin oradaki yeri. */
+    fun satirVeImlec(): Pair<String, Int> { val e = text ?: return "" to 0; val i = selectionStart.coerceAtLeast(0); val a = parBas(e, i); return e.subSequence(a, parSon(e, a)).toString() to i - a }
+    /** İmlecin olduğu yere yazar (tek «Geri al»). */
+    fun ekle(m: String) { val e = text ?: return; anla(99); val i = selectionStart.coerceAtLeast(0); e.insert(i, m); setSelection((i + m.length).coerceAtMost(e.length)) }
     private fun isaretle(a: Int) { val e = text ?: return; anla(99); kendim = true; try { val s = selectionStart; val z = selectionEnd; e.replace(a, a + 1, if (e[a] == '☐') "☑" else "☐"); bicimle(e, a, a, emptySet()); if (s in 0..e.length && z in 0..e.length) setSelection(s, z) } finally { kendim = false }; degisti?.invoke() }
 
     /** Yapay zekâdan kopyalanan yazı başlıkları, maddeleri ve kutucuklarıyla yapışır. [yapisti]: (yazının başlığı, okunan) → başlık nota ad oldu mu. */
@@ -90,7 +94,10 @@ class NotYazi(c: Context, private val t: Tema, private val boy: Float) : EditTex
     override fun onTouchEvent(o: MotionEvent): Boolean { when (o.actionMasked) { MotionEvent.ACTION_DOWN -> { bx = o.x; by = o.y; kutuda = kutuBul(o.x, o.y); if (kutuda >= 0) return true }
             MotionEvent.ACTION_MOVE -> if (kutuda >= 0) { if (abs(o.x - bx) + abs(o.y - by) > t.dp(14)) kutuda = -1; return true }
             MotionEvent.ACTION_UP -> if (kutuda >= 0) { val k = kutuda; kutuda = -1; if (k == kutuBul(o.x, o.y)) isaretle(k); return true }; MotionEvent.ACTION_CANCEL -> kutuda = -1 }
-        return super.onTouchEvent(o) }
+        val s = super.onTouchEvent(o); if (o.actionMasked == MotionEvent.ACTION_UP && abs(o.x - bx) + abs(o.y - by) <= t.dp(14) && o.eventTime - o.downTime < android.view.ViewConfiguration.getLongPressTimeout()) altaIn(o.y); return s }
+    /** Yazının altındaki boş yere dokununca imleç dokunulan satıra gelir; aradaki boş satırlar kendiliğinden açılır. Bir şey yazılmazsa kaydedilirken atılır. */
+    private fun altaIn(y: Float) { val l = layout ?: return; val e = text ?: return; if (e.isEmpty()) return; val alt = totalPaddingTop + l.getLineBottom(l.lineCount - 1) - scrollY; if (y <= alt) return
+        val n = ((y - alt) / maxOf(1, lineHeight)).toInt().coerceIn(0, 60) + 1; anla(99); kendim = true; try { e.append("\n".repeat(n)); bicimle(e, e.length, e.length, emptySet()); setSelection(e.length) } finally { kendim = false }; degisti?.invoke(); imlecDegisti?.invoke() }
 
     // ---- geri al / yinele
     /** Yazının o anki hâli: düz yazı ve başlık paragraflarının yerleri (uzun notta da çabuk alınır). */

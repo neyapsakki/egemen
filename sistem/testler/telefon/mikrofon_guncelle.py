@@ -70,11 +70,11 @@ try:
     sh("input tap %d %d" % x[1:]); m = bul("Konuşarak yaz", 15); time.sleep(3); gor("klavye-mikrofon")      # listede görünmesi çizildiği demek değil: yavaş sanal telefonda ilk çizim 1 sn sürüyor, basış altına düşüyordu (25.12)
     d("klavye açılınca mikrofon çıkar", m, dokum())
     if m:
-        sh("input text selam"); time.sleep(1); sh("input tap %d %d" % (m["x"], m["y"])); d("dinliyor yazar", bul("Dinliyorum", 10), dokum()); time.sleep(2); gor("dinliyor"); d("söz anlık yazıldı", "selam yarın un" in yazi(), yazi()[:300])
+        sh("input text selam"); time.sleep(1); sh("input tap %d %d" % (m["x"], m["y"])); d("dinliyor yazar", bul("Bitir", 10), dokum()); time.sleep(2); gor("dinliyor"); d("söz anlık yazıldı", "selam yarın un" in yazi(), yazi()[:300])
         q = bul("Bitir", 5); sh("input tap %d %d" % (q["x"], q["y"])) if q else None; time.sleep(3); gor("bitti"); d("düzeltilmiş hâli yazıldı, önceki yazı durdu", "selam Yarın un gelecek." in yazi(), yazi()[:300]); d("ses gerçekten gitti, bir kez bitirildi, kimlikle", WS["bayt"] > 6000 and WS["bitir"] == 1 and WS["bas"].startswith("Bearer egm_") and "/ws/ses" in WS["bas"], WS)
         tut = 0      # yazı yazarken hemen basış: bir kez boşa gitmişti (25.12), sekiz ayrı aralıkla yinelenir
         for k in range(8):
-            sh("input text a"); time.sleep(0.15 * k); m = bul("Konuşarak yaz", 10) or m; sh("input text b"); sh("input tap %d %d" % (m["x"], m["y"])); q = bul("Dinliyorum", 6); tut += bool(q); print("not: basış", k, bool(q))
+            sh("input text a"); time.sleep(0.15 * k); m = bul("Konuşarak yaz", 10) or m; sh("input text b"); sh("input tap %d %d" % (m["x"], m["y"])); q = bul("Bitir", 6); tut += bool(q); print("not: basış", k, bool(q))
             if q: q = bul("Bitir", 5); sh("input tap %d %d" % (q["x"], q["y"])) if q else None
             bul("Konuşarak yaz", 12); time.sleep(1)
         d("yazarken basış 8'de 8 tutar", tut == 8, tut)

@@ -35,6 +35,9 @@ class Oturum(
         /** Kutu şu an okunabiliyor mu; okunamıyorsa «boş» sanılmasın. */
         fun okunuyor(): Boolean = true
 
+        /** Kutuda bizim yazımız gidince görünen kısa yazı: kutunun soluk ipucusudur. */
+        fun soluk(yazi: String) {}
+
         /** Yazıyı ve imleç konumunu birlikte ayarlar. */
         fun yaz(yazi: String, imlec: Int)
     }
@@ -78,6 +81,9 @@ class Oturum(
     enum class Durum { BOS, BAGLANIYOR, DINLIYOR }
 
     companion object {
+        /** Son dinlemede üstüne söz eklenen kısa yazı. Aynı kutu yeniden tam bu yazıyla başlıyorsa o yazı büyük olasılıkla kutunun soluk ipucusudur (söz gönderilince geri gelmiştir). */
+        private var ustuneYazildi = ""
+        private fun soluguAndirir(m: String) = m.length in 6..60 && ' ' in m.trim() && '\n' !in m && m.trim().last() !in ".,:;!"
         /** «son»dan sonra «iyi» beklenen süre (kabul: 15 saniye). */
         const val IYI_BEKLEME_MS = 15_000L
         private const val IYI_ZAMANLAYICI = "iyi"
@@ -190,7 +196,7 @@ class Oturum(
         sonYazilan = null
         yazilanlar.clear(); kutudaGoruldu = false
 
-        val (yazi, imlec) = alan.oku()
+        val (yazi, imlec) = ilkYazi()
         saklananYazi = yazi
         goruldu = yazi.isNotBlank(); if (goruldu) yazilanlar.add(sade(yazi))
         saklananImlec = if (imlec < 0) yazi.length else imlec
@@ -230,7 +236,10 @@ class Oturum(
         val o = alan.oku().first; val y = sonYazilan
         if (o.isNotBlank()) {
             if (y != null && soz.isNotBlank() && sade(o) == sade(y)) { goruldu = true; kutudaGoruldu = true }
-            if (!goruldu || sade(o) in yazilanlar || yazilanlar.any { ilgili(sade(o), it) }) return false
+            // Söylenen söz görüldükten sonra kutu ilk hâline döndüyse de gönderilmiştir; o ilk yazı kutunun soluk ipucusudur.
+            val basaDondu = kutudaGoruldu && y != null && sade(o) == sade(saklananYazi) && sade(o) != sade(y)
+            if (!basaDondu) if (!goruldu || sade(o) in yazilanlar || yazilanlar.any { ilgili(sade(o), it) }) return false
+            if (o.length <= 60 && '\n' !in o.trim()) { alan.soluk(o); saklananYazi = "" }
         } else if (!goruldu) return false
         zaman.iptal(IYI_ZAMANLAYICI); mikrofon.kapat(); baglanti.kapat(); tampon.clear(); oturumuSifirla(); return true
     }
@@ -300,7 +309,7 @@ class Oturum(
     private fun iyiYaz(metin: String, kalan: Int) {
         if (!aktif || faz != Faz.SONBEKIYOR) return
         if (alan.oku().first != sonYazilan && kalan > 0) { zaman.sonra(IYI_ZAMANLAYICI, IYI_YINE_MS) { iyiYaz(metin, kalan - 1) }; return }
-        if (alan.oku().first == sonYazilan) yerlestir(metin)
+        if (alan.oku().first == sonYazilan) { if (soz.isNotBlank()) kutudaGoruldu = true; yerlestir(metin) }
         iyiBekliyor = false
         oturumuSifirla()
     }
@@ -365,6 +374,9 @@ class Oturum(
         }
     }
 
+    /** Kutu bırakıldı: ne aşamada olursa olsun mikrofon ve bağlantı hemen kapanır, bir şey yazılmaz. */
+    fun birak() { if (aktif) vazgec() }
+
     /** Bağlanırken vazgeçme (ikinci basış yalnız bu durumda vazgeçirir). */
     internal fun vazgec() {
         zaman.iptal(IYI_ZAMANLAYICI)
@@ -374,7 +386,11 @@ class Oturum(
         oturumuSifirla()
     }
 
+    /** Dinleme başında kutudaki yazı. Kutu bunu bildirmekte gecikebildiği için ilk söz yerleşirken bir daha bakılır; son kez üstüne yazdığımız kısa yazıysa soluk olduğu öğrenilir. */
+    private fun ilkYazi(): Pair<String, Int> { val o = alan.oku(); if (o.first.isBlank()) return o; val ayni = o.first == ustuneYazildi; ustuneYazildi = ""; if (!ayni) return o; alan.soluk(o.first); return alan.oku() }
+
     private fun oturumuSifirla() {
+        if (aktif && kutudaGoruldu && soz.isNotBlank() && soluguAndirir(saklananYazi)) ustuneYazildi = saklananYazi
         zaman.iptal(SESSIZ_ZAMANLAYICI)
         aktif = false
         faz = Faz.BOS
@@ -391,7 +407,7 @@ class Oturum(
     private fun yerlestir(yeniSoz: String) {
         // Söz yokken kutuya dokunulmaz; ilk sözden önce elle eklenen yazı da korunur.
         if (yeniSoz.isBlank() && sonYazilan == null) return
-        if (sonYazilan == null && alan.okunuyor()) { val (o, i) = alan.oku(); if (o != saklananYazi && o.isNotBlank()) { saklananYazi = o; saklananImlec = if (i < 0) o.length else i; yazilanlar.add(sade(o)) } }
+        if (sonYazilan == null && alan.okunuyor()) { val (o, i) = ilkYazi(); if (o != saklananYazi && o.isNotBlank()) { saklananYazi = o; saklananImlec = if (i < 0) o.length else i; yazilanlar.add(sade(o)) } }
         val yeniYazi = birlestir(saklananYazi, saklananImlec, yeniSoz)
         val yeniImlec = if (yeniSoz.isEmpty()) {
             saklananImlec

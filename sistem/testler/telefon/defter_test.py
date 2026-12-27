@@ -106,7 +106,7 @@ try:
     # ---- konuşarak not
     t = time.time()
     while time.time() - t < 200 and "tamam" not in sh("run-as %s find . -name tamam" % PK): time.sleep(3)
-    ana(); ev(); d("konuşarak not düğmesi", bas("Konuşarak not", 5)); x = bul("Dinliyorum", 1) or olunca(lambda: next((q for q in dokum() if "Dinliyorum" in q["m"]), None), 10); gor("konusuyor"); d("kendiliğinden dinliyor", x, dokum()); time.sleep(9); q = bul("Bitir", 3, True)
+    ana(); ev(); d("konuşarak not düğmesi", bas("Konuşarak not", 5)); x = bul("Bitir", 1) or olunca(lambda: next((q for q in dokum() if q["m"] == "Bitir"), None), 10); gor("konusuyor"); d("kendiliğinden dinliyor", x, dokum()); time.sleep(9); q = bul("Bitir", 3, True)
     if q: sh("input tap %d %d" % (q["x"], q["y"]))
     time.sleep(6); gor("konustu"); d("söz nota yazıldı", olunca(lambda: any("mantıklı" in str(n["satirlar"]) for n in defter()), 12), defter()[:2])
     # ---- hatırlatmalar

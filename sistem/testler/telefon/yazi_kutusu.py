@@ -40,7 +40,7 @@ try:
     for k, ad in enumerate(("eski tür kutu", "yeni tür kutu")):
         m = ac(k); gor("yeni-surum-%d" % k); d(ad + ": mikrofon çıkar", m, dokum())
         if not m: continue
-        sh("input text selam"); time.sleep(1); sh("input tap %d %d" % (m["x"], m["y"])); d(ad + ": dinler", bul("Dinliyorum"), dokum()); time.sleep(2); q = bul("Bitir", 5)
+        sh("input text selam"); time.sleep(1); sh("input tap %d %d" % (m["x"], m["y"])); d(ad + ": dinler", bul("Bitir"), dokum()); time.sleep(2); q = bul("Bitir", 5)
         if q: sh("input tap %d %d" % (q["x"], q["y"]))
         time.sleep(3); y = adb("exec-out", "uiautomator dump /dev/tty"); gor("yazildi-%d" % k); d(ad + ": söz yerine yazıldı", "selam Yarın un gelecek." in y, re.findall(r'text="([^"]{3,60})"', y)[:12])
     x = ac(2); gor("sifre"); d("şifre kutusunda çıkmaz", not x, dokum())

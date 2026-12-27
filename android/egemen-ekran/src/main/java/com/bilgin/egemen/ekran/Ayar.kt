@@ -55,6 +55,13 @@ class Ayar(c: Context) {
     fun mikYerYaz(yatay: Boolean, v: String) { p.edit().putString(if (yatay) "mik_yer_y" else "mik_yer", v).apply() }
     fun mikYerSil() { p.edit().remove("mik_yer").remove("mik_yer_y").apply() }
     var mikBoy: Int get() = p.getInt("mik_boy", 46).coerceIn(36, 64); set(v) { p.edit().putInt("mik_boy", v).apply() }
+    /** Kutuların kendiliğinden öğrenilen soluk yazıları. İki ayrı kez görülmeden sayılmaz: bir kez görülen, kullanıcının yazdığı kısa bir söz olabilir. */
+    private fun soluklar() = try { org.json.JSONObject(p.getString("soluk", "{}")!!) } catch (_: Exception) { org.json.JSONObject() }
+    val solukYazilar: Set<String> get() = soluklar().let { o -> o.keys().asSequence().filter { o.optInt(it) >= 2 }.toSet() }
+    fun solukGor(k: String) { val o = soluklar(); if (o.length() > 80 && !o.has(k)) o.keys().asSequence().filter { o.optInt(it) < 2 }.toList().forEach { o.remove(it) }; o.put(k, o.optInt(k) + 1); p.edit().putString("soluk", o.toString()).apply() }
+    /** «Kardeşim» gibi yakınlar: söz → (rehberdeki ad, numara). Yalnız telefonda durur. */
+    var yakinlar: Map<String, Pair<String, String>> get() = try { val o = org.json.JSONObject(p.getString("yakinlar", "{}")!!); o.keys().asSequence().associateWith { k -> o.getJSONArray(k).let { it.getString(0) to it.getString(1) } } } catch (_: Exception) { emptyMap() }
+        set(v) { p.edit().putString("yakinlar", org.json.JSONObject().also { o -> v.forEach { (k, x) -> o.put(k, org.json.JSONArray().put(x.first).put(x.second)) } }.toString()).apply() }
     var mikGizli: Set<String> get() = p.getStringSet("mik_gizli", emptySet())!!.toSet(); set(v) { p.edit().putStringSet("mik_gizli", v).apply() }
     var mikTelefonda: Boolean get() = b("mik_telefonda", false); set(v) { p.edit().putBoolean("mik_telefonda", v).apply() }
     /** Depo'nun «düşünecek beyin yok» dediği son an; 6 saat boyunca telefonun kendi yolu öne geçer. */

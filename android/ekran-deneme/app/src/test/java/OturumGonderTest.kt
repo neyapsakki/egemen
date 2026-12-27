@@ -27,4 +27,12 @@ class OturumGonderTest {
     @Test fun eski_soz_gec_bildirilirse_yazmaya_devam() { val k = dinle(); k.o.canli("on beş tepsi", ""); k.alan.yazi = "ekmekler hazır"; k.o.canli("on beş tepsi baklava", ""); assertEquals("on beş tepsi baklava", k.alan.yazi) }
     @Test fun hic_konusulmazsa_mikrofon_kapanir() { val k = elle(); k.o.hazir(); k.o.canli("", ""); k.zaman.gecsin(19_000); assertEquals(Oturum.Durum.DINLIYOR, k.o.durum); k.zaman.gecsin(21_000); assertEquals(Oturum.Durum.BOS, k.o.durum); assertFalse(k.mik.acik); assertEquals("Yarın otuz ekmek lazım.", k.alan.yazi)
         val b = K(""); b.o.dugme(); b.o.hazir(); b.o.canli("", "un"); b.zaman.gecsin(60_000); assertEquals("konuşulduysa kapanmaz", Oturum.Durum.DINLIYOR, b.o.durum) }
+    /** Soluk yazısını gerçek yazı gibi bildiren kutu: gönderince kutu «ilk hâline» döner; söz geri yazılmaz, o yazının soluk olduğu öğrenilir. */
+    @Test fun kutu_ilk_haline_donerse_gonderilmistir() { val k = K("Buyurun efendim"); k.o.dugme(); k.o.hazir(); k.o.canli("un geldi", ""); assertEquals("Buyurun efendim un geldi", k.alan.yazi); k.o.bak(); k.alan.yazi = "Buyurun efendim"; k.o.canli("un geldi", ""); assertEquals("Buyurun efendim", k.alan.yazi); assertEquals(Oturum.Durum.BOS, k.o.durum); assertEquals(listOf("Buyurun efendim"), k.alan.soluk) }
+
+    /** Gönder düğmesine basınca klavye kapanan sayfalar: dinleme gönderilmeden biter, kutu yeniden aynı kısa yazıyla başlarsa soluk olduğu öğrenilir. */
+    @Test fun ayni_yaziyla_yeniden_baslarsa_ogrenilir() { fun bir(m: String): K { val k = K(m); k.o.dugme(); k.o.hazir(); k.o.canli("un geldi", ""); k.o.bak(); k.o.birak(); return k }
+        bir("Başka söz burada"); assertEquals(emptyList<String>(), bir("Buyurun efendim nedir").alan.soluk); assertEquals(listOf("Buyurun efendim nedir"), bir("Buyurun efendim nedir").alan.soluk)
+        bir("Merhaba"); assertEquals("tek sözcük öğrenilmez", emptyList<String>(), bir("Merhaba").alan.soluk); bir("Yarın gel."); assertEquals("cümle öğrenilmez", emptyList<String>(), bir("Yarın gel.").alan.soluk) }
+    @Test fun kutu_yazisini_gec_bildirse_de_ogrenilir() { fun bir(): K { val k = K(""); k.o.dugme(); k.o.hazir(); k.alan.yazi = "Buyurun efendim nedir"; k.o.canli("un geldi", ""); k.o.bak(); k.o.birak(); return k }; bir(); assertEquals(listOf("Buyurun efendim nedir"), bir().alan.soluk) }
 }

@@ -47,7 +47,7 @@ def ac(k):
 def konus(ad, sure):
     m = ac(0)
     if not d(ad + ": düğme var", m, ""): return "", 0
-    bas(m); x = bul("Dinliyorum", 8); dr = x["m"] if x else ""; time.sleep(sure / 2); gor("konusurken"); time.sleep(sure / 2); q = bul("Bitir", 5); t = time.time()
+    bas(m); x = bul("Bitir", 8); dr = x["m"] if x else ""; time.sleep(sure / 2); gor("konusurken"); time.sleep(sure / 2); q = bul("Bitir", 5); t = time.time()
     if q: bas(q)
     y = ""
     while time.time() - t < 25:
@@ -68,7 +68,7 @@ try:
     # --- yer
     net(False); m = ac(0); gor("ilk-yer"); ilk = m
     if d("internet yokken düğme çıkar", m, m):
-        cek(m, 250, 900); y1 = bul("Konuşarak yaz"); gor("tasindi"); d("sürüklenen yerde durur", yakin(y1, 250, 900), y1); d("sürüklemek dinlemeyi başlatmaz", not bul("Dinliyorum", 1)); time.sleep(2); d("az sonra da orada", yakin(bul("Konuşarak yaz"), 250, 900), bul("Konuşarak yaz"))
+        cek(m, 250, 900); y1 = bul("Konuşarak yaz"); gor("tasindi"); d("sürüklenen yerde durur", yakin(y1, 250, 900), y1); d("sürüklemek dinlemeyi başlatmaz", not bul("Bitir", 1)); time.sleep(2); d("az sonra da orada", yakin(bul("Konuşarak yaz"), 250, 900), bul("Konuşarak yaz"))
         d("uygulama kapanıp açılınca aynı yerde", yakin(ac(0), 250, 900)); d("başka kutuda da aynı yerde", yakin(ac(1), 250, 900)); d("şifre kutusunda çıkmaz", not ac(2))
         m = ac(0); cek(m, 540, 1950); y2 = bul("Konuşarak yaz"); gor("klavyenin-uzerinde"); d("klavyenin üzerine de konabilir", yakin(y2, 540, 1950, 40), y2)
         uzun(y2); x = bul("Yerini başa al", 3); gor("menu"); d("basılı tutunca menü açılır", x, dokum())
