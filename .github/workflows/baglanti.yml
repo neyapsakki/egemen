@@ -1,26 +1,16 @@
-name: Ses modeli deneme
+name: Beyin deneme
 on: { push: { branches: [baglanti-deneme] } }
 permissions: { contents: read }
 jobs:
-  hazir:
+  yorum:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { m: [E4B, E2B] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q supertonic==1.3.1 soundfile numpy && python ses_hazir.py
-      - uses: actions/upload-artifact@v4
-        with: { name: s, path: s }
-  olc:
-    needs: hazir
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { m: [simdiki, turkce, turkce48], i: [ipucusuz, ipuclu, fleurs] } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: s, path: s }
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: pip install -q faster-whisper huggingface_hub && python -u ses_olc.py ${{ matrix.m }} ${{ matrix.i }}
+      - run: |
+          pip install -q litert-lm-api==0.21.0
+          curl -sL -o m.litertlm https://huggingface.co/litert-community/gemma-4-${{ matrix.m }}-it-litert-lm/resolve/main/gemma-4-${{ matrix.m }}-it.litertlm
+          python -u yorum3.py m.litertlm
