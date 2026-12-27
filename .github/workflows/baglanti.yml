@@ -3,6 +3,7 @@ on: { push: { branches: [baglanti-deneme] } }
 permissions: { contents: read }
 jobs:
   kafa:
+    strategy: { fail-fast: false, matrix: { m: [E2B, E4B] } }
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -11,5 +12,5 @@ jobs:
         with: { python-version: '3.12' }
       - run: |
           nproc; free -g | head -2; pip install -q litert-lm-api==0.21.0
-          curl -sL -o m.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm; ls -la m.litertlm
-          /usr/bin/time -v python kafa.py 2>&1 | grep -v "^\s*\(Page\|Swaps\|File\|Socket\|Signals\|Average\|Exit\|Volun\|Invol\|Minor\|Major\)"
+          curl -sL -o m.litertlm https://huggingface.co/litert-community/gemma-4-${{ matrix.m }}-it-litert-lm/resolve/main/gemma-4-${{ matrix.m }}-it.litertlm; ls -la m.litertlm
+          /usr/bin/time -v python kafa.py m.litertlm 2>&1 | grep -v "^\s*\(Page\|Swaps\|File\|Socket\|Signals\|Average\|Exit\|Volun\|Invol\|Minor\|Major\)"
