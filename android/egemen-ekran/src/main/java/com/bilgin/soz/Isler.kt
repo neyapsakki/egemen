@@ -34,6 +34,10 @@ sealed class Is {
     data class Doviz(val miktar: java.math.BigDecimal, val kod: String, val ters: Boolean) : Is()
     /** [gun]: kaç gün sonra; -1 bütün hafta. */
     data class Hava(val yer: String, val gun: Int, val yagis: Boolean) : Is()
+    /** 1.0.43: [vakit] 0-5 (imsak…yatsı), -1 bütün gün, -2 sıradaki; [ad] boş değilse böyle söylenir («İftar»). */
+    data class Namaz(val yer: String, val vakit: Int, val gun: Int, val ad: String) : Is()
+    /** Son 24 saatin depremleri; [yakin]: az önceki sarsıntı ya da çevre soruluyor. */
+    data class Deprem(val yer: String, val yakin: Boolean) : Is()
     data class Bak(val aranan: String) : Is()
     data class Mesaj(val kime: String, val metin: String, val kesin: Boolean) : Is()
     data class Ses(val yon: Int, val yuzde: Int = -1) : Is()       // -1 kıs, +1 aç, 0 sessiz, 2 yüzdeye getir, 3 sesi geri ver
@@ -144,6 +148,7 @@ object Isler {
         SIL2.find(s)?.let { m -> if (!ZAMAN_SORUSU.containsMatchIn(s) && HATIR.findAll(s).count() == 1) return Is.Sil(m.groupValues[1]) }
         SAYAC.find(s)?.let { m -> val g = m.groupValues; val (a, b) = if (g[1].isNotEmpty()) g[1] to g[2] else if (g[3].isNotEmpty()) g[3] to g[4] else g[5] to g[6]; val n = if (a == "yarim" && b == "saat") 30 * 60 else (sayi(a) ?: return@let) * if (b.startsWith("sa") && b != "saniye") 3600 else if (b == "saniye" || b == "sn") 1 else 60; if (n in 5..86400) return Is.Sayac(n) }
         if (!ZAMAN_SORUSU.containsMatchIn(s)) ZamanSoz.coz(Gundelik.zamanDuz(m0, simdi), simdi)?.let { l0 -> var l = Gundelik.adla(l0); if (l.size == 1 && l[0].zaman == null) return Is.NeZaman(m0, l[0].metin); if (l.size == 1) saatliBol(m0, simdi)?.let { l = it }; return Is.Kur(l, if (l.size > 1) "" else ZamanSoz.supheli(l[0], ZamanSoz.sureSozu(Gundelik.zamanDuz(m0, simdi)))) }
+        Namaz.coz(m0, s)?.let { return it }; Deprem.coz(m0, s)?.let { return it }
         // hesap ve tarih
         SayiSoz.bol(s)?.let { return Is.Cevap(it) }
         if (r("^(?:\\d|yarim|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|yuz|bin).* (?:yarisi|(?:ucte|dortte|beste|onda) (?:bir|iki|uc|dort)\\w*)(?: (?:kac|ne|nedir|lira|tl|eder|yapar|kadar|olur))*$").matches(s)) SayiSoz.gundelik(s)?.let { return Is.Cevap(it) }

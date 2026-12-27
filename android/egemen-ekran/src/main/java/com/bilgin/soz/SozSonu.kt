@@ -16,6 +16,7 @@ object SozSonu {
     private val HAL = Regex("(?:'\\w{1,6}|\\w{2,}(?:dan|den|tan|ten|nin|nun|yi|yu|ya|ye|na|ne|da|de|ta|te|la|le|ip|up|arak|erek|ken|inca|unca|sini|sina|sine|ini|unu|ina|ine|una))$")
     fun bak(m: String): Hal { if (m.trimEnd().endsWith("?")) return Hal.TAM; val s = Komut.duz(m).trim().trimEnd('.', '!', '…', ',').trim(); if (s.isEmpty()) return Hal.BELIRSIZ
         if (ONCE.containsMatchIn(s)) return Hal.YARIM; if (FIIL.containsMatchIn(s)) return Hal.TAM; if (YARIM.containsMatchIn(s) || SAYI.containsMatchIn(s)) return Hal.YARIM; if (TAM_EK.containsMatchIn(s)) return Hal.TAM; return if (HAL.containsMatchIn(s)) Hal.YARIM else Hal.BELIRSIZ }
+    private val KESIN = Regex("(?:^|\\s)(?:gonder|yolla|evet|hayir|vazgec|iptal et)$")      // bunların arkası gelmez
     /** Sustuktan sonra beklenecek süre (ms). [ara]: olağan bekleme. */
-    fun sus(m: String, ara: Int): Int = when (bak(m)) { Hal.TAM -> minOf(ara, 800); Hal.BELIRSIZ -> maxOf(ara, 1300); Hal.YARIM -> maxOf(ara, 2300) }
+    fun sus(m: String, ara: Int): Int = when (bak(m)) { Hal.TAM -> minOf(ara, if (KESIN.containsMatchIn(Komut.duz(m).trim().trimEnd('.', '!', '…', ',').trim())) 500 else 800); Hal.BELIRSIZ -> maxOf(ara, 1300); Hal.YARIM -> maxOf(ara, 2300) }
 }

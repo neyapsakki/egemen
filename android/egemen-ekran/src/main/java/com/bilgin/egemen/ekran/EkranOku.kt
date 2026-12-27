@@ -35,6 +35,14 @@ class EkranOku(s: AccessibilityService) {
     }
 
     companion object {
+    /** 1.0.43: hafif bakış. [p] önde mi ve yazı kutusu çıktı mı: (görülen öğe sayısı, kutunun yeri). Uygulama açılırken bütün ekranı okuyup onu yavaşlatmaz. */
+    fun kutuAra(s: AccessibilityService, p: String): Pair<Int, Rect?> { if (android.os.Build.VERSION.SDK_INT >= 33) s.clearCache()
+        val w = try { s.windows } catch (e: Exception) { emptyList<AccessibilityWindowInfo>() }; val pen = w.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }; val kok = (pen.firstOrNull { it.isActive || it.isFocused } ?: pen.maxByOrNull { it.layer })?.root ?: return 0 to null
+        if (kok.packageName?.toString() != p) return 0 to null; var say = 0; var bul: Rect? = null; val m = s.resources.displayMetrics
+        fun gez(n: AccessibilityNodeInfo, d: Int) { if (d > 60 || say > 1500) return; if (android.os.Build.VERSION.SDK_INT < 33 && !n.refresh() || !n.isVisibleToUser) return; say++
+            if (n.isEditable && !n.isPassword) { val r = Rect(); n.getBoundsInScreen(r); if (r.width() > 1 && r.height() > 1 && r.top < m.heightPixels + 400 && (bul == null || n.isFocused || r.bottom > bul!!.bottom)) bul = r }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { gez(it, d + 1) } }
+        gez(kok, 0); return say to bul }
     private fun ad(n: AccessibilityNodeInfo) = (n.text?.toString()?.takeIf { it.isNotBlank() } ?: n.contentDescription?.toString() ?: "").trim()
 
     private fun ic(n: AccessibilityNodeInfo, d: Int, o: LinkedHashSet<String>) {      // adsız düğmenin içindeki yazılar

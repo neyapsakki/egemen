@@ -67,6 +67,12 @@ object Bilgi {
             XmlPullParser.END_TAG -> if (x.name == "Currency" && ic) { val b = birim.trim().toBigDecimalOrNull() ?: return null; val c = java.math.MathContext(12); return Kur((a.trim().toBigDecimalOrNull() ?: return null).divide(b, c), (s.trim().ifEmpty { a.trim() }.toBigDecimalOrNull() ?: return null).divide(b, c), gun) } }
         return null }
 
+    // ---- deprem: AFAD'ın herkese açık listesi (son 24 saat, 1,5 ve üstü). Konum gönderilmez, uzaklık telefonda hesaplanır.
+    fun deprem(sonra: (List<com.bilgin.soz.Deprem.D>?) -> Unit) { val f = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }; val s = System.currentTimeMillis()
+        al("https://deprem.afad.gov.tr/apiv2/event/filter?start=" + kod(f.format(java.util.Date(s - 86_400_000L))) + "&end=" + kod(f.format(java.util.Date(s + 14_400_000L))) + "&minmag=1.5&limit=400&orderby=timedesc&format=json", { depremCoz(it.bufferedReader().readText()) }) { l -> l?.firstOrNull()?.let { android.util.Log.i("EgemenAg", "deprem ${l.size} en yeni ${(System.currentTimeMillis() - it.ms) / 60000} dk once") }; sonra(l) } }
+    fun depremCoz(m: String): List<com.bilgin.soz.Deprem.D> { val a = org.json.JSONArray(m); val f = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+        return (0 until a.length()).mapNotNull { try { val o = a.getJSONObject(it); com.bilgin.soz.Deprem.D(f.parse(o.getString("date").take(19).replace(' ', 'T'))!!.time, o.getString("magnitude").toDouble(), o.getString("location").trim(), o.getString("latitude").toDouble(), o.getString("longitude").toDouble()) } catch (_: Exception) { null } }.sortedByDescending { it.ms } }
+
     // ---- hava: Open-Meteo (ücretsiz, hesapsız). Konum alınmaz, yalnız söylenen şehrin adı gider.
     class Yer(val ad: String, val en: Double, val boy: Double)
     class HavaGun(val kod: Int, val cok: Int, val az: Int, val yagis: Int); class Hava(val yer: String, val simdi: Int, val gunler: List<HavaGun>)
