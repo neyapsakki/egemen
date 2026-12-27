@@ -12,8 +12,9 @@ object HatirlatMantik {
     }
 
     const val ERTELE_MS = 10 * 60_000L
-    const val YINE_MS = 5 * 60_000L          // basılmadıysa 5 dakika sonra bir daha çalar
-    const val EN_COK_CALMA = 3
+    const val YINE_MS = 3 * 60_000L          // ses bittikten (ya da ilk «Tamam»dan) 3 dakika sonra bir daha çalar
+    const val EN_COK_CALMA = 10              // hiç basılmazsa bu kadar çalar, sonra susar ve cevap verilmediğini yazar
+    const val SES_MS = 60_000L               // sesin bittiği duyulmazsa (uygulama kapandı) sayılacak süre
     const val ESKI_MS = 12 * 3600_000L       // telefon kapalıyken geçen: en çok 12 saat öncesi söylenir
 
     /** Sunucudan gelen liste + telefondaki ertelemeler. Çalınmış olanlar geri gelmez, aynısı iki kez olmaz. */

@@ -34,7 +34,7 @@ try:
     # sürdür
     ses(True); m = bul("Konuşarak yaz", 5); m and bas(m); d("basınca sürdü", bul(ACIK, 3), mt()); d("yeni söz eklendi", bekle(lambda: len(siz()) > n, 40), siz()); ses(False); gor("surdu"); time.sleep(2)
     # söz söylenirken basmak: o sözün cevabı gelir, sonra susar
-    m = bul(ACIK, 2); m and bas(m); time.sleep(1.5); ses(True); n = len(cev()); m = bul("Konuşarak yaz", 4); m and bas(m); time.sleep(3.2); m and bas(m); ses(False); d("söz ortasında basınca cevap verdi", bekle(lambda: len(cev()) > n, 25), (n, len(cev()), mt()[-6:])); print("SNC not: basışlar", [l[-90:] for l in adb("logcat", "-d", "-s", "EgemenSure").splitlines()][-14:], flush=True); time.sleep(4); d("sonra kendiliğinden dinlemedi", not bul(ACIK, 1), mt())
+    m = bul(ACIK, 2); m and bas(m); time.sleep(1.5); ses(True); n = len(cev()); m = bul("Konuşarak yaz", 4); sh("input tap %d %d; sleep 2.2; input tap %d %d" % (m["x"], m["y"], m["x"], m["y"])); ses(False); d("söz ortasında basınca cevap verdi", bekle(lambda: len(cev()) > n, 25), (n, len(cev()), mt()[-6:])); print("SNC not: basışlar", [l[-90:] for l in adb("logcat", "-d", "-s", "EgemenSure").splitlines()][-14:], flush=True); time.sleep(4); d("sonra kendiliğinden dinlemedi", not bul(ACIK, 1), mt())
     # ✕
     x = bul("Asistanı kapat", 3); x and bas(x); time.sleep(1); d("✕ kapattı", "EgemenKart" not in pencere(), pencere())
     # üç kez basınca menü

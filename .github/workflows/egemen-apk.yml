@@ -80,9 +80,7 @@ jobs:
       - name: Birim denemeleri
         run: |
           curl -sL -o /tmp/g.zip https://services.gradle.org/distributions/gradle-8.14.3-bin.zip; unzip -q /tmp/g.zip -d /tmp
-          cd android/ekran-deneme
-          dene() { /tmp/gradle-8.14.3/bin/gradle :app:testDebugUnitTest --console=plain 2>&1 | grep -E "FAILED|BUILD|e: " ; test "${PIPESTATUS[0]}" = 0; }
-          dene || { echo "İlki kaldı (çoğu kez deneme dosyası inerken ağ kopuyor), bir kez daha"; dene; }
+          cd android/ekran-deneme && /tmp/gradle-8.14.3/bin/gradle :app:testDebugUnitTest --console=plain 2>&1 | grep -E "FAILED|BUILD|e: " ; test "${PIPESTATUS[0]}" = 0
 
       - name: APK derle
         working-directory: android

@@ -94,6 +94,7 @@ class AyarActivity : Activity() {
     private fun eksikler() { val l = ArrayList<Triple<String, String, () -> Unit>>()
         if (!Hatirlat.izinVar(this)) l.add(Triple("Bildirim izni kapalı", "Hatırlatmalar çalamaz. Açmak için dokunun.") { bildirimIzni() })
         if (Build.VERSION.SDK_INT >= 31 && !(getSystemService(ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms()) l.add(Triple("Alarm izni kapalı", "Hatırlatmalar geç çalabilir. Açmak için dokunun.") { ac(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) })
+        if (Build.VERSION.SDK_INT >= 34 && !(getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager).canUseFullScreenIntent()) l.add(Triple("Tam ekran alarm izni kapalı", "Ekran kapalıyken alarm sayfası açılmayabilir, yalnız sesi gelir. Açmak için dokunun.") { ac(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))) })
         if (!(getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)) l.add(Triple("Pil kısıtlaması açık", "Telefon Egemen'i uyutup hatırlatmayı geciktirebilir. Dokunun, «Kısıtlama yok» ya da «İzin ver»i seçin.") { ac(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) })
         if (!EkranServisi.acik(this)) l.add(Triple("Ekran yardımcısı kapalı", "Klavye mikrofonu ve kenar düğmesi için gerekli. Dokunun → «Yüklü uygulamalar» → «Egemen ekran yardımcısı» → açın.\n«Kısıtlanmış ayar» derse: Uygulama bilgisi → sağ üstte ⋮ → «Kısıtlanmış ayarlara izin ver».") { ac(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) l.add(Triple("Mikrofon izni yok", "Konuşarak yazmak için dokunup izin verin.") { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })
@@ -108,6 +109,7 @@ class AyarActivity : Activity() {
             anahtar("Özete haberleri de ekle", if (a.sabahHaber.isEmpty()) "Seçtiğiniz konulardan birkaç başlık" else if (a.sabahHaber == "*") "Günün haberleri" else a.sabahHaber, a.sabahHaber.isNotEmpty()) { v -> if (!v) { a.sabahHaber = ""; ciz() } else yazdir("Hangi konular?", "teknoloji, Çankırı", "", "Virgülle ayırın. Boş bırakırsanız günün haberleri gelir.") { s -> a.sabahHaber = s.trim().ifEmpty { "*" }; ciz() } } }
         if (otoBaslat()) satir("Otomatik başlatma", "Telefon Egemen'i kapatsa da hatırlatma çalsın. Açılan sayfada Egemen'i açın", "Aç") { otoBaslatAc() }
         satir("Alarm sesi", "Alarm ve hatırlatmada bu çalar", AlarmSes.ad(this, null)) { startActivity(Kisayol.niyet(this, "alarm_ses")) }; anahtar("En yüksek sesle çalsın", "Telefonun sesi kısık olsa da. Kapatınca ses eski hâline döner", AlarmSes.enYuksek(this)) { AlarmSes.enYuksek(this, it) }
+        anahtar("İlk «Tamam»dan sonra bir daha çalsın", "Uyuyakalırsanız diye 3 dakika sonra yine çalar. İkinci «Tamam» tamamen kapatır", AlarmSes.ikiTamam(this)) { AlarmSes.ikiTamam(this, it) }
         satir("Çalıyor mu, dene", "10 saniye sonra yüksek sesle çalar; ekranı kapatıp bekleyin") { Hatirlat.dene(this); soyle("Ekranı kapatın. 10 saniye sonra çalacak.") } }
 
     /** Bazı telefonlar ayrı bir «otomatik başlatma» izni ister; açık mı diye sorulamaz, o yüzden sayfası açılır. */
@@ -133,7 +135,10 @@ class AyarActivity : Activity() {
 
     private fun guncelleme() { baslik("Sürüm"); val y = yeni; val m = Guncelleyici.durum.ifEmpty { gunYazi }
         if (y != null) satir("Yeni sürüm hazır: ${y.ad}", m.ifEmpty { "${y.boyut / 1000000} MB" }, "Güncelle") { guncelle(y) } else satir("Egemen ${Guncelleyici.surumum(this)}", m, if (Guncelleyici.suruyor) "" else "Yenisi var mı?") { if (!Guncelleyici.suruyor) bak() }
+        satir("Bu telefon", telefonum()) {}
         anahtar("Kendiliğinden güncellensin", if (Guncelleyici.izinVar(this)) "Ekran kapalıyken kurulur" else "Bir kereliğine izin gerekiyor; dokununca sorulur", Guncelleyici.oto(this)) { Guncelleyici.otoYaz(this, it); if (it && !Guncelleyici.izinVar(this)) Guncelleyici.izinAc(this) } }
+    /** Marka, model, Android, bellek, boş yer: telefona ne sığar, ne çalışır buradan görülür. */
+    private fun telefonum(): String { val m = android.app.ActivityManager.MemoryInfo().also { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }; val gb = Math.ceil(m.totalMem / 1e9).toInt(); val bos = try { android.os.StatFs(filesDir.path).availableBytes / 1000000000 } catch (_: Exception) { -1L }; return Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + "\n" + gb + " GB bellek" + if (bos >= 0) ", $bos GB boş yer" else "" }
     private fun bak() { Guncelleyici.unut(); gunYazi = "Bakılıyor…"; ciz(); Guncelleyici.bak(this) { x, h -> yeni = x; gunYazi = if (h.isNotEmpty()) h else if (x == null) "En yeni sürüm kurulu" else ""; if (!isFinishing) ciz() } }
     private fun guncelle(y: Guncelleyici.Surum) { if (!Guncelleyici.izinVar(this)) { AlertDialog.Builder(this, ZamanSayfasi.tema(t)).setTitle("Bir kereliğine izin").setMessage("Açılacak sayfada «Bu kaynaktan izin ver»i açın, sonra geri gelip yeniden «Güncelle»ye dokunun.").setPositiveButton("Sayfayı aç") { _, _ -> Guncelleyici.izinAc(this) }.setNegativeButton("Vazgeç", null).show(); return }; Guncelleyici.kur(this, y); ciz() }
 

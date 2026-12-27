@@ -59,7 +59,7 @@ class Dinleyici(private val seviye: (Float) -> Unit, private val parca: ((ByteAr
                 t++
             }
             if (yig.size() > 0) parca?.invoke(yig.toByteArray())
-            if (basladi) ses = o.toByteArray()
+            if (basladi || yazilan) ses = o.toByteArray()      // alçak sesle söylenip düğmeyle bitirilen söz atılıyordu
         } catch (e: Exception) { hata = e.message ?: "Mikrofon açılamadı." } finally { try { r?.stop() } catch (_: Exception) {}; r?.release() }
         ana.post { bitti(ses, hata) }
     }.start()

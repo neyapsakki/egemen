@@ -23,7 +23,7 @@ import java.io.File
  * Artık ses burada çalınır: alarm sesi en yükseğe alınır, kapatılana kadar döner, kapatınca eski hâline döner. Titreşim yoktur.
  */
 class CalServisi : Service() {
-    private var calan: MediaPlayer? = null; private var guc: LoudnessEnhancer? = null; private var uyanik: PowerManager.WakeLock? = null; private val ana = Handler(Looper.getMainLooper()); private var odak: AudioFocusRequest? = null; private var kaynak = 0; private var basladi = 0L
+    private var calan: MediaPlayer? = null; private var guc: LoudnessEnhancer? = null; private var uyanik: PowerManager.WakeLock? = null; private val ana = Handler(Looper.getMainLooper()); private var odak: AudioFocusRequest? = null; private var kaynak = 0; private var kisa = false; private var basladi = 0L
     override fun onBind(i: Intent?): IBinder? = null
     override fun onStartCommand(n: Intent?, f: Int, no: Int): Int { val i = Hatirlat.coz(n?.getStringExtra("k")); if (i == null || Build.VERSION.SDK_INT < 26) { stopSelf(); return START_NOT_STICKY }
         try { val b = Hatirlat.calanBildirim(this, i); if (Build.VERSION.SDK_INT >= 29) startForeground(BILDIRIM, b, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(BILDIRIM, b) } catch (e: Exception) { android.util.Log.w("Egemen", "alarm öne alınamadı: " + e.javaClass.simpleName) }
@@ -32,15 +32,17 @@ class CalServisi : Service() {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager; odak = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(OZ).build().also { am.requestAudioFocus(it) }; sesAc(this); kaynak = 0; cal(i.metin); ana.post(bakici); return START_REDELIVER_INTENT }
     /** Seçilen şarkı → Egemen'in zili → telefonun alarm sesi. Açılamayan atlanır, sessiz kalmaz. */
     private fun cal(metin: String) { calan?.release(); calan = null; val l = listOf<(MediaPlayer) -> Unit>({ m -> val d = AlarmSes.dosya(this, metin) ?: throw IllegalStateException(); m.setDataSource(d.path) }, { m -> resources.openRawResourceFd(R.raw.eg_guclu_zil).use { m.setDataSource(it.fileDescriptor, it.startOffset, it.length) } }, { m -> m.setDataSource(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)) })
-        while (kaynak < l.size) { val m = MediaPlayer(); try { m.setAudioAttributes(OZ); l[kaynak](m); m.isLooping = true; m.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); m.setOnErrorListener { _, _, _ -> kaynak++; cal(metin); true }; m.prepare(); val v = if (gorusmede()) .15f else 1f; m.setVolume(v, v); m.start(); calan = m; try { guc = LoudnessEnhancer(m.audioSessionId).apply { setTargetGain(if (gorusmede() || kaynak == 1) 0 else 900); enabled = true } } catch (_: Exception) {}
+        while (kaynak < l.size) { val m = MediaPlayer(); try { m.setAudioAttributes(OZ); l[kaynak](m); m.isLooping = false; m.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK); m.setOnErrorListener { _, _, _ -> kaynak++; cal(metin); true }; m.prepare(); kisa = m.duration in 1..KISA_SES; m.isLooping = kisa; if (!kisa) m.setOnCompletionListener { bitti() }; val v = if (gorusmede()) .15f else 1f; m.setVolume(v, v); m.start(); calan = m; try { guc = LoudnessEnhancer(m.audioSessionId).apply { setTargetGain(if (gorusmede() || kaynak == 1) 0 else 900); enabled = true } } catch (_: Exception) {}
                 if (packageName.endsWith(".deneme")) android.util.Log.i("EgemenAlarm", "caliyor kaynak=$kaynak ses=" + (getSystemService(Context.AUDIO_SERVICE) as AudioManager).let { "${it.getStreamVolume(AudioManager.STREAM_ALARM)}/${it.getStreamMaxVolume(AudioManager.STREAM_ALARM)}" }); return } catch (_: Exception) { m.release(); kaynak++ } } }
+    /** Şarkı bir kez baştan sona çalındı (kısa zil bir dakika döndü), kimse basmadı. */
+    private fun bitti() { val k = su; dur(this); if (k.isNotEmpty() && Build.VERSION.SDK_INT >= 26) Hatirlat.sesBitti(applicationContext, k) }
     /** Telefon görüşmesi sürerken kulağa en yüksek ses verilmez. */
     private fun gorusmede() = (getSystemService(Context.AUDIO_SERVICE) as AudioManager).mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION }
-    private val bakici = object : Runnable { override fun run() { if (calan == null) return; val v = if (gorusmede()) .15f else 1f; try { calan?.setVolume(v, v) } catch (_: Exception) {}; if (v == 1f) sesAc(this@CalServisi); if (android.os.SystemClock.elapsedRealtime() - basladi > SURE) { dur(this@CalServisi); return }; ana.postDelayed(this, 1500) } }
+    private val bakici = object : Runnable { override fun run() { if (calan == null) return; val v = if (gorusmede()) .15f else 1f; try { calan?.setVolume(v, v) } catch (_: Exception) {}; if (v == 1f) sesAc(this@CalServisi); if (android.os.SystemClock.elapsedRealtime() - basladi > (if (kisa) HatirlatMantik.SES_MS else SURE)) { bitti(); return }; ana.postDelayed(this, 1500) } }
     override fun onDestroy() { su = ""; ana.removeCallbacksAndMessages(null); ana.post { CalActivity.bu?.finish(); EkranServisi.BU?.uyariCiz() }; try { guc?.release() } catch (_: Exception) {}; try { calan?.stop() } catch (_: Exception) {}; calan?.release(); calan = null; odak?.let { (getSystemService(Context.AUDIO_SERVICE) as AudioManager).abandonAudioFocusRequest(it) }; sesGeri(this); try { uyanik?.release() } catch (_: Exception) {}; super.onDestroy() }
 
     companion object {
-        const val BILDIRIM = 4040; private const val SURE = 10 * 60_000L      // on dakika aralıksız; kapatılmadıysa beş dakika sonra yine başlar
+        const val BILDIRIM = 4040; private const val SURE = 10 * 60_000L; private const val KISA_SES = 45_000      // şarkı bir kez, en çok on dakika; 45 saniyeden kısa ses bir dakika döner
         @Volatile var su = ""; private set      // şu an çalanın anahtarı
         private val OZ = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         fun basla(c: Context, k: String): Boolean = try { val i = Intent(c, CalServisi::class.java).putExtra("k", k); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i); true } catch (e: Exception) { android.util.Log.w("Egemen", "alarm: " + e.javaClass.simpleName); false }
@@ -58,6 +60,8 @@ object AlarmSes {
     private fun kok(c: Context) = if (Build.VERSION.SDK_INT >= 24) c.applicationContext.createDeviceProtectedStorageContext() else c.applicationContext
     fun kayit(c: Context): android.content.SharedPreferences = kok(c).getSharedPreferences("egemen_alarm", Context.MODE_PRIVATE)
     private fun yer(c: Context) = File(kok(c).filesDir, "alarm").apply { mkdirs() }
+    /** İlk «Tamam»dan üç dakika sonra bir daha çalsın mı. */
+    fun ikiTamam(c: Context) = kayit(c).getBoolean("iki_tamam", true); fun ikiTamam(c: Context, v: Boolean) = kayit(c).edit().putBoolean("iki_tamam", v).apply()
     fun enYuksek(c: Context) = kayit(c).getBoolean("en_yuksek", true); fun enYuksek(c: Context, v: Boolean) = kayit(c).edit().putBoolean("en_yuksek", v).apply()
     /** Hep çalan ses: (dosya adı, görünen ad); boşsa Egemen'in zili. */
     fun genel(c: Context): Pair<String, String> = (kayit(c).getString("ses", "") ?: "") to (kayit(c).getString("ses_ad", "") ?: "")

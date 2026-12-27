@@ -45,7 +45,7 @@ def uyu(): sh("input keyevent HOME; input keyevent SLEEP; dumpsys battery unplug
 def uyan(): sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent WAKEUP; wm dismiss-keyguard"); time.sleep(1.5)
 def tamam():
     """Susturur, sonra ekranda duran kartı ✕ ile kaldırır."""
-    k = dugmeye("Sustur"); d("susturunca ses kesildi", not caliyor()); b = time.time()
+    k = dugmeye("Tamam"); d("susturunca ses kesildi", not caliyor()); b = time.time()
     while time.time() - b < 40:
         v = yay(""); l = json.loads(base64.b64decode(v)) if re.fullmatch(r"[A-Za-z0-9+/=]+", v or "") and v != "YOK" else []; x = next((q for q in l if q["m"] == "Hatırlatmayı kaldır"), None)
         if x: sh("input tap %d %d" % (x["x"], x["y"])); time.sleep(1.5); return True
