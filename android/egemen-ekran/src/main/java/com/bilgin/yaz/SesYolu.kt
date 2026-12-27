@@ -22,9 +22,9 @@ class SesYolu(
 ) : Oturum.Baglanti {
     interface DepoGeri { fun hazir(); fun canli(kesin: String, gecici: String); fun son(metin: String); fun iyi(metin: String); fun hata(mesaj: String); fun kapandi() }
     /** Telefonun içindeki tanıma. Bütün çağrılar arka iplikten, sırayla gelir. */
-    interface Tanima { fun ses(pcm: ByteArray): String; fun bitir(): String; fun iyilestir(dur: () -> Boolean): String?; fun kapat() }
+    interface Tanima { fun ses(pcm: ByteArray): String; fun bitir(): String; fun iyilestir(dur: () -> Boolean): String?; fun ara(dur: () -> Boolean): String? = null; fun kapat() }
 
-    companion object { const val HAZIR_MS = 1500L; const val SON_MS = 3500L; const val GOLGE_MS = 7000L; /** Sunucu'nun ilk yazısından sonra daha doğrusu için beklenen süre. */ const val GOLGE_IYI_MS = 3000L; private const val Z = "yol"; private const val ZG = "golge"
+    companion object { const val HAZIR_MS = 1500L; const val SON_MS = 3500L; const val GOLGE_MS = 7000L; const val SUSMA_MS = 1100; /** Sunucu'nun ilk yazısından sonra daha doğrusu için beklenen süre. */ const val GOLGE_IYI_MS = 3000L; private const val Z = "yol"; private const val ZG = "golge"
         /** Sunucu'nun yazısı telefonunkinin yerine konur mu: boşsa ya da sözün yarısından azsa konmaz. */
         fun yerine(sunucu: String, telefon: String): Boolean { val x = sozcuk(sunucu); return x > 0 && x * 2 >= sozcuk(telefon) }
         private fun sozcuk(s: String) = s.split(' ').count { it.isNotBlank() }
@@ -38,7 +38,7 @@ class SesYolu(
     @Volatile private var nesil = 0
 
     override fun baglan() {
-        kapat(); yol = Yol.YOK; golgeHazir = false; golgeSon = null; bekleyenIyi = null; hazirDendi = false; sonGeldi = false; bitirildi = false; sonYazi = ""
+        kapat(); yol = Yol.YOK; golgeHazir = false; golgeSon = null; bekleyenIyi = null; hazirDendi = false; sonGeldi = false; bitirildi = false; sonYazi = ""; arka { susma = 0 }
         if (sunucu != null && (netVar() || telefon == null)) {
             yol = Yol.SUNUCU
             if (telefon != null) zaman.sonra(Z, HAZIR_MS) { if (yol == Yol.SUNUCU && !hazirDendi) telefona("", true) }
@@ -74,7 +74,11 @@ class SesYolu(
         if (bitirildi) bitirYerel()
     }
     @Volatile private var sonYazi = ""
-    private fun oku(p: ByteArray) { val n = nesil; arka { val x = t; if (n == nesil && x != null) { val m = x.ses(p); if (n == nesil && m != sonYazi) { sonYazi = m; ana { if (n == nesil) geri.canli(m, "") } } } } }
+    private var susma = 0; @Volatile private var sesli = 0      // susma: yalnız arka iplikte, son sözden beri geçen ms
+    private fun oku(p: ByteArray) { val n = nesil; if (yuksek(p)) sesli++; arka { val x = t; if (n == nesil && x != null) { val m = x.ses(p); if (n == nesil && m != sonYazi) { susma = 0; sonYazi = m; ana { if (n == nesil) geri.canli(m, "") } } else if (n == nesil && !bitirildi && m.isNotBlank()) { susma += p.size / 32
+        // Kısa bir susmada o ana kadarki söz dikkatlice yeniden okunur; yeniden konuşulursa bırakılır
+        if (susma >= SUSMA_MS) { susma = Int.MIN_VALUE / 2; val b = sesli; val y = try { x.ara { n != nesil || bitirildi || sesli > b + 1 } } catch (e: Exception) { null }; if (y != null && n == nesil && !bitirildi && y != sonYazi) { sonYazi = y; ana { if (n == nesil) geri.canli(y, "") } } } } } } }
+    private fun yuksek(p: ByteArray): Boolean { var t = 0L; var i = 0; while (i + 1 < p.size) { val v = (p[i].toInt() and 255) or (p[i + 1].toInt() shl 8); t += v.toLong() * v; i += 8 }; return p.size > 8 && t / (p.size / 8) > 700L * 700 }
 
     override fun ses(pcm: ByteArray) { when (yol) { Yol.TELEFON -> { golge?.ses(pcm); oku(pcm) }; Yol.SUNUCU -> { if (telefon != null) hepsi.add(pcm); bag?.ses(pcm) }; Yol.YOK -> {} } }
 

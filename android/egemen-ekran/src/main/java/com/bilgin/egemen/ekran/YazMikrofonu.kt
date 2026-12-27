@@ -128,6 +128,7 @@ class YazMikrofonu(
             override fun oku(): Pair<String, Int> = if (yazabilir && alan.tazele()) alan.metin to alan.imlec else "" to 0
             override fun okunuyor() = yazabilir && alan.tazele()
             override fun soluk(yazi: String) = alan.soluk(yazi)
+            override fun iz(ne: () -> String) { if (c.packageName.endsWith(".deneme")) android.util.Log.d("EgemenYaz", ne()) }
             override fun yaz(yazi: String, imlec: Int) { if (!yazabilir) return; if (!alan.tazele() || !alan.yaz(yazi, imlec)) yazilamadi = true else yazilamadi = false }
         }
         private val geri: DepoBaglansi.GeriCagri = object : DepoBaglansi.GeriCagri {

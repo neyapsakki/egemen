@@ -37,6 +37,7 @@
         </receiver>
         <provider android:name=".HatirlatBaslat" android:authorities="${applicationId}.hatirlat" android:exported="false" />
         <provider android:name=".DosyaVer" android:authorities="${applicationId}.dosya" android:exported="false" android:grantUriPermissions="true" />
+        <service android:name=".YedekServisi" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".KuyrukServisi" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name="com.bilgin.defter.EsitleServisi" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".EvAraci" android:label="Egemen" android:exported="true">
@@ -85,6 +86,24 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="egemen" android:host="bagla" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".SecHatirlatActivity" android:label="@string/sec_hatirlat" android:exported="true" android:excludeFromRecents="true"
+            android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".SesliMesajActivity" android:label="@string/yaziya_dok" android:exported="true" android:excludeFromRecents="true"
+            android:taskAffinity="" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
             </intent-filter>
         </activity>
         <activity android:name=".NotaActivity" android:label="@string/nota_gonder" android:exported="true" android:excludeFromRecents="true"

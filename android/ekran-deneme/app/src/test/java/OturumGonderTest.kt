@@ -35,4 +35,5 @@ class OturumGonderTest {
         bir("Başka söz burada"); assertEquals(emptyList<String>(), bir("Buyurun efendim nedir").alan.soluk); assertEquals(listOf("Buyurun efendim nedir"), bir("Buyurun efendim nedir").alan.soluk)
         bir("Merhaba"); assertEquals("tek sözcük öğrenilmez", emptyList<String>(), bir("Merhaba").alan.soluk); bir("Yarın gel."); assertEquals("cümle öğrenilmez", emptyList<String>(), bir("Yarın gel.").alan.soluk) }
     @Test fun kutu_yazisini_gec_bildirse_de_ogrenilir() { fun bir(): K { val k = K(""); k.o.dugme(); k.o.hazir(); k.alan.yazi = "Buyurun efendim nedir"; k.o.canli("un geldi", ""); k.o.bak(); k.o.birak(); return k }; bir(); assertEquals(listOf("Buyurun efendim nedir"), bir().alan.soluk) }
+    @Test fun soluk_yazisini_kaldirmayan_sayfada_da_ogrenilir() { fun bir(): K { val k = K("Buyurun efendim nedir"); k.o.dugme(); k.o.hazir(); k.o.canli("un geldi", ""); k.alan.yazi = "Buyurun efendim nedir" + k.alan.yazi; k.o.bak(); assertEquals("dinleme sürer", Oturum.Durum.DINLIYOR, k.o.durum); k.o.birak(); return k }; bir(); assertEquals(listOf("Buyurun efendim nedir"), bir().alan.soluk) }
 }

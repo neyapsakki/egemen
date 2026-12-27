@@ -91,4 +91,8 @@ object SesModeli {
         kullanan++; sayac++
         return TelefonTanima(s, n, ipucu) { kullanan--; val k = ++sayac; ana.postDelayed({ arka { if (k == sayac) kapatHemen() } }, 120000) }
     }
+    /** Uzun iş kendi ipliğinde yapılır ki bu sırada mikrofon da çalışsın; model iş bitene kadar açık tutulur. Ana iplikten çağrılmaz. */
+    fun <T> uzun(c: Context, f: (SesTanima, Noktala?) -> T): T { val k = java.util.concurrent.ArrayBlockingQueue<Any>(1); sira.execute { try { val y = yer(c); val s = tanima ?: SesTanima(y, 2).also { tanima = it }; val n = nokta ?: try { Noktala(y).also { nokta = it } } catch (e: Exception) { null }; kullanan++; sayac++; k.put(s to n) } catch (e: Throwable) { k.put(e) } }
+        val r = k.take(); if (r is Throwable) throw IllegalStateException("ses tanıma açılamadı", r); @Suppress("UNCHECKED_CAST") val p = r as Pair<SesTanima, Noktala?>
+        try { return f(p.first, p.second) } finally { arka { kullanan--; val q = ++sayac; ana.postDelayed({ arka { if (q == sayac) kapatHemen() } }, 120000) } } }
 }

@@ -13,6 +13,8 @@ object SesKaynagi {
     fun hazirla(c: Context) { if (adlar != null || hazirlaniyor) return; hazirlaniyor = true; val u = c.applicationContext; Thread { guvenli(Unit) { adlar = com.bilgin.yaz.Adlar(u.assets.open("egemen-adlar.txt"), u.assets.open("egemen-sozluk.bin")) }; hazirlaniyor = false }.start() }
     private fun duz(m: String): String { val x = adlar ?: return m; return guvenli(m) { synchronized(x) { x.duzelt(m) } } }
     private fun ipucu(): com.bilgin.yaz.Ipucu? { val x = adlar ?: return null; bakan?.join(150); return com.bilgin.yaz.Ipucu(x.ipuclari + ekranda.map { it.lowercase(java.util.Locale.ROOT) + "*" }, emptyList(), IPUCU) }
+    fun ipucular() = adlar?.let { com.bilgin.yaz.Ipucu(it.ipuclari, emptyList(), IPUCU) }
+    fun adDuzelt(m: String) = duz(m)
     @Volatile private var bakan: Thread? = null
     private const val IPUCU = 1.0f
     /** İnternet varsa Sunucu, yoksa ya da koparsa telefonun içi (SesYolu). */

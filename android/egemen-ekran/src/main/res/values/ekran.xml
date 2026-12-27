@@ -1,5 +1,7 @@
 <resources>
     <string name="ekran_ad">Egemen ekran yardımcısı</string>
+    <string name="yaziya_dok">Yazıya dök</string>
+    <string name="sec_hatirlat">Hatırlat</string>
     <string name="nota_gonder">Nota gönder</string>
     <string name="ekran_aciklama">Kenarda küçük bir düğme gösterir. Dokununca ekrandaki yazıyı seçer, nota gönderir, sorunuza ekrana bakarak cevap verir ve söylediğiniz işi yapar. Siz çağırmadan ekrana bakmaz; şifre kutularını okumaz.</string>
 </resources>

@@ -70,15 +70,17 @@ class SesTanima(yer: File, cekirdek: Int = 2) : AutoCloseable {
     fun canli() = Canli()
 
     /** Sesin tamamına bakan geçiş. [oz] canlı geçişte hesaplanmış olandır, yeniden hesaplanmaz. [dur] true olursa yarıda bırakılır (null). */
-    fun tamMetin(oz: SesOzellik, dilli: Boolean = true, ipucu: Ipucu? = null, dur: () -> Boolean = { false }): String? {
+    fun tamMetin(oz: SesOzellik, dilli: Boolean = true, ipucu: Ipucu? = null, dur: () -> Boolean = { false }): String? = parcaParca(oz, { dilli }, ipucu, dur) { _, _ -> }
+    /** Uzun ses için: her parça bitince [her] çağrılır (parçanın yazısı, okunan kare). [dilli] her parçadan önce sorulur; telefon yavaşsa hızlı yola geçilebilir. */
+    fun parcaParca(oz: SesOzellik, dilli: () -> Boolean, ipucu: Ipucu? = null, dur: () -> Boolean = { false }, her: (String, Int) -> Unit): String? {
         val p = ArrayList<String>(); var b = 0
         while (b < oz.kare) {
             val s = if (oz.kare - b <= PARCA) oz.kare else oz.enSessiz(b + PARCA_EN_AZ, b + PARCA)
-            if (s - b >= 10) { if (dur()) return null
+            var yeni = ""; if (s - b >= 10) { if (dur()) return null
                 val x = FloatArray((s - b) * K); for (i in b until s) oz.oku(i, x, (i - b) * K)
-                f(x, 1, (s - b).toLong(), K.toLong()).use { t -> l(longArrayOf((s - b).toLong()), 1).use { n -> tamM.run(mapOf("x" to t, "x_lens" to n)).use { r -> val e = al(r[0]); val m = if (dilli) isin(e, ipucu, dur) ?: return null else yazi(Hizli().also { it.isle(e) }.h); if (m.isNotEmpty()) p.add(m) } } }
+                f(x, 1, (s - b).toLong(), K.toLong()).use { t -> l(longArrayOf((s - b).toLong()), 1).use { n -> tamM.run(mapOf("x" to t, "x_lens" to n)).use { r -> val e = al(r[0]); val m = if (dilli()) isin(e, ipucu, dur) ?: return null else yazi(Hizli().also { it.isle(e) }.h); if (m.isNotEmpty()) { p.add(m); yeni = m } } } }
             }
-            b = s
+            b = s; her(yeni, b)
         }
         return p.joinToString(" ")
     }

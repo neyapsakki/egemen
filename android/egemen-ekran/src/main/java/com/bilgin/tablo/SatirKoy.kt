@@ -10,13 +10,19 @@ object SatirKoy {
     private fun birim(b: String) = b.lowercase(Hesap.TR).let { if (it.startsWith("lira") || it == "tl" || it == "₺") "TL" else it }
     private fun s(m: String) = Fonk.sade(m)
     private enum class Rol { TARIH, PARA, ADET, YAZI, FORMUL }
-    /** Döner: eklenen satırın kısa anlatımı. */
-    fun ekle(k: Kitap, x: Kayit, bugun: Double): String { val sf = k.sayfalar[0]; k.hepsiniHesapla(); if (sf.h.values.all { it.bosMu }) { listOf("Tarih", "Açıklama", "Tutar").forEachIndexed { c, m -> sf.koy(0, c, Hucre(null, Deger.Yazi(m), Stil(kalin = true, kenar = true))) } }
+    /** (başlık satırı ya da -1, ilk «Toplam» satırı ya da null, en alttaki dolu kayıt) */
+    fun yerler(sf: Sayfa): Triple<Int, Int?, Int> {
         val (n, cn) = sf.sinir(); val yaziMi = { r: Int, c: Int -> sf.al(r, c)?.let { it.formul == null && it.deger is Deger.Yazi } == true }; val sayiMi = { r: Int, c: Int -> sf.al(r, c)?.let { it.formul != null || it.deger is Deger.Sayi } == true }
         val bas = (0 until minOf(n, 6)).firstOrNull { r -> (0 until cn).count { yaziMi(r, it) } >= 2 && (0 until cn).none { sayiMi(r, it) } } ?: -1
         // «Toplam» satırı: yeni kayıt onun üstüne girer
         val topMu = { r: Int -> r > bas && ((0 until cn).any { yaziMi(r, it) && s((sf.al(r, it)!!.deger as Deger.Yazi).v).let { m -> m.startsWith("TOPLAM") || m.startsWith("GENEL TOPLAM") || m == "KALAN" } } || (0 until cn).any { sf.al(r, it)?.formul?.uppercase()?.let { f -> f.startsWith("SUM(") || f.startsWith("SUBTOTAL(") } == true }) }
         val toplam = (bas + 1 until n).firstOrNull { topMu(it) }; var son = (toplam ?: n) - 1; while (son > bas && (0 until cn).all { sf.al(son, it)?.bosMu != false }) son--      // en alttaki dolu kayıt
+        return Triple(bas, toplam, son) }
+    /** Elle yeni kayıt için boş satır: «Toplam» varsa onun üstünde açılır. */
+    fun bosSatir(k: Kitap, sf: Sayfa): Int { val (_, toplam, son) = yerler(sf); if (toplam != null && son + 1 >= toplam) { k.anla(null); satirAc(k, sf, toplam); k.hepsiniHesapla() }; return son + 1 }
+    /** Döner: eklenen satırın kısa anlatımı. */
+    fun ekle(k: Kitap, x: Kayit, bugun: Double): String { val sf = k.sayfalar[0]; k.hepsiniHesapla(); if (sf.h.values.all { it.bosMu }) { listOf("Tarih", "Açıklama", "Tutar").forEachIndexed { c, m -> sf.koy(0, c, Hucre(null, Deger.Yazi(m), Stil(kalin = true, kenar = true))) } }
+        val (n, cn) = sf.sinir(); val (bas, toplam, son) = yerler(sf)
         val r = son + 1; val rol = arrayOfNulls<Rol>(cn); val ornek = son.takeIf { it > bas }
         for (c in 0 until cn) { val h = if (bas >= 0) s((sf.al(bas, c)?.deger as? Deger.Yazi)?.v ?: "") else ""; val o = ornek?.let { sf.al(it, c) }
             rol[c] = if (o?.formul != null && !o.dis) Rol.FORMUL else if (Regex("TARIH|^GUN$").containsMatchIn(h)) Rol.TARIH else if (Regex("TUTAR|FIYAT|UCRET|LIRA|(^| )TL|ODE|BORC|ALACAK|GIDER|MASRAF|GELIR|MALIYET|PARA|₺").containsMatchIn(h) && o?.deger !is Deger.Yazi) Rol.PARA else if (Regex("ADET|MIKTAR|KILO|(^| )KG|CUVAL|SAYI|LITRE|KOLI").containsMatchIn(h) && o?.deger !is Deger.Yazi) Rol.ADET

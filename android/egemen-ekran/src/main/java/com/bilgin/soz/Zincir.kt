@@ -25,6 +25,8 @@ object Zincir {
         /** Söylenen kayıt tablonun altına satır olur; geri alınabilir. */
         data class TabloSatir(val ad: String, val kayit: String) : Adim()
         data class TabloAc(val ad: String) : Adim()
+        /** Bütün notlardaki yapılmamış işler. */
+        object Yapilacak : Adim()
         /** Haber başlıkları; [konu] boşsa günün öne çıkanları. */
         data class Haber(val konu: String) : Adim()
         /** «… nedir», «… kimdir»: Vikipedi'den birkaç cümle. */

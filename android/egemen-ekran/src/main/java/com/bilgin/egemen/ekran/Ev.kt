@@ -94,7 +94,7 @@ class EvActivity : Activity() {
     val ana = Handler(Looper.getMainLooper()); private var sekme = -1; private var notlar: NotEkrani? = null; private var hatirlat: HatirlatEkrani? = null; private var depo: DepoEkrani? = null; private var tablo: TabloEkrani? = null
     private var kuruluTema = false; private var klavye = false; private lateinit var dis: LinearLayout; lateinit var giris: Giris; private set
 
-    override fun onCreate(b: Bundle?) { super.onCreate(b); Esitleme.kur(this); Kisayol.kur(this); kur(b?.getInt("sekme") ?: 0); b?.getString("not")?.let { notlar().ac(it, false) }; b?.getString("tablo")?.let { if (sekme == 3) tablo?.ac(it) }; gelen(intent) }
+    override fun onCreate(b: Bundle?) { super.onCreate(b); Esitleme.kur(this); Yedek.kur(this); Kisayol.kur(this); kur(b?.getInt("sekme") ?: 0); b?.getString("not")?.let { notlar().ac(it, false) }; b?.getString("tablo")?.let { if (sekme == 3) tablo?.ac(it) }; gelen(intent) }
     private fun kur(s: Int) { t = Tema.sec(this); kuruluTema = t.koyu
         window.decorView.setBackgroundColor(t.zemin); cubuk()
         ust = FrameLayout(this).apply { setBackgroundColor(t.zemin) }; kok = t.sutun(); govde = FrameLayout(this); alt = t.satir().apply { setBackgroundColor(t.zemin) }
@@ -125,7 +125,7 @@ class EvActivity : Activity() {
 
     // ---- dışarıdan açılış
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); gelen(i) }
-    private fun gelen(i: Intent) { dosya(i); val s = i.getStringExtra("ac") ?: return; i.removeExtra("ac"); val k = i.getStringExtra("k"); when (s) { "not" -> { sec(0); if (k != null) notlar().ac(k, false) }; "ara" -> { sec(0); notlar().araAc(k ?: "") }; "yeni" -> { sec(0); notlar().yeni(false) }; "konus" -> { sec(0); notlar().yeni(true) }; "hatirlat_yeni" -> { sec(1); ZamanSayfasi.ac(this, "") }; "notlar" -> { sec(0); notlar().kapatNot() }; "hatirlat" -> sec(1); "tablolar" -> { sec(3); tablo().kapat() }; "tablo" -> { sec(3); if (k != null) tablo().ac(k) }; "caldi" -> { sec(1); Hatirlat.coz(k)?.let { ZamanSayfasi.caldi(this, it) } }; "cop" -> { sec(0); notlar().kapatNot(); notlar().cop() }; "depo" -> { sec(2); if (k != null) depo?.git(k) } } }
+    private fun gelen(i: Intent) { dosya(i); val s = i.getStringExtra("ac") ?: return; i.removeExtra("ac"); val k = i.getStringExtra("k"); when (s) { "not" -> { sec(0); if (k != null) notlar().ac(k, false) }; "ara" -> { sec(0); notlar().araAc(k ?: "") }; "yeni" -> { sec(0); notlar().yeni(false) }; "konus" -> { sec(0); notlar().yeni(true) }; "hatirlat_yeni" -> { sec(1); ZamanSayfasi.ac(this, k ?: "") }; "notlar" -> { sec(0); notlar().kapatNot() }; "hatirlat" -> sec(1); "yapilacak" -> { sec(1); hatirlat?.yapilacaklar() }; "tablolar" -> { sec(3); tablo().kapat() }; "tablo" -> { sec(3); if (k != null) tablo().ac(k) }; "caldi" -> { sec(1); Hatirlat.coz(k)?.let { ZamanSayfasi.caldi(this, it) } }; "cop" -> { sec(0); notlar().kapatNot(); notlar().cop() }; "depo" -> { sec(2); if (k != null) depo?.git(k) } } }
     /** Başka uygulamadan gelen Excel dosyası tablo olarak açılır. */
     @Suppress("DEPRECATION") private fun dosya(i: Intent) { val l = when (i.action) { Intent.ACTION_VIEW -> listOfNotNull(i.data); Intent.ACTION_SEND -> listOfNotNull(i.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)); Intent.ACTION_SEND_MULTIPLE -> i.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: emptyList(); else -> emptyList() }.filter { it.scheme == "content" }.take(20); if (l.isEmpty()) return; val konu = i.getStringExtra(Intent.EXTRA_SUBJECT) ?: ""; i.action = Intent.ACTION_MAIN; i.data = null; i.removeExtra(Intent.EXTRA_STREAM); Paylasim.geldi(this, l, konu) }
     fun tabloIceAl(u: android.net.Uri) { sec(3); tablo().iceAl(u) }
@@ -171,7 +171,11 @@ class EvActivity : Activity() {
     /** Yazmaya hazırlar: ayara göre mikrofon ya da klavye gelir. */
     fun klavyeAc(v: View) { v.requestFocus(); if (v is android.widget.EditText && giris.odak(v)) return; klavyeGoster(v) }
     fun klavyeGoster(v: View) { v.requestFocus(); ana.postDelayed({ if (v.isAttachedToWindow) (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(v, InputMethodManager.SHOW_IMPLICIT) }, 120) }
-    override fun onActivityResult(k: Int, s: Int, i: Intent?) { super.onActivityResult(k, s, i); if (Ekler.geldi(this, k, s, i)) return; if (k == 61) { if (s == RESULT_OK) { sec(3); tablo().dosyaGeldi(k, i) } } else depo?.dosyaGeldi(k, s, i) }
+    private var ayrildi = 0L
+    /** Yarım dakikadan uzun ayrılınca (ya da ekran kapanınca) kilitli notlar yeniden kapanır; resim eklemek için kısa gidip gelme kapatmaz. */
+    override fun onStop() { super.onStop(); ayrildi = android.os.SystemClock.elapsedRealtime(); if (isFinishing) com.bilgin.defter.Kilit.kapat() else if (!(getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive) notlar?.yenidenKilitle() }
+    override fun onStart() { super.onStart(); if (ayrildi > 0 && android.os.SystemClock.elapsedRealtime() - ayrildi > 30_000) notlar?.yenidenKilitle() }
+    override fun onActivityResult(k: Int, s: Int, i: Intent?) { super.onActivityResult(k, s, i); if (k == NotEkrani.KILIT_NO) { notlar?.kilitGeldi(s == RESULT_OK); return }; if (Ekler.geldi(this, k, s, i)) return; if (k == 61) { if (s == RESULT_OK) { sec(3); tablo().dosyaGeldi(k, i) } } else depo?.dosyaGeldi(k, s, i) }
     override fun dispatchKeyEvent(o: android.view.KeyEvent): Boolean = sekme == 3 && sayfa == null && tablo?.acik?.tus(o) == true || super.dispatchKeyEvent(o)
     override fun dispatchTouchEvent(o: android.view.MotionEvent): Boolean { giris.once(o); val s = super.dispatchTouchEvent(o); giris.sonra(o); return s }
     val sayfaAcik get() = sayfa != null

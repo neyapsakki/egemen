@@ -785,8 +785,11 @@ T	yendeks	Yandex
 T	youtube	YouTube
 T	youtubemusiç	YouTube Music
 T	yubikuiti	Ubiquiti
+T	yublin	Ugreen
 T	yuesbi	USB
 T	yugirin	Ugreen
+T	yuglin	Ugreen
+T	yuglink	Ugreen
 T	yugren	Ugreen
 T	yugrim	Ugreen
 T	yugrin	Ugreen

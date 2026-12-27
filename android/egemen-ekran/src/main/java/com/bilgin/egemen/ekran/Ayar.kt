@@ -59,6 +59,10 @@ class Ayar(c: Context) {
     private fun soluklar() = try { org.json.JSONObject(p.getString("soluk", "{}")!!) } catch (_: Exception) { org.json.JSONObject() }
     val solukYazilar: Set<String> get() = soluklar().let { o -> o.keys().asSequence().filter { o.optInt(it) >= 2 }.toSet() }
     fun solukGor(k: String) { val o = soluklar(); if (o.length() > 80 && !o.has(k)) o.keys().asSequence().filter { o.optInt(it) < 2 }.toList().forEach { o.remove(it) }; o.put(k, o.optInt(k) + 1); p.edit().putString("soluk", o.toString()).apply() }
+    var yedekYeri: String get() = p.getString("yedek_yeri", "")!!; set(v) { p.edit().putString("yedek_yeri", v).apply() }
+    var yedekSon: Long get() = p.getLong("yedek_son", 0); set(v) { p.edit().putLong("yedek_son", v).apply() }
+    var yedekOzet: String get() = p.getString("yedek_ozet", "")!!; set(v) { p.edit().putString("yedek_ozet", v).apply() }
+    var yedekHata: String get() = p.getString("yedek_hata", "")!!; set(v) { p.edit().putString("yedek_hata", v).apply() }
     /** «Kardeşim» gibi yakınlar: söz → (rehberdeki ad, numara). Yalnız telefonda durur. */
     var yakinlar: Map<String, Pair<String, String>> get() = try { val o = org.json.JSONObject(p.getString("yakinlar", "{}")!!); o.keys().asSequence().associateWith { k -> o.getJSONArray(k).let { it.getString(0) to it.getString(1) } } } catch (_: Exception) { emptyMap() }
         set(v) { p.edit().putString("yakinlar", org.json.JSONObject().also { o -> v.forEach { (k, x) -> o.put(k, org.json.JSONArray().put(x.first).put(x.second)) } }.toString()).apply() }

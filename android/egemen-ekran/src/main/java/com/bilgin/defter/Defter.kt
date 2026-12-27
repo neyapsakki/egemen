@@ -24,6 +24,7 @@ data class Not(val k: String, val id: Int, val baslik: String, val sabit: Boolea
 
 /** Notlar telefonun içinde durur; internet gerekmez. Bütün yazmalar tek yerden, ana iplikten yapılır. */
 class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "defter.db", null, 2) {
+    private val uyg: Context = c.applicationContext
     companion object {
         @Volatile private var BIR: Defter? = null
         fun al(c: Context): Defter = BIR ?: synchronized(this) { BIR ?: Defter(c).also { BIR = it } }
@@ -59,12 +60,16 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
         writableDatabase.insertWithOnConflict("notlar", null, v, SQLiteDatabase.CONFLICT_REPLACE) }
 
     /** Boş açılıp hiçbir şey yazılmamış not listede çıkmaz. */
-    @Synchronized fun liste(ara: String = "", en: Int = -1): List<Not> { val (k, a) = kosul(ara); return sec(k, *a, sira = "sabit DESC, $DAMGA", en = en) }
+    @Synchronized fun liste(ara: String = "", en: Int = -1): List<Not> { val (k, a) = kosul(ara); return sec(k, *a, sira = "sabit DESC, $DAMGA", en = en).filter { !Kilit.kilitli(uyg, it.k) } }
     private fun kosul(ara: String): Pair<String, Array<String>> { val s = Metin.sade(ara).split(Regex("\\s+")).filter { it.isNotEmpty() }
         return (listOf("silindi = 0") + s.map { "ara LIKE ? ESCAPE '\\'" }).joinToString(" AND ") to s.map { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" }.toTypedArray() }
     /** Listede yer ayırmaya yeten kadarı; notun kendisi ekrana gelince okunur. Binlerce notta da hızlıdır. */
     data class Bas(val k: String, val sabit: Boolean, val guncelleme: String, val surum: Int, val renk: Int)
-    @Synchronized fun basliklar(ara: String = ""): List<Bas> { val (k, a) = kosul(ara); return readableDatabase.rawQuery("SELECT k, sabit, guncelleme, surum, renk FROM notlar WHERE $k AND (trim(baslik) <> '' OR satirlar <> '[]') ORDER BY sabit DESC, $DAMGA", a).use { c -> val l = ArrayList<Bas>(c.count); while (c.moveToNext()) l.add(Bas(c.getString(0), c.getInt(1) == 1, c.getString(2), c.getInt(3), c.getInt(4))); l } }
+    @Synchronized fun basliklar(ara: String = ""): List<Bas> { val (k, a) = kosul(ara); return readableDatabase.rawQuery("SELECT k, sabit, guncelleme, surum, renk FROM notlar WHERE $k AND (trim(baslik) <> '' OR satirlar <> '[]') ORDER BY sabit DESC, $DAMGA", a).use { c -> val l = ArrayList<Bas>(c.count); while (c.moveToNext()) l.add(Bas(c.getString(0), c.getInt(1) == 1, c.getString(2), c.getInt(3), c.getInt(4))); l }.let { l -> if (ara.isBlank()) l else { val s = Metin.sade(ara).split(Regex("\\s+")).filter { it.isNotEmpty() }; l.filter { b -> !Kilit.gizli(uyg, b.k) || Metin.sade(al(b.k)?.let { Kilit.adi(it) } ?: "").let { ad -> s.all { it in ad } } } } } }
+    /** Yedek için: silinmemiş notların hepsi (kilitliler dahil). */
+    @Synchronized fun tumu(): List<Not> = sec("silindi = 0").filter { it.baslik.isNotBlank() || it.satirlar.isNotEmpty() }
+    /** Yedekten gelen not yeni not gibi eklenir; kimliği boştaysa korunur (kilidi de öyle). */
+    @Synchronized fun yedekten(k: String, baslik: String, l: List<Satir>, renk: Int, sabit: Boolean, guncelleme: String) { val z = guncelleme.ifBlank { simdi() }; val ky = if (al(k) == null) k else kimlik(); yaz(Not(ky, 0, baslik, sabit, true, z, z, "", "", 1, l.map { it.copy(k = if (it.tur == "dosya") it.k else kimlik(), id = 0, taban = null, d = true) }, emptyList(), false, renk)); if (ky != k && Kilit.kilitli(uyg, k)) Kilit.koy(uyg, ky, true); haber(); degisince?.invoke() }
     @Synchronized fun al(k: String): Not? = sec("k = ?", k).firstOrNull()
     /** Yeni not. Söylenmiş sözse [metin] satırı olur; kısa söz yalnız başlıktır. */
     @Synchronized fun yeni(baslik: String, paragraflar: List<Paragraf> = emptyList(), kaynak: String = "", adres: String = ""): Not { val z = simdi(); val l = paragraflar.map { Satir(kimlik(), 0, "yazi", it.metin, it.bicim, it.tamam, d = true) } + if (kaynak.isEmpty() && adres.isEmpty()) emptyList() else listOf(Satir(kimlik(), 0, "yazi", (kaynak + " " + adres).trim(), "p", d = true))
@@ -87,19 +92,25 @@ class Defter private constructor(c: Context) : SQLiteOpenHelper(c.applicationCon
         val y = n.copy(baslik = baslik, satirlar = s.satirlar, silinen = n.silinen + s.silinen, degisti = true, guncelleme = simdi(), surum = n.surum + 1); yaz(y); haber(); degisince?.invoke(); return y }
     /** Notun sonuna ekler (kendi biçimiyle: yapılacaklar listesiyse kutucuklu). */
     @Synchronized fun ekle(k: String, metin: String): Not? { val n = al(k) ?: return null; val son = n.satirlar.lastOrNull { it.yaziMi && it.metin.isNotBlank() }?.bicim ?: "p"; val y = n.copy(satirlar = n.satirlar + Metin.ekParagraflar(n.baslik, metin, son).map { Satir(kimlik(), 0, "yazi", it.metin, it.bicim, false, d = true) }, degisti = true, guncelleme = simdi(), surum = n.surum + 1); yaz(y); haber(); degisince?.invoke(); return y }
+    /** Bütün notlardaki yapılmamış işler, not not (kilitliler hariç): (not, [(paragraf sırası, yazı)]). */
+    class Acik(val k: String, val ad: String, val isler: List<Pair<Int, String>>)
+    @Synchronized fun acikIsler(): List<Acik> = sec("silindi = 0 AND satirlar LIKE '%\"bicim\":\"todo\"%'", sira = "sabit DESC, $DAMGA").filter { !Kilit.kilitli(uyg, it.k) }.mapNotNull { n -> val l = Metin.paragraflar(n.satirlar).mapIndexedNotNull { i, p -> if (p.bicim == "todo" && !p.tamam && p.metin.isNotBlank()) i to p.metin else null }
+        if (l.isEmpty()) null else Acik(n.k, n.baslik.ifBlank { Metin.baslikCikar(n.satirlar.firstOrNull { it.metin.isNotBlank() }?.metin ?: "") }.ifBlank { "Adsız not" }, l) }
+    /** Listeden işaretleme: not bu arada değiştiyse yazısı aynı olan satır bulunur; bulunamazsa dokunulmaz. */
+    @Synchronized fun isaretle(k: String, sira: Int, metin: String, v: Boolean): Boolean { val n = al(k) ?: return false; val p = Metin.paragraflar(n.satirlar); val i = if (p.getOrNull(sira)?.let { it.bicim == "todo" && it.metin == metin } == true) sira else p.indexOfFirst { it.bicim == "todo" && it.metin == metin && it.tamam != v }; if (i < 0) return false; kaydet(k, n.baslik, p.mapIndexed { j, x -> if (j == i) Paragraf(x.metin, x.bicim, v) else x }); return true }
     @Synchronized fun sabitle(k: String, v: Boolean) { val n = al(k) ?: return; yaz(n.copy(sabit = v, degisti = true, surum = n.surum + 1)); haber(); degisince?.invoke() }
     // ---- çöp kutusu
     data class Cop(val no: Long, val k: String, val an: Long, val baslik: String)
     @Synchronized fun cop(): List<Cop> { writableDatabase.execSQL("DELETE FROM cop WHERE an < ?", arrayOf<Any>(System.currentTimeMillis() - 30L * 86400_000)); return readableDatabase.rawQuery("SELECT no, k, an, baslik FROM cop ORDER BY no DESC", null).use { c -> val l = ArrayList<Cop>(); while (c.moveToNext()) l.add(Cop(c.getLong(0), c.getString(1), c.getLong(2), c.getString(3))); l } }
     /** Çöpten alınan not yeni not olarak döner (Depo'dakine karışmaz); resim ve dosya ekleri Depo'nun çöpünde kalır. */
     @Synchronized fun coptenAl(no: Long): Not? { val (b, s, r) = readableDatabase.rawQuery("SELECT baslik, renk FROM cop WHERE no = ?", arrayOf(no.toString())).use { if (it.moveToFirst()) it.getString(0) to it.getInt(1) else null }?.let { (b, r) -> Triple(b, uzun("cop", "no = ?", no.toString(), "satirlar") ?: "[]", r) } ?: return null
-        val n = yeni(b, Metin.paragraflar(Satir.liste(JSONArray(s)))); if (r > 0) renkle(n.k, r); ekTasi?.invoke(Satir.liste(JSONArray(s)).filter { it.tur == "dosya" })?.takeIf { it.isNotEmpty() }?.let { ekKoy(n.k, it) }; writableDatabase.delete("cop", "no = ?", arrayOf(no.toString())); return n }
+        val n = yeni(b, Metin.paragraflar(Satir.liste(JSONArray(s)))); if (r > 0) renkle(n.k, r); cop().firstOrNull { it.no == no }?.let { if (Kilit.kilitli(uyg, it.k)) Kilit.koy(uyg, n.k, true) }; ekTasi?.invoke(Satir.liste(JSONArray(s)).filter { it.tur == "dosya" })?.takeIf { it.isNotEmpty() }?.let { ekKoy(n.k, it) }; writableDatabase.delete("cop", "no = ?", arrayOf(no.toString())); return n }
     @Synchronized fun copBosalt() { writableDatabase.delete("cop", null, null) }
     /** Siler; Depo'ya gitmiş not Depo'da çöp kutusuna gider. */
     @Synchronized fun sil(k: String) { val n = al(k) ?: return; if (n.id == 0 && n.baslik.isBlank() && n.satirlar.isEmpty()) writableDatabase.delete("notlar", "k = ?", arrayOf(k)) else { writableDatabase.insert("cop", null, ContentValues().apply { put("k", k); put("an", System.currentTimeMillis()); put("baslik", n.baslik); put("satirlar", JSONArray(n.satirlar.map { it.json() }).toString()); put("renk", n.renk) }); yaz(n.copy(silindi = true, degisti = true, surum = n.surum + 1)) }; haber(); degisince?.invoke() }
     @Synchronized fun silmeyiGeriAl(k: String) { val n = al(k) ?: run { cop().firstOrNull { it.k == k }?.let { coptenAl(it.no) }; return }; writableDatabase.delete("cop", "k = ?", arrayOf(k)); yaz(n.copy(silindi = false, degisti = true, surum = n.surum + 1, satirlar = n.satirlar)); haber(); degisince?.invoke() }
     /** Söylenen ada en uygun not: tam ad, sonra adında geçen (en yenisi). */
-    @Synchronized fun bul(ad: String): List<Not> { val s = Metin.sade(ad).trim(); if (s.length < 2) return emptyList(); class A(val k: String, val baslik: String); val l = readableDatabase.rawQuery("SELECT k, baslik FROM notlar WHERE silindi = 0 AND trim(baslik) <> '' ORDER BY sabit DESC, $DAMGA", null).use { c -> val x = ArrayList<A>(); while (c.moveToNext()) x.add(A(c.getString(0), c.getString(1))); x }; return ( l.filter { Metin.sade(it.baslik).trim() == s }.ifEmpty { l.filter { Regex("(?:^|\\W)" + Regex.escape(s)).containsMatchIn(Metin.sade(it.baslik)) } }).take(12).mapNotNull { al(it.k) } }
+    @Synchronized fun bul(ad: String): List<Not> { val s = Metin.sade(ad).trim(); if (s.length < 2) return emptyList(); class A(val k: String, val baslik: String); val l = readableDatabase.rawQuery("SELECT k, baslik FROM notlar WHERE silindi = 0 AND trim(baslik) <> '' ORDER BY sabit DESC, $DAMGA", null).use { c -> val x = ArrayList<A>(); while (c.moveToNext()) x.add(A(c.getString(0), c.getString(1))); x }; return ( l.filter { Metin.sade(it.baslik).trim() == s }.ifEmpty { l.filter { Regex("(?:^|\\W)" + Regex.escape(s)).containsMatchIn(Metin.sade(it.baslik)) } }).filter { !Kilit.kilitli(uyg, it.k) }.take(12).mapNotNull { al(it.k) } }
 
     // ---- resimler (dosyası telefonda durur; bkz. Ekler)
     @Synchronized fun ekKoy(k: String, l: List<Satir>) { val n = al(k) ?: return; yaz(n.copy(satirlar = n.satirlar + l, degisti = true, guncelleme = simdi(), surum = n.surum + 1)); haber(); degisince?.invoke() }
