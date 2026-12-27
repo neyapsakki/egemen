@@ -1,0 +1,19 @@
+name: Baglanti deneme
+on: { push: { branches: [baglanti-deneme] } }
+permissions: { contents: read }
+jobs:
+  bak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          UA="Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
+          g() { echo "=== $1"; curl -sL -m 15 -A "$2" -H "Accept-Language: tr" -o /tmp/x -w "%{http_code} %{content_type} %{size_download}\n" "$1"; head -c ${3:-1500} /tmp/x; echo; }
+          E="Egemen/1.0 (Android; kisisel kullanim)"
+          g "https://www.bing.com/search?q=lifepo4+batarya+%C3%B6mr%C3%BC+ka%C3%A7+y%C4%B1l&format=rss&setlang=tr&cc=TR" "$E" 3500
+          g "https://www.trthaber.com/sondakika.rss" "$E" 1800
+          g "https://www.trthaber.com/manset_articles.rss" "$E" 1800
+          g "https://www.aa.com.tr/tr/rss/default?cat=guncel" "$E" 1800
+          g "https://www.ntv.com.tr/gundem.rss" "$E" 1500
+          g "https://www.bing.com/news/search?q=%C3%87ank%C4%B1r%C4%B1&format=rss&setlang=tr&cc=TR" "$E" 2500
+          g "https://api.duckduckgo.com/?q=lifepo4&format=json&kl=tr-tr" "$E" 500
