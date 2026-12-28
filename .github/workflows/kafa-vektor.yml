@@ -1,0 +1,21 @@
+name: Kafa eğitim
+on: { push: { branches: [kafa-vektor] } }
+permissions: { contents: read }
+jobs:
+  egit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [emrecan/bert-base-turkish-cased-mean-nli-stsb-tr]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu; pip install -q transformers onnx onnxruntime onnxscript
+          curl -s https://huggingface.co/api/models/${{ matrix.m }} | python3 -c "import json,sys; o=json.load(sys.stdin); print('KFA lisans', [t for t in o.get('tags',[]) if 'license' in t])"
+          python android/telefon-testleri/kafa/ince.py ${{ matrix.m }} 3 3; A=$(echo "${{ matrix.m }}" | tr '/' '-'); echo "AD=$A" >> $GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with: { name: "kafa-${{ env.AD }}", path: /tmp/kafa }

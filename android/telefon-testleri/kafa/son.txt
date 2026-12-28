@@ -1,0 +1,60 @@
+tapu işi için ayın yirmi ikisinde belediyeye gidilecek, kaçırmayayım|hatirlat
+sabaha karşı dörtte fırın yanacak, ayakta olayım|hatirlat
+kızın doğum günü perşembe, pastayı ayarlamam lazım|hatirlat
+bir buçuk saate kadar toplantı biter, sonra beni dürt|hatirlat
+yarın ikindi gibi kargocu gelecek, evde olayım|hatirlat
+yarın sabaha ne kurmuştum ben|hatirlatma_liste
+yarın akşam için sözüm var mıydı birine|hatirlatma_liste
+çarşambayı bir kontrol et bakayım boş mu|hatirlatma_liste
+belediye işi bitti, ondan bahsetme artık|hatirlatma_sil
+sabahkini iptal ediyorum, uyuyacağım|hatirlatma_sil
+kargocu yarına kalmış, saatini ona göre düzelt|hatirlatma_tasi
+beni uyandırmayı kırk dakika geciktiriver|hatirlatma_tasi
+çayın altını kıstım, yedi dakikaya haber et|sayac
+kırk beş saniye tutar mısın spor yapıyorum|sayac
+şu lafı kaçırmadan yaz, kombici iki bin beş yüz dedi|not_al
+aklıma bir şey geldi kaydet, arka duvara dolap yapılacak|not_al
+adamın plakasını geçir bir yere, otuz dört kd yüz|not_al
+diş macunu da bitmek üzere, eklersin|listeye_ekle
+marketten bir de limon alıver diye yaz|listeye_ekle
+limon tamam, düşebilirsin|listeden_cikar
+diş macununu buldum evde, sil onu|listeden_cikar
+arka duvar için bir şey yazmıştım, okusana|not_ara
+kombici kaç para demişti|not_ara
+lastikçiye bin sekiz yüz bayıldım, işle bunu|tabloya_ekle
+çarşıda iki yüz lira harcadım bugün, kaydına geç|tabloya_ekle
+lastiğe toplamda ne vermişim|tablo_toplam
+paranın çoğu nereye gidiyor, topla göreyim|tablo_toplam
+on iki çuvaldan ellişer kilo ne eder|hesap
+altı yüz liranın dörtte biri kaç|hesap
+avro uçmuş diyorlar, bak bakayım|doviz
+elimde iki yüz dolar var, bozdursam ne eder|doviz
+ayaz var mı dışarıda|hava
+arabayı yıkatsam yağmur yer mi yarın|hava
+Bolu tarafı karlı mıdır şimdi|hava
+asgari ücrete ne olmuş, duydun mu|haber
+bugün neler yazıp çizmişler|haber
+bizim oğlanı arayalım bir|kisi_ara
+eczacının numarasını çevir|kisi_ara
+hanıma de ki kapıyı kilitlemesin|mesaj
+ortağa bildir, mal yarın sabah orada|mesaj
+hesap yapacağım, makineyi aç|uygulama_ac
+bir WhatsApp'a bakayım|uygulama_ac
+Müslüm babadan bir şeyler çal YouTube'dan|uygulamada_ara
+ikinci el buzdolabı bak sahibinden|uygulamada_ara
+tuvalet lazım, yakınlarda cami var mı|harita
+Ilgaz'a buradan kaç kilometre çeker|harita
+sesin çıkmıyor, aç şunu|telefon_ayar
+gece oldu ekranı kısıver|telefon_ayar
+kablosuz kulaklığı bağlayacağım, bluetooth|telefon_ayar
+bir öncekini çal yine|muzik
+yeter artık kapat müziği|muzik
+bayrama kaç gün var|saat_tarih
+hangi aydayız unuttum|saat_tarih
+şarj gidiyor mu hızlı|telefon_durum
+insan neden esner|soru
+bana kısa bir dua yaz|soru
+ekmek bayatlamasın diye ne yapılır|soru
+sen insan mısın|soru
+çok yoruldum bugün|soru
+Everest kaç metre|soru

@@ -1,0 +1,147 @@
+Yarın sekizde servis kapıda olacak, yediye alarm koy|hatirlat
+Akşama misafir var, altıda çayı demlemeyi söyle bana|hatirlat
+Bana kırk dakika sonra fırına bak de|hatirlat
+Cumartesi günü saat on birde nikâh var, cuma akşamından uyar|hatirlat
+Öğle arasında kargocuya uğramam gerek, on ikiyi çeyrek geçe dürtüver|hatirlat
+Her pazartesi sabah dokuzda kasayı say diye haber et|hatirlat
+İlaç saatim gelince söylersin, akşam dokuz|hatirlat
+Yarın yedi buçuktaki alarmı kaldır, izinliyim|hatirlatma_sil
+Dokuzdaki toplantıyı on bire çektiler|hatirlatma_tasi
+Bütün hatırlatmalar silinsin, temiz başlayalım|hatirlatma_sil
+Bugün daha ne işim kalmış|hatirlatma_liste
+Haftaya hangi işlerim var|hatirlatma_liste
+Kilerin kilidi yeni alındı, anahtar mavi kutuda, bunu unutma|not_al
+Şunu geçir deftere, kayış numarası altmış iki on|not_al
+Usta malzemeyi salı getirecekmiş, not düşüver|not_al
+Geçen kaydettiğim boya markası neydi|not_ara
+Terazinin garantisi ne zaman bitiyordu, bir bakıver notlara|not_ara
+Kayışla ilgili yazdıklarımı çıkar bana|not_ara
+Bulgur tükenmiş, mercimek de az kalmış, listeye al onları|listeye_ekle
+Alışverişe giderken unutmayayım, çöp poşeti lazım|listeye_ekle
+Listeye üç paket makarna at, bir de salça|listeye_ekle
+Peyniri aldım, silebilirsin|listeden_cikar
+Tuz varmış evde, listeden düş onu|listeden_cikar
+Bakkalın listesinde neler var|not_ara
+Yirmi litre mazot koydum, bin lira tuttu|tabloya_ekle
+Bugün pazarda dört yüz lira bıraktım, masrafa geç|tabloya_ekle
+Kargoya yüz seksen verdim, işle|tabloya_ekle
+Bu hafta cebimden ne kadar çıktı|tablo_toplam
+Mazota bu ay kaç para vermişim|tablo_toplam
+Üç yüz altmışı yirmi dörde bölsek ne çıkar|hesap
+Tanesi on iki buçuktan seksen ekmek ne kadar tutar|hesap
+Beş bin liraya yüzde on beş zam gelse kaç olur|hesap
+Yedi kişiyiz, hesap iki bin yüz geldi, adam başı kaç|hesap
+Yüz elli dolar bugün kaç para|doviz
+Altın ne âlemde bugün|doviz
+Hava soğuyacakmış diyorlar, yarın kaç derece|hava
+Pazar günü pikniğe gideceğiz, yağar mı|hava
+Oğluma yaz, okuldan çıkınca dükkâna uğrasın|mesaj
+Murat ustaya söyle yarın sabah erken gelsin|mesaj
+Ayşe'ye doğum günün kutlu olsun diye mesaj at|mesaj
+Hüseyin'e ulaş, malı ne zaman getiriyor sor|mesaj
+Kamil'i ara, geldi mi öğrenelim|kisi_ara
+Dükkânı ara, açmıyorlarsa ben giderim|kisi_ara
+Beni arayan numara kimmiş, geri dön ona|kisi_ara
+Telefon bağırıyor, sesini alçalt|telefon_ayar
+Müziğin sesi az geliyor, aç biraz daha|telefon_ayar
+Toplantıya giriyorum, telefon çalmasın|telefon_ayar
+Merdiven karanlık, ışık tut|telefon_ayar
+Işığı kapatabilirsin, buldum|telefon_ayar
+Ekran gözümü alıyor, kısar mısın|telefon_ayar
+Bluetooth'u aç, kulaklık bağlayacağım|telefon_ayar
+Zeki Müren'den bir şey aç, keyfimiz yerine gelsin|muzik
+Çalmasın artık bu müzik|muzik
+Bu şarkıyı geç, başka çal|muzik
+Az önceki şarkıyı bir daha çal|muzik
+YouTube'dan rulman nasıl değişir onu bul|uygulamada_ara
+Şu videoyu iki dakika geri al, kaçırdım|muzik
+Sahibinden'e gir, ikinci el hamur makinesine bak|uygulamada_ara
+Google'dan bak bakalım, karbonat neyle sökülür|uygulamada_ara
+Yakınlarda açık lokanta bul, acıktık|harita
+En yakın benzinliğe nasıl gideriz|harita
+Kastamonu'ya gideceğim, yolu aç|harita
+WhatsApp'a gir, gelen var mı bakayım|uygulama_ac
+Hesap makinesini açsana, bir şey hesaplayacağım|uygulama_ac
+Saat kaç olmuş, ezan okundu mu|saat_tarih
+Bugün ayın kaçı, senet günü mü|saat_tarih
+Ramazan'a ne kadar kaldı|saat_tarih
+İftara kaç dakika var, sofrayı kuracağım|saat_tarih
+Şarjım yetecek mi, kaç kalmış|telefon_durum
+Şu ekranda yazanı bana sesli oku|telefon_ayar
+Resmini al ekranın, ustaya göstereceğim|telefon_ayar
+Bugün neler olmuş memlekette|haber
+Fenerbahçe maçı kaç kaç bitti|haber
+Bir dakika tut, çay demleniyor|sayac
+Yarım saatlik sayaç kur, hamur dinlensin|sayac
+Bana bir şey anlat da güleyim|saat_tarih
+Tansiyonum on üç sekiz çıktı, yaz bir kenara|not_al
+Son yazdığım nota bir de fiyatını ekle, iki yüz lira|listeye_ekle
+Eve götür beni|harita
+Pazartesi günü altıda kalkmam gerekiyor, alarmı hazırla|hatirlat
+Yirmi dakikaya kadar beni kaldır, biraz uzanayım|hatirlat
+Yarın annemin randevusu var hastanede, saat dokuz buçukta, unutmayalım|hatirlat
+Elektrik faturasının son günü ayın yirmisi, iki gün önceden hatırlatıver|hatirlat
+Akşam eve giderken ekmek alacağım, yedide çağrıştır bana|hatirlat
+Bir buçuk saat sonra makineyi kapat diye dürt beni|hatirlat
+Bugün akşam sekizde veli toplantısı var, not et de unutmayayım|hatirlat
+Sabahki alarm on dakika geç çalsın|hatirlatma_tasi
+Yarına kurduğum hatırlatmayı cumaya at|hatirlatma_tasi
+Perşembeki dişçiyi iptal et, gidemiyorum|hatirlatma_sil
+Bu akşam ne vardı benim|hatirlatma_liste
+Alarm kurulu mu yarına|hatirlatma_liste
+Yeni sözleşme mart sonuna kadar geçerli, unutmamak için yaz|not_al
+Buzdolabının garantisi iki yıl, kaydet bir yere|not_al
+Kısa bir not, hortumun çapı yirmi milim|not_al
+Misafir odasının ölçüsü üçe dört, bunu tut aklında|not_al
+Hortumun çapı kaçtı bizim|not_ara
+Garantiyle ilgili not vardı, göster|not_ara
+Zeytin bitmek üzere, listeye ilave et|listeye_ekle
+Marketten alınacaklara peçete ile sabun yaz|listeye_ekle
+Listeden sabunu düş, aldık onu|listeden_cikar
+Alışveriş listemi sıfırla|listeden_cikar
+Bana alınacakları say bakayım|not_ara
+Lastik tamirine iki yüz elli verdim az önce|tabloya_ekle
+Dün akşam yemeğe dokuz yüz lira ödemiştik, ekle giderlere|tabloya_ekle
+Geçen ay toplam ne kadar masrafım olmuş|tablo_toplam
+Bu ay ekmeğe ne harcamışız|tablo_toplam
+Dört yüz seksenin üçte biri ne eder|hesap
+Yirmi üç bin beş yüzden dört bin iki yüz düşersek|hesap
+Kırk beş kilo un, kilosu yirmi iki lira, ne eder|hesap
+İki yüz elli euro ne kadar yapar bizim parayla|doviz
+Sterlin kaç oldu|doviz
+Yarın üşür müyüm, mont alayım mı|hava
+Antalya'da havalar nasıl, tatile gideceğiz|hava
+Kızıma mesaj at, beni arasın müsait olunca|mesaj
+Ahmet Bey'e yaz, faturayı gönderdim|mesaj
+Emre'ye de ki kapıyı kilitlesin|mesaj
+Osman'a haber uçur, yola çıktık|mesaj
+Teyzemi bir arayıver|kisi_ara
+Servisçiyi ara, neredeymiş|kisi_ara
+Kısık bu ses, biraz aç|telefon_ayar
+Televizyon izliyorum, telefonu sessize alsana|telefon_ayar
+Son ses aç şu müziği|telefon_ayar
+Lambayı yakıver, göremiyorum|telefon_ayar
+Çok parlak bu ekran, gözüm yandı|telefon_ayar
+Wi-Fi'yi kapat aç bir|telefon_ayar
+Kadınlar için oyun havası koy, düğün var|muzik
+Müslüm Baba çal da efkârlanalım|muzik
+Müziğe ara ver|muzik
+Baştan çal şu türküyü|muzik
+YouTube'da çocuklar için masal aç|uygulamada_ara
+Netflix'i aç, film izleyelim|uygulama_ac
+Trendyol'da ayakkabı bak, kırk üç numara|uygulamada_ara
+İnternetten bak, buğday fiyatı ne olmuş|soru
+Buralarda çay içecek yer var mı|harita
+Bana hastanenin yolunu tarif et|harita
+Mehmet'in dükkânına nasıl giderim|harita
+Mesajlarımı aç da bakayım|uygulama_ac
+Fotoğraflara bakacağım, galeriyi açıver|uygulama_ac
+Haftanın hangi günündeyiz|saat_tarih
+Bayrama kaç gün var|saat_tarih
+Yatsı okundu mu, kaçta okunuyor|saat_tarih
+Pilim kaçta, bitiyor mu|telefon_durum
+Haberleri oku bana, dinleyeyim|haber
+Otuz saniye say|sayac
+On dakikalık süre tut, çay demlendi mi bakacağım|sayac
+Bana bir fıkra daha anlat|saat_tarih
+Biraz yukarı çık sayfada|telefon_ayar
