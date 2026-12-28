@@ -52,5 +52,6 @@ class SayiYazTest {
     private fun d(a: String, b: String) = assertEquals(b, SayiYaz.isle(a))
     @Test fun sayilar() { d("yüz elli ekmek", "150 ekmek"); d("iki bin yirmi altıda geldi", "2026'da geldi"); d("bin beş yüz lira", "1500 lira"); d("yüz elli bin lira", "150.000 lira"); d("otuz beşe böl", "35'e böl"); d("Dört yüz dördü.", "404'ü."); d("yüzde yirmi beş", "yüzde 25"); d("iki milyon üç yüz bin", "2.300.000"); d("on sekiz, on dokuz", "18, 19") }
     @Test fun dokunulmayanlar() { for (x in listOf("bir ekmek al", "beş altı kişi", "iki üç gün sonra", "elli altmış ekmek", "sabah sekizde gel", "bin kere söyledim", "yüzüme bak", "onlar geldi", "altın aldım", "üçüncü kat", "Merhaba nasılsın?", "")) d(x, x) }
+    @Test fun numaranin_icine_virgul_girse_de_telefon() { d("Numaram sıfır, beş yüz otuz iki, yüz yirmi üç, kırk beş, altmış yedi.", "Numaram 0532 123 45 67."); d("Beni sıfır beş yüz kırk bir iki yüz otuz dört, elli altı, yetmiş sekizden ara.", "Beni 0541 234 56 78'den ara."); d("Sıfır, yüz elli ekmek", "Sıfır, 150 ekmek") }
     @Test fun saat_ve_telefon() { d("saat on dokuz otuzda ara", "saat 19.30'da ara"); d("sıfır beş yüz otuz iki yüz yirmi üç kırk beş altmış yedi", "0530 223 45 67"); assertEquals("yüz elli ekmek saat 9.15'te", SayiYaz.ozel("yüz elli ekmek saat dokuz on beşte")) }
 }

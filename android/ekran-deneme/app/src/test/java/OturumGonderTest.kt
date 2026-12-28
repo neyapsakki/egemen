@@ -8,6 +8,13 @@ import org.junit.Test
 class OturumGonderTest {
     private fun dinle(on: String = "") = K(on).also { it.o.dugme(); it.o.hazir(); it.o.canli("ekmekler hazır", ""); it.o.bak() }
     private fun bitti(k: K) { assertEquals("kutu boş kalır", "", k.alan.yazi); assertEquals("dinleme biter", Oturum.Durum.BOS, k.o.durum); assertFalse(k.mik.acik); assertTrue(k.bag.kapandi); assertEquals("uyarı çıkmaz", 0, k.geri.uyari.size) }
+    @Test fun soz_baslanmis_cumleye_uyar() {
+        fun b(o: String, s: String, son: String = "") = com.bilgin.yaz.Oturum.birlestir(o + son, o.length, s)
+        org.junit.Assert.assertEquals("Merhaba dün geldim.", b("Merhaba", "Dün geldim.")); org.junit.Assert.assertEquals("Merhaba, bugün geldim.", b("Merhaba, ", "Bugün geldim."))
+        org.junit.Assert.assertEquals("Geldim. Dün gördüm.", b("Geldim.", "Dün gördüm.")); org.junit.Assert.assertEquals("Merhaba Selim geldi.", b("Merhaba", "Selim geldi.")); org.junit.Assert.assertEquals("Not\nDün geldi.", b("Not\n", "Dün geldi."))
+        org.junit.Assert.assertEquals("Ben yarın sabah geliyorum", b("Ben ", "Yarın sabah.", " geliyorum")); org.junit.Assert.assertEquals("Ben yarın sabah. Geliyorum", b("Ben ", "Yarın sabah.", " Geliyorum"))
+        org.junit.Assert.assertEquals("Ben yarın sabah".length, com.bilgin.yaz.Oturum.yeniImlec("Ben  geliyorum", 4, "Yarın sabah."))
+    }
     @Test fun gonderince_dugmeye_basilsa_da_yeniden_yazilmaz() { val k = dinle(); k.alan.yazi = ""; k.o.dugme(); k.o.son("ekmekler hazır"); bitti(k); k.o.iyi("Ekmekler hazır."); bitti(k) }
     @Test fun gonderince_gelen_canli_yazi_yazilmaz() { val k = dinle("merhaba "); k.alan.yazi = ""; k.o.canli("ekmekler hazır", "yarın"); bitti(k) }
     @Test fun gonderince_iyi_yazi_yazilmaz() { val k = dinle(); k.o.dugme(); k.o.son("ekmekler hazır"); k.alan.yazi = ""; k.o.iyi("Ekmekler hazır."); repeat(5) { k.zaman.gecsin(300) }; assertEquals("", k.alan.yazi); assertEquals(Oturum.Durum.BOS, k.o.durum) }

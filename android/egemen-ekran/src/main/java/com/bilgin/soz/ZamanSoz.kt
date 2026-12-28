@@ -29,6 +29,8 @@ object ZamanSoz {
     private val YALIN = SAYI.keys.sortedByDescending { it.length }.map { rx("\\b$it\\b(?= (dakika|dk|saat|gün|buçuk|yarım))") to SAYI[it].toString() }
     fun sayiDegistir(m: String): String { var t = IKILI.replace(m) { (ONLAR[it[1]!!]!! + BIRLER[it[2]!!]!!).toString() }; for ((r, y) in EKLI) t = r.replace(t, y); for ((r, y) in YALIN) t = r.replace(t, y); return t }
 
+    /** Şu anki saniye. «Bir dakika sonra» 11:46:50'de söylenince 10 saniye sonra değil, 11:48'de çalsın. */
+    @JvmField var saniye: () -> Int = { 0 }
     private val SONRA = rx("(\\d+)\\s*(dakika|dk|saat|gün)\\s*(sonra|içinde)"); private val YARIM_SONRA = rx("yarım saat (sonra|içinde)"); private val OBUR = rx("\\b(yarından sonra|öbür gün|öbürgün)\\b"); private val YARIN = rx("\\byarın\\b"); private val BUGUN = rx("\\bbugün\\b")
     private val GUN_R = GUNLER.map { (ad, no) -> Triple(ad, no, rx("\\b$ad((?:\\s+günü)?|ya|ye|a|e|ı|i)?\\b")) }; private val PZT = rx("\\bpazartesi\\b"); private val DILIM = rx("\\b(sabah|öğlen|öğleden sonra|akşam|gece)(?:ı|si)?\\b")
     private val SD1 = rx("(?:saat\\s*)?\\b(\\d{1,2})[:.](\\d{2})\\b(?:'?(?:de|da|te|ta))?")
@@ -38,7 +40,7 @@ object ZamanSoz {
     /** (an ya da null, zaman sözü çıkarılmış metin) */
     fun zamanCoz(metin: String, simdi: An, gunsuz: Boolean = false): Pair<An?, String> {
         val t = sayiDegistir(kucuk(metin)); var kalan = t
-        SONRA.find(t)?.let { m -> val n = m[1]!!.toLong(); if (n > 100000) return null to t; return simdi.arti((n * when (m[2]) { "saat" -> 60; "gün" -> 1440; else -> 1 }).toInt()) to t.replace(m.value, " ") }
+        SONRA.find(t)?.let { m -> val n = m[1]!!.toLong(); if (n > 100000) return null to t; return simdi.arti((if (n <= 15 && m[2].let { it == "dakika" || it == "dk" } && saniye() >= 30) 1 else 0) + (n * when (m[2]) { "saat" -> 60; "gün" -> 1440; else -> 1 }).toInt()) to t.replace(m.value, " ") }
         YARIM_SONRA.find(t)?.let { return simdi.arti(30) to t.replace(it.value, " ") }
         var gun = simdi.gun; var gi: String? = null; val ob = OBUR.find(t)
         if (ob != null) { gun += 2; gi = ob.value } else if (YARIN.containsMatchIn(t)) { gun += 1; gi = "yarın" } else if (BUGUN.containsMatchIn(t)) gi = "bugün"

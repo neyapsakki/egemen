@@ -59,6 +59,7 @@ class Giris(private val e: EvActivity, private val t: Tema) {
         { if (e.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) true else { e.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), IZIN); false } },
         { m -> (e.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Egemen", m)) }, hareket = { a.hareket(it).let { x -> if (x == "menu" || x in listOf("yeni", "notlar", "hatirlat")) "yok" else x } }) }
     private val suruyor get() = mik.is_?.suruyor == true
+    private val dinler get() = mik.is_?.dinliyor == true
     fun izinGeldi(v: Boolean) { if (v) { if (acik) mik.gorunum?.performClick() } else e.bilgi("Konuşarak yazmak için mikrofon izni gerekiyor. Klavyeyle yazabilirsiniz.") }
 
     // ---------------------------------------------------------------- görünme
@@ -79,7 +80,7 @@ class Giris(private val e: EvActivity, private val t: Tema) {
     /** Sayfadaki mikrofon düğmesi: dinlemeyi başlatır, sürüyorsa bitirir. */
     fun konus(v: EditText) { if (v.isFocused && suruyor) { mik.gorunum?.performClick(); return }; elle = true; v.showSoftInputOnFocus = klavye || !mikOnce; if (!v.isFocused) v.requestFocus(); kutu = v; elle = true; tazele(); mik.gorunum?.performClick(); dinliyor = suruyor }
     /** «Bitti»: dinliyorsa önce söz yazıya geçer, sonra şerit kapanır. */
-    private fun bitti() { if (suruyor) { if (!kapanacak) { kapanacak = true; mik.gorunum?.performClick() }; return }; kapanacak = false; e.klavyeKapat() }
+    private fun bitti() { if (suruyor) { if (!kapanacak) { kapanacak = true; if (dinler) mik.gorunum?.performClick() }; return }; kapanacak = false; e.klavyeKapat() }
 
     // ---------------------------------------------------------------- aynı yere ikinci dokunuş
     private var vardi: EditText? = null; private var bx = 0f; private var by = 0f; private var sx = -1f; private var sy = -1f; private var imlec = -1; private var yazi = ""; private val kay = ViewConfiguration.get(e).scaledTouchSlop

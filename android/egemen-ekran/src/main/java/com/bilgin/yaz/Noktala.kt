@@ -16,7 +16,7 @@ class Noktala(yer: File) : AutoCloseable {
         private const val EN_COK = 120; private const val BAS = 1L; private const val SON = 2L; private const val YOK = 0
         private val ISARET = arrayOf("", ".", ",", "?")
         /** Cümle ortasında asla büyük yazılmayacak, model bazen büyüttüğü sözcükler. */
-        private val KUCUK = ("ben sen o biz siz onlar bu şu ve ile ama fakat ki de da mi mı mu mü bir iki üç bugün yarın dün şimdi sonra önce akşam sabah gece öğlen öğleden evet hayır tamam olur peki yani çünkü eğer belki daha çok az var yok ne nasıl neden niye kim hangi kaç " +
+        internal val KUCUK = ("ben sen o biz siz onlar bu şu ve ile ama fakat ki de da mi mı mu mü bir iki üç bugün yarın dün şimdi sonra önce akşam sabah gece öğlen öğleden evet hayır tamam olur peki yani çünkü eğer belki daha çok az var yok ne nasıl neden niye kim hangi kaç " +
             "bana sana ona bize size onlara beni seni onu bizi sizi onları bunu şunu buna şuna burada orada şurada gel git al ver yap et ol dedi diye için gibi kadar hem ya veya abi abla hocam merhaba selam lütfen saat").split(" ").toSet()
         private val SORU_EKI = Regex("m[ıiuü](y?d[ıiuü].*|y[ıi]m|y[uü]m|s[ıiuü]n.*|y[ıi]z|y[uü]z|ym[ıiuü]ş.*)?")
         private val SURER = setOf("diye", "dedi", "dedim", "diyor", "diyorum", "dedik", "demiş", "der")

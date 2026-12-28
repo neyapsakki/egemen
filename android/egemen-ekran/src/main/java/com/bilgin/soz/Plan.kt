@@ -83,5 +83,6 @@ object Plan {
         // «YouTube'u aç. Orhan Gencebay ara»: ikinci söz açılan uygulamaya bağlı; bölünürse nerede aranacağı kaybolur, bütün hâliyle eski yoldan gider
         for (q in 1 until isler.size) if (BAGLI.containsMatchIn(isler[q]) && UYG_AC.containsMatchIn(isler[q - 1]) && (Komut.coz(isler[q - 1]) as? Komut.Yerel)?.let { it.eylem == "ac" && var_(it.deger) } == true) return null
         if (isler.isEmpty() || isler.size == 1 && (atla.isEmpty() || atla.any { !it.second && !KOSUL.containsMatchIn(it.first) })) return null; if (atla.size > isler.size + 1) return null
+        if (Bol.tekSoz(m, isler)) return null
         return P(Duzelt.gunTasi(isler), atla.map { it.first }) }
 }

@@ -80,9 +80,13 @@ class BuyukTanima(private val yer: File, cekirdek: Int = 4) : AutoCloseable {
         return birlestir(c.asReversed()) }
 
     /** [pcm]: 16 kHz, tek kanal, 16 bit. Uzun ses 30 saniyelik, birbirine binen pencerelerle okunur; dil bilgisi araması bütününde yapılır. [dur] true olursa null. */
-    fun yazi(pcm: ByteArray, dur: () -> Boolean = { false }): String? { val n = maxOf(pcm.size / 2, 4000); val x = FloatArray(n) { i -> if (2 * i + 1 < pcm.size) ((pcm[2 * i].toInt() and 255) or (pcm[2 * i + 1].toInt() shl 8)).toShort() / 32768f else 0f }
-        if (n <= PENCERE) return coz((olasilik(x, dur) ?: return null).toList()); val l = ArrayList<FloatArray>(); var b = 0
-        while (true) { val s = minOf(n, b + PENCERE); val p = olasilik(x.copyOfRange(b, s), dur) ?: return null; val ilk = b / ADIM; val atla = l.size - ilk; val son = if (s == n) p.size else (s - BINDIR / 2) / ADIM - ilk; for (i in atla until minOf(son, p.size)) l.add(p[i]); if (s == n) break; b += PENCERE - BINDIR; if (n - b < 4000) break }
-        return coz(l) }
+    /** 1.0.51 — Uzun söz konuşurken parça parça dinlenir; bitince yalnız son parça kalır, düzeltme sözün uzunluğuyla gecikmez. Sonuç, sesin tamamı bir kerede dinlenmiş gibi aynıdır. */
+    class Akis { internal val l = ArrayList<FloatArray>(); @Volatile internal var b = 0; @Volatile var iptal = false; val surer = java.util.concurrent.atomic.AtomicBoolean(false); /** Sıradaki parça için sesin ulaşması gereken bayt. */ val sinir get() = (b + PENCERE) * 2 }
+    private fun adim(a: Akis, pcm: ByteArray, son: Boolean, dur: () -> Boolean): Boolean { val x = FloatArray(maxOf(pcm.size / 2, 4000)) { i -> if (2 * i + 1 < pcm.size) ((pcm[2 * i].toInt() and 255) or (pcm[2 * i + 1].toInt() shl 8)).toShort() / 32768f else 0f }
+        val p = olasilik(x, dur) ?: return false; val ilk = a.b / ADIM; val bit = if (son) p.size else (a.b + PENCERE - BINDIR / 2) / ADIM - ilk; for (i in a.l.size - ilk until minOf(bit, p.size)) a.l.add(p[i]); if (!son) a.b += PENCERE - BINDIR; return true }
+    /** Dolan parçaları dinler. [n]: elde olan bayt; [kes]: sesin o aralığı. */
+    fun ilerlet(a: Akis, n: () -> Int, kes: (Int, Int) -> ByteArray, dur: () -> Boolean = { false }): Boolean { while (n() > a.sinir) if (!adim(a, kes(a.b * 2, a.sinir), false, dur)) return false; return true }
+    fun bitir(a: Akis, pcm: ByteArray, dur: () -> Boolean = { false }): String? = if (ilerlet(a, { pcm.size }, { x, y -> pcm.copyOfRange(x, y) }, dur) && adim(a, if (a.b == 0) pcm else pcm.copyOfRange(a.b * 2, pcm.size), true, dur)) coz(a.l) else null
+    fun yazi(pcm: ByteArray, dur: () -> Boolean = { false }): String? = bitir(Akis(), pcm, dur)
     override fun close() { par.forEach { it.close() }; lm.close(); veri.close() }
 }

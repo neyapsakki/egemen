@@ -1,0 +1,15 @@
+"""1.0.51: iki dakikadan uzun söz. Büyük tanıma konuşurken parça parça dinler, bitince düzeltme gecikmez; yabancı adlar uzun sözde de korunur; başlanmış cümleye söz eklenince cümleye uyar. /tmp/deneme.apk"""
+p_ = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "buyuk.py"); k_ = open(p_, encoding="utf-8").read(); __file__ = p_; exec(compile(k_[:k_.rindex("\ntry:\n")], p_, "exec"))
+try:
+    sh("settings put global window_animation_scale 0; echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; pm grant com.android.chrome android.permission.POST_NOTIFICATIONS"); kurulum()
+    if not bekle(lambda: var("ses-1"), 300, 4): d("ses tanıma inmedi (ortam), deneme yapılamadı", False); bitir_()
+    bekle(lambda: var("ses-2"), 300, 4); print("SNC not: bellek", sh("grep MemTotal /proc/meminfo").strip(), flush=True)
+    ayar(); ayarda(AD); time.sleep(2); x = next((q for q in yz() if "Mobil veriyle" in q), None); x and ayarda("Mobil veriyle"); d("indi", bekle(lambda: var("ses-3"), 900, 5))
+    t = (open(BU + "/ses.pcm", "rb").read() + open(BU + "/ad.pcm", "rb").read()) * 6; open("/tmp/uzun.pcm", "wb").write(t); sn_ = len(t) / 32000; adb("push", "/tmp/uzun.pcm", "/data/local/tmp/ses.pcm"); sh("chmod 644 /data/local/tmp/ses.pcm; run-as %s sh -c 'mkdir -p files; cat /data/local/tmp/ses.pcm > files/mik.pcm'" % PK)
+    m = ac("1", "Gemini'a sorun"); d("mikrofon var", m); sh("logcat -c"); bas(m); b = time.time(); time.sleep(60); gor("dakika1"); u1 = kutu() or ""; print("SNC not: 60. sn", len(u1.split()), "sözcük |", bellek(), "MB", flush=True); d("konuşurken yazılıyor", len(u1.split()) > 40, u1)
+    time.sleep(max(0, sn_ + 3 - (time.time() - b))); u2 = kutu() or ""; gor("sonda"); x = bul("Bitir", 5); d("hâlâ dinliyordu", x); x and bas(x); b = time.time()
+    y = bekle(lambda: next((q for q in log("EgemenBuyuk") if "→" in q), None), 60, .2); g = time.time() - b; time.sleep(2); s = kutu() or ""; gor("duzeldi"); print("SNC not:", [q[:90] for q in log("EgemenBuyuk")], "| %.1f sn sonra düzeldi | %s MB" % (g, bellek()), flush=True); print("SNC not: kaba:", u2, flush=True); print("SNC not: son:", s, flush=True)
+    d("konuşurken parça parça dinledi", sum("konuşurken" in q for q in log("EgemenBuyuk")) >= 4, log("EgemenBuyuk")); d("bitince çabuk düzeldi", y and g < 12, g); d("sözün tamamı var", s.lower().count("mantıklı") >= 6 and s.lower().count("xiaomi") >= 5, (s.lower().count("mantıklı"), s.lower().count("xiaomi"), len(s.split()))); d("yabancı ad uzun sözde de", s.count("Ugreen") >= 5, s.count("Ugreen"))
+    konus("ad.pcm"); m = ac("1", "Gemini'a sorun"); sh("input text 'Merhaba'"); time.sleep(1.5); m = bul("Konuşarak yaz", 6); m and bas(m); time.sleep(8); x = bul("Bitir", 3); x and bas(x); time.sleep(6); s = kutu() or ""; gor("merhaba"); d("başlanmış cümleye uydu", s.startswith("Merhaba dün"), s)
+except Exception: d("beklenmedik", False, traceback.format_exc()[-600:])
+bitir_()

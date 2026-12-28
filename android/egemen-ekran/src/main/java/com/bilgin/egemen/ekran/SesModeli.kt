@@ -105,12 +105,11 @@ object SesModeli {
     fun bosalt() { tut = false; arka { kapatHemen() } }
     private fun kapatHemen() { if (kullanan > 0 || tut) return; tanima?.close(); nokta?.close(); tanima = null; nokta = null }
     /** Yalnız [arka] içinden. İki dakika kullanılmayınca belleği boşaltır. */
-    fun ac(c: Context, ipucu: com.bilgin.yaz.Ipucu? = null, yazi: Boolean = false): SesYolu.Tanima {
+    fun ac(c: Context, ipucu: com.bilgin.yaz.Ipucu? = null): SesYolu.Tanima {
         val y = yer(c); val s = tani(c)
         val n = nokta ?: try { Noktala(y).also { nokta = it } } catch (e: Exception) { null }
         kullanan++; sayac++
-        val b: ((ByteArray, () -> Boolean) -> String?)? = if (yazi && Buyuk.acik(c)) ({ p, d -> Buyuk.yaz(c, p, d) }) else null; if (b != null) Buyuk.hazirla(c)
-        return TelefonTanima(s, n, ipucu, buyuk = b) { kullanan--; val k = ++sayac; ana.postDelayed({ arka { if (k == sayac) kapatHemen() } }, 120000) }
+        return TelefonTanima(s, n, ipucu) { kullanan--; val k = ++sayac; ana.postDelayed({ arka { if (k == sayac) kapatHemen() } }, 120000) }
     }
     /** Uzun iş kendi ipliğinde yapılır ki bu sırada mikrofon da çalışsın; model iş bitene kadar açık tutulur. Ana iplikten çağrılmaz. */
     fun <T> uzun(c: Context, f: (SesTanima, Noktala?) -> T): T { val k = java.util.concurrent.ArrayBlockingQueue<Any>(1); sira.execute { try { val y = yer(c); val s = tani(c); val n = nokta ?: try { Noktala(y).also { nokta = it } } catch (e: Exception) { null }; kullanan++; sayac++; k.put(s to n) } catch (e: Throwable) { k.put(e) } }

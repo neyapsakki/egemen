@@ -1,7 +1,7 @@
 package com.bilgin.yaz
 
 /** Tanıma + sayı + noktalama: telefonun içindeki bütün yol. Arka iplikte kullanılır. Android'e bağımlı değildir. */
-class TelefonTanima(private val s: SesTanima, private val n: Noktala?, private val ipucu: Ipucu? = null, private val saat: () -> Long = { System.nanoTime() }, private val buyuk: ((ByteArray, () -> Boolean) -> String?)? = null, private val birakildi: () -> Unit = {}) : SesYolu.Tanima {
+class TelefonTanima(private val s: SesTanima, private val n: Noktala?, private val ipucu: Ipucu? = null, private val saat: () -> Long = { System.nanoTime() }, private val birakildi: () -> Unit = {}) : SesYolu.Tanima {
     private val c = s.canli(); private var ham = ""; private var yazi = ""; private var sureNs = 0L; private var kapandi = false
     private fun duzelt(m: String) = duzelt(n, m)
     /** Uzun konuşmada her seferinde baştan sona noktalama yapmak telefonu yavaşlatır; eski kısım sabitlenir, yalnız son 60 sözcük yeniden düzeltilir. Bitince hepsine yeniden bakılır. */
@@ -22,20 +22,16 @@ class TelefonTanima(private val s: SesTanima, private val n: Noktala?, private v
         ara = ham to y; sabitN = 0; sabit = ""; yazi = canliDuzelt(ham); return yazi
     }
     private fun <T> olc(f: () -> T): T { val b = saat(); try { return f() } finally { sureNs += saat() - b } }
-    private val hepsi = if (buyuk == null) null else java.io.ByteArrayOutputStream()      // büyük tanıma söz bitince sesin tamamını dinler
-    override fun ses(pcm: ByteArray): String { hepsi?.let { if (it.size() < EN_COK) it.write(pcm) }; val m = olc { c.ses(pcm) }; if (m != ham) { ham = m; yazi = canliDuzelt(m) }; return yazi }
+    override fun ses(pcm: ByteArray): String { val m = olc { c.ses(pcm) }; if (m != ham) { ham = m; yazi = canliDuzelt(m) }; return yazi }
     override fun bitir(): String { ham = olc { c.bitir() }; yazi = duzelt(ham); return yazi }
     /** Tam geçiş canlıdan biraz daha uzun sürer; telefon yavaşsa ya da konuşma uzunsa dil modeli kullanılmaz, çok uzunsa hiç yapılmaz (kullanıcı beklemesin). */
     override fun iyilestir(dur: () -> Boolean): String? {
-        if (buyuk != null && hepsi != null && hepsi.size() in 16_000 until EN_COK) { val b = buyuk.invoke(hepsi.toByteArray(), dur)?.trim(); if (!b.isNullOrEmpty() && olur(ham, b)) return SayiYaz.isle(b); if (dur()) return null }
         val sn = sureNs / 1e9
         if (c.oz.kare < 30 || sn > 14) return null
         return s.tamMetin(c.oz, sn < 7, ipucu, dur)?.let { duzelt(it) }?.ifBlank { null }
     }
     override fun kapat() { if (!kapandi) { kapandi = true; c.close(); birakildi() } }
-    companion object { private const val ARA_KARE = 2500; private const val EN_COK = 6_000_000
-        /** Büyüğün yazısı küçüğünkinin yarısından kısaysa sözün bir kısmını atlamıştır, alınmaz. */
-        fun olur(kucuk: String, buyuk: String): Boolean { val a = kucuk.split(' ').count { it.isNotBlank() }; val b = buyuk.split(' ').count { it.isNotBlank() }; return b * 2 >= a && b <= a * 2 + 4 }
+    companion object { private const val ARA_KARE = 2500
         /** Ham sözcüklere sayı, noktalama ve büyük harf. */
         fun duzelt(n: Noktala?, m: String) = if (m.isBlank()) "" else SayiYaz.isle(n?.isle(SayiYaz.ozel(m)) ?: Noktala.buyut(SayiYaz.ozel(m))) }      // 25 sn'den uzun sözde yalnız sonda bakılır
     /** Dikkatli okunmuş baş kısım ile ardından gelen canlı sözün birleştirilmesi. */

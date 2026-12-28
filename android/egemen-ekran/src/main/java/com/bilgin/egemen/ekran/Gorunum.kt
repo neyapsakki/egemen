@@ -38,6 +38,8 @@ class Cizer(val c: Context) {
         setTextColor(if (ana) R_.KOYU else if (renk != 0) renk else R_.YAZI); background = kutu(if (ana) R_.VURGU else R_.YUZEY, 12); contentDescription = m; setOnClickListener(f)
         typeface = android.graphics.Typeface.create("sans-serif-medium", 0); isHapticFeedbackEnabled = false
     }
+    /** Büyük yazıda ve dar ekranda düğme yazısı alt satıra taşmaz, sığana kadar küçülür. */
+    fun tekSatir(v: TextView) { v.maxLines = 1; v.setPadding(dp(6), v.paddingTop, dp(6), v.paddingBottom); if (android.os.Build.VERSION.SDK_INT >= 26) v.setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
     fun satir(vararg v: View, bos: Int = 6) = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; v.forEachIndexed { i, x -> addView(x, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) leftMargin = dp(bos) }) } }
     fun sutun() = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
 }

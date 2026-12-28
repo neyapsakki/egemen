@@ -33,7 +33,10 @@ object SesDosya {
         } finally { try { k?.stop() } catch (_: Exception) {}; k?.release(); x.release() }
     }
     /** [her]: o ana kadarki yazı ve yüzde (arka iplikte). Döner: yazı; durdurulduysa null. */
-    fun yazi(c: Context, u: Uri, dur: () -> Boolean, her: (String, Int) -> Unit): String? { val oz = com.bilgin.yaz.SesOzellik(); if (coz(c, u, dur) { oz.ekle(it) } < 0) return null; oz.bitir(); if (oz.kare < 30) throw Olmadi("Ses çok kısa.")
-        val l = ArrayList<String>(); var t = System.nanoTime(); var son = 0; var dilli = oz.kare < 30_000; return SesModeli.uzun(c) { s, n -> s.parcaParca(oz, { dilli }, SesKaynagi.ipucular(), dur) { p, kare -> val sn = (System.nanoTime() - t) / 1e9; if (sn > (kare - son) / 100.0 * .8) dilli = false; t = System.nanoTime(); son = kare
-            if (p.isNotBlank()) l.add(p); her(SesKaynagi.adDuzelt(com.bilgin.yaz.TelefonTanima.duzelt(n, l.joinToString(" "))), kare * 100 / oz.kare) } ?: return@uzun null; SesKaynagi.adDuzelt(com.bilgin.yaz.TelefonTanima.duzelt(n, l.joinToString(" "))) } }
+    fun yazi(c: Context, u: Uri, dur: () -> Boolean, her: (String, Int) -> Unit): String? { val oz = com.bilgin.yaz.SesOzellik(); val pcm = if (Buyuk.acik(c)) java.io.ByteArrayOutputStream() else null; if (coz(c, u, dur) { oz.ekle(it); if (pcm != null && pcm.size() < BUYUK_EN) pcm.write(it) } < 0) return null; oz.bitir(); if (oz.kare < 30) throw Olmadi("Ses çok kısa.")
+        val l = ArrayList<String>(); var t = System.nanoTime(); var son = 0; var dilli = oz.kare < 30_000; val kucuk = SesModeli.uzun(c) { s, n -> s.parcaParca(oz, { dilli }, SesKaynagi.ipucular(), dur) { p, kare -> val sn = (System.nanoTime() - t) / 1e9; if (sn > (kare - son) / 100.0 * .8) dilli = false; t = System.nanoTime(); son = kare
+            if (p.isNotBlank()) l.add(p); her(SesKaynagi.adDuzelt(com.bilgin.yaz.TelefonTanima.duzelt(n, l.joinToString(" "))), kare * 100 / oz.kare) } ?: return@uzun null; SesKaynagi.adDuzelt(com.bilgin.yaz.TelefonTanima.duzelt(n, l.joinToString(" "))) } ?: return null
+        // İnternetsiz daha doğru yazma indiyse sesin tamamı bir de onunla dinlenir (on dakikaya kadar)
+        if (pcm == null || pcm.size() >= BUYUK_EN || kucuk.isBlank() || dur()) return kucuk; her(kucuk, 101); return SesKaynagi.buyukle(c, pcm.toByteArray(), kucuk, true) }
+    private const val BUYUK_EN = 600 * 32000
 }

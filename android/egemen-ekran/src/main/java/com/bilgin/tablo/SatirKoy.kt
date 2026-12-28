@@ -25,7 +25,7 @@ object SatirKoy {
     /** Elle yeni kayıt için boş satır: «Toplam» varsa onun üstünde açılır. */
     fun bosSatir(k: Kitap, sf: Sayfa): Int { val (_, toplam, son) = yerler(sf); if (toplam != null && son + 1 >= toplam) { k.anla(null); satirAc(k, sf, toplam); k.hepsiniHesapla() }; return son + 1 }
     /** Döner: eklenen satırın kısa anlatımı. */
-    fun ekle(k: Kitap, x0: Kayit, bugun: Double): String { var x = x0; val sf = k.sayfalar[0]; k.hepsiniHesapla(); if (sf.h.values.all { it.bosMu }) { listOf("Tarih", "Açıklama", "Tutar").forEachIndexed { c, m -> sf.koy(0, c, Hucre(null, Deger.Yazi(m), Stil(kalin = true, kenar = true))) } }
+    fun ekle(k: Kitap, x0: Kayit, bugun: Double): String { var x = x0; val sf = k.sayfalar[0]; k.hepsiniHesapla(); if (sf.h.values.all { it.bosMu }) { listOf("Tarih", "Açıklama", "Tutar").forEachIndexed { c, m -> sf.koy(0, c, Hucre(null, Deger.Yazi(m), Stil(kalin = true, kenar = true))) }; for ((c, e) in listOf(12f, 24f, 14f).withIndex()) if (sf.en[c] == null) sf.en[c] = e }
         val (n, cn) = sf.sinir(); val (bas, toplam, son) = yerler(sf)
         val r = son + 1; val rol = arrayOfNulls<Rol>(cn); val ornek = son.takeIf { it > bas }
         for (c in 0 until cn) { val h = if (bas >= 0) s((sf.al(bas, c)?.deger as? Deger.Yazi)?.v ?: "") else ""; val o = ornek?.let { sf.al(it, c) }
@@ -43,7 +43,7 @@ object SatirKoy {
         val para = x.sayilar.filter { it.second == "TL" }; val obur = x.sayilar.filter { it.second != "TL" }; var bosSutun = cn; val anlat = ArrayList<String>(); if (x.ne.isNotEmpty()) anlat.add(x.ne)
         fun sayi(v: Pair<Double, String>, ilk: Rol, sonra: Rol) { val c = yer(ilk) ?: yer(sonra) ?: (if (ornek == null && bas < 0) maxOf(1, bosSutun).also { bosSutun = it + 1 } else null); if (c != null) { sf.koy(r, c, Hucre(null, Deger.Sayi(v.first), stil(c, if (v.second == "TL") Bicim.PARA else null))); dolu.add(c); anlat.add((if (v.second == "TL") String.format(Hesap.TR, if (v.first == Math.floor(v.first)) "%,.0f" else "%,.2f", v.first) else Yazim.sayi(v.first, true)) + (if (v.second.isEmpty()) "" else " " + v.second)) } }
         for (v in para) sayi(v, Rol.PARA, Rol.ADET); for (v in obur) if (v.second.isEmpty() && para.isEmpty() && obur.size == 1) sayi(v, Rol.PARA, Rol.ADET) else sayi(v, Rol.ADET, Rol.PARA)
-        if (x.ne.isNotEmpty()) (yer(Rol.YAZI) ?: (if (cn == 0) 0 else null))?.let { c -> sf.koy(r, c, Hucre(null, Deger.Yazi(x.ne), stil(c, null))); dolu.add(c) }
+        if (x.ne.isNotEmpty()) (yer(Rol.YAZI) ?: (if (cn == 0) 0 else null))?.let { c -> sf.koy(r, c, Hucre(null, Deger.Yazi(x.ne), stil(c, null))); dolu.add(c); if (sf.en[c] == null && x.ne.length + 2 > Sayfa.EN) sf.en[c] = minOf(x.ne.length + 2f, 32f) }      // yazı yandaki kutunun altında kalmasın; kullanıcının verdiği ene dokunulmaz
         if (ornek != null) for (c in 0 until cn) if (rol[c] == Rol.FORMUL) sf.al(ornek, c)?.let { h -> sf.koy(r, c, h.copy(formul = Yazim.yaz(Yazim.kaydir(Yazim.ayir(h.formul!!, false), r - ornek, 0), false))) }
         k.hepsiniHesapla(); return anlat.joinToString(", ") }
     /** Toplam satırının üstüne satır açar; hemen üstüne kadar toplayan formüller yeni satırı da kapsar. */

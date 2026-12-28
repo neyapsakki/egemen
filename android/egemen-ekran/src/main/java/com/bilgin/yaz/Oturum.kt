@@ -105,11 +105,19 @@ class Oturum(
          * sonrası arasına da tek boşluk girer. İmleç sınırlar dışındaysa
          * kırpılır.
          */
-        fun birlestir(saklananYazi: String, saklananImlec: Int, soz: String): String {
+        fun birlestir(saklananYazi: String, saklananImlec: Int, ham: String): String {
             val i = saklananImlec.coerceIn(0, saklananYazi.length)
             val once = saklananYazi.substring(0, i)
-            val sonra = saklananYazi.substring(i)
+            val sonra = saklananYazi.substring(i); val soz = uydur(once, ham, sonra)
             return once + solBosluk(once, soz) + soz + sagBosluk(soz, sonra) + sonra
+        }
+
+        /** 1.0.51 — Söz, başlanmış bir cümlenin içine giriyorsa cümleye uyar: «Merhaba» + «Dün geldi.» → «Merhaba dün geldi.»; ardından küçük harfle yazı sürüyorsa sondaki nokta kalkar. Ad olabilecek söze dokunulmaz, yalnız ad olamayacak sözler küçülür. */
+        internal fun uydur(once: String, soz: String, sonra: String): String {
+            var s = soz; val o = once.trimEnd(' ', '\u00A0').lastOrNull()
+            if (o != null && (o.isLetterOrDigit() || o == ',')) { val w = s.takeWhile { it.isLetter() }; val k = w.lowercase(java.util.Locale("tr")); if (w.isNotEmpty() && w != k && w.drop(1) == k.drop(1) && k in Noktala.KUCUK && s.getOrNull(w.length) != '\'') s = k + s.substring(w.length) }
+            if (s.endsWith(".") && !s.endsWith("..") && sonra.trimStart(' ', '\u00A0').firstOrNull()?.isLowerCase() == true) s = s.dropLast(1)
+            return s
         }
 
         /** Öncesi ile söz arasına konacak boşluk: öncesi boşsa başa boşluk YOK. */
@@ -131,8 +139,8 @@ class Oturum(
         }
 
         /** Yeni imleç: eklenen sözün sonu (imleç sınırlar dışındaysa kırpılır). */
-        fun yeniImlec(saklananYazi: String, saklananImlec: Int, soz: String): Int {
-            val i = saklananImlec.coerceIn(0, saklananYazi.length)
+        fun yeniImlec(saklananYazi: String, saklananImlec: Int, ham: String): Int {
+            val i = saklananImlec.coerceIn(0, saklananYazi.length); val soz = uydur(saklananYazi.substring(0, i), ham, saklananYazi.substring(i))
             if (soz.isEmpty()) return i
             // söz yeni metinde once + solBosluk kadar kayar; imleç sözün sonuna
             val sol = solBosluk(saklananYazi.substring(0, i), soz)
@@ -199,7 +207,7 @@ class Oturum(
         iyiBekliyor = false
         soz = ""
         sonYazilan = null
-        yazilanlar.clear(); kutudaGoruldu = false
+        yazilanlar.clear(); kutudaGoruldu = false; ardil = null; bitenYazi = null; bitenSoz = ""
 
         val (yazi, imlec) = ilkYazi()
         saklananYazi = yazi
@@ -278,7 +286,7 @@ class Oturum(
         // M1: «bitir» gönderilince başlayan aynı sayaç (aynı isim, TEK sayaç)
         // buradan itibaren yeniden 15 saniye sayar.
         zaman.iptal(IYI_ZAMANLAYICI)
-        zaman.sonra(IYI_ZAMANLAYICI, IYI_BEKLEME_MS) { iyiSureDoldu() }
+        zaman.sonra(IYI_ZAMANLAYICI, iyiBekleme) { iyiSureDoldu() }
     }
 
     /**
@@ -296,8 +304,26 @@ class Oturum(
         oturumuSifirla()
     }
 
+    /** Söz bitti, yalnız daha doğru hâli bekleniyor. */
+    val sonBekliyor get() = aktif && faz == Faz.SONBEKIYOR
+    /** Daha doğru yazı en çok bu kadar beklenir. */
+    var iyiBekleme = IYI_BEKLEME_MS
+    /** 1.0.51 — Bu sözün düzeltmesi beklenirken aynı kutuda başlayan yeni dinleme. Düzeltme gelince kutuya buradan yazılmaz, ona verilir: arkasına eklenen söz yerinde kalır. */
+    var ardil: Oturum? = null
+    private var bitenYazi: String? = null; private var bitenSoz = ""
+    private fun devret(metin: String) { val e = sonYazilan ?: return; if (metin.isBlank()) return; val y = birlestir(saklananYazi, saklananImlec, metin); if (y == e) return; soz = metin; sonYazilan = y; ardil?.oncekiDuzeldi(e, y) }
+    /** Önceki söz düzeldi: bu dinlemenin başındaki [eski] yerine [yeni] konur. Dinleme bitmiş olsa da olur; kullanıcı kutuyu değiştirdiyse ya da mesajı gönderdiyse dokunulmaz. */
+    fun oncekiDuzeldi(eski: String, yeni: String) {
+        val on = if (saklananYazi.startsWith(eski)) eski.length else if (bosluksuz(saklananYazi) == bosluksuz(eski)) saklananYazi.length else return
+        val s = if (aktif) soz else bitenSoz; val e = (if (aktif) sonYazilan else bitenYazi) ?: saklananYazi
+        saklananImlec = if (saklananImlec >= on) saklananImlec + yeni.length - on else minOf(saklananImlec, yeni.length); saklananYazi = yeni + saklananYazi.substring(on); yazilanlar.add(sade(saklananYazi))
+        val y = birlestir(saklananYazi, saklananImlec, s); if (s.isNotBlank()) { yazilanlar.add(sade(y)); if (aktif) sonYazilan = y else bitenYazi = y }
+        ardil?.let { it.oncekiDuzeldi(e, y); return }
+        if (alan.okunuyor() && bosluksuz(alan.oku().first) == bosluksuz(e)) alan.yaz(y, yeniImlec(saklananYazi, saklananImlec, s))
+    }
+
     /** Son hâl beklenirken gelen daha doğru yazı: yerine konur, beklemek sürer. Kullanıcı araya yazdıysa dokunulmaz. */
-    fun ara(metin: String) { if (!aktif || faz != Faz.SONBEKIYOR || iyiBekliyor || metin.isBlank() || gonderildi()) return; if (duruyor()) yerlestir(metin) }
+    fun ara(metin: String) { if (!aktif || faz != Faz.SONBEKIYOR || iyiBekliyor || metin.isBlank()) return; if (ardil != null) { devret(metin); return }; if (gonderildi()) return; if (duruyor()) yerlestir(metin) }
     /** Son yazdığımız kutuda olduğu gibi duruyor mu. Kimi uygulama sona boşluk ya da görünmeyen harf ekleyerek bildirir; eskiden bu yüzden dikkatli okunmuş son hâl sessizce atılıyor, kaba yazı kalıyordu. */
     private fun duruyor() = alan.oku().first.let { it == sonYazilan || sonYazilan?.let { y -> bosluksuz(y) == bosluksuz(it) } == true }
     private fun bosluksuz(s: String) = s.filter { !it.isWhitespace() && it != '\u00A0' && it !in "\u200B\u200C\u200D\u2060\uFEFF" }
@@ -320,6 +346,7 @@ class Oturum(
      */
     private fun iyiYaz(metin: String, kalan: Int) {
         if (!aktif || faz != Faz.SONBEKIYOR) return
+        if (ardil != null) { devret(metin); iyiBekliyor = false; oturumuSifirla(); return }
         if (!duruyor() && kalan > 0) { zaman.sonra(IYI_ZAMANLAYICI, IYI_YINE_MS) { iyiYaz(metin, kalan - 1) }; return }
         if (duruyor()) { if (soz.isNotBlank()) kutudaGoruldu = true; yerlestir(metin) }
         iyiBekliyor = false
@@ -370,7 +397,7 @@ class Oturum(
             baglanti.bitir()
         }
         // «son» gelmese bile 15 sn sonra oturum kapansın diye sayaç başlar
-        zaman.sonra(IYI_ZAMANLAYICI, IYI_BEKLEME_MS) { iyiSureDoldu() }
+        zaman.sonra(IYI_ZAMANLAYICI, iyiBekleme) { iyiSureDoldu() }
         // faz DINLIYOR kalır; «son» gelince SONBEKIYOR'a geçilir
     }
 
@@ -399,7 +426,7 @@ class Oturum(
     }
 
     /** Dinleme başında kutudaki yazı. Kutu bunu bildirmekte gecikebildiği için ilk söz yerleşirken bir daha bakılır; son kez üstüne yazdığımız kısa yazıysa soluk olduğu öğrenilir. */
-    private fun ilkYazi(): Pair<String, Int> { val o = alan.oku(); alan.iz { "ilk=[${o.first}] once=[$ustuneYazildi]" }; if (o.first.isBlank()) return o; val ayni = o.first == ustuneYazildi; ustuneYazildi = ""; if (!ayni) return o; alan.soluk(o.first); return alan.oku() }
+    private fun ilkYazi(): Pair<String, Int> { val o = alan.oku(); alan.iz { "ilk=[${o.first}] imlec=${o.second} once=[$ustuneYazildi]" }; if (o.first.isBlank()) return o; val ayni = o.first == ustuneYazildi; ustuneYazildi = ""; if (!ayni) return o; alan.soluk(o.first); return alan.oku() }
 
     private fun oturumuSifirla() {
         alan.iz { "bitti aktif=$aktif goruldu=$kutudaGoruldu soz=${soz.length} bas=[$saklananYazi]" }
@@ -408,6 +435,7 @@ class Oturum(
         aktif = false
         faz = Faz.BOS
         durum = Durum.BOS
+        bitenYazi = sonYazilan; bitenSoz = soz
         geri.durum(durum)
         soz = ""
         sonYazilan = null

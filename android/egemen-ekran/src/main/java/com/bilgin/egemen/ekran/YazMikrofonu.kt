@@ -107,14 +107,14 @@ class YazMikrofonu(
     fun hepAcik() { val d = is_; if (d != null && d.suruyor) { if (d.alan.surer()) { kayip = 0; d.oturum.bak() } else if (++kayip >= 3) { kayip = 0; is_ = null; d.birak(); durum = ""; cerceve.yazi(""); dugme?.zemin(R_.VURGU); dugme?.contentDescription = "Konuşarak yaz" } } else { kayip = 0; ac() } }
 
     /** Egemen dinliyor: düğme turuncu olur, sesle büyür. */
-    fun asistanHal(v: Boolean) { if (is_?.suruyor == true) return; dugme?.zemin(if (v) R_.ASISTAN else R_.VURGU); dugme?.contentDescription = if (v) "Asistan açık, durdur" else "Konuşarak yaz" }
-    fun asistanSes(s: Float) { if (is_?.suruyor != true) dugme?.seviye(s) }
+    fun asistanHal(v: Boolean) { if (is_?.dinliyor == true) return; dugme?.zemin(if (v) R_.ASISTAN else R_.VURGU); dugme?.contentDescription = if (v) "Asistan açık, durdur" else "Konuşarak yaz" }
+    fun asistanSes(s: Float) { if (is_?.dinliyor != true) dugme?.seviye(s) }
 
     fun kapat() { kayip = 0; val b = is_; is_ = null; b?.birak(); durum = ""; cerceve.yazi(""); dugme?.let { cerceve.kapat(it) }; dugme = null }
 
     private fun ac() {
         if (dugme != null) return
-        val m = MikDugme(c, cz).apply { contentDescription = "Konuşarak yaz"; setOnClickListener { asistanTik = false; if (is_?.suruyor == true) basildi() else if (cerceve.asistanBas()) asistanTik = true else basildi() } }
+        val m = MikDugme(c, cz).apply { contentDescription = "Konuşarak yaz"; setOnClickListener { asistanTik = false; if (is_?.dinliyor == true) basildi() else if (cerceve.asistanBas()) asistanTik = true else basildi() } }
         dokunma(m); dugme = m; cerceve.ac(m)
     }
 
@@ -122,7 +122,7 @@ class YazMikrofonu(
     private var asistanTik = false; private var bekle: Runnable? = null
     private fun sonra(ms: Long, f: () -> Unit) { bekle?.let { ana.removeCallbacks(it) }; bekle = Runnable { bekle = null; f() }.also { ana.postDelayed(it, ms) } }
     /** İlk dokunuşun başlattığı yazma bırakılır (yeni başlamış, bir şey yazmamıştır). Önceden süren yazma atılmaz. */
-    private fun ilkiBirak() { ucSon = android.os.SystemClock.uptimeMillis(); val d = is_; if (tikBasladi && d != null && d.suruyor) { is_ = null; d.birak(); durum = ""; cerceve.yazi(""); dugme?.zemin(R_.VURGU); dugme?.contentDescription = "Konuşarak yaz" } }
+    private fun ilkiBirak() { ucSon = android.os.SystemClock.uptimeMillis(); val d = is_; if (tikBasladi && d != null && d.dinliyor) { is_ = null; d.birak(); durum = ""; cerceve.yazi(""); dugme?.zemin(R_.VURGU); dugme?.contentDescription = "Konuşarak yaz" } }
     private fun yap(ad: String) { when (ad) { "yaz" -> { ucSon = -9999L; basildi() }; "asistan" -> cerceve.asistan(); "menu" -> cerceve.menu(); "yok" -> {}; else -> cerceve.eylem(ad) } }
     /**
      * Bir dokunuş yazmaksa beklenmeden başlar; ikinci dokunuş gelirse o yazma bırakılıp çift dokunuşun işi yapılır. Yazma ya da asistan dinliyorsa ilk dokunuş hep onu bitirir.
@@ -131,7 +131,7 @@ class YazMikrofonu(
     private fun tikla(v: View) {
         val z = android.os.SystemClock.uptimeMillis(); tikSay = if (z - tikSon < 450) tikSay + 1 else 1; tikSon = z; val bir = hareket(1); val iki = hareket(2); val uc = hareket(3)
         when (tikSay) {
-            1 -> { tikBasladi = is_?.suruyor != true; if (bir == "yaz" || !tikBasladi) v.performClick() else { asistanTik = cerceve.asistanBas(); if (!asistanTik) { if (iki == "yok" && uc == "yok") yap(bir) else sonra(460) { yap(bir) } } } }
+            1 -> { tikBasladi = is_?.dinliyor != true; if (bir == "yaz" || !tikBasladi) v.performClick() else { asistanTik = cerceve.asistanBas(); if (!asistanTik) { if (iki == "yok" && uc == "yok") yap(bir) else sonra(460) { yap(bir) } } } }
             2 -> if (iki != "yok") { ilkiBirak(); val f = { if (!(iki == "asistan" && asistanTik)) yap(iki) }; if (uc == "yok") { bekle?.let { ana.removeCallbacks(it) }; f() } else sonra(270, f) }
             3 -> if (uc != "yok") { bekle?.let { ana.removeCallbacks(it) }; bekle = null; ilkiBirak(); yap(uc) }
         }
@@ -141,7 +141,7 @@ class YazMikrofonu(
     private fun dokunma(v: View) {
         var bx = 0f; var by = 0f; var tas = false; var uzun = false; var yazBitti = false
         var bekUzun = false; val uzunIs = Runnable { if (bekUzun) { bekUzun = false; yap(hareket(0)) } }      // asistandan başkası biraz geç açılır: basılı tutup sürükleyen düğmeyi taşımak istemiştir
-        val menu = Runnable { val d = is_; val ne = hareket(0); if (!tas && (ne != "yok" || d?.suruyor == true)) { uzun = true; yazBitti = d?.suruyor == true; v.isPressed = false; if (d != null && d.suruyor) d.bas() else if (ne == "asistan" || ne == "yaz") yap(ne) else { bekUzun = true; ana.postDelayed(uzunIs, 250) } } }      // yazarken basılı tutmak yalnız yazmayı bitirir
+        val menu = Runnable { val d = is_; val ne = hareket(0); if (!tas && (ne != "yok" || d?.dinliyor == true)) { uzun = true; yazBitti = d?.dinliyor == true; v.isPressed = false; if (d != null && d.dinliyor) d.bas() else if (ne == "asistan" || ne == "yaz") yap(ne) else { bekUzun = true; ana.postDelayed(uzunIs, 250) } } }      // yazarken basılı tutmak yalnız yazmayı bitirir
         v.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { bx = e.rawX; by = e.rawY; cerceve.degdi(bx.toInt(), by.toInt()); tas = false; uzun = false; v.isPressed = true; ana.postDelayed(menu, 450) }
@@ -159,10 +159,11 @@ class YazMikrofonu(
 
     private fun basildi(deneme: Int = 0) {
         val d = is_
-        if (d != null && d.suruyor) { d.bas(); return }; if (deneme > 0 && android.os.SystemClock.uptimeMillis() - ucSon < 1500) return
-        val al = bul() ?: run { if (deneme < 2 && acik) ana.postDelayed({ basildi(deneme + 1) }, 120) else if (hazirMi()) yerBul { a -> if (a != null && acik && is_?.suruyor != true && android.os.SystemClock.uptimeMillis() - ucSon > 1500) { val y = Dinleme(a); is_ = y; y.bas() } }; return }      // kutu bir an görünmediyse basış boşa gitmez, yeniden bakılır
+        if (d != null && d.dinliyor) { d.bas(); return }; if (deneme > 0 && android.os.SystemClock.uptimeMillis() - ucSon < 1500) return
+        val al = bul() ?: run { if (deneme < 2 && acik) ana.postDelayed({ basildi(deneme + 1) }, 120) else if (hazirMi()) yerBul { a -> if (a != null && acik && is_?.dinliyor != true && android.os.SystemClock.uptimeMillis() - ucSon > 1500) { val y = Dinleme(a); is_ = y; y.bas() } }; return }      // kutu bir an görünmediyse basış boşa gitmez, yeniden bakılır
         if (!hazirMi()) return
-        val y = Dinleme(al); is_ = y; y.bas()
+        val y = Dinleme(al); if (d != null && d.suruyor && d.alan.ayniMi(al)) d.oturum.ardil = y.oturum      // önceki sözün düzeltmesi arkada sürer
+        is_ = y; y.bas()
     }
 
     inner class Dinleme(val alan: Alan) {
@@ -190,7 +191,10 @@ class YazMikrofonu(
             if (y == once && soz !in y && duzeltildi(soz, y)) return@postDelayed; duzeltmeBak(soz, kez + 1, y) }, 3000) }
         val oturum: Oturum = Oturum(alici, MikrofonKoprusu({ p -> mikrofonAc { b -> val g = MikDugme.siddet(b); ana.post { dugme?.seviye(g) }; p(b) } }) { ana.post(it) }, depoAc(geri), AdliZaman({ r, ms -> ana.postDelayed(r, ms) }, { r -> ana.removeCallbacks(r) }),
             object : Oturum.GeriBildirim { override fun uyari(mesaj: String) { uyari = mesaj }; override fun durum(asama: Oturum.Durum) { goster() } })
+        init { if (Buyuk.acik(c)) oturum.iyiBekleme = Buyuk.EN_COK_BEKLE + 3000 }
         val suruyor get() = oturum.durum != Oturum.Durum.BOS
+        /** Mikrofon açık ya da söz daha bitmedi. Yalnız düzeltme bekleniyorsa false: o sırada basış yeni sözü başlatır. */
+        val dinliyor get() = suruyor && !oturum.sonBekliyor
 
         fun bas() { if (oturum.durum == Oturum.Durum.BOS) yerelSifirla(); if (oturum.durum == Oturum.Durum.DINLIYOR) bitiriliyor = true; oturum.dugme(); goster() }
         /** Klavye kapandı ya da kutu değişti: mikrofon ve bağlantı o an kapanır, arkada iş kalmaz. */

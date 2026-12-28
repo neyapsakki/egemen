@@ -34,6 +34,12 @@ object SayiYaz {
     private fun yaz(n: Long) = if (n % 1000000000L == 0L && n > 0) "${n / 1000000000L} milyar" else if (n % 1000000L == 0L && n > 0) "${n / 1000000L} milyon" else if (n < 10000) n.toString() else n.toString().reversed().chunked(3).joinToString(".").reversed()
     private fun ekli(s: String, x: Soz) = s + (if (x.ek.isEmpty()) "" else "'" + x.ek) + x.son
 
+    /** «sıfır, beş yüz otuz iki, yüz yirmi üç…»: numaranın içine virgül girmiş olabilir. Döner: (yazılışı, bittiği yer). */
+    private fun telefon(l: List<Soz>, b: Int): Pair<String, Int>? { var e = b; while (e < l.size && l[e].kok != null) { e++; if (l[e - 1].ek.isNotEmpty() || l[e - 1].son.any { it != ',' }) break }
+        for (z in e downTo b + 5) { val s = StringBuilder(); var j = b; while (j < z) { if (l[j].kok == "sıfır") { s.append('0'); j++; continue }; var k = j + 1; while (k < z && l[k - 1].son.isEmpty()) k++; val o = oku(l, j, k) ?: return null; s.append(o.first); j = o.second }
+            if (s.length == 11 && s.startsWith("05")) return s.substring(0, 4) + " " + s.substring(4, 7) + " " + s.substring(7, 9) + " " + s.substring(9) to z }
+        return null }
+
     /** Yalnız telefon numarası ve saat (noktalama konmadan önce; araya virgül girmesin). */
     fun ozel(metin: String) = isle(metin, true)
 
@@ -41,6 +47,7 @@ object SayiYaz {
         val l = metin.split(' ').map { Soz(it) }; val c = ArrayList<String>(); var i = 0
         while (i < l.size) {
             if (l[i].kok == null) { c.add(l[i].ham); i++; continue }
+            if (l[i].kok == "sıfır") { val t = telefon(l, i); if (t != null) { c.add(ekli(t.first, l[t.second - 1])); i = t.second; continue } }
             var e = i; while (e < l.size && l[e].kok != null) { e++; if (l[e - 1].biter) break }
             val grup = ArrayList<Pair<Long, Int>>(); var j = i; var olur = true
             while (j < e) { if (l[j].kok == "sıfır") { grup.add(0L to j + 1); j++; continue }; val o = oku(l, j, e); if (o == null) { olur = false; break }; grup.add(o); j = o.second }

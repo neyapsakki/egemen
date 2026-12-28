@@ -65,7 +65,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     private var panel: Panel? = null
     private var okuyucu: Okuyucu? = null
 
-    override fun onServiceConnected() { Paket.eskiBeyniSil(this)
+    override fun onServiceConnected() { com.bilgin.soz.ZamanSoz.saniye = { java.util.Calendar.getInstance().get(java.util.Calendar.SECOND) }; Paket.eskiBeyniSil(this)
         a = Ayar(this); ag = DepoAg(a); var sonBag = 0L; ag.baglaniyor = { m -> val t = System.currentTimeMillis(); if (t - sonBag > 15000) { sonBag = t; bildir(m) } }; cz = Cizer(this); wm = getSystemService(WINDOW_SERVICE) as WindowManager
         KutuYazi.ogrenilen = a.solukYazilar; a.izle(this); BU = this; bildirimDinle(); halkaKur(); ana.postDelayed(bakici, 60000); ekraniDinle(); hatirlatBak(); yazSor(800); ana.postDelayed({ uyariCiz() }, 1500); sogudu = -600001; ana.postDelayed({ isin() }, 2500)
     }
@@ -158,7 +158,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         for ((n, i) in l.takeLast(4).reversed().withIndex()) { val cal = CalServisi.su == i.anahtar; if (n > 0) s.addView(View(this).apply { setBackgroundColor(R_.KENAR) }, LinearLayout.LayoutParams(-1, 1).apply { topMargin = cz.dp(6); rightMargin = cz.dp(10) })
             s.addView(LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; addView(cz.sutun().apply { addView(cz.yazi(Hatirlat.saatYaz(i.ms).replaceFirstChar { if (it == 'i') "İ" else it.uppercase() }, 12.5f, R_.KEHRIBAR)); addView(cz.yazi(i.metin, 17f, R_.YAZI).apply { typeface = android.graphics.Typeface.create("sans-serif-medium", 0); maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END; contentDescription = "Hatırlatma: ${i.metin}" }); setOnClickListener { Hatirlat.sayfasi(this@EkranServisi, i) } }, LinearLayout.LayoutParams(0, -2, 1f)); addView(cz.dugme("✕") { Hatirlat.basildi(this@EkranServisi, i, Hatirlat.TAMAM) }.apply { textSize = 20f; background = null; minWidth = cz.dp(52); minHeight = cz.dp(52); contentDescription = "Hatırlatmayı kaldır" }) })
             val bir = Hatirlat.birinci(this, i.metin); val cvp = Hatirlat.cevapsiz(this, i.metin); val yine = Hatirlat.yineVar(this, i.metin); val szz = Hatirlat.sessizMi(this, i.metin); if (cvp || bir || !cal && yine) s.addView(cz.yazi(if (cvp) "${HatirlatMantik.EN_COK_CALMA} kez çaldı, cevap verilmedi" else if (cal || !yine) "Bu kez tamamen kapanır" else "3 dakika sonra bir daha çalar", 13f, if (cvp) R_.TEHLIKE else R_.SOLUK))
-            s.addView(LinearLayout(this).apply { if (cal || bir || yine || szz && !cvp) addView(cz.dugme(if (bir) "Tamam, kapat" else "Tamam", true) { Hatirlat.sustur(this@EkranServisi, i) }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = cz.dp(8) }); addView(cz.dugme("10 dk sonra") { Hatirlat.basildi(this@EkranServisi, i, Hatirlat.ERTELE) }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = cz.dp(8) }); if (cal || l.size == 1) addView(cz.dugme("1 saat sonra") { Hatirlat.basildi(this@EkranServisi, i, Hatirlat.ERTELE1) }) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = cz.dp(4) }) }
+            s.addView(LinearLayout(this).apply { if (cal || bir || yine || szz && !cvp) addView(cz.dugme(if (bir) "Tamam, kapat" else "Tamam", true) { Hatirlat.sustur(this@EkranServisi, i) }, LinearLayout.LayoutParams(0, -2, 1.15f).apply { rightMargin = cz.dp(8) }); addView(cz.dugme("10 dk sonra") { Hatirlat.basildi(this@EkranServisi, i, Hatirlat.ERTELE) }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = cz.dp(8) }); if (cal || l.size == 1) addView(cz.dugme("1 saat sonra") { Hatirlat.basildi(this@EkranServisi, i, Hatirlat.ERTELE1) }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = cz.dp(8) }); for (n in 0 until childCount) (getChildAt(n) as? TextView)?.let { cz.tekSatir(it) } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = cz.dp(4) }) }
         if (l.size > 4) s.addView(cz.yazi("ve ${l.size - 4} hatırlatma daha", 13f, R_.SOLUK)); for ((n, h) in hr.reversed().take(if (l.isEmpty()) 3 else 1).withIndex()) harcamaSatir(s, h, n > 0 || l.isNotEmpty()); if (hr.size > (if (l.isEmpty()) 3 else 1)) s.addView(cz.yazi("ve ${hr.size - (if (l.isEmpty()) 3 else 1)} harcama daha", 13f, R_.SOLUK)); var by = 0f; var oy = 0
         s.setOnTouchListener { _, e -> when (e.actionMasked) { MotionEvent.ACTION_DOWN -> { by = e.rawY; oy = p.y }; MotionEvent.ACTION_MOVE -> { p.y = (oy + (e.rawY - by).toInt()).coerceIn(cz.dp(24), maxOf(cz.dp(24), boy().second - cz.dp(160))); try { wm.updateViewLayout(s, p) } catch (_: Exception) {} }; MotionEvent.ACTION_UP -> if (abs(e.rawY - by) > cz.dp(8)) a.uyariY = p.y }; true }
         uyari = s; uyariLp = p; koy(s, p) }
@@ -220,7 +220,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
     fun evAc(ne: String, k: String? = null) = startActivity(Intent(this, EvActivity::class.java).putExtra("ac", ne).putExtra("k", k).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     /** 1.0.26: Egemen'in not sayfasındaki mikrofon düğmesi: klavye açılınca kendiliğinden dinlemeye başlar. */
     private var konusSon = 0L
-    fun konusBekle() { if (yazMik?.is_?.suruyor == true) { yazMik?.gorunum?.performClick(); return }; konusSon = android.os.SystemClock.uptimeMillis() + 5000; fun bak() { if (konusSon == 0L || android.os.SystemClock.uptimeMillis() > konusSon) return; yazDenetle(); ana.postDelayed({ bak() }, 250) }; bak() }
+    fun konusBekle() { if (yazMik?.is_?.dinliyor == true) { yazMik?.gorunum?.performClick(); return }; konusSon = android.os.SystemClock.uptimeMillis() + 5000; fun bak() { if (konusSon == 0L || android.os.SystemClock.uptimeMillis() > konusSon) return; yazDenetle(); ana.postDelayed({ bak() }, 250) }; bak() }
 
     // ------------------------------------------------------------------ ekran resmi (kendi düğmelerimiz görünmeden)
     private fun resimAl(cizimKalsin: Boolean = false, f: (Bitmap?, String) -> Unit) {
@@ -288,12 +288,19 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         /** İlk okuyuşta bir kez bakılır; sonra yalnız kutunun yazısı değiştiyse yeniden (mikrofonun kendi yazdığı hep gerçektir). */
         override val metin: String get() { val y = KutuYazi.ham(n); if (y == yazdigim) return y; if (bakildi && y == ipucu) return ""; val s = ipucu; val z = yazdigim; if (s != null && z != null && y.startsWith(s) && y.substring(s.length).trim() == z.trim()) return z      // sayfa soluk yazısını kaldırmamış
             if (!bakildi || yazdigim != null && y.isNotEmpty()) { bakildi = true; val g = KutuYazi.oku(n); if (g.isEmpty() && y.isNotEmpty()) ipucu = y; return g }; return y }
-        override val imlec: Int get() = n.textSelectionStart.let { if (it in 0..metin.length) it else metin.length }
+        /** 1.0.51: web sayfası kutuları (Chrome, sayfa tabanlı uygulamalar) imleci çoğu kez «başta» bildirir; ikinci söz birincinin önüne yazılıyordu. Orada ve kendi yazdığımız yazıda 0'a inanılmaz, sona yazılır. */
+        override val imlec: Int get() { val m = metin; val t = n.textSelectionStart; return if (t in 1..m.length) t else if (t == 0 && m.isNotEmpty() && m != yazdigim && !webMi()) 0 else m.length }
+        private fun webMi() = n.extras?.containsKey("AccessibilityNodeInfo.chromeRole") == true
         override fun yaz(metin: String, imlec: Int): Boolean {
             if (!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, metin) })) return false
             yazdigim = metin.ifEmpty { null }
-            n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply { putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, imlec); putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, imlec) }); return true
+            imlecKoy(imlec); val k = ++imSay
+            if (webMi()) for (ms in longArrayOf(150, 500)) ana.postDelayed({ try { if (k == imSay && n.refresh() && n.isFocused && KutuYazi.ham(n).trim() == metin.trim() && n.textSelectionStart != imlec) imlecKoy(imlec) } catch (_: Exception) {} }, ms)
+            return true
         }
+        private var imSay = 0
+        /** 1.0.51: tarayıcı yeni yazıyı biraz sonra tanıyor, hemen verilen imleç yeri boşa gidiyor ve imleç yazının BAŞINDA kalıyordu; konuşup klavyeden sürdürünce harfler başa yazılıyordu. Orada kısa süre sonra yeniden konur. */
+        private fun imlecKoy(i: Int) = n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply { putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, i); putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, i) })
         override fun soluk(yazi: String) { val k = KutuYazi.anahtar(yazi); if (k.length >= 4) { a.solukGor(k); KutuYazi.ogrenilen = a.solukYazilar; bakildi = false; if (packageName.endsWith(".deneme")) android.util.Log.d("EgemenYaz", "soluk «$k» ${k in KutuYazi.ogrenilen}") } }
         override fun ayniMi(o: YazMikrofonu.Alan) = o is DugumAlan && o.n == n
     }
@@ -1152,7 +1159,7 @@ class EkranServisi : AccessibilityService(), SharedPreferences.OnSharedPreferenc
                 val yalniz = k != null && Komut.sade(KutuYazi.oku(k.dugum)) == Komut.sade(metin)      // kutuda eskiden kalmış yazı varsa sorulur
                 if (a.yzSormadan && r.emin && yalniz && com.bilgin.soz.GonderDugme.yapayMi(e.paket)) git() else onaySor(if (r.emin) "Göndereyim mi?" else "Yazıldı. Kutunun sağındaki düğme gönder gibi duruyor. Basayım mı?", git, { son("Göndermedim.") }, "Göndermedim.") }
             ana.postDelayed({ bak() }, 130) }
-        private fun sorSoz(c: String, m: String, sesle: Boolean) { mesgul = false; durD.visibility = View.GONE; durumY.text = c; balon(c, false); gecmis.add(JSONObject().put("role", "user").put("content", m)); gecmis.add(JSONObject().put("role", "assistant").put("content", c)); val yine = { if (sesle && panel === this && dinle == null) dinleBasla(8) }; if (a.sesli && sesle) okuyucu?.oku(c) { yine() } else yine() }
+        private fun sorSoz(c: String, m: String, sesle: Boolean) { mesgul = false; durD.visibility = View.GONE; durumY.text = if (kucuk) "" else c; balon(c, false); gecmis.add(JSONObject().put("role", "user").put("content", m)); gecmis.add(JSONObject().put("role", "assistant").put("content", c)); val yine = { if (sesle && panel === this && dinle == null) dinleBasla(8) }; if (a.sesli && sesle) okuyucu?.oku(c) { yine() } else yine() }
         /** Anladığını geri okur, «evet» sözü ya da dokunuş bekler. */
         private fun onayla(soz: String, evetYazi: String, hayirSoz: String, m: String, sesle: Boolean, evet: () -> Unit) {
             var k: LinearLayout? = null; bekleyenHayir = hayirSoz; val yap = { bekleyen = null; onayKutu = null; k?.let { akis.removeView(it) }; dinlemeyiBirak(); evet() }; bekleyen = yap

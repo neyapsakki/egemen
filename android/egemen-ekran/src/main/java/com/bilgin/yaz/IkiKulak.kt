@@ -5,13 +5,17 @@ package com.bilgin.yaz
  * birincinin ise orada ad görmediği yer değiştirilir; gerisine dokunulmaz. Android'e bağımlı değildir.
  */
 object IkiKulak {
+    /** Büyük tanımanın yazısı küçüğünkinin yarısından kısaysa sözün bir kısmını atlamıştır, alınmaz. */
+    fun olur(kucuk: String, buyuk: String): Boolean { val a = kucuk.split(' ').count { it.isNotBlank() }; val b = buyuk.split(' ').count { it.isNotBlank() }; return b * 2 >= a && b > 0 && b <= a * 2 + 4 }
+    /** Büyük tanıma kimi sözü küçük harfle başlatıyor, sonuna nokta koymuyor; [kucuk] koyduysa o da koyar. */
+    fun cerceve(b: String, kucuk: String): String { if (b.isBlank() || kucuk.isBlank()) return b; var s = b; if (kucuk.trimStart()[0].isUpperCase() && s[0].isLowerCase()) s = Noktala.buyut(s); val n = kucuk.trimEnd().last(); if (n in ".?!" && s.last().isLetterOrDigit()) s += n; return s }
     private val RAKAM = Regex("\\d")
     private fun sade(s: String) = Adlar.kucuk(s).filter { it.isLetterOrDigit() }
     /** [a]: gösterilen yazı (noktalı, adları düzeltilmiş). [b]: ikinci tanımanın ham yazısı. */
     /** [titiz]: [a] büyük tanımadansa, sözcük sayısı farklı yer ancak karşısı baştan sona bilinen tek bir adsa değiştirilir. */
     fun birles(a: String, b: String, x: Adlar, titiz: Boolean = false): String {
         if (a.isBlank() || b.isBlank()) return a
-        val p = a.split(' ').filter { it.isNotEmpty() }; val q = x.duzelt(b).split(' ').filter { it.isNotEmpty() }; if (p.size > 160 || q.size > 160) return a
+        val p = a.split(' ').filter { it.isNotEmpty() }; val q = x.duzelt(b).split(' ').filter { it.isNotEmpty() }; if (p.size > 2000 || q.size > 2000) return a
         val ps = p.map { sade(it) }; val qs = q.map { sade(it) }; val d = Array(p.size + 1) { IntArray(q.size + 1) }
         for (i in p.indices.reversed()) for (j in q.indices.reversed()) d[i][j] = if (ps[i] == qs[j]) d[i + 1][j + 1] + 1 else maxOf(d[i + 1][j], d[i][j + 1])
         val o = ArrayList<String>(); var i = 0; var j = 0

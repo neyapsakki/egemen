@@ -121,7 +121,7 @@ class EvActivity : Activity() {
         if (s == 1) hatirlat?.ciz(); if (s == 3) tablo?.ciz(); if (s == 2) depo?.gorundu(); altCiz(); altGoster(); geriAyarla() }
     private fun altCiz() { alt.removeAllViews(); for (x in listOf(Triple(R.drawable.eg_not, "Notlar", 0), Triple(R.drawable.eg_tablo, "Tablolar", 3), Triple(R.drawable.eg_zil, "Hatırlatmalar", 1), Triple(R.drawable.eg_depo, "Depo", 2))) { val v = x.third == sekme; val r = if (v) t.vurgu else t.soluk
         alt.addView(t.sutun().apply { gravity = Gravity.CENTER; background = t.basilir(Color.TRANSPARENT, 14); contentDescription = x.second; isSelected = v; isHapticFeedbackEnabled = false; setOnClickListener { sec(x.third) }
-            addView(t.simge(x.first, r, boy = 26, ic = 1)); addView(t.metin(x.second, 12f, r, if (v) t.orta else null).apply { setPadding(0, t.dp(3), 0, 0); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }) }, LinearLayout.LayoutParams(0, -1, 1f)) } }
+            addView(t.simge(x.first, r, boy = 26, ic = 1)); addView(t.metin(x.second, 12f, r, if (v) t.orta else null).apply { setPadding(0, t.dp(3), 0, 0); gravity = Gravity.CENTER; maxLines = 1; if (Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(8, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP) else ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, t.dp(22))) }, LinearLayout.LayoutParams(0, -1, 1f)) } }
 
     // ---- dışarıdan açılış
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); gelen(i) }

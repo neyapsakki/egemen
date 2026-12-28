@@ -28,11 +28,13 @@ object Buyuk {
         Paket.D(ASIL + "mem-efficient/onnx/model.onnx.data", 202392128, "6b962eae91bf9c9864eb8a1dc41004fead109fe09116ac9f885f4fb712e2bbe0"),
         Paket.D(ASIL + "lm/model.binary", 692072338, "89b212bfb8b6949ea174c7a2ee0f3b691f0d1538123a29289833f006c911a8b7")))
     private val ana = Handler(Looper.getMainLooper())
-    private val sira = Executors.newSingleThreadExecutor { Thread(it, "egemen-buyuk").apply { isDaemon = true } }
+    private val sira = Executors.newSingleThreadExecutor { Thread({ try { android.os.Process.setThreadPriority(5) } catch (_: Exception) {}; it.run() }, "egemen-buyuk").apply { isDaemon = true } }
     private var motor: BuyukTanima? = null; private var sayac = 0
     @Volatile private var yavas = 0
-    /** En uzun söz (saniye); daha uzununda küçük tanıma sürer. */
-    const val EN_UZUN = 180
+    /** En uzun söz (saniye); daha uzununda küçük tanıma sürer. Uzun söz konuşurken dinlendiği için bitince bekletmez. */
+    const val EN_UZUN = 900
+    /** Yazının düzelmesi en çok bu kadar beklenir (ms). */
+    const val EN_COK_BEKLE = 40_000L
     private const val SANIYE = 32000
 
     private fun bellek(c: Context) = android.app.ActivityManager.MemoryInfo().also { (c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }
@@ -51,27 +53,32 @@ object Buyuk {
     }
     private fun dinlen() { val k = ++sayac; ana.postDelayed({ sira.execute { if (k == sayac) kapat() } }, 120_000) }
     private fun kapat() { motor?.close(); motor = null }
+    /** Yazarken gelen ses; büyük tanıma dolan parçayı konuşma sürerken dinler. */
+    class Tampon : java.io.ByteArrayOutputStream() { @Synchronized fun kes(a: Int, b: Int): ByteArray = buf.copyOfRange(a, minOf(b, count)) }
+    fun ilerle(c0: Context, t: Tampon, a: BuyukTanima.Akis) { if (t.size() <= a.sinir || a.iptal || !a.surer.compareAndSet(false, true)) return; val c = c0.applicationContext
+        sira.execute { try { val s = System.nanoTime(); val b = a.sinir; val m = if (a.iptal || !acik(c)) null else ac(c); if (m != null) { m.ilerlet(a, { t.size() }, t::kes) { a.iptal }; val g = (System.nanoTime() - s) / 1e9; val sn = (a.sinir - b) / SANIYE.toDouble(); if (sn > 0 && g > sn * 1.5) yavas++ else if (g < sn * .7) yavas = 0; Log.i("EgemenBuyuk", "konuşurken %.0f sn ses, %.2f sn".format(sn, g)) } } catch (e: Throwable) { if (!a.iptal) { Log.w("Egemen", "büyük ses", e); yavas++ } } finally { a.surer.set(false) }; dinlen() } }
     fun birak() { sira.execute { kapat() } }
 
-    /** Arka iplikten çağrılır, bitene kadar bekler. Olmadıysa null: küçük tanımanınki kalır. */
-    fun yaz(c0: Context, pcm: ByteArray, dur: () -> Boolean): String? {
+    /** [pcm]: 16 kHz tek kanal. Sonuç arka iplikte bir kez verilir; olmadıysa ya da çok sürdüyse null: küçük tanımanınki kalır. */
+    fun dinle(c0: Context, pcm: ByteArray, bekle: Long = EN_COK_BEKLE, enUzun: Int = EN_UZUN, akis: BuyukTanima.Akis? = null, sonra: (String?) -> Unit) {
         val c = c0.applicationContext
-        if (!acik(c) || pcm.size < SANIYE / 2 || pcm.size > EN_UZUN * SANIYE) return null
-        val q = ArrayBlockingQueue<String>(1); val vaz = AtomicBoolean(false); val sn = pcm.size / SANIYE.toDouble()
+        if (!acik(c) || pcm.size < SANIYE / 2 || pcm.size > enUzun * SANIYE) { sonra(null); return }
+        val vaz = AtomicBoolean(false); val verildi = AtomicBoolean(false); fun ver(r: String?) { if (verildi.compareAndSet(false, true)) sonra(r) }
+        ana.postDelayed({ vaz.set(true); ver(null) }, bekle)
+        val sn = pcm.size / SANIYE.toDouble()
         sira.execute {
             var r: String? = null
             try {
                 val m = if (vaz.get()) null else ac(c)
                 if (m != null) {
-                    val t = System.nanoTime(); r = m.yazi(pcm) { vaz.get() || dur() }; val g = (System.nanoTime() - t) / 1e9
+                    val t = System.nanoTime(); r = m.bitir(akis ?: BuyukTanima.Akis(), pcm) { vaz.get() }; val g = (System.nanoTime() - t) / 1e9
                     if (g > 4 && g > sn * .7) yavas++ else yavas = 0
                     Log.i("EgemenBuyuk", "%.1f sn ses, %.2f sn".format(sn, g) + if (c.packageName.endsWith(".deneme")) " → $r" else "")
                 }
             } catch (e: Throwable) { Log.w("Egemen", "büyük ses", e); yavas++ }
-            q.offer(r ?: ""); dinlen()
+            ver(r?.ifBlank { null }); dinlen()
         }
-        val r = q.poll((6 + sn).toLong().coerceAtMost(14), TimeUnit.SECONDS)
-        if (r == null) vaz.set(true)
-        return r?.ifBlank { null }
     }
+    /** Arka iplikten çağrılır, bitene kadar bekler. */
+    fun yaz(c: Context, pcm: ByteArray, bekle: Long = EN_COK_BEKLE, enUzun: Int = EN_UZUN): String? { val q = ArrayBlockingQueue<String>(1); dinle(c, pcm, bekle, enUzun) { q.offer(it ?: "") }; return q.poll(bekle + 1000, TimeUnit.MILLISECONDS)?.ifBlank { null } }
 }
