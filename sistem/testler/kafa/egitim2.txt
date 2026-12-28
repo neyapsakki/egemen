@@ -1,0 +1,587 @@
+#soru
+güneş enerjisi kaç yılda kendini öder
+panel gölgede kalırsa ne olur
+yağmur nasıl oluşur
+kar neden beyazdır
+rüzgar neden eser
+tuzu fazla kaçırdım nasıl düzeltirim
+şekeri az koysam olur mu
+unu hangi markadan almalıyım
+hamur mayalanmıyorsa ne yapmalı
+arabanın motoru niye ısınır
+en iyi telefon hangisi sence
+bebekler ne zaman yürür
+kahve uykuyu niye kaçırır
+elma sirkesi neye iyi gelir
+Ankara ne zaman başkent oldu
+Kurtuluş Savaşı kaç yıl sürdü
+bana güzel bir söz söyle
+şu konuyu bana anlat
+canım sıkılıyor
+bugün moralim iyi değil
+sen ne biliyorsun
+seninle dertleşebilir miyiz
+insan neden rüya görür
+inverter ne işe yarar
+lityum pil soğukta bozulur mu
+robot nasıl yapılır
+bu ne demek
+kaç litre su içmeli insan
+çocuğa hangi ismi koysak
+ay neden küçülür
+neden üşürüz
+borç vermek doğru mu
+ne pişirsem akşama
+dünyada kaç ülke var
+balığın yanında yoğurt yenir mi
+#hatirlatma_sil
+veli toplantısını hallettik, ondan bahsetme artık
+usta geldi gitti, o hatırlatmayı kaldır
+yarın sabah çalmasın, izinliyim
+sabahki alarma gerek kalmadı
+o işi yaptım, bir daha söyleme
+kira yattı, hatırlatmana lüzum yok
+beni uyandırma yarın
+dişçiyi iptal ettim, onu da kaldır
+toplantı olmayacakmış, sil onu
+faturayı ödedim, uyarmana gerek yok
+o alarmı unut gitsin
+akşamki işi boşver, gitmeyeceğim
+servis meselesi kapandı, düşür
+beşteki neydi, onu kaldır
+kurduğun son şeyi iptal et
+randevu yandı, çıkar
+yarınki programı iptal et
+hepsini kaldır kafam rahat etsin, çalmasın
+#listeden_cikar
+sütü getirdim, listede dursun istemem
+yağ varmış evde, çıkar onu alınacaklardan
+pirinci buldum, üstünü çiz
+şekeri aldık, düş
+domatesle biber tamam
+çayı da aldım, silebilirsin
+listeden makarnayı at
+alınacaklardan sabunu kaldır
+tuz tamamdır
+ekmek alındı işaretle
+peynire gerek yok artık, listeden çıkar
+yoğurdu hallettim
+kolayı sil alınacaklardan
+bezi aldım çiz gitsin
+limonu aldım, düşebilirsin
+#sayac
+yumurtayı koydum, altı dakikaya haber ver
+çayı ocağa aldım, on dakika say
+pilavın suyunu çekmesi on iki dakika, tut
+yirmi dakika başlat bakalım
+fırına verdim, yarım saat süre tut
+on dakikaya çal
+üç dakika dayanayım, say
+kronometreyi elli saniyeye kur
+hamur dinlensin, yirmi beş dakika ver
+sekiz dakikası var makarnanın
+şunu haşlıyorum, dört dakika
+çeyrek saat tut bana
+kahve demlensin beş dakika
+geri sayım, kırk saniye
+yedi dakika sonra öt
+bir buçuk saat say
+ocakta süt var iki dakika
+#hatirlatma_tasi
+yarınki toplantı bir saat ileri alındı
+sabah alarmını yarım saat geciktir
+uyandırmayı altıya çeksene
+ilacı bir saat sonraya bırak
+dişçi perşembeye alındı, düzelt
+kargo öbür güne sarkmış
+beni yarım saat geç uyandır
+muayene saati üçe alınmış
+altıdaki alarm yedi olsun
+veli toplantısı ertelendi haftaya
+kuaförü iki saat sonraya at
+akşamki işi yarına bırakalım
+misafir yarın gelecekmiş, tarihi değiştir
+uçak saati değişti dokuz oldu
+#hatirlat
+muhasebeciye evrakları salı götüreceğim
+bir saate kadar hamuru yoğurmam şart
+ayın ilk günü aidat yatacak
+yarın beşe doğru arabayı yıkatacağım
+gece yarısı kombiyi kapat de
+çarşamba öğlen kargoya çıkacağım, unutturma
+akşam ezanında ilacımı içeyim
+her ayın on beşinde taksit var
+cuma akşamı yemeğe gidiyoruz, dürt beni
+pazartesiye fatura son gün
+sabah yedide kapıyı açmam lazım
+yarın bir ara ustayı aramam gerekiyor
+doğum günü ayın yirmi beşinde, hediye almam lazım
+üç gün sonra muayenem var
+#hatirlatma_liste
+cumartesiye bir şey koymuş muyduk
+haftam yoğun mu
+sıradaki işim ne
+bana ne hatırlatacaktın
+bu akşam bir işim var mı
+kaç işim kaldı bugün
+önümüzdeki hafta boş muyum
+kurulu ne var ne yok
+yarın kaçta kalkıyorum
+sabah alarm var mı
+hangi gün doktora gidiyordum
+salıya ne koymuştum
+ajandam ne diyor
+#not_ara
+kombici ne kadar istemişti
+usta kaç lira demişti, yazmıştım
+elektrikçinin adını nereye yazdık
+arabanın plakasını yazmıştım, neydi
+fayansın ölçüsü kaçtı, notuma bak
+anahtar nerede diye yazmıştım
+boyanın kodu neydi
+sayaç kaçta kalmıştı, yazmıştım
+muhasebeci ne demişti, bak
+marangozla ilgili ne yazdım
+kapının ölçüsünü bul notlardan
+jeneratörün yağını ne zaman değiştirmişim
+yazdıklarımın içinde boya geçiyor mu
+lastiğin numarasını söyle, kaydetmiştik
+geçen gün ne yazdırmıştım sana
+#not_al
+unutmayayım diye söylüyorum, sayaç üç yüz on
+yaz kenara, usta perşembe yok
+aklımda kalsın, dolabın anahtarı çekmecede
+kaydet, jeneratörün yağı bugün değişti
+fikir geldi, tezgahı öne alalım
+bunu bir yere yaz, borcu iki bin kaldı
+not düş, kiracı aradı
+şunu tut aklında, boyanın kodu yetmiş iki
+yazıver, kapı ölçüsü doksan
+bir bilgi, su sayacı yenilendi
+tornacı cumaya söz verdi, not olsun
+adamın adı Selim, yaz
+#listeye_ekle
+süt bitmiş eve alınacak
+çöp torbasıyla sabun lazım
+pil de alalım
+marketten yumurta alayım, yaz
+domates biber patlıcan lazım
+tuz azalmış, yazıver
+şampuan kalmadı
+bezle ıslak mendil ekleyelim
+pazardan soğan alınacak
+listeye kahve at
+evde peynir yok
+çay da bitmek üzere
+#kisi_ara
+açmadı bir daha ara
+yengemi bağla
+kayınbiraderi bir ara bakalım
+amcamı çevir
+tekrar dene ustayı
+marangozun telefonunu çevir
+enişteyle konuşacağım
+muhasebeciyi arıyorum
+kızımı ara
+ona bir telefon edelim, Selim'e
+teyzemi çaldırsana
+#mesaj
+yengeme yaz akşam yemeğe geliyoruz
+oğluma de ki kapıyı kapatsın
+enişteye bildir araba hazır
+ustaya ilet, yarın gelmesin
+eşime haber ver geç kalacağım
+kardeşime söyle anahtarı bıraksın
+muhasebeciye at, evraklar hazır
+kızıma yaz, ders bitince arasın
+WhatsApp'tan Selim'e yaz, yoldayım
+komşuya de ki su kesilecek
+#haber
+bugün gazeteler ne yazmış
+neler konuşuluyor memlekette
+deprem olmuş mu bir yerde
+gündemi özetle bakalım
+futbolda ne oldu
+hükümet ne açıklamış
+bugün dünyada ne olmuş
+ne var ne yok gündemde
+son gelişmeleri ver
+emekliye zam çıkmış mı bak
+maçlar ne oldu
+neler olup bitiyor dışarıda
+#harita
+buradan Bolu'ya kaç kilometre
+Kastamonu ne kadar çeker
+buraya en yakın pastane
+otogara nasıl gidilir
+Ilgaz uzak mı
+sanayiye yol tarifi
+Ankara'ya kaç saatte varırım
+yakınlarda çay bahçesi var mı
+nerede yemek yenir buralarda
+oto elektrikçi arıyorum yakında
+postane nerede
+beni sanayiye götür
+#hesap
+yüz liranın yüzde yirmisi
+üç yüzün yarısı
+yedi yüz ellinin üçte biri
+on kasa kasası iki yüzden ne eder
+bin beş yüz lirayı dört kişiye bölersek
+seksen kere on iki
+kilosu kırk liradan on beş kilo
+beş yüzden yüzde on düş
+iki bin üç yüzden dört yüz çıkar
+altı koliden yirmişer tane
+yirmi beş kilosu dört yüzse kilosu kaça gelir
+#doviz
+dolar kaç olmuş
+sterline bak
+euroda son durum
+yüz dolar bozdursam ne alırım
+altının gramı kaça
+döviz ne alemde
+#hava
+şemsiye alayım mı
+dışarısı buz mu
+bugün üşür müyüm
+hafta sonu yağar mı
+yollar buzlu mu yarın
+kalın mı giyineyim
+Kastamonu'da kar var mı
+çamaşır kurur mu bugün dışarıda
+gece dondurur mu
+#muzik
+sustur şu şarkıyı
+müziği kes
+kapat şu türküyü
+şarkıyı atla
+geç bunu, sıradaki gelsin
+çalanı durdur
+tekrar başlat müziği
+kaldığım yerden devam
+bir önceki parçaya dön
+çalsın bakalım yine
+#telefon_ayar
+sesini kıs telefonun
+sus artık, sessize geç
+ekran gözümü yoruyor
+bluetooth'u kapat
+feneri söndür
+önümü göremiyorum ışık
+ses gelmiyor, yükselt
+interneti kapat, wifi
+telefon ötmesin
+biraz daha aç sesi
+#tabloya_ekle
+mazota sekiz yüz gitti yaz
+lastikçiye bin iki yüz verdik
+çaycıya elli lira, masraf
+marketten üç yüz yirmilik alışveriş yaptım, işle
+kasaya iki bin girdi
+tüpe dört yüz verdim gidere
+bugün üç yüz harcadım yaz
+elektrik faturası dokuz yüz, masrafa geç
+tamirciye yedi yüz bayıldım
+harçlık verdim yüz elli kaydet
+#tablo_toplam
+mazota ne vermişim bu ay
+elimden ne çıkmış
+toplam harcamam kaç
+lastikçiye ne ödedim toplam
+bu hafta kaç para gitmiş
+çok açılmışım, topla bakalım
+kasaya ne girmiş bu ay
+masrafları bir hesapla
+markete giden ne kadar
+#saat_tarih
+bayrama ne kadar var
+kurban ne zaman bu sene
+bugün ne günü
+ramazana kaç gün kaldı
+saat kaçı gösteriyor
+hangi aydayız
+#telefon_durum
+şarj ne durumda
+pilim akşama yeter mi
+yüzde kaç pil var
+telefon kapanır mı birazdan
+#uygulama_ac
+kameraya geç
+fotoğraflarıma bakayım
+WhatsApp'ı getir
+hesap makinesi aç
+takvime gir
+YouTube'a gir
+#uygulamada_ara
+Trendyol'da ayakkabıya bak
+sahibinden araba bakalım
+YouTube'dan Neşet Ertaş aç
+Hepsiburada'da kulaklık ne kadar bak
+Google'da ekmek tarifi arat
+#doviz
+50 dolar kaç lira
+avro uçmuş diyorlar, bak bakayım
+dolar kaça dayandı
+elimde iki yüz dolar var, bozdursam ne eder
+euro almış başını gitmiş, kaç olmuş
+yeşillik ne alemde, dolar kaça bakıyor
+çeyrek altın aldı başını gitti mi
+üç yüz euro Türk parasıyla ne yapar
+#haber
+Haberlere bir bak bakalım neler varmış.
+asgari ücrete ne olmuş, duydun mu
+bugün neler yazıp çizmişler
+deprem mi olmuş, bir baksana
+depremle ilgili ne diyorlar
+fenerin maçı ne oldu acaba
+memlekette ne var ne yok, bir bak
+ne olmuş dünyada bugün, özet geç
+son dakika bir gelişme var mı
+#harita
+Ankara'ya kaç saatte varırım
+Ilgaz'a buradan kaç kilometre çeker
+Kastamonu buradan ne kadar tutar arabayla
+beni hastaneye götür, yolu bilmiyorum
+benzin bitiyor, en yakın pompa nerede
+buralarda nöbetçi eczane var mı
+buraya en yakın atm
+en yakın eczane nerede kaldı
+kaybolduk galiba, eve yol göster
+tuvalet lazım, yakınlarda cami var mı
+#hatirlat
+Beni beşi kırk, beşe alarm, kur uyandır.
+akşam ezanından sonra dedemi arayacağım, unutursam söyle
+aman ha ayın birinde kira yatacak, atlamayalım
+bana gece on birde kombiyi kıs diye bağır
+beni öğlen kestirmeden kaldır, bir saat uyuyacağım
+bir buçuk saate kadar toplantı biter, sonra beni dürt
+hanımın ilacını unutuyorum hep, akşamları dürt beni dokuz gibi
+iki saat sonra fırını kapatmam lazım
+iki saate kadar fırından ekmekleri çıkarmam şart
+kızın doğum günü perşembe, pastayı ayarlamam lazım
+pazartesi öğlen gibi muhasebeciye uğramam gerekiyor
+perşembe günü saat 11 de toplantım var
+sabaha karşı dörtte fırın yanacak, ayakta olayım
+salıya kadar vergi yatacak, haberdar et
+tapu işi için ayın yirmi ikisinde belediyeye gidilecek, kaçırmayayım
+ya bana yarın sabah dokuzda un siparişini hatırlatsana
+yarın ikindi gibi kargocu gelecek, evde olayım
+yarın kombici gelecekti ya saat ona doğru, aklımda tut
+yarın sabah ekmek dağıtımı erken, beşte kalkayım
+çocuğun okul parasını ayın başında yatırmam lazım, aklımda olsun
+#hatirlatma_liste
+akşama bir şey var mıydı aklında
+bana bugün için bir şey demiş miydin
+bu hafta neler yapacağım
+cumaya planım dolu mu
+pazar günü doluyum galiba, kontrol etsene
+yarın akşam için sözüm var mıydı birine
+yarın bir işim gücüm var mı benim
+yarın sabaha ne kurmuştum ben
+çarşambayı bir kontrol et bakayım boş mu
+önümde ne var ne yok, takvime bak
+önümüzdeki günlerde ne işlerim birikmiş
+#hatirlatma_sil
+belediye işi bitti, ondan bahsetme artık
+kirayı hatırlatmana lüzum yok artık
+muhasebeci işini hallettim, düşür onu listenden
+o alarmı boşver, kaldır gitsin
+o dişçi meselesini iptal et, gitmiyorum artık
+sabahkini iptal ediyorum, uyuyacağım
+veteriner randevusu yattı, çıkar onu
+yarınki uyandırmaya gerek kalmadı
+#hatirlatma_tasi
+beni uyandırmayı kırk dakika geciktiriver
+doktor randevusunu bir saat geriye çekelim
+dokuzdaki alarmı ona al
+kargocu yarına kalmış, saatini ona göre düzelt
+kuaför saatini iki saat öteye it
+muhasebeci görüşmesi salıya kaldı
+toplantı ertelenmiş, cumaya kaydırıver
+yarınki işi öbür güne bırakalım
+#hava
+Bolu tarafı karlı mıdır şimdi
+arabayı yıkatsam yağmur yer mi yarın
+ayaz var mı dışarıda
+cumartesi piknik yapsak ıslanır mıyız
+güneş açacak mı öğleden sonra
+hava nasıl bugün
+kaban mı giysem yelek mi
+montumu alayım mı, soğuk mu dışarısı
+yarın çamaşır assam kurur mu, yağmur yağar mı
+yollar buz tutar mı gece
+üstüme kalın bir şey alayım mı dışarı çıkarken
+#hesap
+1250 çarpı 3 kaç
+2450 lirayı üç kişi bölüşecek, adam başı ne düşer
+altı yüz liranın dörtte biri kaç
+bin liradan yüzde on beş düşsek ne kalır
+bin sekiz yüzü altı kişi bölüşsek
+dokuz yüzün üçte ikisi
+on iki çuvaldan ellişer kilo ne eder
+sekiz kasa domates, kasası yüz kırktan ne tutar
+yedi kere sekiz kaçtı ya
+#kisi_ara
+Orhan'a bir telefon aç
+bizim muhasebeciyle görüşeyim, bağla
+bizim oğlanı arayalım bir
+eczacının numarasını çevir
+enişteye bir çaldır
+kardeşimi ara
+kayınpederi bağla bana
+usta açmadı, bir daha dene
+#listeden_cikar
+deterjana gerek kalmadı, kaldır listeden
+diş macununu buldum evde, sil onu
+limon tamam, düşebilirsin
+muzdan vazgeçtim, listede kalmasın
+peçeteyi aldım, üstünü çiz
+sütü aldım, listeden çıkar
+çayı aldım, onu çizebilirsin
+#listeye_ekle
+alışveriş listesine süt ekmek yumurta ekle
+bakkaldan çay alacağım listeye giriver
+bulaşık süngeri de alalım, ekle
+diş macunu da bitmek üzere, eklersin
+kömür de kalmamış, alınacaklara yazıver
+makarna da alınacak, unutma yaz oraya
+marketten bir de limon alıver diye yaz
+peçeteyle deterjan lazım eve
+süt de bitmiş, listeye at
+#mesaj
+Orhan'a mesaj at yarın müsait mi
+abime yaz bakalım, arabayı sen mi aldın
+anneme söyle akşama yemeğe geliyoruz
+hanıma de ki kapıyı kilitlemesin
+hanıma yaz, ekmek alıp geliyorum
+ortağa bildir, mal yarın sabah orada
+oğluma ilet, okuldan çıkınca dükkâna gelsin
+ustaya ilet, yarın gelmesin
+#muzik
+bir öncekini çal yine
+bu şarkıyı atla
+bu şarkıyı sevmedim, başkası gelsin
+kaldığı yerden çalsın
+müziği durdur
+sustur şu müziği
+sıradaki şarkıya geç
+yeter artık kapat müziği
+#not_al
+adamın plakasını geçir bir yere, otuz dört kd yüz
+aklıma bir şey geldi kaydet, arka duvara dolap yapılacak
+bak yazıver, plaka on sekiz abc yüz yirmi
+bir kenara yaz, elektrikçinin istediği kablo 2.5 luk
+bunu unutmayayım diye söylüyorum, anahtar üst komşuda
+kayda geçir, jeneratörün yağı değişti bugün
+kenarda dursun, boyacının adı Selahattin
+not düşelim, su sayacı dört yüz on iki gösteriyor
+tornacı cuma teslim ederim dedi, bunu bir yere iliştir
+unutmadan, dolabın ölçüsü yüz seksene altmış, kaydet bunu
+şu lafı kaçırmadan yaz, kombici iki bin beş yüz dedi
+şunu not alır mısın kapının anahtarı komşuda
+#not_ara
+anahtar kimdeydi, yazmıştık ya
+arka duvar için bir şey yazmıştım, okusana
+boyacının adını ne diye yazmıştım
+geçen gün bir kargo numarası vermişti adam, bul bakalım
+jeneratörle ilgili ne konuşmuştuk, bak yazdıklarıma
+kapının ölçüsünü nereye yazmıştım ben
+kombici kaç para demişti
+su sayacı kaçı gösteriyordu, nota bak
+tornacı ne zaman teslim edecekti, not düşmüştük
+#saat_tarih
+ayın kaçı oldu bugün
+ayın kaçındayız
+bayrama kaç gün var
+bugün günlerden ne
+hangi aydayız unuttum
+kurban bayramına ne kaldı
+saat kaç
+saat kaça geldi
+#sayac
+10 dakika sayaç kur
+hadi üç dakika say bakalım
+kırk beş saniye tutar mısın spor yapıyorum
+makarna attım suya, on bir dakikası var
+yarım saat tut, tavuk fırında
+yumurta kaynıyor, sekiz dakika tut
+çay demleniyor, çeyrek saat sonra öt
+çayın altını kıstım, yedi dakikaya haber et
+#soru
+Atatürk kaç yılında doğdu
+Everest kaç metre
+Osmanlı ne zaman kuruldu
+bana bir fıkra anlat
+bana bir fıkra anlat
+bana kısa bir dua yaz
+bana moral ver biraz
+bir isim öner, oğlan olacak
+canım sıkkın bugün
+canım çok sıkılıyor
+ekmek bayatlamasın diye ne yapılır
+eyvallah, sağ olasın
+güneş panelleri kışın çalışır mı
+hamur neden ekşir
+insan neden esner
+mayayı fazla koyarsam ne olur
+sen insan mısın
+çocuklar neden inatçı olur
+çok yoruldum bugün
+#tablo_toplam
+bu ay elim ne kadar açılmış, topla bakayım
+bu ay ne kadar masraf yapmışım
+bu hafta cebimden ne çıktı
+lastiğe toplamda ne vermişim
+mazot parası toplamı ne tuttu
+mazota çok para gidiyor, ne kadar vermişim bu ay
+paranın çoğu nereye gidiyor, topla göreyim
+yemeğe ne gitmiş toplamda
+#tabloya_ekle
+bugün 1200 lira elektriğe verdim, masrafa işle
+bugün kasaya dört bin lira girdi, tabloya geç
+elden üç yüz elli verdim çaycıya, gidere işle
+elektrikçiye altı yüz elli ödedik, gider hanesine
+lastikçiye bin sekiz yüz bayıldım, işle bunu
+masraf tablosuna dün 750 liraya mazot aldım ekle
+mazota bin iki yüz verdim, masrafa yaz
+çarşıda iki yüz lira harcadım bugün, kaydına geç
+#telefon_ayar
+ekran gözümü alıyor, kıs biraz
+elektrik gitti, bir ışık tutsana
+feneri aç
+gece oldu ekranı kısıver
+gözümü aldı bu ekran
+interneti açıver, wifi
+kablosuz kulaklığı bağlayacağım, bluetooth
+komşular uyuyor, sesini alçalt
+kulağım patladı, kıs şunu
+sesi biraz kıs
+sesin çıkmıyor, aç şunu
+telefon çok bağırıyor, biraz sakinleştir
+wifi yi kapat
+çok karanlık, ışık yak telefondan
+ışığı söndür telefonun arkasındaki
+#telefon_durum
+telefon kapanacak mı, şarj ne halde
+şarj gidiyor mu hızlı
+şarjım ne kadar dayanır, yüzde kaç
+şarjım yüzde kaç
+#uygulama_ac
+WhatsApp'ı aç
+YouTube'u çalıştır
+bir WhatsApp'a bakayım
+fotoğraf çekeceğim, kamerayı getir
+galeriye gir, resimlere bakacağım
+hesap yapacağım, makineyi aç
+şu fotoğraflara bir bakayım, aç
+şu İnstagram'a bir gireyim
+#uygulamada_ara
+Hepsiburada'dan ucuz bir ütü bakıver
+Müslüm babadan bir şeyler çal YouTube'dan
+Neşet Ertaş çalsın, YouTube'dan bul
+Trendyol'da şarj aleti bak, ucuzundan
+Trendyol'dan kışlık bot bakalım
+YouTube'dan Neşet Ertaş aç
+YouTube'dan motor tamiri videosu aç
+ikinci el buzdolabı bak sahibinden

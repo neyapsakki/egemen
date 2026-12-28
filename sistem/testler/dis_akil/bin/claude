@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+import sys, json, os, pathlib
+a = sys.argv[1:]; soru = sys.stdin.read()
+assert a[a.index("-p") + 1] == "Standart girdideki isteği yerine getir.", a
+pathlib.Path(os.environ.get("KAYIT", "/tmp/dis_kayit.json")).write_text(json.dumps({"arg": a, "soru": soru, "cwd": os.getcwd(), "dosyalar": sorted(os.listdir("."))}))
+if "HATA" in soru: print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "result": "Invalid API key · Please run /login"})); sys.exit(1)
+if "acceptEdits" in a: pathlib.Path("rapor.md").write_text("# Rapor\nClaude yazdı\n")
+print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": "CEVAP: " + soru[:200], "total_cost_usd": 0}))

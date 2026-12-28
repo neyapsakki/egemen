@@ -1,0 +1,60 @@
+aman ha ayın birinde kira yatacak, atlamayalım|hatirlat
+bana gece on birde kombiyi kıs diye bağır|hatirlat
+pazartesi öğlen gibi muhasebeciye uğramam gerekiyor|hatirlat
+iki saate kadar fırından ekmekleri çıkarmam şart|hatirlat
+önümüzdeki günlerde ne işlerim birikmiş|hatirlatma_liste
+cumaya planım dolu mu|hatirlatma_liste
+akşama bir şey var mıydı aklında|hatirlatma_liste
+muhasebeci işini hallettim, düşür onu listenden|hatirlatma_sil
+yarınki uyandırmaya gerek kalmadı|hatirlatma_sil
+kirayı hatırlatmana lüzum yok artık|hatirlatma_sil
+muhasebeci görüşmesi salıya kaldı|hatirlatma_tasi
+doktor randevusunu bir saat geriye çekelim|hatirlatma_tasi
+makarna attım suya, on bir dakikası var|sayac
+çay demleniyor, çeyrek saat sonra öt|sayac
+not düşelim, su sayacı dört yüz on iki gösteriyor|not_al
+bunu unutmayayım diye söylüyorum, anahtar üst komşuda|not_al
+kenarda dursun, boyacının adı Selahattin|not_al
+kömür de kalmamış, alınacaklara yazıver|listeye_ekle
+peçeteyle deterjan lazım eve|listeye_ekle
+bulaşık süngeri de alalım, ekle|listeye_ekle
+peçeteyi aldım, üstünü çiz|listeden_cikar
+deterjana gerek kalmadı, kaldır listeden|listeden_cikar
+boyacının adını ne diye yazmıştım|not_ara
+su sayacı kaçı gösteriyordu, nota bak|not_ara
+anahtar kimdeydi, yazmıştık ya|not_ara
+mazota bin iki yüz verdim, masrafa yaz|tabloya_ekle
+elektrikçiye altı yüz elli ödedik, gider hanesine|tabloya_ekle
+mazot parası toplamı ne tuttu|tablo_toplam
+bu hafta cebimden ne çıktı|tablo_toplam
+sekiz kasa domates, kasası yüz kırktan ne tutar|hesap
+dokuz yüzün üçte ikisi|hesap
+bin sekiz yüzü altı kişi bölüşsek|hesap
+dolar kaça dayandı|doviz
+üç yüz euro Türk parasıyla ne yapar|doviz
+montumu alayım mı, soğuk mu dışarısı|hava
+cumartesi piknik yapsak ıslanır mıyız|hava
+son dakika bir gelişme var mı|haber
+depremle ilgili ne diyorlar|haber
+kayınpederi bağla bana|kisi_ara
+usta açmadı, bir daha dene|kisi_ara
+oğluma ilet, okuldan çıkınca dükkâna gelsin|mesaj
+abime yaz bakalım, arabayı sen mi aldın|mesaj
+galeriye gir, resimlere bakacağım|uygulama_ac
+YouTube'u çalıştır|uygulama_ac
+Trendyol'dan kışlık bot bakalım|uygulamada_ara
+YouTube'dan motor tamiri videosu aç|uygulamada_ara
+en yakın eczane nerede kaldı|harita
+beni hastaneye götür, yolu bilmiyorum|harita
+telefon çok bağırıyor, biraz sakinleştir|telefon_ayar
+ışığı söndür telefonun arkasındaki|telefon_ayar
+interneti açıver, wifi|telefon_ayar
+bu şarkıyı atla|muzik
+kaldığı yerden çalsın|muzik
+ayın kaçı oldu bugün|saat_tarih
+kurban bayramına ne kaldı|saat_tarih
+şarjım ne kadar dayanır, yüzde kaç|telefon_durum
+çocuklar neden inatçı olur|soru
+güneş panelleri kışın çalışır mı|soru
+bana bir fıkra anlat|soru
+canım sıkkın bugün|soru

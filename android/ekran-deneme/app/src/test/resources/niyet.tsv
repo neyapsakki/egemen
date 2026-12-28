@@ -1,0 +1,400 @@
+lütfen oğlumun odasının ışığını kapat	diger	0.9951
+en sonki uluslararası haberleri oku	diger	0.9888
+şu anda çalan müzik ne	diger	0.9659
+yarın sabahki toplantılarımı söyle	listele	0.8714
+ayın beşi hangi gün	saat	0.9992
+melek'in e-posta adresi ne	diger	0.9999
+öğle yemeği buluşmasından bir saat önce beni bilgilendirmek için bir hatırlatıcı ayarla	kur	0.9989
+öğlen tabletleri almak için alarm kurdum mu	listele	0.9604
+obama günlük hayatında neler yapıyor	diger	0.9391
+her zamankinden yap	diger	0.7951
+meksikanın başkenti neresidir	diger	0.9979
+hey siri hoparlörlerin sesini kıs	ses_kis	0.446
+dünyada en çok volkan olan yer neresidir	diger	0.9999
+bu ay tanıdığım birinin doğum günü var mı	diger	0.5813
+benim geceyarısı sevdası çalma listemi çal	muzik	0.7983
+bir pilav tarifine ihtiyacım var	diger	0.951
+az önce paylaştığım fotoğrafımı beğenen var mı	diger	0.9812
+trt fm aç	diger	0.9988
+bana içecek lazım	diger	0.8418
+saklı hatırlatıcılar ı göster	listele	0.9826
+olly bağdat caddesi için yol tarifine ihtiyacım var	diger	0.9508
+listemdeki herhangi bir özel etkinlik	diger	0.9873
+on mil içinde dükkanlar neler	diger	0.9784
+trafik sıkışıklığının bu kadar uzun sürmesinden nefret ediyorum	diger	0.999
+dışarıda anlık sıcaklık nedir	hava	0.9822
+ışık rengini değiştir	diger	0.9998
+bugünkü toplantılarım için hangi bilgileri bilmeliyim	listele	0.9887
+olly listede başka herhangi bir şey kaldı mı	diger	0.9903
+etkinliklerin saatlerini ver	listele	0.9292
+etkinlik yarat	kur	0.9172
+lütfen internet araması yapıp italyan yemekleri pişirmek için uygun youtube videoları göster	diger	0.998
+aydından izmire bir tren bileti al	diger	0.9999
+sıcaklık kaç derece	hava	0.9993
+sana toplu iğne başında kaç meleğin dans edebileceğini sormak istiyorum	diger	0.7891
+bu akşam çim biçmem mümkün olacak mı	hava	0.9838
+reggae istiyorum	diger	0.8674
+bana en sonki hürriyet manşetlerini oku	diger	0.9956
+ceza çal	muzik	0.9976
+dinlediğimiz bu müzik türüne ne ad verirsin	diger	0.9731
+yaklaşmakta olan etkinlik neydi	diger	0.45
+internetimi kapat	diger	0.9736
+lütfen kahve cezvemi aç	diger	0.9973
+bugün ben ne seyredeyim	diger	0.5367
+john'dan gelen herhangi bir yeni e-posta	diger	0.9997
+mayıs ayı için planlarım neler	listele	0.9666
+kent etrafında neler oluyor	diger	0.9965
+son on dakikada hiç e-posta aldım mı	diger	0.9997
+bu ay ne sıklıkta yemek yediğim gibi benim için yaptığın şeyler hakkında istatistikler söylemeni istiyorum	diger	0.979
+şimdi kahve hazırla	diger	0.9991
+bugün ne yapacağım	listele	0.4942
+ezhel in sesli kitap ından bir şarkıyı kaldığı yerden devam ettir	diger	0.9969
+kartal a ilk metro saat kaçta	diger	0.6068
+bugün saat dörtten sonra alınan yeni bir e-posta var mı	diger	0.9926
+hadisenin biyografisini göster	diger	0.9992
+bugün çarşamba mı	saat	0.7738
+üçten beşe kadar toplantı hatırlatıcıları	listele	0.7541
+e-postayı cevapla	diger	0.9963
+roombayı etkinleştir	diger	0.8143
+let it go şarkısını çal	muzik	0.9752
+alışveriş listeme muz ekle	not	0.9536
+şikayet tweeti at	diger	0.9999
+oraya doğru git	diger	0.9112
+listemden güzel bir şarkı çal	muzik	0.9295
+bir sonraki podcast bölümüne devam et	diger	0.9996
+sosyal medya	diger	0.9967
+yakında gerçekleşecek etkinlikler hangileri	diger	0.7875
+istanbul boğazı'nda bana resim sergisi göster	diger	0.9892
+pazar günü sabah saat beşte trenle aksaray'a gitmem gerekiyor	kur	0.5704
+hey aldığım bir postayı cevapla	diger	0.9988
+bugün kiminle buluşacağım	listele	0.4735
+masraflar listeme beş lira harcadığımı ekle	not	0.6246
+listelenen son öğeyi sil	diger	0.9967
+salı günü toplantı için otuz dakikalık hatırlatma	kur	0.9934
+netflix izyleytakılmak ister misin	diger	0.995
+müebbet kelimesinin anlamı nedir	diger	0.9987
+bu öğeyi listeden kaldırabilir misin	diger	0.9916
+sıradaki podcast bölümüne atla	diger	0.9999
+mcdonalds hakkında iğrenmiş yüz suratı tweet'i at	diger	0.9972
+lütfen hoparlörün sesini azalt	ses_kis	0.884
+can ile yarın üçte buluş	kur	0.6796
+oğulcan'dan herhangi bir yeni e-posta aldım mı	diger	0.9997
+ramazan bayramı haftanın hangi günü	saat	0.9704
+bugün new jersey için en ucuz uçak biletlerini göster	diger	0.9642
+kişiler lütfen	diger	0.9892
+benim kütüphanemden bir podcast çal	diger	0.996
+bana yirmi altı martta yaklaşan yıllık etkinliğin ayrıntılarını verebilir misin	kur	0.5561
+etkinlik ne zaman başlıyor	listele	0.9398
+buralarda hiç iyi pizzacı var mı	diger	0.9921
+kırk doların yüzde onu kaç lira	diger	0.8578
+havaalanı na taksi çağır	diger	0.9973
+benim bölgemde oynayan bir film öner	diger	0.9999
+bir şikayet ile ilgili tweet atman gerekiyor	diger	0.9982
+kürenin ne olduğunu açıkla	diger	0.9944
+nazan öncelin doğum günü nedir	diger	0.8899
+benim için ntv radyo'yu aç	diger	0.9963
+yarın için toplantı ile ilgili bir hatırlatma koydun mu	kur	0.7925
+şimdi yağmur yağacak mı	hava	0.9994
+podcastin bir sonraki bölümüne git lütfen	diger	0.999
+bana yakın filmleri ara	diger	0.9992
+takvimimden tüm etkinlikleri sil	sil	0.9997
+anneme denizin doğum günü partisinin pazar günü olduğunu söylemek için bir email gönder	diger	0.9859
+insanlarla kıyaslamak	diger	0.9904
+prömiyer lig de bugün hangi takımlar oynuyor	diger	0.9909
+gelecek ay için benim toplantı mı göster	listele	0.9083
+bana biraz iş dünyası haberlerini söyle	diger	0.9997
+tayyip erdoğan ile ilgili son haberler neler	diger	0.9998
+wemo prizini kapat	diger	0.9987
+kırmızı aydınlatma istiyorum	diger	0.9613
+sandalye nedir	diger	0.9883
+superonline a bir şikayet tweeti at	diger	0.9999
+şu an izmir'de saat kaç	saat	0.9993
+günüm harika geçti	diger	0.9812
+netaş güncel hisse senedi oranı	diger	0.9997
+hey eve teslimat var mı	diger	0.9993
+aileme hepinizi seviyorum diyen bir eposta yaz	diger	0.9998
+benim spotify dans listemi çal	muzik	0.9986
+bana büyükşehir opera binasına giden tren tarifelerini göster	diger	0.9999
+lütfen halitin bana gönderdiği epostaya söyle paraya şimdi acil ihtiyacım var	diger	0.9858
+bugün çok mutluyum konser için bilet aldım	diger	0.9386
+araba lastiklerimi yakın zamanda kar lastiklerine çevirmeli miyim	diger	0.6216
+şu anda çalmakta olan şarkı ile ilgili fikri ve bu şarkıyı hangi oynatıcın tarafından desteklendiğini kaydetmek istiyorum	diger	0.9952
+bugünkü spor haberleri nelerdir	diger	0.9964
+safran yerine ne kullanılabilir	diger	0.9984
+c. n. n. den son haberleri duymak istiyorum	diger	0.9932
+pizza hut adrese teslimat yapıyor mu	diger	0.9996
+bana hakkındayı hatırlat	kur	0.9848
+bugün takvimimde ne var	listele	0.9926
+nereden paket adana yemeği ve bir duble rakı alabilirim	diger	0.9995
+new york köprüsü teklifi için en son güncelleme nedir	diger	0.9947
+can son zamanlarda bana hiç e-posta gönderdi mi	diger	0.9998
+ışıkları loşa çevir	diger	0.9999
+olly yemek nerede	diger	0.9955
+hoparlörleri sessize al	sessiz	0.9938
+lütfen sesi kıs	ses_kis	0.9383
+tarkan dan şarkılar aç	muzik	0.9209
+ışıkların parlaklığını artır	diger	0.9973
+banyo ışıklarını kapat	diger	0.9998
+bu yıl yirmi dokuz ekim için herhangi bir planım var mı	listele	0.952
+garajdaki ışığı açık mı bıraktım	diger	0.9839
+bu müziği çok seviyorum lütfen bunu dans listeme kaydedip beğendimi hatırla	diger	0.9529
+ışıkları artır	diger	0.9986
+paris'te hava on dereceden az mı olacak	hava	0.9917
+bana bir tren bileti ayırt	diger	1.0
+ekran parlaklığımın statüsünü istiyorum	diger	0.9879
+toplantımı yeniden ayarlayabilir misin	kur	0.9183
+bana ecevitin ne zaman doğduğunu söyle	diger	0.8873
+oturma odasındaki ışıkları kıs	diger	0.9999
+sıcak konu	hava	0.6615
+bugün dünyada neler oluyor	diger	0.9922
+murat boz çalma listesini aç	muzik	0.9097
+bugün günlerden ne	saat	0.9694
+çarşamba için saat öğleden önce on birde bir satış toplantısı planla	kur	0.9616
+iki yüzü dörde böl	hesap	0.8737
+bak	diger	0.9084
+olly caz türü müzik çal	muzik	0.9889
+senin geliştiricilerin kimler	diger	0.9961
+görevleri aç gelecekteki etkinlikleri sil	sil	0.7931
+lütfen benim için podcast çal	diger	0.9885
+acilen iki burger ve bir kola istiyorum	diger	0.9573
+bu program planlanmış mı	listele	0.9984
+bu haftanın alışveriş listesini yapmak istiyorum	diger	0.5226
+kıvanç tatlıtuğun doğum tarihi ne zaman	diger	0.4731
+yeni futbol oyun kurallarını tanımla	diger	0.9997
+rock metal çalma	muzik	0.9699
+hey bana bugünkü toplantılarımdan daha fazla bahset	listele	0.964
+fularsız entellik programına bağlan	diger	0.9393
+roma ve gregoryen takvimi arasındaki farklar nelerdir	listele	0.5686
+benim rock müzik için hazırladığım çalma listemi aç	muzik	0.9321
+sütü alışveriş listesinden çıkar	diger	0.9918
+bana fox t. v.'den popüler haberleri ver	diger	0.9986
+evimin ışıklarının rengini maviye değiştirmem gerekiyor	diger	0.9956
+pawel'ın e-postasına cevap ver	diger	0.9996
+sadece önümüzdeki haftalarda adana'nın hava durumunu bana bildir	hava	0.8369
+yedi yüz	diger	0.5652
+şarkı nın sanatçısı kim	diger	0.9657
+postaneyi cumartesi yapılacak işler listeme ekle	not	0.5328
+bu şarkı yı tekrar çalma	diger	0.9398
+google ankara 'ya tren saatleri	diger	0.9987
+orhan pamukun doğum günü ne zaman	listele	0.4941
+f. m. çal	muzik	0.9116
+sıradaki bölüm ü başlat	diger	0.9875
+bana yakındaki müzik etkinliklerini göster	diger	0.9031
+bunun için bir hatırlatıcı kur	kur	0.9935
+daha sessizce konuş lütfen	ses_kis	0.6906
+derya benimle boşanma hakkında konuşmak istiyor lütfen ben müsait olur olmaz bir toplantı ayarlar mısın	kur	0.704
+şarkı ile ilgili bilgi topla	diger	0.9195
+lütfen beş dakika sessize al	sessiz	0.9991
+meryem bu sene yeni bir film çekecek mi	diger	0.9746
+yumurtayı ne kadar süre haşlamalıyım	diger	0.9135
+arçeliğe şikayet tweeti at	diger	0.9997
+müziğin kayıt edilmesinin istiyorum benim için onu yapar mısın	diger	0.8899
+ünlüler ne yapar	diger	0.9947
+bu hafta yağmur veya kar beklentisi var mı	hava	0.9948
+seline bütçe toplantısı hakkında eposta gönder	diger	0.9974
+olly e-postamı kontrol et	diger	0.9998
+bu hangi şarkıcı	diger	0.9977
+lütfen bana en yeni sağlayıcı mdan güncel haber başlıklarını verir misiniz	diger	0.9944
+beş puan ver	diger	0.7483
+jay'in telefon numarası	diger	0.9774
+bugün karşıyaka'da hava nasıl	hava	0.9934
+şu an için ağrı yerel saatini görüntüle	diger	0.6937
+alışveriş listeme kırmızı şarap ekle	not	0.8005
+düğün dilekleri	diger	0.8366
+şu an türkiye de saat kaç	saat	0.9894
+bu haftasonu burada neler oluyor	diger	0.9877
+şu anda aydın da saat kaç	saat	0.9918
+yüzde yirmi azalt	ses_kis	0.4794
+güneş gözlüğü almam gerekiyor mu	hava	0.9807
+benim görev listemi kaldır	diger	0.9814
+alarmı kapa	sil	0.9003
+lütfen konuşmayı kes	sessiz	0.8648
+ışığı pembe renge çevir	diger	0.9999
+bir dolar kaç hint rupisine eşittir	diger	0.9789
+lütfen beni saat konusunda uyar	kur	0.5536
+eti gıda için hisse senedi fiyatını kontrol et	diger	0.9993
+bir ingiliz sterlini ile döviz kuru nedir	diger	0.9974
+lütfen hüsey adına bana bir kişi numarası bul ve söyle	diger	0.9912
+bir saat boyunca konuşma	sessiz	0.9931
+beni son arayan kişi kim	diger	0.9954
+lütfen tavsiyede bulun	diger	0.9479
+bana bugünkü yolu tarif et	diger	0.945
+haftanın hava durumu tahmini nedir	hava	0.9985
+ankara da saat kaç	saat	0.9993
+alarm ayarlarımı onayla	listele	0.8745
+üç hazirandaki tarkan konseri kaçta başlıyor	listele	0.9928
+kuyucaklı yusuf 'u açabilir misin	diger	0.7547
+ışıkları kıs	diger	0.9998
+olly canım dans etmek istiyor bana biraz rock çal	muzik	0.945
+sinemalarda kötü olmayan bir film	diger	0.9783
+yarın sabah altıya alarm kur	kur	0.9897
+tarihi göster	saat	0.8036
+lütfen aile ve arkadaş listemde olan burcuya bir eposta gönder	diger	0.9999
+bana gruptan daha fazla şarkılar ara	diger	0.943
+bir saat sonra rock müzik çalabilir misin	muzik	0.9703
+yeni kişiye e-posta at	diger	0.9999
+erkek kardeşime bir email gönder ve evlilik yıldönümü de	diger	0.9831
+habertürk den herhangi bir ilginç haber var mı	diger	0.9966
+i̇şte birinin bütçesine göre yemekler hakkındaki gerçek	diger	0.9928
+istanbul da saat kaç	saat	0.9951
+önümüzde ki çarşamba veya perşembe eskişehire giden bir tren için seçeneklerin neler olduğunu söyle	diger	0.9655
+listemi kontrol etmem gerek	diger	0.8685
+planlar listesini yenile	not	0.8717
+bugün annemin doğum günü bana her yıl bu tarihte bir bildirim gönder	kur	0.9795
+yol tarifi ara	diger	0.9987
+durumuma yorum yapan var mı	diger	0.9736
+bebek bakıcısı ara	diger	0.9967
+odayı daha parlak yapabilir misin	diger	0.9545
+olly kumralım çal	diger	0.8475
+pilav nasıl hazırlanır	diger	0.984
+yemek yapmak için talimatlar	diger	0.9929
+civarda olan özel bir şeyler var mı	diger	0.9978
+banyo ışıklarını kapat	diger	0.9998
+hiç şimşek haberleriyle ilgili email var mı	diger	0.9998
+cüneyt arkın şu an nerede yaşıyor	diger	0.9986
+öğleden sonra üç alarmını iptal et	sil	0.9973
+ahmet ümit 'ten polisiye romanları geri çal	diger	0.9469
+söke ye en iyi yol hangisi	diger	0.9985
+zeki müren ne zaman öldü	diger	0.9935
+bugün için hava durumu nedir	hava	0.9866
+beni bugünün süper lig sonuçları ylagüncel tut	diger	0.996
+dünkü e-postanın görüşme saati ne kadar	diger	0.7013
+beni takvimimdeki bir etkinlik için uyar	kur	0.9898
+ilk alarmı sil	sil	0.9997
+istanbul 'dan ankara yönüne bir sonraki tren ne zaman	diger	0.9987
+lütfen elektrik süpürgesini başlat	diger	0.9877
+lütfen en sonki george r. r. martin ice and fire kitabını özetle	diger	0.9833
+sarah'ın e-postasını yanıtlamak isterim	diger	0.9993
+sen gerçek misin	diger	0.9152
+gelecek etkinlikler için bilgi	listele	0.9627
+maile şöyle cevap ver merhaba	diger	0.9939
+kurban dan herhangi bir şarkı çal	muzik	0.9835
+olly kiralık konak ı dinleyelim	diger	0.9692
+teknoloji haberlerini gönder	diger	1.0
+ben kazım dan herhangi bir yeni email aldım mı	diger	0.9998
+takvimimdeki her şeyi iptal et	sil	0.9979
+sandalet mi yoksa çorap ve ayakkabı mı giymem lazım	hava	0.8043
+bayburt'ta hava durumu nasıl	hava	0.9937
+konum listemi sıfırla	diger	0.9855
+bugün alanya için sıcaklık ne	hava	0.7444
+hayvan çiftliği kitabını kaldığı yerden devam ettir	diger	0.9994
+bugün ne haberler var	diger	0.9928
+bana ahmet in podcast ını çal	diger	0.9962
+sütü market listemden çıkar	diger	0.9871
+domino's siparişimin saat kaçta varma ihtimali var	diger	0.9315
+bir artı iki eşittir	hesap	0.9772
+bana televizyon devresinin tanımını ver	diger	0.9967
+sıradaki şarkı	diger	0.8106
+bu haftaki hava durumunu söyle	hava	0.9974
+bu yerden döndüğümde	diger	0.9985
+genellikle yaptığın hatalar nelerdir	diger	0.9943
+takvim deki etkinlik doğru mu	listele	0.8787
+benim bir sonraki etkinliğim için takvimimi araştır ve öncesinde beni bilgilendir	listele	0.4336
+lütfen bana tatlandırıcısız kahve yap	diger	0.9987
+olly oturma odasındaki ışıkları kapat	diger	0.9999
+bu podcast ta son bölüme geri git	diger	1.0
+olly ışıkların rengini değiştir	diger	0.9998
+bana bir fincan kahve yapabilir misin	diger	0.9989
+en büyük çalışma masası hangisi	diger	0.9881
+bir sonraki aktivitemi temizle	diger	0.8562
+lütfen number one f. m.	diger	0.997
+merhaba birinden aldığım ürün bozuldu	diger	0.9908
+sıla 'nın canlı bir versiyonunu çal	diger	0.9834
+bu hafta için bir randevu oluşturmak istiyorum	kur	0.9237
+lütfen şimdi radyo d'yi oynat	diger	0.9885
+lütfen ışık renklerini kırmızıya çevir	diger	0.9981
+favori şarkıları aç	muzik	0.5544
+facebooka yaz acıktım	diger	0.9985
+ışıkları benim için arttırır mısın lütfen	diger	0.9935
+ile cevap ver	diger	0.9402
+tarif lütfen	diger	0.9933
+bu akşam futbol maçı ne zaman olacak	diger	0.4182
+herhangi bir sosyal medya bildirimim varmı	diger	0.9705
+yüz altı nokta dokuz kanal ına git	diger	0.9962
+bu hafta şemsiyeye ihtiyacım olacak mı	hava	0.9995
+evimdeki ışıkları yeşile çevir	diger	0.9998
+dışarısı soğuk mu	hava	0.9974
+rusya başbakanı kim	diger	0.9922
+aliyi kişiler listeme ekle	diger	0.9191
+bugün kaç yeni eposta aldım	diger	0.9954
+çevrede hangi filmler vizyonda	diger	0.9998
+öğleden sonraki programımı hatırlat	kur	0.7025
+salı günü öğleden sonra üç için ali ile ofiste bir toplantı ekle	kur	0.9975
+lütfen market listeme bir ürün ekler misin	not	0.9311
+dışarısı kaç derece	hava	0.9846
+bugün yedide kerem ile toplantı için alarm kur	kur	0.9979
+bugün ne yapmak istiyorsun	diger	0.9805
+en son disney podcast'ini bul	diger	0.9999
+lütfen iş arkadaşıma yeni bir eposta oluştur	diger	0.9789
+listeyi bul	diger	0.8986
+nasıl pizza yaparım	diger	0.9983
+podcastteki sonraki programı çal	diger	0.9788
+sabah programlarının müsaitliği var mı	listele	0.833
+şimdi radyo aç	diger	0.999
+çok önemliyse cevap gönder	diger	0.9962
+çalan şarkının adını biliyor musun	diger	0.9914
+kişilerimin kaçı marmaris'te yaşıyor veya çalışıyor	diger	0.9959
+bugünlerde turkcell hisseleri ne kadar	diger	0.9957
+tavuk dünyası dan patates kızartması ve kanat söyle	diger	0.9985
+benim için bir şekersiz diyet ve malzemeler için de bir alışveriş listesi oluşturabilir misin	diger	0.8275
+akşam yemeği için ne yapayım	diger	0.6906
+alexa bach veya schubert hariç klasik müzik dinlemek istiyorum	muzik	0.9955
+yenin değeri ne kadar	diger	0.9906
+mango nedir	diger	0.9911
+yarın sabah saat altı için bir alarm ekle	kur	0.9985
+sesi yüzde elli azalt	ses_kis	0.7982
+bana etkinliklerimden biraz daha bahset	listele	0.7457
+hey olly saat kaç	saat	0.9939
+dünyanın en yüksek zirvesi hangisidir	diger	0.9989
+ışığın biraz daha kırmızımsı olmasını istiyorum	diger	0.9118
+lütfen benim sesli kitabıma devam et	diger	0.9976
+mevcut müziğin sesini yükselt	ses_ac	0.9985
+beni uyandır	kur	0.9542
+alarm ayarları	listele	0.5152
+standar doğu saati kaç şu anda	saat	0.9695
+yarınki toplantı için saat onda bir bildirim ayarla	kur	0.9945
+radyo açabilir misin lütfen	diger	0.9901
+daha sonra yağmur yağacak mı	hava	0.9992
+cumartesi için benim takvimimi kaldır	sil	0.9927
+bana xox aç	diger	0.9265
+bugün için niğde aksaray da yağmur ihtimali oranını bildir bana	hava	0.9028
+bu cuma için iki kişilik tren bileti ayırtabilir misin lütfen	diger	0.9971
+bugün google da en üst seviye araştırmalar hangileri	diger	0.9759
+bana komik bir fıkra anlatır misin	diger	0.9981
+şu anda hangi şarkı çalıyor	diger	0.9513
+beni eskişehir porsuk çayına götür	diger	0.994
+bana yeni eposta al	diger	0.9977
+insta'da yeni bir şeyler var mı	diger	0.9862
+hey bu cuma günü toplantı için semih beye davet gönder ve cuma günü öğleden sonrası için takvimimi engelle	kur	0.5488
+ben ofise gitmek için çıktıktan sonra bir uber rezervasyonu yapar mısın	diger	0.9905
+müzikleri yeniden oynat	diger	0.7025
+piazza alış veriş merkezi ne zaman açılıyor	diger	0.9756
+çiya'dan yemeğimi almak için kaç dakika daha beklemem gerekiyor	diger	0.8371
+yarın eve giderken markette durup yiyecek almayı hatırlamak için bir alarm kurmak istiyorum	kur	0.9832
+akıllı soketi devre dışı bırak	diger	0.9954
+lütfen hakan belber için kişilerime bir eposta ekle hakan belber at yahoo nokta com	diger	0.9998
+bir saat boyunca sessize al	sessiz	0.9999
+ok google yüz altı nokta yedi 'yi aç	diger	0.9246
+lütfen mart ayında her çarşamba öğlen on iki için yemekli toplantı ayarla	kur	0.9972
+ali ağaoğlu hangi marka saç spreyi kullanıyor	diger	0.9983
+eskişehir'de hava nasıl	hava	0.9609
+listemi duymama izin ver	diger	0.8641
+araba yarışı oynat	diger	0.7931
+lütfen radyoda hande yener çal	diger	0.9813
+afrika bilgileri	diger	0.9985
+hatırlatıcılar hakkında hangi bilgilere sahibim	listele	0.9686
+doğu standart saat diliminde şu an saat kaç	saat	0.5535
+engin'den hiç yeni bir e-posta almış mıydım	diger	0.9998
+bizde morgan'ın ofis numarası var mı	diger	0.9682
+akademi ödülleri haberlerini bana hızlı haber ver	diger	0.999
+podcast te sıradaki bölümü çal	diger	0.9999
+bugün fransa da neler oluyor	diger	0.9225
+erkek sorunları ele alan podcastler ara	diger	0.9998
+bugün işe mont veya hırka götürmem gerekir mi	diger	0.7835
+bir şirket hakkında olumsuz bir değerlendirme yükle	diger	0.9851
+defterimde hangi listeler var	diger	0.999
+çarşamba sabah dokuzda toplantım var bana hatırlat	kur	0.994
+dokuzun karekökü nedir	hesap	0.6138
+takvimime yarın için alışveriş ekle	kur	0.9746
+benim itunes 'ümü açabilir misin	diger	0.8644
+alarmı kur	kur	0.9908

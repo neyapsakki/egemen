@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Egemen deneme" android:networkSecurityConfig="@xml/ag">
+        <receiver android:name="com.bilgin.egemen.deneme.Dokum" android:exported="true" />
+        <activity android:name="com.bilgin.egemen.deneme.OrnekActivity" android:label="Ornek uygulama" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
+    </application>
+</manifest>

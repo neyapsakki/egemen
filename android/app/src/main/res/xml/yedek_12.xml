@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notlar ve hatırlatmalar yedeklenir; Depo anahtarı (bu telefonun kasasıyla şifreli) ve ses dosyaları yedeklenmez. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true"><include domain="database" path="defter.db" /><include domain="database" path="defter.db-wal" /><include domain="sharedpref" path="egemen_hatirlat.xml" /></cloud-backup>
+    <device-transfer><include domain="database" path="defter.db" /><include domain="database" path="defter.db-wal" /><include domain="sharedpref" path="egemen_hatirlat.xml" /></device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,448 @@
+{
+ "ok": true,
+ "surum": 7,
+ "videolar": [
+  {
+   "ad": "0-telefonla-yonetim",
+   "baslik": "Telefonla nasıl yönetilir? (3:39)"
+  },
+  {
+   "ad": "0-nerede-yarar",
+   "baslik": "Hangi işte gerçekten yarar? (4:05)"
+  },
+  {
+   "ad": "1-genel",
+   "baslik": "Bilgin Asistan nedir?"
+  },
+  {
+   "ad": "2-goz-kulak",
+   "baslik": "Resim, video ve ses"
+  },
+  {
+   "ad": "3-belgeler",
+   "baslik": "Word, Excel, PowerPoint, PDF"
+  },
+  {
+   "ad": "4-claude-gemini",
+   "baslik": "Claude'a ve Gemini'ye sor"
+  },
+  {
+   "ad": "5-eli-kolu",
+   "baslik": "Ekranı görür, programları kullanır"
+  },
+  {
+   "ad": "6-kod",
+   "baslik": "Program yazar ve dener"
+  },
+  {
+   "ad": "7-telefon-otomatik",
+   "baslik": "Telegram, sabah bülteni, hafıza"
+  }
+ ],
+ "ozellikler": [
+  {
+   "id": "is",
+   "ikon": "🧭",
+   "baslik": "İş ver, bilgisayar yapsın",
+   "durum": "her_zaman",
+   "video": "1-genel",
+   "aciklama": "Yazın ya da mikrofonla söyleyin. Yönetici planlar, uzman yapar, denetçi kanıtla kontrol eder. Sonuç telefonunuza gelir.",
+   "ornek": "İndirilenler'deki PDF'leri aylara göre klasörle"
+  },
+  {
+   "id": "ekran",
+   "ikon": "👁",
+   "baslik": "Telefonda ekranı görür, kullanır",
+   "durum": "her_zaman",
+   "aciklama": "Kenardaki düğmeye dokunun: açık uygulamadaki yazıyı ve resmin içindeki yazıyı seçip nota gönderir, ekranın üstüne yazıp çizersiniz, «burada ne var, ne önerirsin» diye sorarsınız. «YouTube'u aç, kek tarifi ara» deyince kendisi yapar. Gönder, sil, öde gibi düğmelere basmadan önce sorar; banka ve parola kutularına bakmaz. Egemen telefon uygulaması ister: Egemen → Ayarlar → Ekran yardımcısı."
+  },
+  {
+   "id": "telefonyedek",
+   "ikon": "📱",
+   "baslik": "iPhone ve Android yedeği",
+   "durum": "her_zaman",
+   "aciklama": "Telefonu Sunucu'ya kabloyla takın, «Yedekle» deyin. iPhone'un tamamı (mesajlar, fotoğraflar, rehber, notlar) ya da Android'in dosyaları 10 TB diske iner; yedek bitince yeniden açılıp sayılır. Araçlar → Telefonu yedekle."
+  },
+  {
+   "id": "okul",
+   "ikon": "🎓",
+   "baslik": "Kişisel üniversite",
+   "durum": "her_zaman",
+   "aciklama": "«Türev öğrenmek istiyorum» deyin: konuyu sırasıyla böler, anlatır, soru sorar. Cevabı size söylemez; ipucuyla götürür. Yanlışta hangi yanılgıya düştüğünüzü söyler, sonraki soruyu ona göre hazırlar. «Hepsini karışık çöz» bütün derslerin zamanı gelen sorularını karıştırır. Hesabı model değil matematik programı denetler. Araçlar → Öğren."
+  },
+  {
+   "id": "kisisesi",
+   "ikon": "🗣",
+   "baslik": "Konuşanı sesinden tanır",
+   "durum": "her_zaman",
+   "aciklama": "Kendinizin, kardeşinizin, babanızın sesini 20 saniyelik kayıtla tanıtın; Egemen'e kim konuştuysa ona göre cevap verir. Parola yerine geçmez. Ayarlar → Kimin sesi?"
+  },
+  {
+   "id": "studyo",
+   "ikon": "🏗",
+   "baslik": "Üretim stüdyosu",
+   "durum": "studyo",
+   "aciklama": "Bilim hesabı, ders animasyonu, robot benzetimi, makine parçası ve dayanımı, elektronik devre, Arduino programı, oyun, Android uygulaması, Windows programı (.exe), C/C++, güvenlik denetimi, internetsiz Türkçe Vikipedi. Her işin kendi deneyicisi var: devre çalıştırılır, oyun oynatılır, program derlenir; geçmeyen iş «bitti» denmez.",
+   "ornek": "Pencereli bir fırın sayacı programı yap, .exe olarak ver"
+  },
+  {
+   "id": "firin",
+   "ikon": "🥖",
+   "baslik": "Reçete ve maliyet hesabı",
+   "durum": "studyo",
+   "aciklama": "Reçeteyi yüzdeye çevirir, 1.000 ekmeğe büyütür, ekmek başına maliyeti ve su sıcaklığını hesaplar. Tuzun on kat yazılması gibi hataları yakalar; fiyatı eksik malzemeyi söyler, tahmin etmez.",
+   "ornek": "50 kg un, 31 kg su, 900 g tuz, 1 kg maya; 1.000 ekmek için ne gerekir, tanesi kaça gelir?"
+  },
+  {
+   "id": "kaynak",
+   "ikon": "🔎",
+   "baslik": "Uydurma kaynağı yakalar",
+   "durum": "her_zaman",
+   "aciklama": "Raporda geçen her bilimsel makalenin gerçekten var olduğunu, başka makaleye ait olmadığını ve geri çekilmediğini tek tek sorar. Sayfaların içine saklanmış görünmez talimatları da temizler."
+  },
+  {
+   "id": "guncelle",
+   "ikon": "⬆",
+   "baslik": "Depo kendini telefondan yeniler",
+   "durum": "her_zaman",
+   "aciklama": "Yeni sürüm çıkınca Ayarlar'da görünür; «Güncelle»ye bir kez basarsınız. Önce yedek alır, açılmazsa eskisine döner."
+  },
+  {
+   "id": "sicaklik",
+   "ikon": "🌡",
+   "baslik": "Sıcaklık kaydı",
+   "durum": "her_zaman",
+   "aciklama": "Soğuk odaya ya da mayalama dolabına küçük bir ölçer (ESP32 kart) koyun; dakikada bir kaydeder, sınır aşılınca ya da ölçer susunca telefona haber verir. Dökümü Excel'de açılır. Kapalı gelir: Ayarlar → Egemen özellikleri → Sıcaklık kaydı."
+  },
+  {
+   "id": "fis",
+   "ikon": "🧾",
+   "baslik": "Fiş hafızası",
+   "durum": "her_zaman",
+   "aciklama": "Araçlar → Fişler → Fiş çek. Tutarı, tarihi ve kalemleri okuyup saklar; toplam tutmazsa «bakın» der. Sonra Egemen'e sorun. Asıl bilgisayar kapalıyken de çalışır."
+  },
+  {
+   "id": "soz",
+   "ikon": "🤝",
+   "baslik": "Söz takibi",
+   "durum": "her_zaman",
+   "aciklama": "Notunuza «Ahmet teklifi cumaya yollayacak» yazınca «takip edeyim mi?» diye sorar. Siz onaylamadan hatırlatma kurmaz. Araçlar → Sözler."
+  },
+  {
+   "id": "plan",
+   "ikon": "🗓",
+   "baslik": "Kesin plan yapar",
+   "durum": "her_zaman",
+   "aciklama": "Vardiya, dağıtım sırası, üretim miktarı, sipariş. En iyisini hesaplar, kuralları tek tek sınar; olmuyorsa hangi kuralın sıkıştırdığını söyler.",
+   "ornek": "Ali, Ayşe, Hasan, Veli ve Elif'le haftalık vardiya yap. Sabah 2, akşam 1 kişi. Ali salı izinli. Excel olarak ver"
+  },
+  {
+   "id": "toplanti",
+   "ikon": "🎙",
+   "baslik": "Toplantı özeti",
+   "durum": "ses",
+   "aciklama": "Tür olarak «Toplantı» seçip ses kaydını ekleyin. Kararları, sözleri ve tarihleri dakikasıyla çıkarır; dakikaya dokununca orası çalar. Konuşanı sesinden ayıramaz."
+  },
+  {
+   "id": "karsi",
+   "ikon": "⚔",
+   "baslik": "Karşı görüş",
+   "durum": "her_zaman",
+   "aciklama": "Kararınızı yazıp «Karşı görüş»e basın. Zayıf yerlerini dayanağıyla söyler, dayanağı tutmayan itirazı göstermez. Bulamazsa «risk bulamadım» der."
+  },
+  {
+   "id": "sema",
+   "ikon": "🔀",
+   "baslik": "Şema çizer",
+   "durum": "her_zaman",
+   "aciklama": "Anlattığınız işi kutu ve oklarla çizer. Yazı taşmaz, oklar kutuların içinden geçmez.",
+   "ornek": "Ekmek üretimini şema olarak çiz: un kabul, yoğurma, dinlendirme, pişirme, dağıtım"
+  },
+  {
+   "id": "uygulama",
+   "ikon": "📱",
+   "baslik": "Size özel telefon uygulaması",
+   "durum": "kod_ajani",
+   "aciklama": "Yaptığı küçük program telefonda dokununca açılır. Girdikleriniz Depo'da saklanır; program notlarınıza ve internete erişemez. Araçlar → Uygulamalarım.",
+   "ornek": "Telefonda kullanacağım ekmek maliyeti hesaplayan küçük uygulama yap"
+  },
+  {
+   "id": "gece",
+   "ikon": "🌙",
+   "baslik": "Geceye bırakma ve boşta uyku",
+   "durum": "her_zaman",
+   "aciklama": "«Geceye bırak» denen iş 22.00'den sonra yapılır. Asıl bilgisayar 30 dakika boş kalınca uyur, iş gelince telefon uyandırır. Moonlight ya da indirme varken uyumaz."
+  },
+  {
+   "id": "resim",
+   "ikon": "🎨",
+   "baslik": "Resim çizer",
+   "durum": "resim",
+   "aciklama": "Afiş, tabela, ürün görseli. Bilgisayarınızda üretilir; ücretsizdir, dışarı bir şey gitmez.",
+   "ornek": "Fırın için sabah ışığında, tabelasında «SICAK EKMEK» yazan bir afiş hazırla"
+  },
+  {
+   "id": "film",
+   "ikon": "🎞",
+   "baslik": "Gerçek hareketli film yapar",
+   "durum": "film",
+   "aciklama": "Senaryoyu yazar, sahneleri çizer, gerçekten hareket ettirir, Türkçe dış ses ve yazı koyar. Her sahneye bakar, olmayanı yeniden üretir. 20 saniyelik film yaklaşık 15 dakika sürer; bilgisayarınızda üretilir, ücretsizdir.",
+   "ornek": "Fırınım için telefonda paylaşacağım 20 saniyelik reklam videosu yap"
+  },
+  {
+   "id": "canlandir",
+   "ikon": "✨",
+   "baslik": "Fotoğrafı canlandırır",
+   "durum": "film",
+   "aciklama": "Ürün, yemek ya da dükkân fotoğrafını işe ekleyin: buharı tüter, ışığı oynar, kamera yaklaşır. İçinde insan olan fotoğrafı canlandırmaz.",
+   "ornek": "Bu fotoğrafı canlandır, buhar çıksın"
+  },
+  {
+   "id": "video-kes",
+   "ikon": "✂",
+   "baslik": "Video keser, birleştirir",
+   "durum": "her_zaman",
+   "aciklama": "Keser, birleştirir, sessiz yerleri atar, altyazı ekler, telefona göre dikey yapar, küçültür. Özgün videoya dokunmaz.",
+   "ornek": "Eklediğim videonun 0:10 ile 0:45 arasını kes, telefon için dikey yap"
+  },
+  {
+   "id": "tablo",
+   "ikon": "🧮",
+   "baslik": "Büyük tabloda kesin hesap",
+   "durum": "her_zaman",
+   "aciklama": "Binlerce satırlık Excel ve CSV'de toplamı tahmin etmez, kuruşu kuruşuna hesaplar. Okuyamadığı hücreyi söyler.",
+   "ornek": "Eklediğim satış listesinde ay ay toplamı çıkar, Excel olarak ver"
+  },
+  {
+   "id": "basari",
+   "ikon": "🎓",
+   "baslik": "Başardığından öğrenir",
+   "durum": "her_zaman",
+   "aciklama": "Kontrolden geçen işin yolunu beceri olarak saklar, benzer işte kullanır. İkinci kez işe yararsa kalıcı olur, yaramazsa atılır."
+  },
+  {
+   "id": "celiski",
+   "ikon": "⚖",
+   "baslik": "Çelişen notları yakalar",
+   "durum": "her_zaman",
+   "aciklama": "Bir notta 12, ötekinde 14 yazıyorsa haber verir. Araçlar → Çelişen notlar. Notlarınızı kendisi değiştirmez.",
+   "ornek": "Notlarımda birbirini tutmayan bilgi var mı?"
+  },
+  {
+   "id": "saglam",
+   "ikon": "🧷",
+   "baslik": "Şaşırmaz, takılıp kalmaz",
+   "durum": "her_zaman",
+   "aciklama": "Dosyada yanlış satırı değiştirmez, uzun çıktıyı unutmaz, kendini tekrar etmeye başlarsa durur. Kodda bir yeri değiştirmeden önce nereyi etkileyeceğine bakar."
+  },
+  {
+   "id": "telegram",
+   "ikon": "✈",
+   "baslik": "Telegram'dan iş verme",
+   "durum": "telegram",
+   "video": "7-telefon-otomatik",
+   "aciklama": "Kendi Telegram botunuza yazdığınız mesaj iş olur, sonuç Telegram'a döner. Yalnız sizin bağladığınız hesap kabul edilir; bilgisayarda kapı açılmaz. Onaylar yine Depo'dan. Açmak: TELEGRAM-AC.cmd."
+  },
+  {
+   "id": "bulten",
+   "ikon": "☀",
+   "baslik": "Sabah bülteni",
+   "durum": "zamanli",
+   "video": "7-telefon-otomatik",
+   "aciklama": "Her sabah 07:45'te haber sitelerini okuyup en önemli 10 haberi ve fırını ilgilendirenleri (un, buğday, enerji, döviz) özetler; Depo'ya ve Telegram'a gelir. Saat ve kaynaklar ayardan değişir."
+  },
+  {
+   "id": "ek",
+   "ikon": "📎",
+   "baslik": "Dosya / fotoğraf ekle",
+   "durum": "her_zaman",
+   "video": "2-goz-kulak",
+   "aciklama": "İşe resim, video, ses, PDF, Word, Excel ekleyin (en çok 12 dosya). Ekip dosyayı kendi bilgisayarına alıp inceler."
+  },
+  {
+   "id": "goz",
+   "ikon": "👁",
+   "baslik": "Resmi görür",
+   "durum": "goz",
+   "video": "2-goz-kulak",
+   "aciklama": "Fotoğrafta ne olduğunu anlatır: kişi, nesne, tablo, ekran görüntüsü.",
+   "ornek": "Bu fotoğraftaki raf düzeninde eksik ne var?"
+  },
+  {
+   "id": "ocr",
+   "ikon": "🔤",
+   "baslik": "Yazıları harfi harfine okur",
+   "durum": "ocr",
+   "video": "2-goz-kulak",
+   "aciklama": "Fatura fotoğrafı, taranmış PDF, fiyat tahtası, video karelerindeki yazılar. Türkçe harfleri tanır.",
+   "ornek": "Bu faturanın numarasını ve genel toplamını yaz"
+  },
+  {
+   "id": "video",
+   "ikon": "🎬",
+   "baslik": "Video ve ses kaydını inceler",
+   "durum": "ses",
+   "video": "2-goz-kulak",
+   "aciklama": "Konuşmayı zaman damgalı yazıya çevirir, sahne değişimlerini bulur, ekrandaki yazıları okur. Özet, döküm ve görüntü notları gelir. Uzun videoda hiçbir bölüm atlanmaz.",
+   "ornek": "Bu toplantı kaydında hangi kararlar alındı?"
+  },
+  {
+   "id": "youtube",
+   "ikon": "▶",
+   "baslik": "YouTube videosunu özetler",
+   "durum": "youtube",
+   "aciklama": "Bağlantıyı yazın; Google Gemini izler (indirme yok). Asıl bilgisayarda GEMINI-AC.cmd ile bir kez açılır.",
+   "ornek": "Bu YouTube videosunu özetle: (bağlantıyı buraya yapıştırın)"
+  },
+  {
+   "id": "ses",
+   "ikon": "🔊",
+   "baslik": "Türkçe seslendirir",
+   "durum": "seslendirme",
+   "aciklama": "Yazıyı Türkçe sese çevirir (.mp3). Duyuru, anons, sesli not için.",
+   "ornek": "Yarın fırınımız kapalıdır duyurusunu seslendir"
+  },
+  {
+   "id": "belge",
+   "ikon": "📄",
+   "baslik": "Word, Excel, PowerPoint, PDF hazırlar",
+   "durum": "beceri",
+   "video": "3-belgeler",
+   "aciklama": "Rapor, formüllü tablo, sunum; PDF birleştirme ve okuma. Hazır uzman talimatlarıyla (beceriler) çalışır, hesabı Python ile yapar.",
+   "ornek": "Siparişlerden müşteri toplamlarıyla formüllü bir Excel yap"
+  },
+  {
+   "id": "dis",
+   "ikon": "💬",
+   "baslik": "Claude'a / Gemini'ye sorar",
+   "durum": "claude|gemini",
+   "video": "4-claude-gemini",
+   "aciklama": "İşe «Claude'a sor» ya da «Gemini'ye sor» yazın: dosyayı verir, cevabı ve çıktıları alır, işe devam eder. API yok: Claude aboneliğiniz ve Google hesabınız (Gemini için Google'ın Antigravity programı). Takılınca kendisi de danışır. Günlük sınırlı; kota dolarsa iş yerel modelle sürer.",
+   "ornek": "Bu sözleşmeyi Claude'a sor, riskli maddeleri listele"
+  },
+  {
+   "id": "masaustu",
+   "ikon": "🖱",
+   "baslik": "Ekranı görür, programları kullanır",
+   "durum": "mcp:masaustu",
+   "video": "5-eli-kolu",
+   "aciklama": "Oturumunuzda çalışır: program açar, tıklar, yazar. Yazma, program açma, komut gibi adımlarda telefona iki dokunuşlu onay gelir (ayardan «her tıklamada» da yapılabilir). Parolaya asla yazmaz.",
+   "ornek": "Hesap makinesini aç ve 1250 × 1,12 hesapla"
+  },
+  {
+   "id": "bulut",
+   "ikon": "☁",
+   "baslik": "Ücretsiz bulut havuzu",
+   "durum": "bulut",
+   "video": "7-telefon-otomatik",
+   "aciklama": "Haber, genel araştırma, çeviri gibi GİZLİ OLMAYAN metin işlerini ücretsiz yapay zekâ servislerine dağıtır (FreeLLMAPI). Kişisel bilgi (e-posta, telefon, IBAN, kimlik no, parola) görünce o metni buluta göndermez, yerelde işler. Bağlamak: BULUT-AC.cmd.",
+   "ornek": "Bu haber sayfasını 5 maddede özetle"
+  },
+  {
+   "id": "tarayici",
+   "ikon": "🌐",
+   "baslik": "İnternette araştırır",
+   "durum": "her_zaman",
+   "aciklama": "Birden çok kaynağı gerçekten okur, karşılaştırır, kaynak adresleriyle yazar. Kendi ayrı tarayıcısıyla sitelere girer, form doldurur (göndermeden önce sorar).",
+   "ornek": "Un fiyatlarındaki son değişiklikleri araştır, kaynaklarıyla yaz"
+  },
+  {
+   "id": "kod",
+   "ikon": "⌨",
+   "baslik": "Program yazar ve dener",
+   "durum": "her_zaman",
+   "video": "6-kod",
+   "aciklama": "Python, C#, C++… Yazar, çalıştırır, test eder; hata varsa düzeltir. Büyük işlerde kod ajanını (OpenCode) kullanır; git geçmişine bakar.",
+   "ornek": "Bu klasördeki programın hatasını bul ve düzelt"
+  },
+  {
+   "id": "excelprog",
+   "ikon": "📊",
+   "baslik": "Excel'den program",
+   "durum": "her_zaman",
+   "video": "6-kod",
+   "aciklama": "Excel dosyanızı verin, ne istediğinizi yazın: düğmeli Excel programı ya da telefonda da açılan tarayıcı programı yapar. Formülleri yeniden hesaplar, makroyu gerçekten çalıştırıp dener; hatalıysa teslim etmez.",
+   "ornek": "Bu Excel'den stok programı yap: giriş, çıkış, kalan; telefonda da açılsın"
+  },
+  {
+   "id": "linux",
+   "ikon": "🐧",
+   "baslik": "Linux ve sanal bilgisayar",
+   "durum": "her_zaman",
+   "video": "6-kod",
+   "aciklama": "Linux'un komutlarını, yapısını, kaynak kodunu bilir (internetsiz belgeleriyle). VirtualBox, Hyper-V ya da WSL'e kurulum için tek tıklık dosya hazırlar. Denemek için: Araçlar → Linux.",
+   "ornek": "Hyper-V'ye Debian kur; adım adım anlat"
+  },
+  {
+   "id": "uc",
+   "ikon": "📐",
+   "baslik": "3 boyutlu parça ve model",
+   "durum": "her_zaman",
+   "video": "6-kod",
+   "aciklama": "Yazarak ölçülü parça (3 boyutlu yazıcı için), fotoğraftan döndürülebilen model. Ölçüsünü ve basılabilirliğini denetler. Dosyaya dokununca telefonda döner.",
+   "ornek": "70x45x30 mm kapaklı kutu yap, köşeleri yuvarlak, kapakta KORGUN yazsın"
+  },
+  {
+   "id": "context7",
+   "ikon": "📘",
+   "baslik": "Güncel kod belgeleri",
+   "durum": "mcp:context7",
+   "aciklama": "Program yazarken kütüphanelerin en güncel kullanım kılavuzuna bakar (Context7); eski bilgiyle hata yapmaz. Giden yalnız kütüphane adı ve soru; kodunuz gitmez."
+  },
+  {
+   "id": "oneri",
+   "ikon": "🧩",
+   "baslik": "Sistem önerici",
+   "durum": "beceri",
+   "aciklama": "Anthropic'in «otomasyon önerici» becerisiyle bir projeyi ya da kurulumu tarar, işe yarayacak araç / beceri önerir; hiçbir dosyayı değiştirmez.",
+   "ornek": "/claude-automation-recommender Masaüstündeki proje klasörünü incele, ne eklemeliyim?"
+  },
+  {
+   "id": "hafiza",
+   "ikon": "🗂",
+   "baslik": "Hafıza",
+   "durum": "her_zaman",
+   "video": "7-telefon-otomatik",
+   "aciklama": "Her işten kısa bir not alır; yeni işte ilgili eski notları hatırlar. «Geçen ay un raporunda ne demiştik?» diye sorabilirsiniz; «… unut» derseniz siler. Tamamen bu bilgisayarda; parola gibi bilgiler not edilmez.",
+   "ornek": "Geçen hafta hazırladığımız un siparişi raporunda toplam neydi?"
+  },
+  {
+   "id": "notlar",
+   "ikon": "🗒",
+   "baslik": "Notlarınızda arar, yazar",
+   "durum": "her_zaman",
+   "aciklama": "Depo notlarınızda arar, okur, özetler. Nota eklemeden önce onay ister.",
+   "ornek": "Notlarımda «un siparişi» geçenleri özetle"
+  },
+  {
+   "id": "beceri",
+   "ikon": "📚",
+   "baslik": "Öğrenir (beceriler)",
+   "durum": "her_zaman",
+   "aciklama": "Talimatla başardığı işi «beceri» olarak saklar, benzer işte kendiliğinden kullanır. «/xlsx …» gibi yazarak bir beceriyi baştan seçebilirsiniz. Yeni beceriler güvenlik taramasından geçer.",
+   "ornek": "/docx haftalık üretim raporunu Word olarak hazırla"
+  },
+  {
+   "id": "guvenlik",
+   "ikon": "🛡",
+   "baslik": "Güvenlik ve onay",
+   "durum": "her_zaman",
+   "aciklama": "Silme, gönderme, satın alma, kurma, ayar değiştirme → telefona onay. «Sil» aslında çöpe taşır. Parola, IBAN, anahtar dışarı gönderilmez."
+  },
+  {
+   "id": "sinav",
+   "ikon": "🎯",
+   "baslik": "Kendini sınar",
+   "durum": "her_zaman",
+   "aciklama": "24 gerçek görevlik sınav: sonuca model değil program karar verir. Asıl bilgisayarda SINAV.cmd; aynı görevler GOREVLER.md'de (Claude ile karşılaştırmak için)."
+  },
+  {
+   "id": "model",
+   "ikon": "🧠",
+   "baslik": "Yapay zekâ modelini değiştirir",
+   "durum": "her_zaman",
+   "aciklama": "Yeni model dosyasını Asıl bilgisayarda BilginEkip\\modeller klasörüne koyun, «yeni modeli dene» deyin. Eskisiyle aynı sınava sokar; daha kötüyse eskisinde kalır. Becerileriniz ve ayarlarınız olduğu gibi durur; «eski modele dön» deyince geri gelir.",
+   "ornek": "yeni modeli dene"
+  }
+ ]
+}

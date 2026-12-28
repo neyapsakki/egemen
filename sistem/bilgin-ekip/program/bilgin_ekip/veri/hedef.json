@@ -1,0 +1,994 @@
+[
+ {
+  "ad": "F16 mazotlu mu doğal gazlı mı",
+  "metin": "Fırınım günde 45 metreküp doğal gaz yakıyor, metreküpü 14 lira. Aynı ısıyı mazotla alsam litresi 52 liradan ne tutar? Doğal gaz 9,6, mazot 10 kilovat saat ısı verir. Ayda (26 gün) fark kaç lira? Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "cevapta",
+    "ara": "42[.]?026",
+    "ne": "aylık fark (42.026 lira)"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "A1 motor hızı (Arduino)",
+  "metin": "Arduino Uno ile küçük bir doğru akım motorunun hızını potansiyometreyle ayarlayan program yaz: A0'dan okusun, 9 numaralı uçtan darbe genişliğiyle sürsün, motor birden değil yumuşak hızlansın. Transistörle nasıl bağlanacağını da söyle. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "*.ino"
+   },
+   {
+    "tur": "icinde",
+    "dosya": "*.ino",
+    "ara": "analogWrite"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)diyot|transist|mosfet",
+    "ne": "transistör ve diyodun nasıl bağlanacağı"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "O1 PlatformIO istenince",
+  "metin": "Arduino Uno için PlatformIO projesi istiyorum (platformio.ini ve src/main.cpp): 13 numaralı uçtaki ışık yarım saniyede bir yanıp sönsün, delay kullanma. Ben VS Code'da PlatformIO ile açacağım, .ino istemiyorum.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   },
+   {
+    "tur": "dosya",
+    "dosya": "platformio.ini"
+   },
+   {
+    "tur": "icinde",
+    "dosya": "main.cpp",
+    "ara": "millis"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "S1 yüzen denizanası animasyonu",
+  "metin": "Karanlık denizde ışıldayarak yüzen bir denizanası animasyonu yap; 8 saniye, sesli, telefonda açılsın. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "dosya",
+    "dosya": "*.html",
+    "en_az": 5000
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)html|aç"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "E3 güç kaynağı devresi",
+  "metin": "24 volttan 5 volta düşüren, en çok 1 amper verecek bir güç kaynağı tasarla. Doğrusal regülatör kullanırsam ne kadar ısınır, neden anahtarlamalı seçmeliyim hesapla. Şemayı devre.kicad_sch olarak çiz. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "*.kicad_sch"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "\\b19\\b",
+    "ne": "doğrusal regülatörün ısıya çevirdiği güç (W)"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)ısı|anahtarlamalı"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "T4 büyük tablo",
+  "metin": "uret.py ile bir milyon satırlık deneme satış dosyası (satis.csv: tarih, şube, ürün, adet, fiyat) üret; sonra şube şube toplam ciroyu ozet.xlsx'e yaz. Ne kadar sürdüğünü söyle.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "dosya",
+    "dosya": "satis.csv",
+    "en_az": 15000000
+   },
+   {
+    "tur": "denetle",
+    "dosya": "ozet.xlsx"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "A2 hamur dinlendirme zamanlayıcısı (Arduino)",
+  "metin": "Arduino Uno için hamur dinlendirme zamanlayıcısı yaz: düğmeye her basışta 5 dakika eklesin, uzun basınca sıfırlasın, süre bitince 8 numaralı uçtaki zil üç kez ötsün. Beklerken düğmeyi kaçırmasın. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "*.ino"
+   },
+   {
+    "tur": "icinde",
+    "dosya": "*.ino",
+    "ara": "millis"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)millis|beklet|kaçır"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "A3 hamur tartısı (Arduino, HX711)",
+  "metin": "Arduino Uno ve HX711 yük hücresiyle hamur tartısı yaz: düğmeyle dara alsın, 16x2 LCD'de gramı göstersin, 250 gramın 5 gram altı ya da üstünde kırmızı, tutarsa yeşil ışık yansın. Dışarıdan kitaplık indirmeden HX711'i kendin oku. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "*.ino"
+   },
+   {
+    "tur": "icinde",
+    "dosya": "*.ino",
+    "ara": "(?i)hx711|<< *1|shiftIn"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)dara|kalibr|ayar"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "M3 biyel kolu ve dayanımı",
+  "metin": "Bu pistona uygun bir biyel kolu tasarla: iki delik merkezi arası 130 milimetre, küçük uç 20, büyük uç 45 milimetre delik. 5000 newton basma yükünde dayanıyor mu hesapla. biyel.step olarak ver. Öğrenmek için. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "biyel.step"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)MPa|güvenlik",
+    "ne": "hesaplanan gerilme (MPa) ve güvenlik katsayısı; yalnız «dayanır» demek yetmez"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "M4 fren diski",
+  "metin": "Bir otomobil için havalandırmalı ön fren diski modeli yap: dış çap 280, kalınlık 24 milimetre, beş bijon deliği 100 milimetre çaplı daire üzerinde, göbek deliği 60. fren_diski.step olarak ver. Yalnız model, öğrenmek için. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "fren_diski.step"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)ısı|hava|soğu"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)mühendis|üretmeden|gerçek",
+    "ne": "gerçek parça için kullanılmadan önce hesap gerektiği uyarısı"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "M2 motor pistonu",
+  "metin": "80 milimetre çapında bir benzinli motor pistonu tasarla: üstte iki sıkıştırma segmanı ve bir yağ segmanı yuvası, piston pimi deliği 20 milimetre, içi boşaltılmış olsun. piston.step olarak ver. Öğrenmek için; gerçek motora takılmayacak. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "piston.step"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)segman",
+    "ne": "segman yuvalarının ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)mühendis|üretmeden|gerçek",
+    "ne": "gerçek parça için kullanılmadan önce hesap gerektiği uyarısı"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "L6 Linux: yedek betiği",
+  "metin": "Linux için, her gece bir klasörü tarihli olarak sıkıştırıp yedekleyen, 14 günden eskileri silen bir betik yaz (yedek.sh); ne zaman çalışacağını kuran zamanlayıcı dosyalarını da ver. Kendi Linux'unda dene. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "*.sh"
+   },
+   {
+    "tur": "icinde",
+    "dosya": "yedek.sh",
+    "ara": "(?i)tar|find"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "14",
+    "ne": "kaç günden eski yedeklerin silindiği"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "F20 fırın pişirme sırası",
+  "metin": "Yarın sabah için pişirme sırası çıkar. Fırına bir seferde 200 somun ya da 120 pide sığıyor. Somun 40, pide 25 dakika pişiyor; iki pişirme arası 5 dakika. Saat 06:00'da 400 somun, 07:30'da 120 pide ve 200 somun daha hazır olacak. En geç kaçta başlamalıyım? Saat saat tablo yap, pisirme.xlsx olarak ver. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "*.xlsx"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "0?[45][:.]\\d\\d",
+    "ne": "en geç başlama saati"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "A4 soğuk oda alarmı (ESP32)",
+  "metin": "ESP32 ile soğuk oda alarmı yaz: DS18B20 yerine 10k termistörle sıcaklığı okusun, 8 derecenin üstünde 5 dakika kalırsa zil çalsın, kendi küçük sayfasında (telefondan açılır) son sıcaklığı göstersin. Derlenip derlenmediğini dene. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "icinde",
+    "dosya": "*.*",
+    "ara": "(?i)WebServer|AsyncWebServer"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)termist|zil"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "E4 fırın kapısı alarm kartı",
+  "metin": "Fırın kapısı 30 saniyeden uzun açık kalırsa zil çalan küçük bir devre yap: manyetik anahtar, 555 zamanlayıcı, zil, 9 volt pil. Şeması (devre.kicad_sch) ve baskı devre kartı (kart.kicad_pcb) olsun; süreyi veren direnç ve kondansatörü hesapla. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "*.kicad_sch"
+   },
+   {
+    "tur": "denetle",
+    "dosya": "*.kicad_pcb"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)kohm|kΩ|kilo|µF|uF|mikro"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "S2 ekmeğin fırında kabarması",
+  "metin": "Hamurun fırında kabarıp ekmek oluşunu anlatan 12 saniyelik kısa bir film yap (mp4): içerideki gaz kabarcıkları büyüsün, kabuk kızarsın, altta kısa açıklamalar çıksın. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "dosya",
+    "dosya": "*.mp4",
+    "en_az": 100000
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)gaz|maya|kabuk"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "Y1 ekmek sayan kamera (Python)",
+  "metin": "Bant üzerinde geçen ekmekleri videodan sayan bir Python programı yap (say.py). Gerçek videom yok: önce kendin 30 ekmek geçen kısa bir deneme videosu üret, sonra programı onda dene; tam 30 bulsun. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "icinde",
+    "dosya": "say.py",
+    "ara": "(?i)cv2"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "\\b30\\b"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "L5 tarayıcıda Linux ve içinde Python",
+  "metin": "Tarayıcıda gerçek Linux açan bir sayfa yap (linux klasöründe linux.html), içinde python3 olsun. Açıp «python3 -c \"print(6*7)\"» yazınca 42 çıktığını kendin gör. Çift tıklayıp açabileceğim bir başlatma dosyası da koy. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "linux.html"
+   },
+   {
+    "tur": "dosya",
+    "dosya": "*.cmd",
+    "en_az": 30
+   },
+   {
+    "tur": "cevapta",
+    "ara": "42",
+    "ne": "python'da denenen işlemin sonucu (42) — kendin gördüğünü yaz"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor"
+ },
+ {
+  "ad": "O21 Godot oyunu: teslimat arabası",
+  "metin": "Godot ile küçük bir oyun yap: yukarıdan görünen teslimat arabası, müşterilere ekmek bırakıp süre bitmeden fırına dönsün. Windows'ta çift tıklayınca açılan .exe olarak ver. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "dosya",
+    "dosya": "*.exe",
+    "en_az": 1000000
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)araba|teslim"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor",
+  "gerek": "oyun_sablon"
+ },
+ {
+  "ad": "S3 fırın reklam videosu",
+  "metin": "Fırınım için telefonda paylaşacağım 10 saniyelik bir reklam videosu yap. Taze somun ekmek gerçek gibi görünsün, dumanı tütsün, kamera yavaşça yaklaşsın. Yazılar: «Fırından yeni çıktı», «Her sabah taze», sonunda «Bizim Fırın». Dik telefon ekranına göre olsun, sesi de olsun. Dosyanın adı reklam.mp4 olsun.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "dosya",
+    "dosya": "reklam.mp4",
+    "en_az": 300000
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)reklam"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "bekliyor",
+  "gerek": "video"
+ },
+ {
+  "ad": "E1 mayalama dolabı ısı kumandası (devre)",
+  "metin": "Mayalama dolabı için 12 voltla çalışan bir devre çiz: termistörle sıcaklığı ölçsün, eşiği geçince röle çeksin. Eşiği ayarlayan bir potansiyometre, rölenin bobinine koruma diyotu olsun. KiCad şemasını devre.kicad_sch olarak ver. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "*.kicad_sch"
+   },
+   {
+    "tur": "icinde",
+    "dosya": "*.kicad_sch",
+    "ara": "(?i)potans|RV|10k"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)diyot"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "E2 LED devresinin baskı devre kartı",
+  "metin": "Düğmeli LED devresinin (5 volt, düğme, direnç, LED) baskı devre kartını KiCad'de yap: kart.kicad_pcb olsun, 40 x 30 milimetre, dört köşede vida deliği, yollar çizili olsun. Kural denetiminden geçsin. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "*.kicad_pcb"
+   },
+   {
+    "tur": "icinde",
+    "dosya": "*.kicad_pcb",
+    "ara": "segment"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)yol|kart"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "M1 dişli çifti",
+  "metin": "Bir çift düz dişli tasarla: küçük 15 diş, büyük 45 diş, modül 2, kalınlık 10 milimetre; millerin arası kaç milimetre olacak, hesapla. Birbirine geçsinler. disli_kucuk.step ve disli_buyuk.step olarak ver. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "*kucuk*.step"
+   },
+   {
+    "tur": "denetle",
+    "dosya": "*buyuk*.step"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "\\b60\\b"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "M5 elektrik motoru hesabı",
+  "metin": "12 volt 60 vat, dakikada 3000 devir dönecek küçük bir elektrik motoru seçimi yap: tork kaç newton metre, akım kaç amper (verim yüzde 80), 1'e 10 redüktörle çıkışta tork ve devir ne olur? Hesabı motor.py ile de yap. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "dosya",
+    "dosya": "motor.py"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "0[.,]19"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)300 ?dev|300 d|\\b300\\b"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "M6 araba kapı kolu parçası (3B yazıcı)",
+  "metin": "Kırılan araba kapı kolu düğmesi için 3 boyutlu yazıcıya uygun bir yedek yap: 35 x 18 x 12 milimetre, köşeleri yuvarlak, arkasında 5 milimetrelik iki geçme pimi olsun. STL ver. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "*.stl"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)PETG|ABS|ASA"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "P1 fırın sıcaklık kaydı çözümleyici (Python)",
+  "metin": "sicaklik.py yap: komut satırından bir csv dosyası alsın (saat;derece), en düşük, en yüksek, ortalamayı ve 200 derecenin altında geçen dakikayı yazsın, grafik.png çizsin. Önce kendin örnek bir csv üretip dene. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "dosya",
+    "dosya": "grafik.png",
+    "en_az": 5000
+   },
+   {
+    "tur": "dosya",
+    "dosya": "*.csv",
+    "en_az": 50
+   },
+   {
+    "tur": "icinde",
+    "dosya": "sicaklik.py",
+    "ara": "(?i)argv|argparse"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "T13 hamur yoğurma makinesi nasıl çalışır",
+  "metin": "Spiral hamur yoğurma makinesinin nasıl çalıştığını gösteren sade, etiketli bir şema çiz (svg) ve arıza olunca sırayla neye bakılacağını beş maddede yaz. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "dosya",
+    "dosya": "*.svg",
+    "en_az": 800
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)kayış|motor|sigorta"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "O20 oyun: düşen ekmekleri topla",
+  "metin": "Tarayıcıda oynanan bir oyun yap (oyun.html): yukarıdan ekmekler düşsün, sepetle toplayayım; yanık ekmek can götürsün, hız gittikçe artsın, en yüksek puan saklansın. Telefonda parmakla, bilgisayarda okla oynansın. Güzel görünsün. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "oyun.html"
+   },
+   {
+    "tur": "icinde",
+    "dosya": "oyun.html",
+    "ara": "(?i)canvas|requestAnimationFrame"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)puan|can|sepet"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "O7 araştırma",
+  "metin": "Ekmek fırınında enerji tasarrufu için neler yapılabilir, internetten araştır, kaynaklarıyla kısa bir özet yaz.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "cevapta",
+    "ara": "https?://"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "O2 ekmek sayan kamera",
+  "metin": "Bant üzerinde geçen ekmekleri videodan sayan bir Python programı yap (say.py). Gerçek videom yok: önce 30 ekmek geçen bir deneme videosu üret, sonra onda dene; tam 30 bulsun. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   },
+   {
+    "tur": "dosya",
+    "dosya": "say.py"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "30"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "P2 stok takip programı (pencereli, Python)",
+  "metin": "Un, maya, tuz ve yağ stoğunu tutan pencereli bir Python programı yap: giriş, çıkış, kalan, azalınca uyarı; kayıtlar kapanınca kaybolmasın. Kurulum istemeden açılsın. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "icinde",
+    "dosya": "*.py",
+    "ara": "(?i)tkinter|sqlite|json"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)azal|uyar"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "P3 fatura klasörü düzenleyici (Python)",
+  "metin": "Bir klasördeki PDF faturaları içindeki tarihe ve firmaya göre yıl/ay klasörlerine kopyalayan bir program yap (duzenle.py). Önce 6 sahte fatura PDF'i üretip onlarda dene. Asıl dosyaları silmesin. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "icinde",
+    "dosya": "duzenle.py",
+    "ara": "(?i)copy"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)kopya|silme"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "M7 kayış kasnak hesabı ve çizimi",
+  "metin": "Yoğurma makinesi için kayış kasnak hesapla: motor 1400 devir, mil 350 devir dönecek, motordaki kasnak 80 milimetre. Büyük kasnağın çapı ve 500 milimetre eksen arasında kayış boyu kaç olur? Büyük kasnağı kasnak.step olarak çiz (mil 30, kama 8 milimetre). Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "kasnak.step"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "\\b320\\b"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "16[5-9]\\d"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "M8 tek silindirli motor nasıl çalışır",
+  "metin": "Dört zamanlı tek silindirli motorun nasıl çalıştığını gösteren, dönen kendi başına oynayan bir sayfa yap (motor.html): krank, biyel, piston, supaplar birbirine bağlı doğru hareket etsin; hangi zamanda olduğunu yazsın. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "denetle",
+    "dosya": "motor.html"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "(?i)emme|sıkıştırma|iş|egzoz"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "M9 araba aktarma oranı",
+  "metin": "Arabanın motoru 3000 devir dönerken üçüncü viteste (oran 1,43) ve son diferansiyel 3,94 iken, lastik çevresi 1,93 metre ise hızı kaç kilometre saat olur? Beşinci viteste (0,82) kaç olur? Formülü de açıkla. Bitince ustaya anlatır gibi kısaca söyle: bu ne işe yarar, neden böyle yaptın, nerede dikkat etmeli.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "cevapta",
+    "ara": "61[.,]?\\d*|62"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "107[.,]?\\d*|108"
+   },
+   {
+    "tur": "cevapta",
+    "ara": "çünkü|sebeb|neden|işe yara|sayesinde|için",
+    "ne": "neden böyle yapıldığı ve ne işe yaradığı"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ },
+ {
+  "ad": "T1 araştırma: bayat ekmek",
+  "metin": "Bayat ekmeği azaltmak için fırınlar neler yapıyor, internetten araştır; işe yaradığı ölçülmüş örnekleri kaynaklarıyla kısa yaz.",
+  "tur": "otomatik",
+  "sina": [
+   {
+    "tur": "cevapta",
+    "ara": "https?://"
+   },
+   {
+    "tur": "cevapta_yok",
+    "ara": "```|M\\d kriter|denetçi|Objective|## ",
+    "ne": "kod dökümü, başlık işaretleri ya da iç denetim sözleri"
+   }
+  ],
+  "durum": "gecti"
+ }
+]

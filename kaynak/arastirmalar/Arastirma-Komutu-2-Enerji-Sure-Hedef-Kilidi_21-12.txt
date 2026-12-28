@@ -1,0 +1,114 @@
+# DERİN TEKNİK ARAŞTIRMA KOMUTU: YEREL OTONOM AJAN SİSTEMİNDE ENERJİ, SÜRE, KALİTE VE HEDEF KİLİDİ OPTİMİZASYONU
+
+## 1. SİSTEM BAĞLAMI VE GERÇEK KODLANMIŞ MİMARİ (SIFIRDAN ÖZET)
+Aşağıdaki sistem kodlanmış ve sandbox ortamında test edilmiş, ancak henüz canlı hedef donanıma kurulmamıştır. Tüm analizini hayali bir mimariye değil, **tam olarak bu kodlanmış gerçek yapıya** göre yap:
+
+- **Topoloji ve Donanım:**
+  - **7/24 Sunucu (düşük güçlü Windows laptop):** Starlette web/API arka ucu, ayrı PostgreSQL 18.7 kuyruk veritabanı (`ekip_is`, `ekip_olay`, `ekip_onay`, `ekip_isci`), kural tabanlı hızlı niyet yönlendiricisi, Wake-on-LAN tetikleyici ve kişisel olmayan genel sorular için opsiyonel ücretsiz bulut katmanı.
+  - **Ana İş İstasyonu (7/24 açık DEĞİL, Wake-on-LAN ile uyanır, sunucudan 3 sn'de bir HTTP pull ile iş çeker):** Windows 10/11, tek **NVIDIA RTX 4090 (24 GB VRAM)**, **Intel Core i9-13900K**, **64 GB RAM**.
+  - **İstemciler:** Web arayüzü ve OpenAI-uyumlu SSE kapısına bağlanan özelleştirilmiş mobil Android uygulaması (PocketPal AI tabanlı).
+  - **Dil:** Birincil kullanım dili **Türkçe** (Türkçe token yoğunluğu/maliyeti dikkate alınmalıdır).
+
+- **Çıkarım Motoru ve Koddaki Gerçek Ayarlar (Ana PC):**
+  - Motor: Yerel `llama-server` (`llama.cpp`), `127.0.0.1:8090`.
+  - Hedef model sınıfı: Tek 24 GB VRAM'e sığan ~35B MoE (ör. `Qwen3.5/3.6/4-35B-A3B` GGUF sınıfı) veya ~27B yoğun yerel model. (Bu konfigürasyon henüz Windows + RTX 4090 üzerinde canlı ölçülmedi.)
+  - Koddaki mevcut `llama-server` bayrakları:
+    `-c 131072 -np 1 -fa on --jinja --load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU --spec-type draft-mtp --spec-draft-n-max 2 --cache-reuse 256`
+  - Model boşta boşaltma kapalı (`0 dk`, PC açıkken VRAM'de sabit duruyor). GPU güç limiti veya enerji/Joule telemetrisi yok.
+  - Düşünme kontrolü: `chat_template_kwargs.enable_thinking` ve `reasoning_effort` (`off` / `high`).
+  - Örnekleme boşluğu: Doğrudan LLM çağrılarında hızlı/sohbet/inceleme için `temp=0.7, top_p=0.8, top_k=20, presence_penalty=1.5`, düşünme modunda `temp=1.0, top_p=0.95, top_k=20` tanımlı; **ancak ana ajan yürütme yolu olan OpenCode hattında aradaki HTTP vekili (proxy) yalnızca düşünme bayrağını ekliyor, örnekleme parametrelerini göndermiyor** (OpenCode / llama-server varsayılanları kalıyor).
+
+- **Kodlanmış Tek Tip Yürütme Merdiveni (Tüm Görev Türleri Aynı Merdivenden Geçer):**
+  Görev türleri: `otomatik, kod, bilgisayar, belge (PDF/Word/Excel), not, arastirma, medya (görsel/video), ses, sohbet`.
+  1. İş gelir + ekler indirilir + SQLite anahtar kelime aramalı hafızadan 3 not bağlama eklenir.
+  2. **Kademe 1:** Headless OpenCode (`opencode run --format json`). Araçlar: dosya, shell, web + yerel bir MCP sunucusu (**15 araç:** PDF/Word/Excel, görsel, video, ses, web, notlar, tarayıcı, dış danışman). Bağlam sıkıştırma tamamen OpenCode'un kendi iç mekanizmasına bırakılmış.
+  3. **Zorunlu Kontrol Turu:** Aynı oturumda "her maddeyi araçla kanıtla" komutu verilir.
+  4. **Doğrulama Kapısı (Sırayla):** Beklenen dosyalar var mı → `.py/.json/.js` sözdizimi → talimattaki `## Doğrulama` komutları → gizli sınav testi → proje testleri (`pytest`/`npm test`). **Bunların hiçbiri yoksa yedek kapı:** Temiz bağlamlı LLM incelemesi (girdi: istek + dosya diff'leri + gerçek komut çıktıları → çıktı: JSON `gecti / eksikler`), fakat **aynı yerel modelle** yapılır.
+  5. **Kademe 2:** Aynı oturumda en fazla 3 düzeltme turu.
+  6. **Kademe 3:** Düşünme modu açık + yeni oturum + devir notu; en fazla 2 deneme.
+  7. **Kademe 4:** Yalnız `kritik=1` ve deterministik test varsa, işin başlangıç kopyasında 2. bağımsız aday (seçim: hepsi geçti → en çok test → en küçük diff; birleştirme yok).
+  8. **Kademe 5:** Son çare dış danışman (kullanıcının mevcut kişisel aboneliğiyle yerel CLI üzerinden `claude -p` / Gemini CLI) talimat verir, yerel ajan son bir deneme yapar.
+  9. **Ayrı Sohbet Yolu:** Tek çağrı, düşünme kapalı, maks 1.500 token, 300 sn timeout, 3 hafıza notu, sıfır doğrulama.
+
+- **Mevcut Frenler:**
+  - Ajan çalıştırma süresi: hızlı 900 sn, düşünme 1.200 sn.
+  - Toplam iş duvar saati: normal 2.400 sn (40 dk), kritik 4.200 sn (70 dk).
+  - LLM çağrı timeout: 600 / 1.800 sn.
+  - Tekrar sınırı: birebir aynı araç + birebir aynı girdi 4 kez → dur; birebir aynı hata 3 kez → dur.
+  - Anlık durdurma (1 sn) ve altyapı hatasında 1 kez model yeniden başlatma mevcut.
+
+---
+
+## 2. ÇÖZÜLMESİ GEREKEN ANA PROBLEM ("ALTIN DENGE") VE 5 GERÇEK AÇIK
+Amaç, tek bir RTX 4090 iş istasyonunda **"doğrulanmış faydalı çıktı başına en düşük elektrik ve duvar saati maliyeti"** (goodput / compute-per-watt) ile tutarlı yüksek kalite elde etmektir:
+- Ne kolaya kaçıp yüzeysel/eksik çıktı vererek insanın vaktini harcasın (**underthinking / laziness**),
+- Ne de boşa uzun düşünüp, anlamlı ilerleme kaydetmeden dönüp durarak veya ağır GPU işlerini körü körüne çalıştırarak elektrik ve zaman yaksın (**overthinking / semantic stall / wasted compute**),
+- Ne de çok adımlı uzun işlerde ve bağlam sıkıştırmasında baştaki hedef ve kısıtlardan sapsın (**goal drift / governance decay**).
+
+Kod incelemesinde tespit edilen **5 somut açık nokta** şunlardır:
+1. **Düşünme bütçesi ve GPU enerji körlüğü:** Düşünme için token bütçesi yok (yalnızca 40–70 dakikalık duvar saati sınırı var); `-c 131072` + `draft-mtp` + CPU katman aktarımının Windows RTX 4090'da KV-cache şişmesi, önek önbelleği (prefix cache) ve hız/Watt dengesi doğrulanmadı; GPU güç limiti / boşta boşaltma / enerji ölçümü yok.
+2. **Semantik tıkanma (silent stall) körlüğü:** "Aynı araç + aynı girdi ×4" kuralı, farklı ama işe yaramayan adımları (sürekli dosya okuma, A↔B arası gidip gelen düzenlemeler, test hatasını azaltmayan değişiklikler) yakalayamıyor.
+3. **Kod dışı alanlarda öz-tercih yanlılığı ve kolaya kaçma:** Belge/PDF/Excel, araştırma, medya/video/ses ve sohbet yollarında kesin deterministik doğrulama yok; "bitti" kararını aynı yerel model veriyor (testlerde küçük model bozuk dosyayı onayladı). Ayrıca OpenCode yolunda özel örnekleme parametreleri düşüyor.
+4. **Amaçtan sapma ve sıkıştırma kör noktası:** Asıl istek ve kısıtlar yalnızca ilk mesajda duruyor; dışarıda sabitlenmiş bir durum/kısıt dosyası yok; OpenCode'un kendi iç bağlam sıkıştırmasından sonra kuralların korunup korunmadığı belirsiz.
+5. **Tek tip merdiven, 15 araçlık MCP bağlam vergisi ve Windows belirsizliği:** Tüm görev türleri (kod, video/render, belge, otomasyon) aynı merdivenden geçiyor; 15 araçlık MCP şeması her turda bağlam yiyor; headless OpenCode + MCP başlatması native Windows'ta henüz doğrulanmadı.
+
+---
+
+## 3. BOZULMAMASI GEREKEN KESİN MİMARİ SINIRLAR (INVARIANTS)
+Aşağıdaki kuralları ihlal eden hiçbir öneri SUNMA:
+1. **"Bitti" kararını deterministik test/kontrol verir, modelin beyanı değil.** Gizli testler ajana asla gösterilmez.
+2. **Tek yazıcı ajan (single-writer):** Paralel kod yazan çoklu ajan zincirleri veya iki aday kodu birleştirme yok (ikinci aday yalnız seçilir).
+3. **İstek başına ücretli bulut API yok:** Ana motor yerel RTX 4090'dır; kişisel/mahrem veri yerelden asla çıkmaz. (Mevcut CLI aboneliği yalnızca en son çare Kademe 5'tir.)
+4. **Ağır kurumsal orkestratör yok:** LangGraph, CrewAI, Temporal, Airflow, Kubernetes gibi bakım yükü ağır çerçeveler önerme. Mevcut Starlette + PostgreSQL + Python işçi + HTTP proxy + OpenCode yapısına **en az kodla** eklenebilecek sade, dayanıklı çözümler öner.
+5. **Eğitim gerektirmeyen yöntemler önceliklidir:** Yeni model eğitimi / RL yerine mevcut yerel motor, proxy, harness ve doğrulayıcı katmanında hemen uygulanabilir tekniklere odaklan.
+
+---
+
+## 4. DERİN ARAŞTIRMA BAŞLIKLARI (7 SOMUT MÜHENDİSLİK SORUSU)
+2025–2026 güncel akademik yayınlarını, açık kaynak repolarını, `llama.cpp` / OpenCode belgelerini ve gerçek donanım ölçümlerini tarayarak şu 7 başlığı derinlemesine yanıtla:
+
+1. **`llama-server` + Windows RTX 4090 (24 GB) Konfigürasyon ve Enerji/Goodput Denetimi:**
+   - Yukarıdaki kesin bayrak seti (`-c 131072 -np 1 -fa on -ot per_layer_token_embd=CPU --spec-type draft-mtp --spec-draft-n-max 2 --cache-reuse 256`) 24 GB VRAM'de ~35B-A3B hibrit/MoE (veya 27B yoğun) bir modelde nerede darboğaza girer? (`-c 131072` ile KV cache niceleme `-ctk/-ctv`, hibrit DeltaNet/Mamba katmanlarında `--cache-reuse` ve MTP uyumluluğu, Windows'ta `mmap`/VRAM taşması.)
+   - RTX 4090'da LLM çıkarımı, ComfyUI/video ve FFmpeg için gerçekçi güç limiti (W), undervolt, boşta boşaltma (`bosta_bosalt_dk`) ve Wake-on-LAN/uyku eşiği nedir? İş başına harcanan Joule / Wh maliyetini (NVML/`pynvml`) otomatik ölçüp görev verimliliğine (`goodput/Wh`) bağlamanın en hafif yolu nedir?
+
+2. **Proxy Seviyesinde Dinamik Çaba Kalibrasyonu (Underthinking vs. Overthinking):**
+   - Koddaki mevcut HTTP vekili (`kodcu.Vekil`) üzerinden OpenCode'un göndermediği örnekleme parametrelerini ve görev zorluğuna göre dinamik `thinking_budget_tokens` (veya eşdeğeri) sınırını enjekte etmenin en temiz yolu nedir?
+   - Eğitim gerektirmeden aşırı düşünmeyi (negative flip) kesen ve tek geçişte kolaya kaçmayı önleyen 2025–2026 yöntemleri (DEER/DEER-Pro, Dynasor/Certaindex, token bütçesi zorlama, adaptif efor) `llama-server` + OpenCode akışına gerçekte ne kadar uygulanabilir? Hangisi pratik, hangisi sadece kâğıt üstünde kalıyor?
+
+3. **Semantik Tıkanma (Silent Loop / No-Progress) Dedektörleri:**
+   - "Aynı araç + aynı girdi ×4" kuralının ötesinde, kontrol teorisi veya üretim ortamı ajan çerçevelerinden (SWE-agent, OpenHands, Codex, Claude Code vb.) kanıtlanmış **anlamsal ilerleme sinyalleri** nelerdir?
+   - Örnek olarak: salt-okuma/yazma oranı anomalisi, git diff salınım (oscillation) tespiti, araç çıktısı/hata mesafesinin yakınsamaması, token başına yeni dosya/test ilerlemesi gibi metriklerle boşa dönen bir ajanı 5–10 dakikada güvenle kesmenin kesin formülü nedir?
+
+4. **OpenCode Bağlam Sıkıştırması Altında Amaç Kilidi (Anti-Drift & Governance Decay):**
+   - OpenCode'un kendi iç bağlam sıkıştırması (`compaction`) tetiklendiğinde ilk mesajdaki asıl hedef ve yasakların erimesini (governance decay) önlemek için dış bir kısıt/durum dosyası (ör. `HEDEF_KILIDI.json` / `PLAN_STATE.md`), **Constraint Pinning** (proxy üzerinden her çağrıda sistem/son-mesaj bloğuna değiştirilemez kısıt enjeksiyonu) veya OpenCode hook/plugin mekanizması nasıl kurgulanır?
+   - Kademe 3'teki "yeni oturum + devir notu" adımında sapmayı (inherited goal drift) sıfırlamak için devir notu hangi katı şemada olmalıdır?
+
+5. **Kod Dışı Alanlarda (Belge, Medya/Video/Render, Araştırma, PC Otomasyonu, Sohbet) Ucuz Deterministik Kapılar ve Aşamalı Üretim:**
+   - Aynı yerel modelin kendi çıktısını onaylama yanlılığını (self-preference) kırmak için; her bir kod dışı görev türünde **LLM'e sormadan önce** uygulanabilecek ucuz, deterministik ön-doğrulama ve aşamalı üretim (*progressive refinement*) teknikleri nelerdir?
+   - Özellikle: (a) Video/medya/render işlerinde ağır GPU harcamadan önce düşük çözünürlüklü proxy önizleme + `ffprobe`/kare/ses senkron doğrulaması, (b) PDF/Word/Excel işlerinde yapısal/aritmetik/görsel-sayfa sağlama, (c) Araştırma/rapor ve **sıfır doğrulamalı sohbet** yolunda "tembellik / eksik alt-soru / kaynak uydurma" yakalayan ultra hafif (1–3 saniyelik) kalite kapıları.
+
+6. **15 Araçlık MCP Bağlam Vergisi, Görev Profili ve Native Windows OpenCode Gerçekliği:**
+   - 15 aracın tamamını her görevde (ör. basit kod veya metin işinde video/Excel/tarayıcı araçlarını) bağlama yüklemenin token ve dikkat (tool-selection accuracy) maliyeti nedir? Görev türüne göre dinamik araç alt-kümesi (tool filtering / lazy tool loading) nasıl uygulanır?
+   - Tek tip yürütme merdiveni yerine görev türüne göre hafif profiller (ör. `kod`, `belge`, `medya_proxy`, `arastirma`, `otomasyon`) ayırmanın somut mimari kazancı nedir?
+   - Headless `opencode run --format json` + yerel Python MCP sunucusunun **native Windows 10/11** üzerindeki bilinen gerçek pürüzleri (stdio/encoding, process tree öldürme, PowerShell vs cmd, yol/UTF-8 sorunları) ve kesin çözümleri nelerdir?
+
+7. **Ters Tepen "Sahte Optimizasyonlar" (Yapmayın Listesi):**
+   - Enerji tasarrufu, hız veya hedef kilidi adına sıkça önerilen ama ölçümlerde kaliteyi düşüren veya gizli maliyet çıkaran tuzaklar nelerdir? (Örn. yanlış erken durdurma eşiği, agresif KV-cache silme, aşırı katı düşünme bütçesi, fazla sıkı döngü kesici, bozuk özetleme, Türkçe'de aşırı kısa token limiti.)
+
+---
+
+## 5. ÇAPRAZ KIYASLAMA İÇİN ZORUNLU ÇIKTI FORMATI
+Bu raporu başka yapay zekâların üreteceği raporlarla satır satır kıyaslayıp birleştireceğim. Bu yüzden şu kurallara harfiyen uy:
+
+1. **Kanıt Etiketleme Zorunluluğu:** Her sayısal iddia veya teknik önerinin yanına şu üç etiketten birini açıkça koy:
+   - `[Ölçülmüş]` (belirli benchmark, makale veya donanım testi — kaynak adı ve yıl/ay ver),
+   - `[Literatür]` (2025–2026 akademik/endüstri mühendislik bulgusu — kaynak ver),
+   - `[Çıkarım]` (teorik mühendislik tahmini; hedef donanımda doğrulanması gerekir).
+   Pazarlama iddialarını ve doğrulanmamış varsayımları açıkça ayır.
+2. **Standart Karar Tablosu:** Önerdiğin tüm somut değişiklikleri tek bir özet tabloda topla:
+   `| Değişiklik | Hangi Açığı Kapatır | Beklenen Kazanç (Enerji/Süre/Kalite) | Kod/Bakım Yükü (Düşük/Orta/Yüksek) | Çalıştığı / Çalışmadığı Görevler | Kanıt Düzeyi |`
+3. **Kendi Sistemimize Göre Öncelikli Eylem Planı:**
+   - **Canlıya Almadan Önce Yapılacak İlk 5 Yüksek Kaldıraçlı, Az Kodlu Yama** (mevcut `llama-server`, proxy, `motor.py`, MCP veya doğrulama kapısına nokta atışı dokunuşlar),
+   - **Canlı Ölçümden Sonraya Bırakılacak 2. Faz İyileştirmeler**,
+   - **İlk Gün Koşulacak 5 Kısa Doğrulama Testi** (özellikle Windows + RTX 4090 + OpenCode MCP + `llama-server` bayrakları için).
+4. **Üslup:** Türkçe, sıfır dolgu/giriş cümlesi, yüksek teknik derinlik, doğrudan uygulanabilir somut mühendislik raporu.

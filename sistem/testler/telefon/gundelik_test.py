@@ -1,0 +1,16 @@
+"""Gündelik sözler, gerçek internetle: saat, haber, hava, döviz, liste, not, masraf, hatırlatma kaydırma. /tmp/deneme.apk"""
+import os
+__file__ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "defter_test.py"); k = open(__file__, encoding="utf-8").read(); exec(compile(k[:k.index("# ---- Depo\n")], __file__, "exec"))
+def s(ad, m, *var, sn_=9): c = soyle(m, sn_); gor(re.sub(r"\W+", "-", ad)); d(ad, all(v.lower() in c.lower() for v in var) and not c.startswith("CEVAP YOK"), c); return c
+try:
+    sh("settings put global window_animation_scale 0; settings put global hide_error_dialogs 1; input keyevent 82; wm dismiss-keyguard; setprop persist.sys.timezone Europe/Istanbul"); adb("install", "-r", "/tmp/deneme.apk"); sh("pm grant %s android.permission.RECORD_AUDIO; pm grant %s android.permission.POST_NOTIFICATIONS" % (PK, PK)); yardimci(); sh("input keyevent HOME")
+    s("alarm (virgüllü)", "Beni beşi kırk, beşe alarm, kur uyandır.", ":45", "Kurdum"); s("alarmı kaydır", "Beşi kırk beşteki alarmı altıya al.", ":00"); c = s("fiilsiz", "İki saat sonra fırını kapatmam lazım.", "Kurayım mı"); s("evet", "Evet.", "Kurdum"); s("liste sorma", "Kurduğum hatırlatmaları bir göster.", "2 hatırlatma")
+    s("haber", "Haberlere bir bak bakalım neler varmış.", sn_=15); s("dolar", "50 dolar kaç lira?", "50 dolar =", sn_=15); s("hava şehir sorar", "Hava nasıl bugün?", "Hangi şehir"); s("hava", "Çankırı.", "Çankırı", "derece", sn_=20); s("hava, sormadan", "Yarın yağmur yağacak mı?", "yarın", "yüzde", sn_=15); s("başka şehir", "Hafta sonu Ankara'da hava nasıl olacak?", "Ankara", sn_=20)
+    s("liste aç", "Alışveriş listesine süt, ekmek ve yumurta ekle.", "adında bir not yok"); s("aç", "Evet.", "ekledim"); s("listeye ekle", "Listeye bir de peynir ekle.", "peynir"); s("listeden çıkar", "Alışveriş listesinden sütü çıkar.", "çıkardım"); l = nott("Alışveriş listesi"); print("SNC not:", l and [x["metin"] for x in l["satirlar"]], flush=True); d("liste doğru", l and [x["metin"].lower() for x in l["satirlar"]] == ["ekmek", "yumurta", "peynir"], l)
+    s("not al", "Not al, dolap ölçüsü 180'e 60.", "Not aldım"); s("nottan bul", "Notlarımda dolap ölçüsü neydi?", "180"); s("son not", "Son notumu oku.", "180")
+    s("masraf", "Masraflara 1200 lira elektrik faturası yaz.", "adında bir tablo yok"); s("masraf aç", "Evet, aç.", "ekledim"); s("masraf 2", "Masraf tablosuna 450 lira mazot ekle.", "ekledim"); s("bu ay", "Bu ay ne kadar masraf yapmışım?", "1.650 TL"); s("mazot", "Mazota ne kadar verdim?", "450 TL")
+    s("yüzde", "150 bin liranın yüzde 20 si kaç eder?", "30.000"); s("birim", "İki buçuk ton kaç kilo?", "2.500"); s("bilinmeyen", "Bana bir fıkra anlat.", "yapamıyorum"); d("çıkmaz yok: arama düğmesi", any("Google'da ara" in (q["t"] or q["m"]) for q in dokum()), dokum()[-8:])
+    soyle("Kronlardan haberlere bak.", 5); time.sleep(5); on = sh("dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'"); gor("chrome-haber"); d("haberler Chrome'da açıldı", "chrome" in on, on)
+except Exception: d("beklenmedik", False, traceback.format_exc()[-900:])
+co = adb("logcat", "-d", "-b", "crash"); d("uygulama çökmedi", "com.bilgin" not in co, co[-1500:]); open(O + "/logcat.txt", "w").write(adb("logcat", "-d")[-300000:])
+print("SNC SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata, flush=True); os._exit(bool(hata))

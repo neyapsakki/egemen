@@ -1,0 +1,21 @@
+// Egemen — ekran yardımcısı (22.12.2026): kenar düğmesi, yazı seçme, kalem, soru, telefonu kullanma. React Native'e bağlı değildir.
+apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+android {
+    namespace 'com.bilgin.egemen.ekran'
+    compileSdk rootProject.ext.has('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36
+    defaultConfig { minSdk 24 }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17'; freeCompilerArgs += '-Xskip-metadata-version-check' }
+    lint { abortOnError false }
+}
+
+dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'      // klavye üstündeki mikrofon: canlı söz (/ws/ses)
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.24.3'      // internetsiz mikrofon; aynı kitaplık uygulamada zaten var (onnxruntime-react-native)
+    implementation 'com.google.android.gms:play-services-mlkit-document-scanner:16.0.0'      // belge / fiş tarama (telefondaki Google Play hizmetleri)
+    implementation 'com.google.mlkit:translate:17.0.3'      // internetsiz çeviri; dil dosyaları yalnız istenirse iner
+    implementation 'com.google.mlkit:language-id:17.0.6'
+    implementation 'com.google.mlkit:text-recognition:16.0.1'      // resimdeki yazı: telefonda, internetsiz
+}

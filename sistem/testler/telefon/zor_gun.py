@@ -1,0 +1,37 @@
+"""Zor gün: izin verilmemesi, çift dokunma, yazarken kapanma, döndürme, 3.000 not, çok uzun not, dolu depolama. Kullanıcı gibi, ekrandan. /tmp/deneme.apk"""
+import os
+__file__ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "defter_test.py"); k = open(__file__, encoding="utf-8").read(); exec(compile(k[:k.index("# ---- Depo\n")], __file__, "exec"))
+def kare(f):
+    """İş sırasında çizilen karelerin kaçı takıldı, en yavaş %1 kaç ms."""
+    sh("dumpsys gfxinfo %s reset" % PK); f(); g = sh("dumpsys gfxinfo %s" % PK); a = lambda r: (re.search(r, g) or [0, "?"])[1]; return {"kare": a(r"Total frames rendered: (\d+)"), "takilan": a(r"Janky frames: (\d+)"), "p90": a(r"90th percentile: (\d+)"), "p99": a(r"99th percentile: (\d+)")}
+def hizli(m, tam=True, kez=2): x = bul(m, 6, tam); x and sh("; ".join(["input tap %d %d" % (x["x"], x["y"])] * kez)); time.sleep(1.5); return x
+def listeye():
+    for _ in range(4):
+        l = [(x["t"] or x["m"]) for x in agac()]      # yardımcı servis arkada kalanı da görür: not açıkken «Not menüsü» vardır
+        if "Yeni not" in l and "Not menüsü" not in l: return True
+        sh("input keyevent BACK"); time.sleep(1)
+def anrvar(): return "Not Responding" in sh("dumpsys window | grep -i 'Application Not Responding'")
+def acilis(): sh("am force-stop %s" % PK); time.sleep(1); r = sh("am start -W -n %s/com.bilgin.egemen.ekran.EvActivity --es ac notlar" % PK); time.sleep(2.5); return int((re.search(r"TotalTime: (\d+)", r) or [0, 0])[1])
+try:
+    sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put secure show_ime_with_hard_keyboard 1; input keyevent 82; wm dismiss-keyguard"); adb("install", "-r", "/tmp/deneme.apk"); yay("--es qr 'http://10.0.2.2:9/v1#anahtar=egm_" + "a" * 24 + "'"); yardimci(); ev()
+    # 1: hiçbir izin verilmemiş
+    bas("Yeni not", tam=True); time.sleep(1); bas("Konuşarak yaz", tam=True); time.sleep(2); gor("mik-izin"); sh("uiautomator dump /sdcard/u.xml"); u = sh("cat /sdcard/u.xml"); x = re.search(r'text="Don[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', u); d("mikrofon izni soruldu", x, u[-300:]); q = [int(z) for z in x.groups()]; sh("input tap %d %d" % ((q[0] + q[2]) // 2, (q[1] + q[3]) // 2)); time.sleep(1.5); gor("mik-izin-yok"); d("izin verilmeyince söylüyor, klavye yolu açık", bul("mikrofon izni", 4) and bul("Klavye", 2, True)); bas("Klavye", tam=True); yaz("izinsiz not"); d("klavyeyle yazılıyor", any("izinsiz not" in str(n["satirlar"]) for n in defter())); listeye()
+    bas("Hatırlatmalar", tam=True); time.sleep(1); gor("bildirim-izni-yok"); print("SNC not: bildirim izni yokken", [x["t"] or x["m"] for x in agac()][:14], flush=True); d("bildirim izni yokken uyarıyor", bul("ildirim izni", 3) or bul("ildirimler kapalı", 2), [x["t"] or x["m"] for x in agac()][:10]); [sh("pm grant %s android.permission.%s" % (PK, i)) for i in ("RECORD_AUDIO", "POST_NOTIFICATIONS")]; yardimci()
+    # 2: çift dokunma
+    ev(); n0 = len(defter()); hizli("Yeni not"); bas("Klavye", tam=True); yaz("cift dokunus"); time.sleep(1); d("çift dokununca tek not", len(defter()) == n0 + 1, [x["baslik"] for x in defter()][:4]); sh("input keyevent BACK"); time.sleep(.8); sh("input keyevent BACK"); time.sleep(1)
+    bas("Hatırlatmalar", tam=True); bas("Yeni hatırlatma", tam=True); time.sleep(1); bas("Klavye", tam=True); yaz("yarin saat 10 da un al"); sh("input keyevent 111"); time.sleep(1); [sh("input keyevent BACK"), time.sleep(1)] if "mInputShown=true" in sh("dumpsys input_method") else None; hizli("Kur"); gor("cift-kur"); l = [x["m"] for x in agac() if "Un al" in x["m"]]; d("çift dokununca tek hatırlatma", len(l) == 1, l)
+    # 3: yazarken uygulama öldürülürse
+    ev(); bas("Yeni not", tam=True); bas("Klavye", tam=True); yaz("yarida kalan yazi"); sh("am force-stop %s" % PK); time.sleep(1); yardimci(); ev(); d("yazarken kapandı, yazı duruyor", any("yarida kalan yazi" in str(n) for n in defter()), [n["baslik"] for n in defter()][:4]); gor("yarida")
+    # 4: döndürme
+    bas("yarida kalan yazi"); time.sleep(1); sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(2.5); gor("yan"); d("yan dönünce not açık", bul("yarida kalan yazi", 3)); x = next((q for q in agac() if q["yaz"] and "yarida" in q["t"]), None); x and sh("input tap %d %d" % (x["sol"] + 60, x["ust"] + 40)); time.sleep(1.5); gor("yan-mikrofon"); d("yanda da yazı görünüyor", bul("yarida kalan yazi", 2)); sh("settings put system user_rotation 0"); time.sleep(2); sh("input keyevent BACK"); time.sleep(1)
+    # 5: 3.000 not (önce az notla ölçü)
+    listeye(); bas("Yeni not", tam=True); bas("Klavye", tam=True); print("SNC not: az notla yazma", kare(lambda: [(sh("input text kelime%d" % i), time.sleep(.4)) for i in range(12)]), "açılış", flush=True); listeye(); print("SNC not: az notla açılış", acilis(), flush=True); yardimci()
+    t = time.time(); print("SNC not:", yay("--ei doldur 3000"), "%.0f sn" % (time.time() - t), flush=True); t1 = acilis(); d("3.000 notla açılış (ms)", 0 < t1 < 4000, t1); yardimci(); ev(); gor("ucbin"); r = kare(lambda: [sh("input swipe 500 1500 500 500 120") for _ in range(6)]); print("SNC not: kaydırma", r, flush=True)
+    bas("Yeni not", tam=True); bas("Klavye", tam=True); r = kare(lambda: [(sh("input text kelime%d" % i), time.sleep(.4)) for i in range(12)]); d("3.000 notla yazarken takılmıyor (p90 ms)", r["p90"] != "?" and int(r["p90"]) < 120, r); listeye(); bas("Her şeyde ara"); bas("Klavye", tam=True); t = time.time(); r = kare(lambda: yaz("deneme%snotu%s2990")); x = bul("Deneme notu 2990", 8); d("aramada buldu", x, "%.1f sn %s" % (time.time() - t, r)); gor("ucbin-ara"); d("donmadı", not anrvar())
+    # 6: çok uzun not
+    listeye(); bas("Aramayı temizle", 2); listeye(); ev(); print("SNC not:", yay("--ei doldur 1"), flush=True); ev(); time.sleep(1); t = time.time(); bas("Uzun not"); x = bul("Satır 0", 15); d("4.000 satırlık not açıldı", x, "%.1f sn" % (time.time() - t)); gor("uzun"); bas("Klavye", 3, tam=True) or (x and sh("input tap %d %d" % (x["x"], x["ust"] + 40))); time.sleep(1); bas("Klavye", 3, tam=True); r = kare(lambda: [(sh("input text a%d" % i), time.sleep(.5)) for i in range(6)]); print("SNC not: uzun notta yazma", r, flush=True); d("uzun notta donmadı", not anrvar()); gor("uzun-yazildi"); d("uzun nota yazılan kaydedildi", any("a5" in str(n["satirlar"]) for n in defter() if n["baslik"] == "Uzun not") ); listeye()
+    # 7: depolama dolu
+    b = int((re.findall(r"\s(\d+)\s+\d+%", sh("df -k /data")) or ["0"])[-1]); adb("root"); time.sleep(4); adb("wait-for-device"); sh("fallocate -l %dK /data/local/tmp/dolu || dd if=/dev/zero of=/data/local/tmp/dolu bs=1M count=%d" % (max(0, b - 200), b // 1024)); print("SNC not: boş yer", sh("df -h /data | tail -1").strip(), flush=True); yardimci(); ev(); bas("Yeni not", tam=True); bas("Klavye", tam=True); yaz("dolu telefonda not"); time.sleep(1); gor("dolu"); d("depolama doluyken çökmedi", bul("dolu telefonda not", 4) or any("dolu telefonda" in str(n) for n in defter()[:3]), [x["t"] or x["m"] for x in agac()][:6]); sh("rm /data/local/tmp/dolu")
+except Exception: d("beklenmedik", False, traceback.format_exc()[-900:]); sh("rm -f /data/local/tmp/dolu")
+co = adb("logcat", "-d", "-b", "crash"); d("uygulama çökmedi", "com.bilgin" not in co, co[-1800:]); open(O + "/logcat.txt", "w").write(adb("logcat", "-d")[-400000:])
+print("SNC SONUÇ", "HATASIZ" if not hata else "HATA %d" % hata, flush=True); os._exit(bool(hata))

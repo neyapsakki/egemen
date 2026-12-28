@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bilgin Kaydet — Ayarlar</title>
+<style>
+:root{color-scheme:light dark;--zemin:#f4f6fa;--kart:#fff;--yazi:#1b2430;--soluk:#5b6576;--cizgi:#e3e7ee;--vurgu:#1d4ed8;--tehlike:#b42318;--yesil:#15803d}
+@media (prefers-color-scheme:dark){:root{--zemin:#0f141c;--kart:#151b24;--yazi:#e7ebf2;--soluk:#9aa5b7;--cizgi:#2a3342;--vurgu:#3b6cf6;--tehlike:#f97066;--yesil:#4ade80}}
+*{box-sizing:border-box}body{margin:0;background:var(--zemin);color:var(--yazi);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px}
+h1{font-size:19px;margin:4px 2px 12px}.kart{background:var(--kart);border:1px solid var(--cizgi);border-radius:14px;padding:14px;margin-bottom:12px}
+h2{font-size:15px;margin:0 0 8px}.satir{display:flex;align-items:center;gap:10px;padding:6px 0;min-width:0}.satir span{flex:1;min-width:0;overflow-wrap:anywhere}
+.soluk{color:var(--soluk);font-size:13px}button{font:inherit;font-weight:600;border:1px solid var(--cizgi);background:var(--kart);color:var(--yazi);border-radius:10px;padding:8px 13px;min-height:40px;cursor:pointer}
+button.ana{background:var(--vurgu);border-color:var(--vurgu);color:#fff}button.tehlike{color:var(--tehlike)}button[disabled]{opacity:.5}
+.rozet{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}.yesil{color:var(--yesil)}.kirmizi{color:var(--tehlike)}
+.liste>div{border-top:1px solid var(--cizgi);padding:8px 0}.dugmeler{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+input[type=checkbox]{width:22px;height:22px}
+</style></head><body>
+<h1>Bilgin Kaydet</h1>
+<div class="kart"><h2>Depo bağlantısı</h2><div class="satir"><span id="bag">Bakılıyor…</span></div>
+<div class="dugmeler"><button class="ana" id="bagla">Depo'ya bağla</button><button class="tehlike" id="kaldir" hidden>Bağlantıyı kaldır</button></div>
+<p class="soluk">Bağlantı bir kez yapılır; kalıcıdır. Telefon kaybolursa Depo → Ayarlar → «Giriş yapılmış cihazlar»dan «Bilgin Kaydet» satırını kaldırın.</p></div>
+<div class="kart"><h2>Seçili not</h2><div class="satir"><span id="not">—</span></div><p class="soluk">Notu sayfadaki 📝 düğmesinden değiştirirsiniz.</p></div>
+<div class="kart"><h2>📝 düğmesi</h2>
+<label class="satir"><span>Sayfalarda düğmeyi göster</span><input type="checkbox" id="dugme"></label>
+<div id="siteler"></div><p class="soluk">Düğme gizliyken Firefox menüsü → Eklentiler → Bilgin Kaydet ile yine açılır.</p></div>
+<div class="kart"><h2>Bekleyen kayıtlar</h2><div class="satir"><span id="bekleyen">—</span><button id="gonder" hidden>Şimdi gönder</button></div>
+<div class="liste" id="sorunlu"></div></div>
+<p class="soluk" id="surum"></p>
+<script src="secenekler.js"></script>
+</body></html>

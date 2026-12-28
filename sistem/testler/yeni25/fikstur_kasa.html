@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Kasa</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --bg: #f5f5f5;
+      --card: #fff;
+      --text: #333;
+      --muted: #666;
+      --border: #ddd;
+      --primary: #2c3e50;
+      --accent: #3498db;
+      --red: #e74c3c;
+      --green: #27ae60;
+    }
+    
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1a1a;
+        --card: #2d2d2d;
+        --text: #eee;
+        --muted: #aaa;
+        --border: #444;
+        --primary: #3498db;
+      }
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 12px;
+    }
+    
+    .konteyner {
+      max-width: 430px;
+      margin: 0 auto;
+    }
+    
+    .baslik {
+      text-align: center;
+      padding: 16px 0;
+    }
+    
+    .baslik h1 {
+      font-size: 22px;
+      font-weight: 600;
+    }
+    
+    .kart {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--muted);
+    }
+    
+    input {
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+    
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    
+    .hesap {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 8px;
+    }
+    
+    .hesap-satir {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: 15px;
+    }
+    
+    .hesap-satir.buyuk {
+      font-size: 17px;
+      font-weight: 700;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    
+    .kirmizi { color: var(--red); }
+    .yesil { color: var(--green); }
+    
+    .butonlar {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    
+    button {
+      flex: 1;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      min-height: 44px;
+    }
+    
+    .btn-birincil {
+      background: var(--accent);
+      color: white;
+    }
+    
+    .btn-ikincil {
+      background: var(--border);
+      color: var(--text);
+    }
+    
+    .mesaj {
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 14px;
+      display: none;
+    }
+    
+    .mesaj.goster { display: block; }
+    .mesaj.hata { background: #ffebee; color: var(--red); }
+    .mesaj.basari { background: #e8f5e9; color: var(--green); }
+    .mesaj.bilgi { background: #e3f2fd; color: #1565c0; }
+    
+    .kayit-liste { margin-top: 8px; }
+    
+    .kayit-karti {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    
+    .kayit-tarih {
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 4px;
+    }
+    
+    .kayit-ozet {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    
+    .kayit-fark {
+      margin-top: 4px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      z-index: 100;
+      padding: 12px;
+      overflow-y: auto;
+    }
+    #onayModal { z-index: 110; }
+    
+    .modal.acik { display: block; }
+    
+    .modal-icerik {
+      background: var(--card);
+      max-width: 430px;
+      margin: 20px auto;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    
+    .modal-baslik {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    
+    .modal-baslik h2 {
+      font-size: 18px;
+    }
+    
+    .kapat {
+      background: none;
+      border: none;
+      font-size: 24px;
+      cursor: pointer;
+      color: var(--muted);
+      width: 32px;
+      height: 32px;
+    }
+    
+    .detay-satir {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    
+    .detay-satir:last-of-type { border-bottom: none; }
+    
+    .sil-btn {
+      width: 100%;
+      margin-top: 16px;
+      background: var(--red);
+      color: white;
+    }
+    
+    .bos {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="konteyner">
+    <div class="baslik">
+      <h1>Kasa</h1>
+    </div>
+    
+    <div id="mesaj" class="mesaj"></div>
+    
+    <div class="kart">
+      <label for="tarih">Tarih</label>
+      <input type="date" id="tarih">
+      
+      <label for="sabahki">Sabahki Para (₺)</label>
+      <input type="text" id="sabahki" inputmode="decimal" placeholder="0,00">
+      
+      <label for="nakit">Nakit Satış (₺)</label>
+      <input type="text" id="nakit" inputmode="decimal" placeholder="0,00">
+      
+      <label for="kart">Kart Satış (₺)</label>
+      <input type="text" id="kart" inputmode="decimal" placeholder="0,00">
+      
+      <label for="gider">Gider (₺)</label>
+      <input type="text" id="gider" inputmode="decimal" placeholder="0,00">
+      
+      <label for="sayilan">Sayılan Para (₺)</label>
+      <input type="text" id="sayilan" inputmode="decimal" placeholder="0,00">
+      
+      <div class="hesap">
+        <div class="hesap-satir">
+          <span>Beklenen:</span>
+          <span id="gostBeklenen">0,00 ₺</span>
+        </div>
+        <div class="hesap-satir">
+          <span>Sayılan:</span>
+          <span id="gostSayilan">0,00 ₺</span>
+        </div>
+        <div class="hesap-satir buyuk" id="farkSatir">
+          <span>Fark:</span>
+          <span id="gostFark">0,00 ₺</span>
+        </div>
+      </div>
+      
+      <div class="butonlar">
+        <button class="btn-ikincil" onclick="temizle()">Temizle</button>
+        <button class="btn-birincil" id="kaydetBtn" onclick="kaydet()">Kaydet</button>
+      </div>
+    </div>
+    
+    <div class="kart">
+      <h2 style="font-size:16px;margin-bottom:12px;">Kayıtlı Günler</h2>
+      <div id="liste" class="kayit-liste"></div>
+    </div>
+  </div>
+  
+  <div id="detayModal" class="modal">
+    <div class="modal-icerik">
+      <div class="modal-baslik">
+        <h2 id="modalBaslik">Gün Detayı</h2>
+        <button class="kapat" onclick="detayKapat()">×</button>
+      </div>
+      <div id="modalIcerik"></div>
+    </div>
+  </div>
+  
+  <div id="onayModal" class="modal">
+    <div class="modal-icerik" style="text-align:center;">
+      <p id="onayYazi" style="margin-bottom:16px;">Bu kaydı silmek istiyor musunuz?</p>
+      <div class="butonlar">
+        <button class="btn-ikincil" onclick="onayIptal()">Vazgeç</button>
+        <button class="btn-birincil" style="background:var(--red);" onclick="onayEvet()">Sil</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let DEPO = 'kasa-kayitlari';
+    let kayitlar = {};
+    let silinecek = null;
+    let ezilecek = false;
+    let ezZaman = null;
+    
+    function para(str) {
+      if (str == null || !String(str).trim()) return null;
+      let m = String(str).replace(/[₺\s]/g, '');
+      if (/,\d{1,2}$/.test(m) || (m.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(m)) m = m.replace(/\./g, '').replace(',', '.');
+      const n = parseFloat(m);
+      return isNaN(n) || !isFinite(n) ? null : Math.round(n * 100);
+    }
+    
+    function fmt(kurus) {
+      if (typeof kurus !== 'number' || !isFinite(kurus)) return '—';
+      return (kurus / 100).toLocaleString('tr-TR', { minimumFractionDigits: 2 }) + ' ₺';
+    }
+    
+    function tarihTR(iso) {
+      const p = String(iso || '').split('-');
+      const d = p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : new Date(iso);
+      if (isNaN(d)) return iso;
+      return new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }).format(d);
+    }
+    
+    function bugun() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    }
+    
+    function mesaj(metin, tip) {
+      const el = document.getElementById('mesaj');
+      el.textContent = metin;
+      el.className = 'mesaj goster ' + tip;
+      setTimeout(() => el.className = 'mesaj', 3000);
+    }
+    
+    function hesapla() {
+      const sabahki = para(document.getElementById('sabahki').value) ?? 0;
+      const nakit = para(document.getElementById('nakit').value) ?? 0;
+      const gider = para(document.getElementById('gider').value) ?? 0;
+      const sayilanHam = document.getElementById('sayilan').value;
+      const sayilan = para(sayilanHam);
+      
+      const beklenen = sabahki + nakit - gider;
+      const sayildi = sayilanHam.trim() !== '' && sayilan !== null;
+      const fark = sayilan !== null ? sayilan - beklenen : null;
+      
+      document.getElementById('gostBeklenen').textContent = fmt(beklenen);
+      document.getElementById('gostSayilan').textContent = sayildi ? fmt(sayilan) : '—';
+      document.getElementById('gostFark').textContent = sayildi ? fmt(fark) : '—';
+      
+      const satir = document.getElementById('farkSatir');
+      satir.classList.remove('kirmizi', 'yesil');
+      if (sayildi && fark !== 0) satir.classList.add('kirmizi');
+    }
+    
+    ['sabahki','nakit','gider','sayilan'].forEach(id => {
+      document.getElementById(id).addEventListener('input', hesapla);
+    });
+    
+    function yukle() {
+      try {
+        const d = localStorage.getItem(DEPO);
+        kayitlar = d ? JSON.parse(d) : {};
+      } catch { kayitlar = {}; }
+      if (!kayitlar || typeof kayitlar !== 'object' || Array.isArray(kayitlar)) kayitlar = {};
+      listele();
+    }
+    
+    function kaydetLocal() {
+      try {
+        localStorage.setItem(DEPO, JSON.stringify(kayitlar));
+      } catch (e) {
+        mesaj('Kayıt hatası: ' + e.message, 'hata');
+      }
+    }
+    
+    function temizle() {
+      document.getElementById('tarih').value = bugun();
+      document.getElementById('sabahki').value = '';
+      document.getElementById('nakit').value = '';
+      document.getElementById('kart').value = '';
+      document.getElementById('gider').value = '';
+      document.getElementById('sayilan').value = '';
+      sifirlaEz();
+      hesapla();
+    }
+    
+    function kaydet() {
+      const tarih = document.getElementById('tarih').value;
+      if (!tarih) {
+        mesaj('Tarih seçin.', 'hata');
+        return;
+      }
+      
+      const k = {
+        tarih,
+        sabahki: para(document.getElementById('sabahki').value) ?? 0,
+        nakit: para(document.getElementById('nakit').value) ?? 0,
+        kart: para(document.getElementById('kart').value) ?? 0,
+        gider: para(document.getElementById('gider').value) ?? 0,
+        sayilan: para(document.getElementById('sayilan').value),
+        sayildi: document.getElementById('sayilan').value.trim() !== '' && para(document.getElementById('sayilan').value) !== null
+      };
+      
+      const beklenen = k.sabahki + k.nakit - k.gider;
+      k.beklenen = beklenen;
+      if (k.sayildi) { k.fark = k.sayilan === undefined ? null : k.sayilan - beklenen; }
+      else { k.fark = null; k.sayilan = null; }
+      
+      if (kayitlar[tarih] && !ezilecek) {
+        ezilecek = true;
+        document.getElementById('kaydetBtn').textContent = 'Üzerine Yaz';
+        mesaj(tarihTR(tarih) + ' için kayıt zaten var. Tekrar dokununca üzerine yazar.', 'bilgi');
+        clearTimeout(ezZaman);
+        ezZaman = setTimeout(sifirlaEz, 6000);
+        return;
+      }
+      
+      const vardi = !!kayitlar[tarih];
+      kayitlar[tarih] = k;
+      kaydetLocal();
+      listele();
+      temizle();
+      mesaj(vardi ? 'Kayıt güncellendi.' : 'Kayıt edildi.', 'basari');
+    }
+    
+    function sifirlaEz() {
+      clearTimeout(ezZaman);
+      ezilecek = false;
+      document.getElementById('kaydetBtn').textContent = 'Kaydet';
+    }
+    
+    function listele() {
+      const el = document.getElementById('liste');
+      const tarihler = Object.keys(kayitlar).sort().reverse();
+      
+      if (!tarihler.length) {
+        el.innerHTML = '<div class="bos">Henüz kayıt yok.</div>';
+        return;
+      }
+      
+      el.innerHTML = tarihler.map(t => {
+        const k = kayitlar[t];
+        const farkYok = k.fark === null || k.fark === undefined;
+        const cls = !farkYok && k.fark !== 0 ? 'kirmizi' : '';
+        const farkYazi = farkYok ? 'Fark: —' : 'Fark: ' + fmt(k.fark);
+        return `<div class="kayit-karti" onclick="detay('${t}')">
+          <div class="kayit-tarih">${tarihTR(t)}</div>
+          <div class="kayit-ozet">Sabah: ${fmt(k.sabahki)} · Nakit: ${fmt(k.nakit)} · Gider: ${fmt(k.gider)}</div>
+          <div class="kayit-fark ${cls}">${farkYazi}</div>
+        </div>`;
+      }).join('');
+    }
+    
+    function detay(t) {
+      const k = kayitlar[t];
+      if (!k) return;
+      
+      const farkYok = k.fark === null || k.fark === undefined;
+      const cls = !farkYok && k.fark !== 0 ? 'kirmizi' : '';
+      const farkYazi = farkYok ? '—' : fmt(k.fark);
+      const sayilanYazi = k.sayilan === null || k.sayilan === undefined ? '—' : fmt(k.sayilan);
+      document.getElementById('modalBaslik').textContent = tarihTR(t);
+      document.getElementById('modalIcerik').innerHTML = `
+        <div class="detay-satir"><span>Sabahki Para:</span><span>${fmt(k.sabahki)}</span></div>
+        <div class="detay-satir"><span>Nakit Satış:</span><span>${fmt(k.nakit)}</span></div>
+        <div class="detay-satir"><span>Kart Satış:</span><span>${fmt(k.kart)}</span></div>
+        <div class="detay-satir"><span>Gider:</span><span>${fmt(k.gider)}</span></div>
+        <div class="detay-satir"><span>Beklenen:</span><span>${fmt(k.beklenen)}</span></div>
+        <div class="detay-satir"><span>Sayılan:</span><span>${sayilanYazi}</span></div>
+        <div class="detay-satir ${cls}" style="font-weight:700;"><span>Fark:</span><span>${farkYazi}</span></div>
+        <button class="sil-btn" onclick="silOnay('${t}')">Bu Kaydı Sil</button>
+      `;
+      document.getElementById('detayModal').classList.add('acik');
+    }
+    
+    function detayKapat() {
+      document.getElementById('detayModal').classList.remove('acik');
+    }
+    
+    function silOnay(t) {
+      detayKapat();
+      silinecek = t;
+      document.getElementById('onayYazi').textContent = tarihTR(t) + ' kaydı silinsin mi?';
+    }
+    
+    function onayIptal() {
+      silinecek = null;
+      detayKapat();
+      document.getElementById('onayModal').classList.remove('acik');
+    }
+    
+    function onayEvet() {
+      if (silinecek) {
+        delete kayitlar[silinecek];
+        kaydetLocal();
+        listele();
+        detayKapat();
+        mesaj('Kayıt silindi.', 'basari');
+      }
+      silinecek = null;
+      document.getElementById('onayModal').classList.remove('acik');
+    }
+    
+    window.addEventListener('click', e => {
+      if (e.target.classList.contains('modal')) {
+        if (e.target.id === 'onayModal') onayIptal();
+        else e.target.classList.remove('acik');
+      }
+    });
+    
+    document.getElementById('tarih').addEventListener('change', sifirlaEz);
+    
+    document.getElementById('tarih').value = bugun();
+    yukle();
+    hesapla();
+    
+    window.BILGIN_TEST = async () => {
+      const r = [];
+      const ekle = (ad, ok) => r.push({ ad: ad, ok: !!ok });
+
+      ekle('Türkçe giriş 1.250,50', para('1.250,50') === 125050);
+      ekle('Noktalı giriş 1250.50', para('1250.50') === 125050);
+      ekle('Boş giriş null', para('') === null);
+      ekle('Bozuk giriş null', para('abc') === null);
+
+      const ana = DEPO;
+      DEPO = 'kasa-deneme';
+      localStorage.removeItem(DEPO);
+      kayitlar = {};
+
+      document.getElementById('tarih').value = '2099-01-02';
+      document.getElementById('sabahki').value = '1.000';
+      document.getElementById('nakit').value = '12.500';
+      document.getElementById('kart').value = '8.000';
+      document.getElementById('gider').value = '1.250';
+      document.getElementById('sayilan').value = '12.250';
+      hesapla();
+      ekle('Fark 0 (beklenen 12.250)', document.getElementById('gostFark').textContent === '0,00 ₺');
+
+      document.getElementById('sayilan').value = '12.000';
+      hesapla();
+      ekle('Fark -250,00 kırmızı',
+        document.getElementById('gostFark').textContent === '-250,00 ₺' &&
+        document.getElementById('farkSatir').classList.contains('kirmizi'));
+
+      document.getElementById('sayilan').value = '';
+      hesapla();
+      ekle('Sayılan girilmemişse fark —', document.getElementById('gostFark').textContent === '—');
+
+      document.getElementById('tarih').value = '2099-01-02';
+      document.getElementById('sabahki').value = '1.000';
+      document.getElementById('nakit').value = '12.500';
+      document.getElementById('gider').value = '1.250';
+      document.getElementById('sayilan').value = '12.250';
+      kaydet();
+      let go = null;
+      try { go = JSON.parse(localStorage.getItem(DEPO))['2099-01-02']; } catch (e) {}
+      ekle('Kayıt depoya yazıldı (fark 0)', !!go && go.fark === 0 && go.beklenen === 1225000);
+      ekle('Listede Türkçe tarih görünür', document.getElementById('liste').textContent.indexOf('2 Ocak') >= 0);
+
+      document.getElementById('tarih').value = '2099-01-02';
+      document.getElementById('sabahki').value = '1.000';
+      document.getElementById('nakit').value = '12.500';
+      document.getElementById('gider').value = '1.250';
+      document.getElementById('sayilan').value = '12.000';
+      kaydet();
+      go = null;
+      try { go = JSON.parse(localStorage.getItem(DEPO))['2099-01-02']; } catch (e) {}
+      ekle('Aynı gün ilk dokunuş ezmez (fark hâlâ 0)', !!go && go.fark === 0);
+      kaydet();
+      go = null;
+      try { go = JSON.parse(localStorage.getItem(DEPO))['2099-01-02']; } catch (e) {}
+      ekle('İkinci dokunuş üzerine yazar (fark -250)', !!go && go.fark === -25000);
+
+      detay('2099-01-02');
+      silOnay('2099-01-02');
+      onayEvet();
+      go = null;
+      try { go = JSON.parse(localStorage.getItem(DEPO))['2099-01-02']; } catch (e) {}
+      ekle('Kayıt silindi', go == null);
+
+      localStorage.removeItem(DEPO);
+      DEPO = ana;
+      yukle();
+      temizle();
+      return r;
+    };
+  </script>
+</body>
+</html>

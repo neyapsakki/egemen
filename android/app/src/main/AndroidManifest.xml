@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.VIBRATE" tools:node="remove" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="true"
+        android:dataExtractionRules="@xml/yedek_12" android:fullBackupContent="@xml/yedek_eski" android:networkSecurityConfig="@xml/ag" android:theme="@style/EvTema" android:supportsRtl="false">
+        <!-- Takma ad, eski sürümlerdeki açılış ekranının adını taşır ki ana ekrandaki simge yerinde kalsın; hedefi kendinden önce yazılmalıdır. -->
+        <activity android:name="com.bilgin.egemen.ekran.EvActivity" android:exported="true" />
+        <activity-alias android:name="com.pocketpal.MainActivity" android:targetActivity="com.bilgin.egemen.ekran.EvActivity" android:label="@string/app_name" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

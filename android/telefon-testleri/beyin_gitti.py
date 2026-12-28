@@ -1,0 +1,10 @@
+"""1.0.42: sohbet beyni kaldırıldı: inmiş dosyası silinir, ayarda yoktur, bilinmeyen soru internette araştırılır, uygulama hafif kalır. /tmp/deneme.apk"""
+p_ = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "indir_ortak.py"); __file__ = p_; exec(compile(open(p_, encoding="utf-8").read(), p_, "exec"))
+kendi = lambda: [q["t"] or q["m"] for q in dokum()]
+try:
+    sh("echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; pm grant com.android.chrome android.permission.POST_NOTIFICATIONS"); adb("install", "-r", "/tmp/deneme.apk"); sh("run-as %s sh -c 'mkdir -p files/sohbet-4 files/sohbet-2 shared_prefs; dd if=/dev/zero of=files/sohbet-4/gemma.litertlm bs=1M count=200; echo 1 > files/sohbet-4/tamam; echo x > files/sohbet-2/y.yarim; echo \"<map><boolean name=\\\"sohbet-2\\\" value=\\\"true\\\" /></map>\" > shared_prefs/paket.xml'" % PK); print("SNC not: önce", sh("run-as %s ls -R files | head -20" % PK).replace("\n", " "), flush=True)
+    kurulum(); time.sleep(3); y = sh("run-as %s ls files" % PK); d("inmiş beyin silindi", "sohbet-" not in y, y); p = sh("run-as %s cat shared_prefs/paket.xml" % PK); d("yarım indirme sürmeyecek", "sohbet-2" not in p, p)
+    yay("--es ayar sesli --ez v false"); yay("--es ayar beyin --ez v false"); ayar(); x = ayarda("sohbet beyni", n=14); d("ayarda beyin yok", not x, x); ana(); b = time.time(); c = soyle("KUCUK hamur neden ekşir", 60); print("SNC not: %.0f sn" % (time.time() - b), c[:400], flush=True); gor("soru"); d("bilinmeyen soruyu araştırdı", "•" in c, c[:300]); bas2("✕"); ana()
+    c = soyle("KUCUK canım sıkılıyor biraz konuşalım", 15); y = kendi(); gor("sohbet"); d("sohbet sözünde takılmadı", "yapamıyorum" in c, c); print("SNC not:", y[-8:], sh("ps -A -o RSS,NAME | grep bilgin").replace("\n", " / "), flush=True); d("beyin süreci yok", ":sohbet" not in sh("ps -A -o NAME"))
+except Exception: d("beklenmedik", False, traceback.format_exc()[-600:])
+bitir_()

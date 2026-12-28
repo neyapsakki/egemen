@@ -1,0 +1,14 @@
+"""1.0.46: aklında tutma, günaydın, kronometre, ev adresi, uyku zamanlayıcı, tekrar et, zar, depolama. /tmp/deneme.apk"""
+p_ = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "indir_ortak.py"); __file__ = p_; exec(compile(open(p_, encoding="utf-8").read(), p_, "exec"))
+def s(m, sn=12): c = soyle(m, sn); time.sleep(.9); print("SNC not:", m, "→", (c or "")[:220].replace("\n", " / "), flush=True); return c or ""
+onde = lambda: sh("dumpsys activity activities | grep -m1 topResumedActivity")
+try:
+    kurulum(); yay("--es ayar sesli --ez v false"); yay("--es ayar beyin --ez v false"); ana()
+    y = s("KUCUK Anahtarı çekmeceye koydum"); d("aklında tuttu", "Aklımda" in y, y); y = s("Arabayı otoparkın ikinci katına park ettim"); d("ikincisi", "Aklımda" in y, y); soyle("Hamur neden ekşir", 3); y = s("Anahtarı nereye koymuştum"); gor("aklinda"); d("anahtarı söyledi", "çekmeceye" in y, y); y = s("Araba neredeydi"); d("arabayı söyledi", "ikinci kat" in y, y); y = s("Aklında ne var"); d("listeledi", "çekmeceye" in y and "otopark" in y, y); y = s("Pasaport neredeydi"); d("bilmediğini uydurmadı", "çekmece" not in y and "otopark" not in y, y)
+    bas2("✕"); y = s("KUCUK Zar at"); d("zar", re.search(r"Zar: [1-6]", y), y); y0 = y; y = s("Tekrar söyle"); d("tekrar etti", y == y0, (y0, y)); y = s("Yazı tura at"); d("yazı tura", y in ("Yazı.", "Tura."), y); y = s("Kronometre başlat"); time.sleep(3); y = s("Kronometreyi durdur"); d("kronometre", "saniye" in y, y); y = s("Telefonun depolaması ne kadar"); d("depolama", "GB boş" in y, y); y = s("Hesabı dörde böl 860"); d("hesap bölme", "215" in y, y)
+    y = s("Günaydın"); gor("gunaydin"); d("günaydın", "Bugün" in y and "2026" in y or "Aralık" in y or "Ocak" in y, y); y = s("Yarın sabah yediye alarm kur"); y = s("İyi geceler"); gor("gece"); d("iyi geceler: alarmı söyledi", "İyi geceler" in y and "07:00" in y, y)
+    y = s("Eve ne kadar sürer"); d("adresi bilmiyor, sordu", "adresi" in y, y); y = s("Evimin adresi Atatürk Caddesi No 5 Çankırı"); d("adresi aldı", "Atatürk Caddesi" in y, y); y = s("Yarım saat sonra müziği kapat"); d("uyku zamanlayıcı", "30 dakika" in y, y)
+    bas2("✕"); y = s("KUCUK Eve git", 15); time.sleep(2); o = onde(); gor("eve"); d("yol haritada açıldı", "gemen" not in o and "haritada" in y, (y, o[-90:])); ana(); y = s("KUCUK Trafik nasıl", 15); time.sleep(2); o = onde(); d("trafik haritada", "gemen" not in o, (y, o[-90:])); ana()
+    y = s("KUCUK Rahatsız etmeyi aç", 12); time.sleep(1.5); o = onde(); gor("rahatsiz"); d("rahatsız etmeyin sayfası", "settings" in o, (y, o[-90:])); ana(); y = s("KUCUK Hamur neden ekşir", 40); gor("soru"); d("soruda tarayıcı düğmesi", bul("Tarayıcımda ara", 3) or "arandı" in y or "Google sayfası açık" in y, y)
+except Exception: d("beklenmedik", False, traceback.format_exc()[-600:])
+bitir_()

@@ -1,0 +1,14 @@
+import com.bilgin.soz.*
+import org.junit.Test
+/** 1.0.50: tekrarlayan hatırlatma sözleri, günün dört ayrı saatinde. */
+class TekrarSozuTest { @Test fun f() { val g = An.gunNo(2026, 12, 28); val say = LinkedHashMap<String, IntArray>(); val hata = HashMap<String, MutableList<String>>()
+  val HD = mapOf(6 to "altıda", 7 to "yedide", 8 to "sekizde", 9 to "dokuzda", 10 to "onda", 11 to "on birde"); val B = mapOf(6 to "altı", 7 to "yedi", 8 to "sekiz", 9 to "dokuz", 10 to "on"); val GUN = listOf("pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar")
+  fun d(k: String, m: String, s: An, tekrar: String, ilk: An) { val x = say.getOrPut(k) { IntArray(2) }; val i = Isler.coz(Zincir.temizle(m), s) as? Is.Kur; val h = i?.l?.singleOrNull(); if (h != null && h.tekrar == tekrar && h.zaman == ilk) x[0]++ else { x[1]++; if (x[1] <= 5) hata.getOrPut(k) { ArrayList() }.add("[$s] $m → ${i?.l?.map { "${it.zaman} ${it.tekrar} ${it.metin}" }} (doğrusu $ilk $tekrar)") } }
+  for (s in listOf(An(g, 303), An(g, 641), An(g, 977), An(g, 1372))) for (son in listOf("ilacımı hatırlat", "beni uyandır", "alarm kur", "tansiyon ölçmeyi hatırlat")) {
+    fun ilk(gunler: Set<Int>, dk: Int): An { var a = An(s.gun, dk); while (a <= s || a.hafta !in gunler) a = An(a.gun + 1, dk); return a }; val HEP = (0..6).toSet(); val T = "0,1,2,3,4,5,6"
+    for ((h, w) in HD) { d("her gün", "Her gün sabah $w $son", s, T, ilk(HEP, h * 60)); d("her sabah", "Her sabah $w $son", s, T, ilk(HEP, h * 60)); d("her akşam", "Her akşam $w $son", s, T, ilk(HEP, h * 60 + 720)); d("hafta içi", "Hafta içi her sabah $w $son", s, "0,1,2,3,4", ilk((0..4).toSet(), h * 60)); d("hafta sonu", "Hafta sonları sabah $w $son", s, "5,6", ilk(setOf(5, 6), h * 60))
+      for ((n, a) in GUN.withIndex()) { d("her gün adı", "Her $a sabah $w $son", s, "$n", ilk(setOf(n), h * 60)); d("gün adları", "${a.replaceFirstChar { it.uppercase() }} günleri sabah $w $son", s, "$n", ilk(setOf(n), h * 60)) }
+      d("iki gün", "Her salı ve perşembe sabah $w $son", s, "1,3", ilk(setOf(1, 3), h * 60)); d("üç gün", "Her pazartesi, çarşamba ve cuma sabah $w $son", s, "0,2,4", ilk(setOf(0, 2, 4), h * 60)) }
+    for ((h, w) in B) { d("buçuk", "Her gün sabah $w buçukta $son", s, T, ilk(HEP, h * 60 + 30)); d("her akşam buçuk", "Her akşam $w buçukta $son", s, T, ilk(HEP, h * 60 + 750)); d("hariç", "Pazar hariç her gün sabah $w buçukta $son", s, "0,1,2,3,4,5", ilk((0..5).toSet(), h * 60 + 30)) }
+    for (n in listOf(1, 5, 10, 15, 20)) { var a = An(An.gunNo(2026, 12, n), 540); var ay = 12; var y = 2026; while (a <= s) { ay++; if (ay > 12) { ay = 1; y++ }; a = An(An.gunNo(y, ay, n), 540) }; val w = mapOf(1 to "birinde", 5 to "beşinde", 10 to "onunda", 15 to "on beşinde", 20 to "yirmisinde")[n]; d("her ayın", "Her ayın $w sabah dokuzda $son", s, "ay:$n", a) } }
+  org.junit.Assert.assertTrue(hata.values.flatten().take(12).joinToString("\n"), say.values.all { it[1] == 0 }) } }

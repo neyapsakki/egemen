@@ -1,0 +1,60 @@
+çocuğun okul parasını ayın başında yatırmam lazım, aklımda olsun|hatirlat
+beni öğlen kestirmeden kaldır, bir saat uyuyacağım|hatirlat
+akşam ezanından sonra dedemi arayacağım, unutursam söyle|hatirlat
+yarın sabah ekmek dağıtımı erken, beşte kalkayım|hatirlat
+salıya kadar vergi yatacak, haberdar et|hatirlat
+bana bugün için bir şey demiş miydin|hatirlatma_liste
+önümde ne var ne yok, takvime bak|hatirlatma_liste
+pazar günü doluyum galiba, kontrol etsene|hatirlatma_liste
+o alarmı boşver, kaldır gitsin|hatirlatma_sil
+veteriner randevusu yattı, çıkar onu|hatirlatma_sil
+kuaför saatini iki saat öteye it|hatirlatma_tasi
+yarınki işi öbür güne bırakalım|hatirlatma_tasi
+yarım saat tut, tavuk fırında|sayac
+hadi üç dakika say bakalım|sayac
+kayda geçir, jeneratörün yağı değişti bugün|not_al
+bak yazıver, plaka on sekiz abc yüz yirmi|not_al
+tornacı cuma teslim ederim dedi, bunu bir yere iliştir|not_al
+makarna da alınacak, unutma yaz oraya|listeye_ekle
+bakkaldan çay alacağım listeye giriver|listeye_ekle
+çayı aldım, onu çizebilirsin|listeden_cikar
+muzdan vazgeçtim, listede kalmasın|listeden_cikar
+tornacı ne zaman teslim edecekti, not düşmüştük|not_ara
+jeneratörle ilgili ne konuşmuştuk, bak yazdıklarıma|not_ara
+elden üç yüz elli verdim çaycıya, gidere işle|tabloya_ekle
+bugün kasaya dört bin lira girdi, tabloya geç|tabloya_ekle
+bu ay elim ne kadar açılmış, topla bakayım|tablo_toplam
+yemeğe ne gitmiş toplamda|tablo_toplam
+yedi kere sekiz kaçtı ya|hesap
+bin liradan yüzde on beş düşsek ne kalır|hesap
+yeşillik ne alemde, dolar kaça bakıyor|doviz
+çeyrek altın aldı başını gitti mi|doviz
+güneş açacak mı öğleden sonra|hava
+kaban mı giysem yelek mi|hava
+yollar buz tutar mı gece|hava
+ne olmuş dünyada bugün, özet geç|haber
+fenerin maçı ne oldu acaba|haber
+enişteye bir çaldır|kisi_ara
+bizim muhasebeciyle görüşeyim, bağla|kisi_ara
+hanıma yaz, ekmek alıp geliyorum|mesaj
+ustaya ilet, yarın gelmesin|mesaj
+fotoğraf çekeceğim, kamerayı getir|uygulama_ac
+şu İnstagram'a bir gireyim|uygulama_ac
+Neşet Ertaş çalsın, YouTube'dan bul|uygulamada_ara
+Hepsiburada'dan ucuz bir ütü bakıver|uygulamada_ara
+buraya en yakın atm|harita
+Kastamonu buradan ne kadar tutar arabayla|harita
+kaybolduk galiba, eve yol göster|harita
+komşular uyuyor, sesini alçalt|telefon_ayar
+gözümü aldı bu ekran|telefon_ayar
+elektrik gitti, bir ışık tutsana|telefon_ayar
+bu şarkıyı sevmedim, başkası gelsin|muzik
+sustur şu müziği|muzik
+saat kaça geldi|saat_tarih
+ayın kaçındayız|saat_tarih
+telefon kapanacak mı, şarj ne halde|telefon_durum
+mayayı fazla koyarsam ne olur|soru
+Osmanlı ne zaman kuruldu|soru
+bana moral ver biraz|soru
+bir isim öner, oğlan olacak|soru
+eyvallah, sağ olasın|soru

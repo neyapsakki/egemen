@@ -1,0 +1,270 @@
+[
+ {
+  "ad": "1-genel",
+  "baslik": "Bilgin Asistan nedir?",
+  "sahneler": [
+   {
+    "baslik": "Kendi yapay zekâ ekibiniz",
+    "maddeler": [
+     "Asıl bilgisayarınızda çalışır",
+     "Soru başına para ödenmez",
+     "Sonuç kanıtıyla telefonunuza gelir"
+    ],
+    "anlatim": "Bilgin Asistan, Asıl bilgisayarınızda çalışan kendi yapay zekâ ekibinizdir. Soru başına para ödemezsiniz; sonuç, kanıtıyla telefonunuza gelir."
+   },
+   {
+    "baslik": "İş nasıl verilir?",
+    "maddeler": [
+     "Depo uygulamasında Asistan sayfasını açın",
+     "İşi yazın ya da mikrofonla söyleyin",
+     "Gerekirse dosya ya da fotoğraf ekleyin"
+    ],
+    "ornek": "Masaüstündeki faturaları aylara göre klasörle",
+    "anlatim": "Depo uygulamasında Asistan sayfasını açın. İşi yazın ya da mikrofonla söyleyin. Gerekirse dosya ya da fotoğraf ekleyin."
+   },
+   {
+    "baslik": "Ekip nasıl çalışır?",
+    "maddeler": [
+     "Yönetici işi planlar",
+     "Uzman işi yapar",
+     "Denetçi sonucu kanıtla kontrol eder",
+     "!Kanıt yoksa «doğrulandı» demez"
+    ],
+    "anlatim": "Yönetici işi planlar, uzman yapar, denetçi sonucu kanıtıyla kontrol eder. Kanıt yoksa doğrulandı demez; istenen dosya oluşmadıysa onay geçersiz sayılır."
+   },
+   {
+    "baslik": "Takılırsa ne olur?",
+    "maddeler": [
+     "Önce kendisi yeniden dener",
+     "Sonra Gemini'ye ya da Claude'a danışır",
+     "En sonda size tek, kısa bir soru sorar"
+    ],
+    "anlatim": "Takılırsa önce kendisi yeniden dener. Sonra kendi hesabınızla Cemini'ye ya da Klod'a danışır. En sonda size tek ve kısa bir soru sorar."
+   }
+  ]
+ },
+ {
+  "ad": "2-goz-kulak",
+  "baslik": "Resim, video ve ses",
+  "sahneler": [
+   {
+    "baslik": "Dosya ekleyin",
+    "maddeler": [
+     "Asistan sayfasında ataç düğmesine dokunun",
+     "Resim, video, ses, PDF, Word, Excel",
+     "Tek seferde 12 dosyaya kadar"
+    ],
+    "anlatim": "Asistan sayfasında ataç düğmesine dokunup resim, video, ses ya da belge ekleyebilirsiniz."
+   },
+   {
+    "baslik": "Resmi görür, yazıyı okur",
+    "maddeler": [
+     "Ekrandaki yazıları harfi harfine okur",
+     "Türkçe harfleri tanır",
+     "Taranmış fatura ve PDF'leri de okur"
+    ],
+    "ornek": "Bu faturanın numarasını ve toplamını yaz",
+    "anlatim": "Resimdeki yazıları harfi harfine okur, Türkçe harfleri tanır. Taranmış fatura ve PDF'leri de okur."
+   },
+   {
+    "baslik": "Videoyu izler, dinler",
+    "maddeler": [
+     "Konuşmayı zaman damgalı yazıya çevirir",
+     "Slayt ve sahne değişimlerini bulur",
+     "Ekranda yazanı ayrıca okur",
+     "Uzun videoda hiçbir bölümü atlamaz"
+    ],
+    "anlatim": "Videodaki konuşmayı zaman damgalı yazıya çevirir, sahne değişimlerini bulur, ekranda yazanı ayrıca okur. Uzun videoda hiçbir bölümü atlamaz."
+   },
+   {
+    "baslik": "Size üç dosya gelir",
+    "maddeler": [
+     "Özet (bölüm bölüm, dakikasıyla)",
+     "Konuşma dökümü",
+     "Görüntü notları"
+    ],
+    "ornek": "Bu toplantıda hangi kararlar alındı?",
+    "anlatim": "Sonunda özet, konuşma dökümü ve görüntü notları telefonunuza gelir. Aynı videoya ikinci soruyu sorunca yeniden dinlemez."
+   }
+  ]
+ },
+ {
+  "ad": "3-belgeler",
+  "baslik": "Word, Excel, PowerPoint, PDF",
+  "sahneler": [
+   {
+    "baslik": "Belge hazırlar",
+    "maddeler": [
+     "Word raporu, Excel tablosu, PowerPoint sunumu",
+     "PDF birleştirme, okuma, doldurma",
+     "Hazır uzman talimatlarıyla (beceriler)"
+    ],
+    "anlatim": "Word raporu, formüllü Excel tablosu, PowerPoint sunumu ve PDF işleri yapar. Bunları hazır uzman talimatlarıyla, yani becerilerle yapar."
+   },
+   {
+    "baslik": "Örnekler",
+    "maddeler": [
+     "Excel'den müşteri toplamlarını çıkarır",
+     "Fiyatlara zam yapar, yuvarlar",
+     "Dağınık listeleri temizler"
+    ],
+    "ornek": "Siparişlerden müşteri toplamlarıyla formüllü bir Excel yap",
+    "anlatim": "Örneğin siparişlerden müşteri toplamlarını çıkarır, fiyatlara zam yapıp yuvarlar, dağınık listeleri temizler."
+   },
+   {
+    "baslik": "Kendini kontrol eder",
+    "maddeler": [
+     "Hesabı Python ile yapar, kafadan değil",
+     "Dosyayı yeniden açıp içine bakar",
+     "Dosyalar telefondan indirilir"
+    ],
+    "anlatim": "Hesapları Python ile yapar, kafadan yapmaz. Hazırladığı dosyayı yeniden açıp kontrol eder. Dosyaları telefonunuzdan indirirsiniz."
+   }
+  ]
+ },
+ {
+  "ad": "4-claude-gemini",
+  "baslik": "Claude'a ve Gemini'ye sor",
+  "sahneler": [
+   {
+    "baslik": "Önemli işte büyük akla danışır",
+    "maddeler": [
+     "İşe «Claude'a sor» ya da «Gemini'ye sor» yazın",
+     "Dosyayı verir, cevabı ve çıktıları alır",
+     "Sonra işe kendisi devam eder"
+    ],
+    "ornek": "Bu sözleşmeyi Claude'a sor, riskli maddeleri listele",
+    "anlatim": "Önemli bir işte, işin içine Klod'a sor ya da Cemini'ye sor yazın. Asistan dosyayı verir, cevabı ve çıktıları alır, sonra işe kendisi devam eder."
+   },
+   {
+    "baslik": "API yok, ek ücret yok",
+    "maddeler": [
+     "Claude: aboneliğinizle (Claude Code)",
+     "Gemini: Google hesabınızla (Antigravity)",
+     "Bir kez giriş: CLAUDE-GEMINI-BAGLA"
+    ],
+    "anlatim": "Api yoktur, soru başına ek ücret yoktur. Klod için aboneliğiniz, Cemini için Google hesabınız kullanılır. Bir kez giriş yapılır; kota dolarsa iş yerel modelle sürer."
+   },
+   {
+    "baslik": "Sınırlı ve güvenli",
+    "maddeler": [
+     "Günlük sınır: Claude 10, Gemini 40",
+     "Parola, IBAN, anahtar gönderilmez",
+     "Yalnız verilen dosyaların kopyası gider"
+    ],
+    "anlatim": "Günlük soru sınırı vardır. Parola, IBAN ve anahtar gibi bilgiler gönderilmez. Yalnız verilen dosyaların kopyası gider."
+   }
+  ]
+ },
+ {
+  "ad": "5-eli-kolu",
+  "baslik": "Ekranı görür, programları kullanır",
+  "sahneler": [
+   {
+    "baslik": "Bilgisayarı kendisi kullanır",
+    "maddeler": [
+     "Oturumunuzda çalışır",
+     "Program açar, tıklar, yazar",
+     "Sizi «şuraya tıkla» diye uğraştırmaz"
+    ],
+    "anlatim": "Asistan sizin oturumunuzda çalışır. Program açar, tıklar, yazar. Sizi şuraya tıkla diye uğraştırmaz."
+   },
+   {
+    "baslik": "Her önemli adımda onay",
+    "maddeler": [
+     "Tıklama ve yazmada telefona onay gelir",
+     "İlk dokunuş: emin misiniz?",
+     "İkinci dokunuş: kabul"
+    ],
+    "anlatim": "Tıklama ve yazma gibi her önemli adımda telefona onay gelir. İlk dokunuşta emin misiniz diye sorar, ikinci dokunuşta kabul eder."
+   },
+   {
+    "baslik": "Asla yapmadıkları",
+    "maddeler": [
+     "Parola kutusuna yazmaz",
+     "Para göndermez, satın almaz",
+     "Silmez: çöpe taşır"
+    ],
+    "anlatim": "Parola kutusuna asla yazmaz, para göndermez, satın almaz. Silmez; dosyaları çöpe taşır, geri alınabilir."
+   }
+  ]
+ },
+ {
+  "ad": "6-kod",
+  "baslik": "Program yazar ve dener",
+  "sahneler": [
+   {
+    "baslik": "Kod uzmanı",
+    "maddeler": [
+     "Python, C#, C++ ve diğerleri",
+     "Yazar, çalıştırır, test eder",
+     "Hata varsa düzeltir"
+    ],
+    "anlatim": "Kod uzmanı Python, C sharp, C artı artı ve diğer dillerde program yazar, çalıştırır, test eder; hata varsa düzeltir."
+   },
+   {
+    "baslik": "Kod ajanı ve hazır araçlar",
+    "maddeler": [
+     "Büyük işleri kod ajanına verir",
+     "Git geçmişine bakar",
+     "Tehlikeli komutlar yasaktır"
+    ],
+    "ornek": "Bu klasördeki programın hatasını bul ve düzelt",
+    "anlatim": "Büyük kodlama işlerini kod ajanına verir, git geçmişine bakar. Tehlikeli komutlar yasaktır."
+   },
+   {
+    "baslik": "Kendini sınar",
+    "maddeler": [
+     "24 gerçek görevlik sınav",
+     "Sonuca model değil, program karar verir",
+     "SINAV.cmd ile puanı görün"
+    ],
+    "anlatim": "Yirmi dört gerçek görevlik bir sınavı vardır. Sonuca model değil, program karar verir. Puanı SINAV dosyasıyla görebilirsiniz."
+   }
+  ]
+ },
+ {
+  "ad": "7-telefon-otomatik",
+  "baslik": "Telegram, bülten, hafıza",
+  "sahneler": [
+   {
+    "baslik": "Telegram'dan iş verin",
+    "maddeler": [
+     "Kendi botunuza yazın, iş olur",
+     "Sonuç Telegram'a döner",
+     "Yalnız sizin hesabınız kabul edilir"
+    ],
+    "ornek": "Masaüstündeki faturaları say",
+    "anlatim": "Kendi Telegram botunuza yazdığınız mesaj iş olur, sonuç yine Telegram'a döner. Yalnız sizin bağladığınız hesap kabul edilir."
+   },
+   {
+    "baslik": "Her sabah bülten",
+    "maddeler": [
+     "07:45'te haberleri okur",
+     "En önemli 10 haber, kaynağıyla",
+     "Fırını ilgilendirenler ayrıca"
+    ],
+    "anlatim": "Her sabah yedi kırk beşte haber sitelerini okur; en önemli on haberi ve fırını ilgilendirenleri, yani un, buğday, enerji ve dövizi ayrıca özetler."
+   },
+   {
+    "baslik": "Ücretsiz bulut havuzu",
+    "maddeler": [
+     "Gizli olmayan metin işleri hızlanır",
+     "Kişisel bilgi buluta gitmez",
+     "Bulut yoksa yerel model yapar"
+    ],
+    "anlatim": "Haber ve genel araştırma gibi gizli olmayan işler ücretsiz bulut servislerine dağıtılır. Kişisel bilgi görülürse o metin buluta gönderilmez."
+   },
+   {
+    "baslik": "Hafıza",
+    "maddeler": [
+     "Her işten kısa not alır",
+     "Yeni işte eskileri hatırlar",
+     "«… unut» derseniz siler"
+    ],
+    "ornek": "Geçen hafta un raporunda toplam neydi?",
+    "anlatim": "Her işten kısa bir not alır ve yeni işte ilgili olanları hatırlar. Unut derseniz siler. Notlar yalnız bu bilgisayarda durur."
+   }
+  ]
+ }
+]

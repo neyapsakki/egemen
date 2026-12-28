@@ -1,0 +1,20 @@
+[
+ {"ad": "F20 ", "metin": "Yarın sabah altıya 400 somun lazım. Yedi buçuğa da 120 pide, 200 somun daha. Fırına bir seferde ya 200 somun giriyor ya 120 pide. Somun kırk dakika, pide yirmi beş dakika pişiyor, arada beş dakika da boş geçiyor. Kaçta başlayayım ben? Bana bunu Excel yap, saat saat bakayım.",
+  "sina": [{"tur": "denetle", "dosya": "*.xlsx"}, {"tur": "cevapta", "ara": "0?[45][:.]\\d\\d", "ne": "en geç başlama saati"}]},
+ {"ad": "A4 ", "metin": "Soğuk oda için bir alarm lazım bana. ESP32 var ya, onunla yap. Sekiz derecenin üstünde beş dakika kalırsa ötsün. Telefondan da bakayım kaç derece diye.",
+  "sina": [{"tur": "icinde", "dosya": "*.*", "ara": "WebServer|esp_http_server|WiFiServer|BLE", "ne": "telefondan bakılacak sayfa"}, {"tur": "cevapta", "ara": "zil|alarm|öt|buzzer"}]},
+ {"ad": "E4 ", "metin": "Fırının kapısı açık kalıyor, unutuyorlar. Otuz saniyeden fazla açık kalırsa ötecek küçük bir devre yapalım, pille çalışsın. Kartını da çiz, yaptıracağım onu.",
+  "sina": [{"tur": "denetle", "dosya": "*.kicad_sch"}, {"tur": "denetle", "dosya": "*.kicad_pcb"}]},
+ {"ad": "S2 ", "metin": "Hamur fırında nasıl kabarıyor, nasıl ekmek oluyor, onu gösteren kısa bir video yap bana. On, on iki saniye olsun. Altında da yazsın ne olduğu.",
+  "sina": [{"tur": "dosya", "dosya": "*.mp4", "en_az": 100000}]},
+ {"ad": "Y1 ", "metin": "Banttan geçen ekmekleri kamera saysın istiyorum. Böyle bir şey yapabilir misin? Elimde video yok, sen kendin bir video uydur, onda dene, doğru sayıyor mu görelim.",
+  "sina": [{"tur": "icinde", "dosya": "*.py", "ara": "cv2|numpy|imageio|PIL", "ne": "görüntü okuyan program"}, {"tur": "cevapta", "ara": "\\d+ ?(?:ekmek|tane|adet|somun)|\\d+['’]?\\w* ?(?:sayd|bul)", "ne": "kaç saydığı"}]},
+ {"ad": "L5 ", "metin": "Linux'u tarayıcıdan açayım, bilgisayara kurmadan. Çift tıklayayım açılsın. İçinde Python da olsun.",
+  "sina": [{"tur": "denetle", "dosya": "*.html"}, {"tur": "dosya", "dosya": "*.cmd", "en_az": 30}]},
+ {"ad": "O21 ", "metin": "Bana küçük bir oyun yap. Arabayla müşterilere ekmek dağıtayım, süre bitmeden fırına döneyim. Çift tıklayınca açılsın.",
+  "sina": [{"tur": "dosya", "dosya": "*.*", "en_az": 3000}, {"tur": "cevapta", "ara": "araba|teslim|dağıt"}]},
+ {"ad": "S3 ", "metin": "Fırın için bir reklam videosu yap, telefondan paylaşacağım. Taze ekmek olsun, dumanı tütsün, gerçek gibi. Fırından yeni çıktı diye yazsın. Sesi de olsun.",
+  "sina": [{"tur": "dosya", "dosya": "*.mp4", "en_az": 300000}]},
+ {"ad": "iş 198:", "metin": "Bana bir not programı yap, bilgisayar için. Yazayım, kaydedeyim, eskileri yandan açayım, silebileyim. Çift tıklayınca açılsın.", "sina": []},
+ {"ad": "iş 234:", "metin": "Şu ESP32'yle sıcaklık ölçelim. Telefondan bağlanıp bakayım kaç derece.", "sina": [{"tur": "icinde", "dosya": "*.*", "ara": "WebServer|esp_http_server|WiFiServer|BLE", "ne": "telefondan bakılacak sayfa"}]}
+]
