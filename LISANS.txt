@@ -1,0 +1,11 @@
+Telefonun içindeki büyük Türkçe ses tanımanın çizim dosyaları
+
+balbal-v2-manas by Eray Yapağcı, licensed under the balbal Community License 1.1
+https://huggingface.co/erayyapagci/balbal-v2-manas (7a82e5b2, mem-efficient) · https://github.com/erayyap/balbal
+Powered by balbal
+
+Değişiklik (Modified): model.onnx dört parçaya bölündü (p0..p3.onnx); «PkmReadQ8M» ve «RelPosScore» özel işlemleri yerine standart işlemler ve uygulamanın kendi kodu kullanılıyor.
+Ağırlıklar burada değildir, özgün sayfadan iner. bilgi.txt parçaların girdi listesi, sicaklik.txt modelin kendi sabitleridir. Lisansın tamamı: LICENSE
+
+The encoder was initialized from NVIDIA's stt_en_fastconformer_ctc_large
+(CC BY 4.0, https://huggingface.co/nvidia/stt_en_fastconformer_ctc_large).
