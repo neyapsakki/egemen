@@ -22,9 +22,9 @@ object Kulak {
     const val EN_UZUN = 25; private const val KARE = 32000
 
     fun uygun(c: Context): Boolean { val am = c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager; val m = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }; return !am.isLowRamDevice && m.totalMem > 3_500_000_000L && !m.lowMemory }
-    fun acik(c: Context) = yavas < 3 && Ayar(c).kulak && paket.hazirMi(c) && uygun(c)
+    fun acik(c: Context) = !SesModeli.yeniMi(c) && yavas < 3 && Ayar(c).kulak && paket.hazirMi(c) && uygun(c)
     /** Kapatılmadıysa kendiliğinden iner (asıl tanıma indikten sonra). */
-    fun oto(c: Context) { val p = c.getSharedPreferences("kulak", 0); val s = System.currentTimeMillis(); if (!Ayar(c).kulak || paket.suruyor || paket.hazirMi(c) || !SesModeli.hazirMi(c) || !uygun(c) || !SesModeli.inebilir(c) || s - p.getLong("t", 0) < 600_000) return; p.edit().putLong("t", s).apply(); paket.indir(c) }
+    fun oto(c: Context) { val p = c.getSharedPreferences("kulak", 0); val s = System.currentTimeMillis(); if (SesModeli.yeniMi(c) || !Ayar(c).kulak || paket.suruyor || paket.hazirMi(c) || !SesModeli.hazirMi(c) || !uygun(c) || !SesModeli.inebilir(c) || s - p.getLong("t", 0) < 600_000) return; p.edit().putLong("t", s).apply(); paket.indir(c) }
     fun birak() { nesil++; sira.execute { motor?.close(); motor = null } }
 
     /** [pcm]: 16 kHz tek kanal. Sonuç arka iplikte verilir; olmadıysa null. */

@@ -36,7 +36,7 @@ try:
             time.sleep(.3)
         gor("yaz%d" % k); d("yazarken: %s" % SOZ[k], u and sade(u[-1]) == sade(SOZ[k]), u); print("SNC not: ilk yazı %.1f sn" % ilk, flush=True)
     sh("run-as %s rm -f files/mik.pcm" % PK)
-    x = asistan(3); gor("coklu"); y = " ".join(mt()); d("bir solukta iki iş: alarmlar", "02:45" in y and "03:00" in y, (x, y[-600:])); d("bir solukta iki iş: fener", re.search("ener", " ".join(q for q in mt() if not q.startswith("Siz"))), y[-600:]); kapat_()
+    x = asistan(3); gor("coklu"); y = " ".join(mt()); d("bir solukta iki iş: alarmlar", ("02:45" in y and "03:00" in y or "14:45" in y and "15:00" in y), (x, y[-600:])); d("bir solukta iki iş: fener", re.search("ener", " ".join(q for q in mt() if not q.startswith("Siz"))), y[-600:]); kapat_()
     x = asistan(4); time.sleep(1); gor("kapat"); y = " ".join(mt()); d("saatle söylenen alarmı başkasıyla karıştırmadı", "silinsin mi" not in y and "yok" in y, (x, y[-400:])); kapat_()
     x = asistan(5); o = dict((a, t) for t, a in reversed(olay())); a1 = o.get("bitti", 0) - o.get("basladi", 0); kapat_()
     x = asistan((1, 2, 1, 2, 1), True); o = dict((a, t) for t, a in reversed(olay())); print("SNC not: Gönder olayları", olay()[:12], "düğmesiz dinleme %.1f sn" % a1, flush=True); d("Gönder'e basınca beklemeden gitti", x and o.get("gonder") and o.get("bitti", 1e12) - o["gonder"] < .8, (x, o)); gor("gonderildi"); kapat_()

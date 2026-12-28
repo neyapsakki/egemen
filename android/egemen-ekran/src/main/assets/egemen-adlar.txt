@@ -2575,7 +2575,10 @@ S	zibi	Zigbee
 S	çiyt	cheat
 S	ıllustrator	Illustrator
 S	şakira	Shakira
+S	yogrin	Ugreen
 S	şami	Xiaomi
+S	şammi	Xiaomi
+S	şanmi	Xiaomi
 S	şorts	shorts
 S	şov rum	showroom
 C	a yüz bir

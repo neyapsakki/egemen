@@ -28,6 +28,7 @@ class DepoBaglansi(
         fun canli(kesin: String, gecici: String)
         fun son(metin: String)
         fun iyi(metin: String)
+        fun ara(metin: String) {}
         fun hata(mesaj: String)
         fun kapandi()
         fun sesGonderildi(baytSayisi: Int)   // istatistik / tampon

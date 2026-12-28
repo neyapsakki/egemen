@@ -44,5 +44,5 @@ class Paket(private val no: String, private val kaynak: String, private val dosy
     companion object {
         /** 1.0.42: sohbet beyni kaldırıldı (telefonu donduruyordu). İndirilmiş ya da yarım kalmış dosyası silinir, indirme bir daha başlamaz. */
         fun eskiBeyniSil(c0: Context) { val c = c0.applicationContext; val l = listOf("sohbet-4", "sohbet-2"); val s = c.getSharedPreferences("paket", 0); if (l.any { s.contains(it) }) s.edit().apply { l.forEach { remove(it); remove("$it.t") } }.apply(); val y = l.map { File(c.filesDir, it) }.filter { it.exists() }; if (y.isNotEmpty()) Thread { y.forEach { it.deleteRecursively() }; try { c.cacheDir.listFiles()?.filter { "gemma" in it.name.lowercase() || it.name.endsWith(".xnnpack_cache") }?.forEach { it.deleteRecursively() } } catch (_: Exception) {}; android.util.Log.i("Egemen", "sohbet beyni silindi") }.start() }
-        fun hepsi() = listOf(SesUret.paket, Anlam.paket, Kulak.paket) }
+        fun hepsi() = listOf(SesUret.paket, Anlam.paket, Kulak.paket, SesModeli.yeni, Buyuk.paket) }
 }

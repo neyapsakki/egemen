@@ -19,19 +19,19 @@ object SesKaynagi {
          }
     fun ipucular() = adlar?.let { com.bilgin.yaz.Ipucu(emptyList(), it.ipuclari, IPUCU) }
     /** İkinci kulağın duyduğu yabancı adlar yazıya konur. */
-    fun birles(m: String, ikinci: String?): String { val x = adlar ?: return m; if (ikinci.isNullOrBlank()) return m; return guvenli(m) { synchronized(x) { com.bilgin.yaz.IkiKulak.birles(m, ikinci, x) } } }
+    fun birles(m: String, ikinci: String?, titiz: Boolean = false): String { val x = adlar ?: return m; if (ikinci.isNullOrBlank()) return m; return guvenli(m) { synchronized(x) { com.bilgin.yaz.IkiKulak.birles(m, ikinci, x, titiz) } } }
     fun adDuzelt(m: String) = duz(m); fun adIpucu(): List<String> = adlar?.ipuclari?.toList() ?: emptyList()
     @Volatile private var bakan: Thread? = null
     private const val IPUCU = 1.0f
     /** İnternet varsa Sunucu, yoksa ya da koparsa telefonun içi (SesYolu). */
     fun yol(c: Context, a: Ayar, ana: Handler, g: com.bilgin.yaz.DepoBaglansi.GeriCagri, yerel: () -> Unit): com.bilgin.yaz.Oturum.Baglanti {
         hazirla(c); val x0 = adlar; ekranda = emptyList(); if (x0 != null) bakan = Thread { guvenli(Unit) { val l = x0.sec(EkranServisi.BU?.ekranYazilari() ?: emptyList()); synchronized(x0) { x0.ekran(l) }; ekranda = l } }.also { it.start() }      // ayrı iplikte: mikrofon beklemeden açılsın
-        val iki = Iki(c, ana, g); val geri = object : com.bilgin.yaz.SesYolu.DepoGeri { override fun hazir() = g.hazir(); override fun canli(kesin: String, gecici: String) = g.canli(duz(kesin), duz(gecici)); override fun son(metin: String) = iki.son(duz(metin)); override fun iyi(metin: String) = iki.iyi(duz(metin)); override fun hata(mesaj: String) = g.hata(mesaj); override fun kapandi() = iki.kapandi() }
-        val sunucu: ((com.bilgin.yaz.SesYolu.DepoGeri) -> com.bilgin.yaz.Oturum.Baglanti)? = if (!a.bagli || (a.mikTelefonda && SesModeli.hazirMi(c))) null else { x ->
+        val iki = Iki(c, ana, g); val geri = object : com.bilgin.yaz.SesYolu.DepoGeri { override fun hazir() = g.hazir(); override fun canli(kesin: String, gecici: String) = g.canli(duz(kesin), duz(gecici)); override fun son(metin: String) = iki.son(duz(metin)); override fun iyi(metin: String) = iki.iyi(duz(metin)); override fun ara(metin: String) = g.ara(duz(metin)); override fun hata(mesaj: String) = g.hata(mesaj); override fun kapandi() = iki.kapandi() }
+        val sunucu: ((com.bilgin.yaz.SesYolu.DepoGeri) -> com.bilgin.yaz.Oturum.Baglanti)? = if (!a.bagli || ((a.mikTelefonda || Buyuk.acik(c)) && SesModeli.hazirMi(c))) null else { x ->
             val k = object : com.bilgin.yaz.DepoBaglansi.GeriCagri { override fun hazir() = x.hazir(); override fun canli(kesin: String, gecici: String) = x.canli(kesin, gecici); override fun son(metin: String) = x.son(metin); override fun iyi(metin: String) = x.iyi(metin); override fun hata(mesaj: String) = x.hata(mesaj); override fun kapandi() = x.kapandi(); override fun sesGonderildi(baytSayisi: Int) {} }
             val d = com.bilgin.yaz.DepoBaglansi("ws" + a.adres.removePrefix("http"), a.anahtar, k, ana); d.baglam = { bakan?.join(150); val l = (SIK.split(", ") + ekranda).toMutableList(); while (l.size > 1 && l.sumOf { it.length + 2 } > 270) l.removeAt(0); "Geçebilecek adlar: " + l.joinToString(", ") + "." }
             object : com.bilgin.yaz.Oturum.Baglanti { override fun baglan() = d.baglan(); override fun ses(pcm: ByteArray) = d.ses(pcm); override fun bitir() = d.bitir(); override fun kapat() = d.kapat() } }
-        return iki.sar(com.bilgin.yaz.SesYolu({ SesModeli.internetVar(c) }, sunucu, if (SesModeli.hazirMi(c)) ({ SesModeli.ac(c, ipucu()) }) else null, geri,
+        return iki.sar(com.bilgin.yaz.SesYolu({ SesModeli.internetVar(c) }, sunucu, if (SesModeli.hazirMi(c)) ({ SesModeli.ac(c, ipucu(), true) }) else null, geri,
             com.bilgin.yaz.AdliZaman({ r, ms -> ana.postDelayed(r, ms) }, { r -> ana.removeCallbacks(r) }), { SesModeli.arka(it) }, { ana.post(it) }, yerel))
     }
     /** Yazarken ikinci kulak: ilk yazı hemen çıkar, daha doğrusu («iyi») yabancı adlarıyla birlikte gelir. En çok dört saniye beklenir. */
@@ -41,7 +41,8 @@ object SesKaynagi {
         fun sar(b: com.bilgin.yaz.Oturum.Baglanti) = object : com.bilgin.yaz.Oturum.Baglanti { override fun baglan() { sifirla(); b.baglan() }; override fun ses(pcm: ByteArray) { synchronized(ses) { if (ses.size() <= Kulak.EN_UZUN * 32000) ses.write(pcm) }; b.ses(pcm) }; override fun bitir() = b.bitir(); override fun kapat() { n++; bekleyen = null; synchronized(ses) { ses.reset() }; b.kapat() } }
         fun son(m: String) { sonYazi = m; g.son(m); if (soruldu || m.isBlank()) return; val p = synchronized(ses) { ses.toByteArray() }; if (!Kulak.acik(c) || p.size > Kulak.EN_UZUN * 32000) return; soruldu = true; val k = n; Kulak.dinle(c, p, ipucular()) { r -> ana.post { if (k == n) { geldi = true; ikinci = r; bekleyen?.let { ver(it) } } } } }
         fun iyi(m: String) { if (soruldu && !geldi) { bekleyen = m; val k = n; ana.postDelayed({ if (k == n) bekleyen?.let { ver(it) } }, 4000) } else ver(m) }
-        private fun ver(m: String) { bekleyen = null; verildi = true; val kap = kapanacak; g.iyi(birles(m, ikinci)); if (kap) g.kapandi() }
+        private fun ver(m: String) { bekleyen = null; verildi = true; val kap = kapanacak; val b = Buyuk.acik(c); g.iyi(birles(m, ikinci ?: if (b) sonYazi else null, b));      // büyük tanıma Türkçeyi, küçüğü listedeki yabancı adları daha iyi yazar
+             if (kap) g.kapandi() }
         fun kapandi() { if (bekleyen != null) kapanacak = true else if (soruldu && !verildi && sonYazi.isNotBlank()) { kapanacak = true; iyi(sonYazi) } else g.kapandi() } }
     fun mikrofon(c: Context, p: (ByteArray) -> Unit): () -> Unit {
         val d = java.io.File(c.filesDir, "mik.pcm")      // yalnız deneme uygulamasında: mikrofon yerine kayıtlı ses

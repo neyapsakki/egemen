@@ -106,6 +106,10 @@ class Ayar(c: Context) {
     var yakinlar: Map<String, Pair<String, String>> get() = try { val o = org.json.JSONObject(p.getString("yakinlar", "{}")!!); o.keys().asSequence().associateWith { k -> o.getJSONArray(k).let { it.getString(0) to it.getString(1) } } } catch (_: Exception) { emptyMap() }
         set(v) { p.edit().putString("yakinlar", org.json.JSONObject().also { o -> v.forEach { (k, x) -> o.put(k, org.json.JSONArray().put(x.first).put(x.second)) } }.toString()).apply() }
     var mikGizli: Set<String> get() = p.getStringSet("mik_gizli", emptySet())!!.toSet(); set(v) { p.edit().putStringSet("mik_gizli", v).apply() }
+    /** Söz bitince telefonun içindeki büyük ses tanıma düzeltsin (indirildiyse). */
+    var buyukSes: Boolean get() = b("buyuk_ses", true); set(v) { p.edit().putBoolean("buyuk_ses", v).apply() }
+    /** Telefonun yeni ses tanıması; beğenilmezse kapatılıp eskisine dönülür. */
+    var yeniSes: Boolean get() = b("yeni_ses", true); set(v) { p.edit().putBoolean("yeni_ses", v).apply() }
     var mikTelefonda: Boolean get() = b("mik_telefonda", false); set(v) { p.edit().putBoolean("mik_telefonda", v).apply() }
     /** Depo'nun «düşünecek beyin yok» dediği son an; 6 saat boyunca telefonun kendi yolu öne geçer. */
     var beyinYok: Long get() = p.getLong("beyin_yok", 0); set(v) { p.edit().putLong("beyin_yok", v).apply() }

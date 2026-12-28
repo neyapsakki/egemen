@@ -77,6 +77,7 @@ class Oturum(
         fun canli(kesin: String, gecici: String)
         fun son(metin: String)
         fun iyi(metin: String)
+        fun ara(metin: String) {}
         fun hata(mesaj: String)
         fun kapandi() {}
     }
@@ -166,6 +167,7 @@ class Oturum(
         override fun canli(kesin: String, gecici: String) = this@Oturum.canli(kesin, gecici)
         override fun son(metin: String) = this@Oturum.son(metin)
         override fun iyi(metin: String) = this@Oturum.iyi(metin)
+        override fun ara(metin: String) = this@Oturum.ara(metin)
         override fun hata(mesaj: String) = this@Oturum.hata(mesaj)
         override fun kapandi() = this@Oturum.kapandi()
     }
@@ -294,6 +296,12 @@ class Oturum(
         oturumuSifirla()
     }
 
+    /** Son hâl beklenirken gelen daha doğru yazı: yerine konur, beklemek sürer. Kullanıcı araya yazdıysa dokunulmaz. */
+    fun ara(metin: String) { if (!aktif || faz != Faz.SONBEKIYOR || iyiBekliyor || metin.isBlank() || gonderildi()) return; if (duruyor()) yerlestir(metin) }
+    /** Son yazdığımız kutuda olduğu gibi duruyor mu. Kimi uygulama sona boşluk ya da görünmeyen harf ekleyerek bildirir; eskiden bu yüzden dikkatli okunmuş son hâl sessizce atılıyor, kaba yazı kalıyordu. */
+    private fun duruyor() = alan.oku().first.let { it == sonYazilan || sonYazilan?.let { y -> bosluksuz(y) == bosluksuz(it) } == true }
+    private fun bosluksuz(s: String) = s.filter { !it.isWhitespace() && it != '\u00A0' && it !in "\u200B\u200C\u200D\u2060\uFEFF" }
+
     /** «iyi» geldi: daha doğru hâli yaz (kullanıcı araya yazmışsa YAZILMAZ). */
     fun iyi(metin: String) {
         zaman.iptal(IYI_ZAMANLAYICI)
@@ -312,8 +320,8 @@ class Oturum(
      */
     private fun iyiYaz(metin: String, kalan: Int) {
         if (!aktif || faz != Faz.SONBEKIYOR) return
-        if (alan.oku().first != sonYazilan && kalan > 0) { zaman.sonra(IYI_ZAMANLAYICI, IYI_YINE_MS) { iyiYaz(metin, kalan - 1) }; return }
-        if (alan.oku().first == sonYazilan) { if (soz.isNotBlank()) kutudaGoruldu = true; yerlestir(metin) }
+        if (!duruyor() && kalan > 0) { zaman.sonra(IYI_ZAMANLAYICI, IYI_YINE_MS) { iyiYaz(metin, kalan - 1) }; return }
+        if (duruyor()) { if (soz.isNotBlank()) kutudaGoruldu = true; yerlestir(metin) }
         iyiBekliyor = false
         oturumuSifirla()
     }

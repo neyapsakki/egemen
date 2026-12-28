@@ -127,17 +127,22 @@ object Uygulamada {
             val yarim = tek(once) { true }.let { l -> l == null || l.any { a -> a is Zincir.Adim.Adres && Yorum.dolgulu(java.net.URLDecoder.decode(a.uri.substringAfter("=").substringBefore("&"), "UTF-8")) } }
             return if (yarim) sonra else null }
         return null }
+    /** «WhatsApp'ı aç Selim'i ara»: aramayı WhatsApp'tan yapar */
+    private val WP_ARA = trR("(?iu)^whatsapp['’]?[ıiuü]? aç(?:[,.]| ve| sonra| bir de| da| ıp)? (?:sonra )?(\\p{L}+(?: \\p{L}+)?['’][yn]?[ıiuü]) ara[.!]*$")
+    /** «WhatsApp'a gir», «Chrome'u başlat» */ private val GIR = trR("(?iu)^(?:bana )?(.{1,25}?)(?:['’](?:[yn]?[aeıiuü])|[yn]?[aeıiuü])? (?:gir|gir bakalım|başlat|çalıştır)$")
     private fun tek(m: String, var_: (String) -> Boolean): List<Zincir.Adim>? {
         if (m.length !in 4..400) return null
         sira(m)?.let { return listOf(it) }
         modelli(m)?.let { (x, ne) -> val l = tek(x, var_); if (l != null && l.size == 2 && l[0] is Zincir.Adim.Ac && l[1] is Zincir.Adim.Yaz) return listOf(l[0], Zincir.Adim.Model(ne), l[1]); val g = MODEL_AC.find(x.trim().trimEnd('.', '!', '?', ',')); if (g != null) return listOf(Zincir.Adim.Ac(SOHBETCI[Komut.sade(g.groupValues[1])] ?: g.groupValues[1]), Zincir.Adim.Model(ne)) }
         ARASTIR.firstNotNullOfOrNull { it.find(m.trim()) }?.let { g -> val s = g.groupValues[1].trim().trim(',', '.', ':', '"', '«', '»', ' ').replace(trR("(?iu)^(?:bana |şunu |bir )+"), ""); if (s.length in 3..200 && !trR("(?iu)^(?:bunu|şunu|onu|bu|şu|biraz|iyice|güzelce)$").matches(s)) return listOf(Zincir.Adim.Arastir(s)) }
         val (govde, sonra) = ayir(m); val k = govde.trimEnd('.', '!', '?', ',', ' '); fun son(l: List<Zincir.Adim>) = if (sonra == null) l else l + sonra
+        WP_ARA.find(m.trim())?.let { return tek("${it.groupValues[1]} WhatsApp'tan ara", var_) }
         ayarSayfa(k)?.let { return listOf(it) }
+        GIR.find(k)?.let { g -> val x = g.groupValues[1].trim(); if (!trR("(?iu)^(?:bu|şu|o|son|yeni|ilk)(?!\\p{L})").containsMatchIn(x) && var_(x)) return son(listOf(Zincir.Adim.Ac(x))) }
         AC_SOR.find(m)?.let { return sor(it[1]!!, (it[2] ?: it[3])!!) }
         SOR.find(m)?.let { return sor(it[1]!!, it[2]!!) }; SOR2.find(m)?.let { return sor(it[1]!!, it[2]!!) }
         KAMERA.find(Komut.duz(k).replace(Regex("[,.!?]"), ""))?.let { return listOf(Zincir.Adim.Kamera(it.groupValues[2].isNotEmpty())) }
-        MESAJSIZ.find(k)?.let { g -> val x = g[1]!!.trim(); if (!trR("(?iu)^(?:bana|sana|ona|gruba|birine|bu|şu)").containsMatchIn(x)) return listOf(Zincir.Adim.Sohbet(x)) }
+        MESAJSIZ.find(k)?.let { g -> val x = g[1]!!.trim(); if (!trR("(?iu)^(?:bana|sana|ona|gruba|birine|bunlar|şunlar|(?:bu|şu|o)n?)(?!\\p{L})").containsMatchIn(x)) return listOf(Zincir.Adim.Sohbet(x)) }
         WARA.find(k)?.let { g -> return listOf(Zincir.Adim.Sohbet(g[1]!!.trim(), true)) }
         SOHBET.find(k)?.let { g -> val kim = g[1]!!.trim(); if (!Regex(trDesen("(?<!\\p{L})(?:ara|yaz|gönder|mesaj|sor|uygulama\\p{L}*|ayarlar\\p{L}*|durum\\p{L}*|kamera\\p{L}*|web|yeni|ilk|son)(?!\\p{L})"), RegexOption.IGNORE_CASE).containsMatchIn(kim)) return son(listOf(Zincir.Adim.Sohbet(kim))) }
         TABLO_EKLE.find(k)?.let { g -> val ad = g[1]!!.trim(); if (com.bilgin.tablo.SatirKoy.coz(g[2]!!) != null) return listOf(Zincir.Adim.TabloSatir(ad, g[2]!!.trim())) }

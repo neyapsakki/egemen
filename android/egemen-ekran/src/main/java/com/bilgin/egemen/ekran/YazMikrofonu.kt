@@ -179,6 +179,7 @@ class YazMikrofonu(
             override fun canli(kesin: String, gecici: String) { ana.post { oturum.canli(kesin, gecici) } }
             override fun son(metin: String) { ana.post { sonSoz = metin; oturum.son(metin); goster() } }
             override fun iyi(metin: String) { ana.post { sonSoz = metin; oturum.iyi(metin); goster() } }
+            override fun ara(metin: String) { ana.post { oturum.ara(metin) } }
             override fun hata(mesaj: String) { ana.post { oturum.hata(mesaj); goster() } }
             override fun kapandi() { ana.post { oturum.kapandi(); goster() } }
             override fun sesGonderildi(baytSayisi: Int) {}

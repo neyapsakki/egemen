@@ -8,7 +8,8 @@ object IkiKulak {
     private val RAKAM = Regex("\\d")
     private fun sade(s: String) = Adlar.kucuk(s).filter { it.isLetterOrDigit() }
     /** [a]: gösterilen yazı (noktalı, adları düzeltilmiş). [b]: ikinci tanımanın ham yazısı. */
-    fun birles(a: String, b: String, x: Adlar): String {
+    /** [titiz]: [a] büyük tanımadansa, sözcük sayısı farklı yer ancak karşısı baştan sona bilinen tek bir adsa değiştirilir. */
+    fun birles(a: String, b: String, x: Adlar, titiz: Boolean = false): String {
         if (a.isBlank() || b.isBlank()) return a
         val p = a.split(' ').filter { it.isNotEmpty() }; val q = x.duzelt(b).split(' ').filter { it.isNotEmpty() }; if (p.size > 160 || q.size > 160) return a
         val ps = p.map { sade(it) }; val qs = q.map { sade(it) }; val d = Array(p.size + 1) { IntArray(q.size + 1) }
@@ -18,7 +19,7 @@ object IkiKulak {
             if (i < p.size && j < q.size && ps[i] == qs[j]) { o.add(p[i]); i++; j++; continue }
             val i0 = i; val j0 = j; while ((i < p.size || j < q.size) && !(i < p.size && j < q.size && ps[i] == qs[j])) if (j >= q.size || i < p.size && d[i + 1][j] >= d[i][j + 1]) i++ else j++
             val u = p.subList(i0, i); val v = q.subList(j0, j)
-            if (u.size !in 1..4 || v.size !in 1..4 || u.any { RAKAM.containsMatchIn(it) } || !x.adVar(v) || x.adVar(u) || yakinTurkce(u, v, x)) { o.addAll(u); continue }
+            if (u.size !in 1..4 || v.size !in 1..4 || u.any { RAKAM.containsMatchIn(it) } || !x.adVar(v) || x.adVar(u) || yakinTurkce(u, v, x) || titiz && u.size != v.size && !x.adTam(v)) { o.addAll(u); continue }
             if (u.size == v.size) { var k = 0; while (k < u.size) { val n = (minOf(3, u.size - k) downTo 1).firstOrNull { x.adTam(v.subList(k, k + it)) }; if (n == null) o.add(u[k++]) else { koy(o, u.subList(k, k + n), v.subList(k, k + n)); k += n } } } else koy(o, u, v) }
         return o.joinToString(" ") }
     private fun koy(o: ArrayList<String>, u: List<String>, v: List<String>) { val son = u.last().takeLastWhile { !it.isLetterOrDigit() }.let { if (it == "'" || it == "’") "" else it }; val y = v.toMutableList(); y[y.size - 1] = y.last() + son

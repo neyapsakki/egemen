@@ -63,7 +63,7 @@ object Komut {
     /** Rehberdeki kişiler: söylenen adın her sözü kişinin adında geçmeli. «annemi», «Ahmet'i», «Ayşe Hanım'ı» gibi ekler atılır; tam uyan önce gelir. */
     fun kisiBul(ad: String, l: List<Pair<String, String>>): List<Pair<String, String>> {
         val d = duz(ad).replace(Regex("['’](y?[iu]|n[iu])$"), "").replace('’', ' ').replace('\'', ' ').trim()
-        val ad_ = LinkedHashSet<String>().apply { add(d); add(d.replace(Regex("(y[iu]|n[iu]|[iu])$"), "")); add(d.replace(Regex("m[iu]$"), "")); if (d.endsWith("gi")) add(d.dropLast(2) + "k") }
+        val ad_ = LinkedHashSet<String>().apply { add(d); add(d.replace(Regex("(y[iu]|n[iu]|[iu])$"), "")); add(d.replace(Regex("m[iu]$"), "")); if (d.endsWith("gi")) add(d.dropLast(2) + "k"); if (' ' !in d) { add(d + "n"); add(d + "y") } }      // «Cana», «Tuncaya»: kesme işareti yokken adın son harfi ek sanılıp düşmüş olabilir
         for (a in ad_) { val w = a.split(" ").filter { it.length > 1 }; if (w.isEmpty() || a.length < 2) continue
             val u = l.filter { (n, _) -> val s = duz(n).split(Regex("[^a-z0-9]+")); w.all { x -> s.any { it == x || x.length >= 4 && it.startsWith(x) } } }
             if (u.isNotEmpty()) return u.sortedBy { if (duz(it.first) == a) 0 else duz(it.first).length }.distinctBy { it.first to it.second.filter { c -> c.isDigit() }.takeLast(10) } }
@@ -86,7 +86,7 @@ object Komut {
         // 1.0.10: bilgisayarla ilgili söz telefonda aranmaz / basılmaz; Depo hemen cevaplar («bilgisayarımın ekranını gönder», «bilgisayarın sesini kıs»)
         if (Regex("\\b(bilgisayar|asil bilgisayar|pc)\\w*").containsMatchIn(s) || Regex("\\bekran\\w*\\b.*\\b(resm|resim|goruntu|foto)\\w*.*\\b(gonder|at|yolla|goster)").containsMatchIn(s)) return Soru
         KISI.find(s)?.let { if (!KISI_DEGIL.containsMatchIn(it.groupValues[1])) return KisiAra(it.groupValues[1], Yonet(metin.trim())) }
-        if (s in listOf("kapat", "tamam kapat", "tesekkurler", "tesekkur ederim", "sus", "dur", "yeter")) return Kapat
+        if (s in listOf("kapat", "cik", "cikis", "tamam kapat", "tesekkurler", "tesekkur ederim", "sus", "dur", "yeter")) return Kapat
         if (Regex("^(bir )?(geri|geri (don|git|gel|cik))$").matches(s)) return Yerel("geri")
         if (Regex("^ana (ekran|sayfa)(a|ya)?( (don|git|cik))?$").matches(s)) return Yerel("ana")
         if (Regex("^(son|acik) uygulamalar(i)?( (goster|ac))?$").matches(s)) return Yerel("son")

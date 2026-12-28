@@ -25,11 +25,12 @@ class TelefonIsi(private val c: Context) {
             -1 -> { yaz(once - adim); if (once == 0) "Ses zaten kapalı." else "Ses kısıldı, şimdi ${simdi()}." }
             1 -> { yaz(once + adim); if (once == en) "Ses zaten sonuna kadar açık." else "Ses açıldı, şimdi ${simdi()}." }
             2 -> { yaz(Math.round(en * i.yuzde / 100f)); "Ses ${simdi()} oldu." }
-            else -> { if (i.yon == 0) yaz(0) else if (once == 0) yaz(en / 2)
+            else -> { val on = c.applicationContext.getSharedPreferences("egemen_sonra", Context.MODE_PRIVATE); if (i.yon == 0) { if (once > 0) on.edit().putInt("ses", once).apply(); yaz(0) } else if (once == 0) yaz(on.getInt("ses", 0).takeIf { it in 1..en } ?: (en / 2))
                 val n = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager; val hedef = if (i.yon == 0) AudioManager.RINGER_MODE_SILENT else AudioManager.RINGER_MODE_NORMAL
                 if (ses.ringerMode == hedef) return if (i.yon == 0) "Telefon sessizde." else "Telefonun sesi açık."
                 if (n.isNotificationPolicyAccessGranted || i.yon != 0) try { ses.ringerMode = hedef } catch (_: Exception) {}
                 if (ses.ringerMode == hedef) (if (i.yon == 0) "Telefon sessize alındı. Alarmlar ve hatırlatmalar yine çalar." else "Telefonun sesi açıldı.")
+                else if (!n.isNotificationPolicyAccessGranted && !on.getBoolean("izin", false)) { on.edit().putBoolean("izin", true).apply(); ac(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)); "Müzik ve video sesini kapattım. Zil sesi için telefon bir kez izin istiyor: açılan sayfada Egemen'i açın, sonra yeniden söyleyin." }
                 else { ac(Intent(if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_VOLUME else Settings.ACTION_SOUND_SETTINGS)); "Müzik ve video sesini kapattım. Zil sesini kısmak için telefon benden ayrı izin istiyor; ses ayarını açtım, zil çubuğunu siz indirin." } }
         } }
 

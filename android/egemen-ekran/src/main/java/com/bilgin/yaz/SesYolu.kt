@@ -4,6 +4,7 @@ package com.bilgin.yaz
  * Söz nereden yazıya dönecek: internet varken Sunucu (bugünkü kalite), yokken telefonun içi.
  * Karar bir kez verilip bırakılmaz: Sunucu cevap vermezse ya da konuşurken bağlantı koparsa, baştan beri söylenenler telefonda yeniden okunur, söz kaybolmaz.
  * 1.0.25: Sunucu geç kalırsa telefon hemen yazmaya başlar ama Sunucu bırakılmaz, arkada ([golge]) dinlemeyi sürdürür; bitince ondan gelen yazı telefonunkinin yerine konur: hız telefondan, kalite Sunucu'dan.
+ * 1.0.50: Sunucu hiç beklenmez. Telefonda ses tanıma varsa yazı ilk andan telefondan çıkar, Sunucu baştan arkada dinler; bitince önce telefonun düzeltilmişi, gelince Sunucu'nunki konur.
  * Android'e bağımlı değildir (birim denemesi: SesYoluTest).
  */
 class SesYolu(
@@ -20,11 +21,11 @@ class SesYolu(
     /** true: telefonda yazılıyor. Yalnız değişince çağrılır. */
     private val yerelOldu: () -> Unit = {},
 ) : Oturum.Baglanti {
-    interface DepoGeri { fun hazir(); fun canli(kesin: String, gecici: String); fun son(metin: String); fun iyi(metin: String); fun hata(mesaj: String); fun kapandi() }
+    interface DepoGeri { fun hazir(); fun canli(kesin: String, gecici: String); fun son(metin: String); fun iyi(metin: String); /** Son hâli beklerken gösterilecek daha doğru yazı; dinlemeyi bitirmez. */ fun ara(metin: String) {}; fun hata(mesaj: String); fun kapandi() }
     /** Telefonun içindeki tanıma. Bütün çağrılar arka iplikten, sırayla gelir. */
     interface Tanima { fun ses(pcm: ByteArray): String; fun bitir(): String; fun iyilestir(dur: () -> Boolean): String?; fun ara(dur: () -> Boolean): String? = null; fun kapat() }
 
-    companion object { const val HAZIR_MS = 1500L; const val SON_MS = 3500L; const val GOLGE_MS = 7000L; const val SUSMA_MS = 1100; /** Sunucu'nun ilk yazısından sonra daha doğrusu için beklenen süre. */ const val GOLGE_IYI_MS = 3000L; private const val Z = "yol"; private const val ZG = "golge"
+    companion object { const val SON_MS = 3500L; const val GOLGE_MS = 7000L; const val SUSMA_MS = 1100; /** Sunucu'nun ilk yazısından sonra daha doğrusu için beklenen süre. */ const val GOLGE_IYI_MS = 3000L; private const val Z = "yol"; private const val ZG = "golge"
         /** Sunucu'nun yazısı telefonunkinin yerine konur mu: boşsa ya da sözün yarısından azsa konmaz. */
         fun yerine(sunucu: String, telefon: String): Boolean { val x = sozcuk(sunucu); return x > 0 && x * 2 >= sozcuk(telefon) }
         private fun sozcuk(s: String) = s.split(' ').count { it.isNotBlank() }
@@ -41,8 +42,8 @@ class SesYolu(
         kapat(); yol = Yol.YOK; golgeHazir = false; golgeSon = null; bekleyenIyi = null; hazirDendi = false; sonGeldi = false; bitirildi = false; sonYazi = ""; arka { susma = 0 }
         if (sunucu != null && (netVar() || telefon == null)) {
             yol = Yol.SUNUCU
-            if (telefon != null) zaman.sonra(Z, HAZIR_MS) { if (yol == Yol.SUNUCU && !hazirDendi) telefona("", true) }
             bag = sunucu.invoke(Dinle(nesil)); bag!!.baglan()
+            if (telefon != null) telefona("", true)
         } else telefona("İnternet yok; telefonun içindeki ses tanıma da daha inmemiş")
     }
 
@@ -68,7 +69,7 @@ class SesYolu(
         zaman.iptal(Z); val eski = if (arkadaKalsin) null else bag; if (arkadaKalsin) { golge = bag; golgeHazir = hazirDendi }; bag = null
         val ac = telefon ?: run { yol = Yol.YOK; eski?.kapat(); golgeyiBirak(); geri.hata(mesaj); return }
         yol = Yol.TELEFON; eski?.kapat(); if (!arkadaKalsin) yerelOldu()
-        arka { if (n == nesil) try { t = ac() } catch (e: Throwable) { ana { if (n == nesil) geri.hata("telefondaki ses tanıma açılamadı") } } }
+        arka { if (n == nesil) try { t = ac() } catch (e: Throwable) { ana { if (n == nesil) { val g = golge; if (g == null) geri.hata("telefondaki ses tanıma açılamadı") else { golge = null; bag = g; yol = Yol.SUNUCU } } } } }      // telefonunki açılamazsa Sunucu öne geçer
         val l = hepsi.toList(); hepsi.clear(); l.forEach { oku(it) }
         if (!hazirDendi) { hazirDendi = true; geri.hazir() }
         if (bitirildi) bitirYerel()
@@ -90,7 +91,7 @@ class SesYolu(
     private fun bitirYerel() { val n = nesil; arka { val x = t; if (n == nesil && x != null) {
         val m = x.bitir(); ana { if (n == nesil) geri.son(m) }
         val i = try { x.iyilestir { n != nesil } } catch (e: Exception) { null }
-        ana { if (n == nesil) { val y = if (i.isNullOrBlank()) m else i; if (golge == null) iyiVer(y) else { bekleyenIyi = y; zaman.sonra(ZG, GOLGE_MS) { bekleyenIyi?.let { iyiVer(it) } } } } } } } }
+        ana { if (n == nesil) { val y = if (i.isNullOrBlank()) m else i; if (golge == null) iyiVer(y) else { bekleyenIyi = y; if (y != m) geri.ara(y); zaman.sonra(ZG, GOLGE_MS) { bekleyenIyi?.let { iyiVer(it) } } } } } } } }
 
     override fun kapat() { nesil++; zaman.iptal(Z); golgeyiBirak(); bekleyenIyi = null; bag?.kapat(); bag = null; hepsi.clear(); arka { t?.kapat(); t = null } }
 }

@@ -246,9 +246,10 @@ class HatirlatAlici : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         when (i.action) {
             Hatirlat.TAMAM, Hatirlat.ERTELE, Hatirlat.ERTELE1, Hatirlat.YETER -> { val o = try { JSONArray(i.getStringExtra("is")).getJSONObject(0) } catch (e: Exception) { return }; Hatirlat.basildi(c, Is(o.optInt("id"), o.getString("metin"), o.getLong("ms"), o.optString("tekrar"), o.optBoolean("yerel")), i.action!!) }
+            SonraIsi.EYLEM -> if (!Hatirlat.kilitli(c)) SonraIsi.bak(c)
             Sabah.EYLEM -> if (!Hatirlat.kilitli(c)) { val b = goAsync(); Sabah.goster(c) { try { b.finish() } catch (_: Exception) {} } }
             Hatirlat.SUS -> Hatirlat.coz(i.getStringExtra("is"))?.let { if (Build.VERSION.SDK_INT >= 26) Hatirlat.sustur(c, it) }
-            else -> Hatirlat.cal(c)      // alarm, telefon açıldı, uygulama güncellendi, saat değişti: zamanı gelen çalar, sıradaki yeniden kurulur
+            else -> { Hatirlat.cal(c); if (!Hatirlat.kilitli(c)) SonraIsi.bak(c) }      // alarm, telefon açıldı, uygulama güncellendi, saat değişti: zamanı gelen çalar, sıradaki yeniden kurulur
         }
     }
 }

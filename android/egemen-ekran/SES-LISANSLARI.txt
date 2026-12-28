@@ -1,0 +1,8 @@
+Telefonun içindeki ses tanımalar
+
+Powered by balbal — https://github.com/erayyap/balbal
+Speech recognition by balbal-v2-manas (Eray Yapağcı), balbal Community License 1.1, https://huggingface.co/erayyapagci/balbal-v2-manas
+(«İnternetsiz daha doğru yazma» bölümü; kullanıcı isterse iner. Çizim dörde bölünmüştür, ayrıntı: «ses-buyuk» dalı.)
+
+zipformer-asr-turkish-v1 ve v2 — oayk, Apache License 2.0
+punct_cap_seg_47_language — 1-800-BAD-CODE, Apache License 2.0
