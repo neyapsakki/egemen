@@ -22,7 +22,7 @@ object SesKaynagi {
     fun birles(m: String, ikinci: String?, titiz: Boolean = false): String { val x = adlar ?: return m; if (ikinci.isNullOrBlank()) return m; return guvenli(m) { synchronized(x) { com.bilgin.yaz.IkiKulak.birles(m, ikinci, x, titiz) } } }
     /** [m]: küçük tanımanın yazısı. Büyük tanıma indiyse Türkçesi ondan, listedeki yabancı adlar [m]'den alınır. Arka iplikte. */
     fun buyukle(c: Context, pcm: ByteArray, m: String, dosya: Boolean = false) = if (Buyuk.acik(c)) birlestir(if (dosya) Buyuk.yaz(c, pcm, 60_000L + pcm.size / 32, 660) else Buyuk.yaz(c, pcm), m) else m
-    private fun birlestir(b: String?, m: String) = if (b != null && com.bilgin.yaz.IkiKulak.olur(m, b)) birles(com.bilgin.yaz.IkiKulak.cerceve(duz(com.bilgin.yaz.SayiYaz.isle(b)), m), m, true) else m
+    private fun birlestir(b: String?, m: String) = if (b != null && com.bilgin.yaz.IkiKulak.olur(m, com.bilgin.yaz.IkiKulak.arkaSes(b, m))) birles(com.bilgin.yaz.IkiKulak.cerceve(com.bilgin.yaz.IkiKulak.arkaSes(duz(com.bilgin.yaz.SayiYaz.isle(b)), m), m), m, true) else m
     fun adDuzelt(m: String) = duz(m); fun adIpucu(): List<String> = adlar?.ipuclari?.toList() ?: emptyList()
     @Volatile private var bakan: Thread? = null
     private const val IPUCU = 1.0f

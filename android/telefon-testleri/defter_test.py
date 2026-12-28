@@ -94,7 +94,7 @@ try:
     # ---- iki yönlü
     s1 = c.get("/api/not/%d" % i1).json()["not"]["satirlar"][1]["id"]; c.patch("/api/satir/%d" % s1, json={"metin": "Yüz kiloluk çuval"}); print("SNC not:", dsat("Depodan gelen not"), flush=True); ana(); ev(); d("Depo'da değişen satır telefona geldi", olunca(lambda: "Yüz kiloluk çuval" in str(nott("Depodan gelen not"))), nott("Depodan gelen not"))
     bas("Depodan gelen not"); time.sleep(1.5); gor("depodan-gelen"); sh("input keyevent BACK"); time.sleep(1)
-    olunca(lambda: "tamam" in sh("run-as %s ls files/ses-1" % PK), 240)      # inerken internet kesilirse on dakika beklenir
+    olunca(lambda: "tamam" in sh("run-as %s ls files/ses-1" % PK), 520)      # inerken internet kesilirse on dakika beklenir
     # ---- yalnız Wi-Fi
     ag(False, True); c2 = soyle("Not al, mobil veride yazildi.", 10); d("sesle not", c2.startswith("Not aldım: «Mobil veride yazildi»"), c2); gor("sesle-not"); time.sleep(12); d("mobil veride eşitlenmedi", dnot("Mobil veride yazildi") is None and nott("Mobil veride yazildi")["degisti"], nott("Mobil veride yazildi"))
     yay("--es ayar mobil --ez v true"); d("ayar açılınca mobil veride de eşitlendi", olunca(lambda: dnot("Mobil veride yazildi"), 30)); yay("--es ayar mobil --ez v false")

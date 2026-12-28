@@ -110,6 +110,8 @@ class Ayar(c: Context) {
     var buyukSes: Boolean get() = b("buyuk_ses", true); set(v) { p.edit().putBoolean("buyuk_ses", v).apply() }
     /** Telefonun yeni ses tanıması; beğenilmezse kapatılıp eskisine dönülür. */
     var yeniSes: Boolean get() = b("yeni_ses", true); set(v) { p.edit().putBoolean("yeni_ses", v).apply() }
+    /** 1.0.52: konuşurken mikrofonun yanında «söylediğimi sil» çarpısı. */
+    var mikCarpi: Boolean get() = b("mik_carpi", true); set(v) { p.edit().putBoolean("mik_carpi", v).apply() }
     var mikTelefonda: Boolean get() = b("mik_telefonda", false); set(v) { p.edit().putBoolean("mik_telefonda", v).apply() }
     /** Depo'nun «düşünecek beyin yok» dediği son an; 6 saat boyunca telefonun kendi yolu öne geçer. */
     var beyinYok: Long get() = p.getLong("beyin_yok", 0); set(v) { p.edit().putLong("beyin_yok", v).apply() }

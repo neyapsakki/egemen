@@ -22,10 +22,13 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/** Başka uygulamaların üstünde açılan pencerelerin renkleri: beyaz kart, lacivert vurgu (Egemen ekranlarıyla aynı). */
+/** Başka uygulamaların üstünde açılan pencerelerin renkleri (Egemen ekranlarıyla aynı). 1.0.52: Ayarlar'da koyu görünüm seçiliyse bunlar da koyudur; [koyu]'yu [Tema.sec] tazeler. Mikrofon düğmesi hep aynı renktedir. */
 object R_ {
-    const val ZEMIN = 0xFFFFFFFF.toInt(); const val YUZEY = 0xFFE9F0F6.toInt(); const val YAZI = 0xFF1B2530.toInt(); const val SOLUK = 0xFF5F6B78.toInt(); const val KENAR = 0xFFD3DEE8.toInt()
-    const val VURGU = 0xFF1668B0.toInt(); const val KOYU = 0xFFFFFFFF.toInt(); const val TEHLIKE = 0xFFB3261E.toInt(); const val KEHRIBAR = 0xFF9A6208.toInt(); const val DINLE = 0xFFD5483B.toInt(); const val ASISTAN = 0xFFD9780F.toInt(); const val SOZ = 0xFFDCEAF7.toInt()
+    @Volatile var koyu = false
+    private fun r(acik: Long, k: Long) = (if (koyu) k else acik).toInt()
+    val ZEMIN get() = r(0xFFFFFFFF, 0xFF1A1F26); val YUZEY get() = r(0xFFE9F0F6, 0xFF2A323C); val YAZI get() = r(0xFF1B2530, 0xFFE9ECEF); val SOLUK get() = r(0xFF5F6B78, 0xFF97A1AD); val KENAR get() = r(0xFFD3DEE8, 0xFF38424E)
+    val VURGU get() = r(0xFF1668B0, 0xFF8CC8F5); val KOYU get() = r(0xFFFFFFFF, 0xFF0B1722); val TEHLIKE get() = r(0xFFB3261E, 0xFFFF8A80); val KEHRIBAR get() = r(0xFF9A6208, 0xFFEDB45C); val SOZ get() = r(0xFFDCEAF7, 0xFF24394D)
+    const val MIK = 0xFF1668B0.toInt(); const val DINLE = 0xFFD5483B.toInt(); const val ASISTAN = 0xFFD9780F.toInt()
 }
 
 class Cizer(val c: Context) {
@@ -47,7 +50,7 @@ class Cizer(val c: Context) {
 /** Klavye üstündeki mikrofon: lacivert daire; dinlerken kiremit rengine döner ve çevresindeki halka sesinizle büyür. */
 @SuppressLint("ViewConstructor")
 class MikDugme(c: Context, private val cz: Cizer) : View(c) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG); private var renk = R_.VURGU; private var s = 0f; private val simge = c.getDrawable(R.drawable.eg_mik)!!.mutate().apply { setTint(0xFFFFFFFF.toInt()) }
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG); private var renk = R_.MIK; private var s = 0f; private val simge = c.getDrawable(R.drawable.eg_mik)!!.mutate().apply { setTint(0xFFFFFFFF.toInt()) }
     init { isHapticFeedbackEnabled = false }
     fun zemin(r: Int) { if (r != renk) { renk = r; if (r != R_.DINLE && r != R_.ASISTAN) s = 0f; invalidate() } }
     fun seviye(v: Float) { if (renk != R_.DINLE && renk != R_.ASISTAN) return; s = if (v > s) v else s * .8f + v * .2f; invalidate() }
@@ -65,7 +68,7 @@ class MikDugme(c: Context, private val cz: Cizer) : View(c) {
 class KenarGorunum(c: Context, private val cz: Cizer, private val sagda: Boolean) : View(c) {
     private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); init { isHapticFeedbackEnabled = false }
     override fun onLayout(d: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(d, l, t, r, b); if (android.os.Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, width, height)) }      // içeri çekmek telefonun «geri» hareketi sayılmasın
-    override fun onDraw(k: android.graphics.Canvas) { val en = cz.dp(if (isPressed) 9 else 6).toFloat(); val x = if (sagda) width - en else 0f; val r = en / 2; val u = cz.dp(6).toFloat(); p.color = 0x55FFFFFF; val e = cz.y; k.drawRoundRect(x - e, u - e, x + en + e, height - u + e, r + e, r + e, p); p.color = if (isPressed) R_.VURGU else 0xB31668B0.toInt(); k.drawRoundRect(x, u, x + en, height - u, r, r, p) }
+    override fun onDraw(k: android.graphics.Canvas) { val en = cz.dp(if (isPressed) 9 else 6).toFloat(); val x = if (sagda) width - en else 0f; val r = en / 2; val u = cz.dp(6).toFloat(); p.color = 0x55FFFFFF; val e = cz.y; k.drawRoundRect(x - e, u - e, x + en + e, height - u + e, r + e, r + e, p); p.color = if (isPressed) R_.MIK else 0xB31668B0.toInt(); k.drawRoundRect(x, u, x + en, height - u, r, r, p) }
     override fun setPressed(v: Boolean) { super.setPressed(v); invalidate() }
 }
 class HalkaGorunum(c: Context, private val cz: Cizer) : View(c) {
@@ -74,7 +77,7 @@ class HalkaGorunum(c: Context, private val cz: Cizer) : View(c) {
     override fun onDraw(k: Canvas) {
         val m = width / 2f; val r = m - cz.dp(3)
         p.style = Paint.Style.FILL; p.color = 0x33000000; k.drawCircle(m, m + cz.dp(1), r + cz.dp(1), p); p.color = 0xFFFFFFFF.toInt(); k.drawCircle(m, m, r, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = cz.dp(2).toFloat() * 1.2f; p.color = R_.VURGU; k.drawCircle(m, m, r * .62f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = cz.dp(2).toFloat() * 1.2f; p.color = R_.MIK; k.drawCircle(m, m, r * .62f, p)
         p.style = Paint.Style.FILL; p.color = 0xFFF2B65A.toInt(); k.drawCircle(m, m, r * .22f, p)
     }
 }
@@ -126,7 +129,7 @@ class SecGorunum(c: Context, private val cz: Cizer, private val resim: Bitmap) :
         k.drawBitmap(resim, null, RectF(0f, 0f, resim.width * s, resim.height * s), p); k.drawColor(0x40000000)
         p.style = Paint.Style.FILL
         for ((i, w) in kelimeler.withIndex()) { p.color = if (i in secili) 0x806FC3FF.toInt() else 0x33FFFFFF; val m = cz.dp(1); k.drawRoundRect(w.yer.left * s - m, w.yer.top * s - m, w.yer.right * s + m, w.yer.bottom * s + m, cz.dp(3).toFloat(), cz.dp(3).toFloat(), p) }
-        alan?.let { p.style = Paint.Style.STROKE; p.strokeWidth = cz.dp(2).toFloat(); p.color = R_.VURGU; k.drawRoundRect(it, cz.dp(6).toFloat(), cz.dp(6).toFloat(), p) }
+        alan?.let { p.style = Paint.Style.STROKE; p.strokeWidth = cz.dp(2).toFloat(); p.color = R_.MIK; k.drawRoundRect(it, cz.dp(6).toFloat(), cz.dp(6).toFloat(), p) }
     }
 
     @SuppressLint("ClickableViewAccessibility")

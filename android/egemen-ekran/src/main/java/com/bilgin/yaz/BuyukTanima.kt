@@ -26,6 +26,16 @@ class BuyukTanima(private val yer: File, cekirdek: Int = 4) : AutoCloseable {
         private const val ES = 1000; private const val B = 128; private const val K = 32; private const val G = 192
         private const val ISI = 1.2f; private const val DIL = .75; private const val HECE = 1.5; private const val ISIN = 64; private const val UST = 12; private const val ESIK = 4.0; private const val YER_VEKTOR = 153_354_240L; private const val YER_OLCEK = 201_392_128L; private const val YER_HARITA = 12_189_696L
         val DOSYALAR = listOf("p0.onnx", "p1.onnx", "p2.onnx", "p3.onnx", "bilgi.txt", "sicaklik.txt", "tokenizer.vocab", "model.onnx.data", "model.binary")
+        /**
+         * 1.0.52 — İki pencere tam ortadan kesilince bir hece iki kez yazılabiliyor ya da düşebiliyordu («gösteririmin»), çünkü ikisi aynı heceyi birkaç kare farkla duyar.
+         * Kesme yeri, önündeki ve ardındaki ikişer hecede iki pencerenin de anlaştığı, ortaya en yakın karedir. [a], [b]: bindirmedeki karelerin en olası hecesi; [bos]: «hece yok».
+         */
+        fun ek(a: IntArray, b: IntArray, bos: Int): Int { val ust = minOf(a.size, b.size); val orta = minOf(BINDIR / 2 / ADIM, ust / 2)
+            fun once(x: IntArray, k: Int, n: Int): List<Int> { val o = ArrayList<Int>(); var i = k - 1; while (i >= 0 && o.size < n) { if (x[i] != bos && (i == 0 || x[i - 1] != x[i])) o.add(x[i]); i-- }; return o }
+            fun sonra(x: IntArray, k: Int, n: Int): List<Int> { val o = ArrayList<Int>(); var i = k; while (i < ust && o.size < n) { if (x[i] != bos && (i == k || x[i - 1] != x[i])) o.add(x[i]); i++ }; return o }
+            for (n in intArrayOf(2, 1)) for (d in 0..ust) for (k in intArrayOf(orta - d, orta + d)) if (k in 1 until ust && a[k] == bos && b[k] == bos && once(a, k, n) == once(b, k, n) && sonra(a, k, n) == sonra(b, k, n)) return k
+            return orta }
+        private fun enOlasi(x: FloatArray): Int { var e = 0; for (i in x.indices) if (x[i] > x[e]) e = i; return e }
         /** Heceler → yazı. Sözlükte olmayan harfler «<0xC3>» gibi baytlarla gelir. */
         fun birlestir(l: List<String>): String {
             val o = java.io.ByteArrayOutputStream()
@@ -83,7 +93,7 @@ class BuyukTanima(private val yer: File, cekirdek: Int = 4) : AutoCloseable {
     /** 1.0.51 — Uzun söz konuşurken parça parça dinlenir; bitince yalnız son parça kalır, düzeltme sözün uzunluğuyla gecikmez. Sonuç, sesin tamamı bir kerede dinlenmiş gibi aynıdır. */
     class Akis { internal val l = ArrayList<FloatArray>(); @Volatile internal var b = 0; @Volatile var iptal = false; val surer = java.util.concurrent.atomic.AtomicBoolean(false); /** Sıradaki parça için sesin ulaşması gereken bayt. */ val sinir get() = (b + PENCERE) * 2 }
     private fun adim(a: Akis, pcm: ByteArray, son: Boolean, dur: () -> Boolean): Boolean { val x = FloatArray(maxOf(pcm.size / 2, 4000)) { i -> if (2 * i + 1 < pcm.size) ((pcm[2 * i].toInt() and 255) or (pcm[2 * i + 1].toInt() shl 8)).toShort() / 32768f else 0f }
-        val p = olasilik(x, dur) ?: return false; val ilk = a.b / ADIM; val bit = if (son) p.size else (a.b + PENCERE - BINDIR / 2) / ADIM - ilk; for (i in a.l.size - ilk until minOf(bit, p.size)) a.l.add(p[i]); if (!son) a.b += PENCERE - BINDIR; return true }
+        val p = olasilik(x, dur) ?: return false; val ilk = a.b / ADIM; if (a.l.size > ilk) { val u = minOf(a.l.size - ilk, p.size); val k = ek(IntArray(u) { enOlasi(a.l[ilk + it]) }, IntArray(u) { enOlasi(p[it]) }, V); while (a.l.size > ilk + k) a.l.removeAt(a.l.size - 1); for (i in k until p.size) a.l.add(p[i]) } else a.l.addAll(p); if (!son) a.b += PENCERE - BINDIR; return true }
     /** Dolan parçaları dinler. [n]: elde olan bayt; [kes]: sesin o aralığı. */
     fun ilerlet(a: Akis, n: () -> Int, kes: (Int, Int) -> ByteArray, dur: () -> Boolean = { false }): Boolean { while (n() > a.sinir) if (!adim(a, kes(a.b * 2, a.sinir), false, dur)) return false; return true }
     fun bitir(a: Akis, pcm: ByteArray, dur: () -> Boolean = { false }): String? = if (ilerlet(a, { pcm.size }, { x, y -> pcm.copyOfRange(x, y) }, dur) && adim(a, if (a.b == 0) pcm else pcm.copyOfRange(a.b * 2, pcm.size), true, dur)) coz(a.l) else null

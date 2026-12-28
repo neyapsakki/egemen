@@ -24,7 +24,8 @@ object Sonra {
     private val KADARLI = trR("(?iu)^((?:telefonu|telefonumu|beni|(?:el )?feneri|sesi) )?($KADAR) kadar (.{2,40})$")
     private fun gecerli(z: String) = an(z, An(20000, 720)) != null
     /** Zaman sözünü o anki saate göre çözer. */
-    fun an(z: String, s: An): An? = (Isler.coz(Zincir.temizle("$z alarm kur"), s) as? Is.Kur)?.l?.singleOrNull()?.zaman
+    fun an(z: String, s: An): An? { val e = ZamanSoz.saniye; ZamanSoz.saniye = { 0 }      // süreye saniyeyi çağıran ekler; iki kez eklenmesin
+        try { return (Isler.coz(Zincir.temizle("$z alarm kur"), s) as? Is.Kur)?.l?.singleOrNull()?.zaman } finally { ZamanSoz.saniye = e } }
     fun coz(m0: String): Isi? { if (m0.length !in 12..90) return null; val m = TEMIZ.replace(m0.trim().trimEnd('.', '!', '?', ' '), "").trim(); if (!trR("(?iu)sess|sesi|fener|rahatsız|müzi|şark|video|radyo|türkü").containsMatchIn(m)) return null
         KADARLI.find(m)?.let { g -> val o = op(g.groupValues[1] + g.groupValues[3]) ?: op(g.groupValues[3]); val t = TERS[o]; if (o in setOf("sessiz", "fenerac") && gecerli(g.groupValues[2])) return Isi(o!!, t!!, g.groupValues[2]) }
         SURELI.find(m)?.let { g -> val o = op(g.groupValues[1] + g.groupValues[3]) ?: op(g.groupValues[3]); val z = g.groupValues[2] + " sonra"; if (o in setOf("sessiz", "fenerac") && gecerli(z)) return Isi(o!!, TERS[o]!!, z) }

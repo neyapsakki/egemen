@@ -27,7 +27,7 @@ class Giris(private val e: EvActivity, private val t: Tema) {
     private fun yan(r: Int, m: String, f: () -> Unit) = t.sutun().apply { gravity = Gravity.CENTER; background = t.basilir(Color.TRANSPARENT, 16); contentDescription = m; isHapticFeedbackEnabled = false; setOnClickListener { f() }; addView(t.simge(r, t.yazi, boy = 26, ic = 1)); addView(t.metin(m, 12.5f, t.yazi).apply { setPadding(0, t.dp(4), 0, 0); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }) }
     /** Ekranın en altındaki şerit: Klavye, mikrofon, Bitti. */
     val cubuk: LinearLayout = t.sutun().apply { setBackgroundColor(t.yuzey); visibility = View.GONE; isClickable = true; addView(t.cizgiY(), LinearLayout.LayoutParams(-1, maxOf(1, t.dp(1) / 2))); addView(durum, LinearLayout.LayoutParams(-1, -2))
-        addView(t.satir().apply { setPadding(t.dp(12), 0, t.dp(12), 0); addView(yan(R.drawable.eg_klavye, "Klavye") { kutu?.let { e.klavyeGoster(it) } }, LinearLayout.LayoutParams(0, t.dp(60), 1f)); addView(yer, LinearLayout.LayoutParams(t.dp(104), t.dp(80))); addView(yan(R.drawable.eg_tamam, "Bitti") { bitti() }, LinearLayout.LayoutParams(0, t.dp(60), 1f)) }) }
+        addView(t.satir().apply { setPadding(t.dp(12), 0, t.dp(12), 0); addView(yan(R.drawable.eg_klavye, "Klavye") { kutu?.let { e.klavyeGoster(it) } }, LinearLayout.LayoutParams(0, t.dp(60), 1f)); addView(yer, LinearLayout.LayoutParams(t.dp(160), t.dp(80))); addView(yan(R.drawable.eg_tamam, "Bitti") { bitti() }, LinearLayout.LayoutParams(0, t.dp(60), 1f)) }) }
     init { SesKaynagi.hazirla(e) }
     val acik get() = cubuk.visibility == View.VISIBLE
     /** Konuşma yazıya dökülebilir mi. */
@@ -46,6 +46,9 @@ class Giris(private val e: EvActivity, private val t: Tema) {
     }
     private val cerceve = object : YazMikrofonu.Cerceve { private var uzak = 0
         override fun ac(dugme: View) { yer.removeAllViews(); yer.addView(dugme, FrameLayout.LayoutParams(t.dp(72), t.dp(72), Gravity.CENTER)) }
+        private var carpiV: View? = null
+        override fun carpi(v: Boolean) { carpiV?.let { yer.removeView(it) }; carpiV = null; if (v && a.mikCarpi) carpiV = t.simge(R.drawable.eg_kapat, t.yazi, "Söylediğimi sil", 40, 11) { mik.sil() }.apply { background = t.basilir(t.girinti, 20) }.also { yer.addView(it, FrameLayout.LayoutParams(t.dp(40), t.dp(40), Gravity.CENTER_VERTICAL or Gravity.START)) } }
+        override fun silindi(geri: () -> Unit) = e.bilgi("Söylediğiniz silindi", "Geri al", 6000, geri)
         override fun kapat(dugme: View) { yer.removeView(dugme) }
         override fun yazi(m: String) { durum.text = m; durum.visibility = if (m.isEmpty()) View.GONE else View.VISIBLE }
         override fun surukle(dx: Int, dy: Int) { uzak = abs(dx) + abs(dy) }

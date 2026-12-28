@@ -413,6 +413,10 @@ class Oturum(
         }
     }
 
+    /** 1.0.52 — Söylenenden vazgeçildi (✕): mikrofon kapanır, kutu konuşmadan önceki hâline döner. Döner: silinen yazıyla kutunun tamamı (geri almak için); kutuda bir şey yoksa ya da kullanıcı elle değiştirdiyse null, o zaman kutuya dokunulmaz. */
+    var silinenImlec = 0; private set
+    fun sil(): String? { if (!aktif) return null; val y = sonYazilan; val olur = y != null && soz.isNotBlank() && alan.okunuyor() && duruyor(); if (olur) { silinenImlec = yeniImlec(saklananYazi, saklananImlec, soz); alan.yaz(saklananYazi, saklananImlec); sonYazilan = saklananYazi; soz = "" }; vazgec(); return if (olur) y else null }
+
     /** Kutu bırakıldı: ne aşamada olursa olsun mikrofon ve bağlantı hemen kapanır, bir şey yazılmaz. */
     fun birak() { if (aktif) vazgec() }
 

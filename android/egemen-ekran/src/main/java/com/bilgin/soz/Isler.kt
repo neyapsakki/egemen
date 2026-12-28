@@ -178,7 +178,7 @@ object Isler {
         NOT_AC.find(m0)?.let { m -> notAdi(m[1]!!, m[2]!!)?.let { return Is.NotAc(it) } }
         Gundelik.notlar(m0, s)?.let { return it }; Gundelik.enCok(m0)?.let { return it }; Gundelik.tablo(m0)?.let { return it }
         NOT1.find(m0)?.let { m -> val x = m[2]!!.trim(); if (r("^(?:defteri|al$|et$)").containsMatchIn(duz(x)) || m[1]!!.trim().equals("not", true) && !m0.contains(':')) return@let; if (!GOSTERME.matches(sade(x)) && x.length > 1) return Is.Not(buyuk(x)) }
-        NOT2.find(m0)?.let { m -> val x = m[1]!!.trim(); if (!GOSTERME.matches(sade(x)) && x.length > 2) return Is.Not(buyuk(x.replace(rx("^(?:şunu|bunu|bana)\\s+(?=\\S+\\s)", true), ""))) }
+        NOT2.find(m0)?.let { m -> val x = m[1]!!.trim(); if (!GOSTERME.matches(sade(x)) && x.length > 2) return Is.Not(buyuk(x.replace(rx("^(?:şunu|bunu|bana)\\s+(?=\\S+\\s)|(?<=\\S\\s\\S{2,40})\\s+(?:ve|sonra|ardından)$", true), ""))) }
         NOT3.find(m0)?.let { m -> if (!GOSTERME.matches(sade(m[1]!!))) return Is.Not(buyuk(m[1]!!)) }
         // mesaj
         if (YAZ_GONDER.containsMatchIn(m0)) return coz0(YAZ_GONDER.replace(m0, " yaz"), simdi).let { if (it is Is.Mesaj || it == null) it else null }

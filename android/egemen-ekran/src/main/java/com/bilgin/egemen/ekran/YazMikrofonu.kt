@@ -68,6 +68,10 @@ class YazMikrofonu(
         fun asistanBirak() {}
         /** Menü istenince. */
         fun menu()
+        /** 1.0.52: konuşurken düğmenin yanındaki küçük ✕ çıksın / gitsin. */
+        fun carpi(v: Boolean) {}
+        /** ✕ ile silindi; [geri] söyleneni yeniden yazar. */
+        fun silindi(geri: () -> Unit) {}
         /** Seçilen öteki iş: ayar, yeni (not), notlar, hatirlat. */
         fun eylem(ad: String) {}
         /** Kısa dokunuş Egemen'in dinlemesini bitiriyorsa (ya da sorduğuna cevap veriliyorsa) true. */
@@ -104,13 +108,13 @@ class YazMikrofonu(
         kapat()
     }
     /** 1.0.33: düğme klavyeye bağlı değil, hep ekranda. Konuşma yalnız yazılan kutu ekrandan gidince biter; düğme durur. */
-    fun hepAcik() { val d = is_; if (d != null && d.suruyor) { if (d.alan.surer()) { kayip = 0; d.oturum.bak() } else if (++kayip >= 3) { kayip = 0; is_ = null; d.birak(); durum = ""; cerceve.yazi(""); dugme?.zemin(R_.VURGU); dugme?.contentDescription = "Konuşarak yaz" } } else { kayip = 0; ac() } }
+    fun hepAcik() { val d = is_; if (d != null && d.suruyor) { if (d.alan.surer()) { kayip = 0; d.oturum.bak() } else if (++kayip >= 3) { kayip = 0; is_ = null; d.birak(); durum = ""; cerceve.yazi(""); dugme?.zemin(R_.MIK); dugme?.contentDescription = "Konuşarak yaz"; carpiBak() } } else { kayip = 0; ac() } }
 
     /** Egemen dinliyor: düğme turuncu olur, sesle büyür. */
-    fun asistanHal(v: Boolean) { if (is_?.dinliyor == true) return; dugme?.zemin(if (v) R_.ASISTAN else R_.VURGU); dugme?.contentDescription = if (v) "Asistan açık, durdur" else "Konuşarak yaz" }
+    fun asistanHal(v: Boolean) { if (is_?.dinliyor == true) return; dugme?.zemin(if (v) R_.ASISTAN else R_.MIK); dugme?.contentDescription = if (v) "Asistan açık, durdur" else "Konuşarak yaz" }
     fun asistanSes(s: Float) { if (is_?.dinliyor != true) dugme?.seviye(s) }
 
-    fun kapat() { kayip = 0; val b = is_; is_ = null; b?.birak(); durum = ""; cerceve.yazi(""); dugme?.let { cerceve.kapat(it) }; dugme = null }
+    fun kapat() { kayip = 0; val b = is_; is_ = null; b?.birak(); carpiBak(); durum = ""; cerceve.yazi(""); dugme?.let { cerceve.kapat(it) }; dugme = null }
 
     private fun ac() {
         if (dugme != null) return
@@ -122,7 +126,7 @@ class YazMikrofonu(
     private var asistanTik = false; private var bekle: Runnable? = null
     private fun sonra(ms: Long, f: () -> Unit) { bekle?.let { ana.removeCallbacks(it) }; bekle = Runnable { bekle = null; f() }.also { ana.postDelayed(it, ms) } }
     /** İlk dokunuşun başlattığı yazma bırakılır (yeni başlamış, bir şey yazmamıştır). Önceden süren yazma atılmaz. */
-    private fun ilkiBirak() { ucSon = android.os.SystemClock.uptimeMillis(); val d = is_; if (tikBasladi && d != null && d.dinliyor) { is_ = null; d.birak(); durum = ""; cerceve.yazi(""); dugme?.zemin(R_.VURGU); dugme?.contentDescription = "Konuşarak yaz" } }
+    private fun ilkiBirak() { ucSon = android.os.SystemClock.uptimeMillis(); val d = is_; if (tikBasladi && d != null && d.dinliyor) { is_ = null; d.birak(); durum = ""; cerceve.yazi(""); dugme?.zemin(R_.MIK); dugme?.contentDescription = "Konuşarak yaz"; carpiBak() } }
     private fun yap(ad: String) { when (ad) { "yaz" -> { ucSon = -9999L; basildi() }; "asistan" -> cerceve.asistan(); "menu" -> cerceve.menu(); "yok" -> {}; else -> cerceve.eylem(ad) } }
     /**
      * Bir dokunuş yazmaksa beklenmeden başlar; ikinci dokunuş gelirse o yazma bırakılıp çift dokunuşun işi yapılır. Yazma ya da asistan dinliyorsa ilk dokunuş hep onu bitirir.
@@ -153,7 +157,13 @@ class YazMikrofonu(
     }
 
     /** Dinlerken, bağlanırken ve düzeltirken ekrana yazı çıkmaz: kırmızı düğme dinliyor, mavi düğme bitti demektir. Yalnız olmayan bir şey yazıyla söylenir. */
-    private fun yaz(m: String, renk: Int) { val hal = m.startsWith("Dinliyorum") || m.startsWith("Bağlan") || m.startsWith("Düzelt"); if (m != durum) { durum = m; cerceve.yazi(if (hal) "" else m) }; dugme?.zemin(renk); dugme?.contentDescription = if (hal && !m.startsWith("Düzelt")) "Bitir" else "Konuşarak yaz" }
+    private fun yaz(m: String, renk: Int) { val hal = m.startsWith("Dinliyorum") || m.startsWith("Bağlan") || m.startsWith("Düzelt"); if (m != durum) { durum = m; cerceve.yazi(if (hal) "" else m) }; dugme?.zemin(renk); dugme?.contentDescription = if (hal && !m.startsWith("Düzelt")) "Bitir" else "Konuşarak yaz"; carpiBak() }
+
+    private var carpiVar = false; private val carpiAc = Runnable { if (is_?.dinliyor == true && !carpiVar) { carpiVar = true; cerceve.carpi(true) } }
+    /** Çift dokunuşta yanıp sönmesin diye ✕ biraz sonra çıkar; dinleme bitince hemen gider. */
+    private fun carpiBak() { val v = is_?.let { it.dinliyor && !it.bitiyor } == true; ana.removeCallbacks(carpiAc); if (v) { if (!carpiVar) ana.postDelayed(carpiAc, 700) } else if (carpiVar) { carpiVar = false; cerceve.carpi(false) } }
+    /** ✕: söylenen silinir, kutu konuşmadan önceki hâline döner. */
+    fun sil() { val d = is_ ?: return; if (!d.dinliyor) return; val y = d.oturum.sil(); is_ = null; durum = ""; cerceve.yazi(""); dugme?.zemin(R_.MIK); dugme?.contentDescription = "Konuşarak yaz"; carpiBak(); if (y != null) cerceve.silindi { if (d.alan.surer()) d.alan.yaz(y, d.oturum.silinenImlec.coerceIn(0, y.length)) } }
 
     private fun yerelSifirla() { yerel = false }
 
@@ -193,6 +203,7 @@ class YazMikrofonu(
             object : Oturum.GeriBildirim { override fun uyari(mesaj: String) { uyari = mesaj }; override fun durum(asama: Oturum.Durum) { goster() } })
         init { if (Buyuk.acik(c)) oturum.iyiBekleme = Buyuk.EN_COK_BEKLE + 3000 }
         val suruyor get() = oturum.durum != Oturum.Durum.BOS
+        val bitiyor get() = bitiriliyor
         /** Mikrofon açık ya da söz daha bitmedi. Yalnız düzeltme bekleniyorsa false: o sırada basış yeni sözü başlatır. */
         val dinliyor get() = suruyor && !oturum.sonBekliyor
 
@@ -206,8 +217,8 @@ class YazMikrofonu(
                 Oturum.Durum.DINLIYOR -> if (bitiriliyor) yaz("Düzeltiyorum…", 0xFF5B7F9E.toInt()) else yaz(if (yerel) "Dinliyorum · internetsiz" else "Dinliyorum…", R_.DINLE)
                 Oturum.Durum.BOS -> {
                     if (sonSoz.isNotBlank() && !izlendi && oturum.kutudaGoruldu) { izlendi = true; duzeltmeBak(sonSoz, 0, "") }
-                    if (yazilamadi && sonSoz.isNotBlank() && !oturum.kutudaGoruldu) { kopyala(sonSoz); yaz("Buraya yazamadım, kopyaladım", R_.VURGU); yazilamadi = false } else yaz(uyari, R_.VURGU)
-                    if (durum.isNotEmpty()) ana.postDelayed({ if (is_?.suruyor != true && dugme != null) yaz("", R_.VURGU) }, 5000)
+                    if (yazilamadi && sonSoz.isNotBlank() && !oturum.kutudaGoruldu) { kopyala(sonSoz); yaz("Buraya yazamadım, kopyaladım", R_.MIK); yazilamadi = false } else yaz(uyari, R_.MIK)
+                    if (durum.isNotEmpty()) ana.postDelayed({ if (is_?.suruyor != true && dugme != null) yaz("", R_.MIK) }, 5000)
                 }
             }
         }

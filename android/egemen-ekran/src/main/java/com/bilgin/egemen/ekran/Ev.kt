@@ -63,7 +63,7 @@ class Tema(val c: Context, val koyu: Boolean) {
     /** Aç / kapa düğmesi. */
     fun anahtar(v: Boolean, ne: String, f: (Boolean) -> Unit): android.widget.CompoundButton = Hap(this, v, ne, f)
     fun cizgiY() = View(c).apply { setBackgroundColor(cizgi) }
-    companion object { fun sec(c: Context): Tema { val k = Ayar(c).tema; return Tema(c, if (k == 0) c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES else k == 2) } }
+    companion object { fun sec(c: Context): Tema { val k = Ayar(c).tema; return Tema(c, (if (k == 0) c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES else k == 2).also { R_.koyu = it }) } }
 }
 
 /** Aç / kapa düğmesi: açıkken renkli, topuz sağda. */

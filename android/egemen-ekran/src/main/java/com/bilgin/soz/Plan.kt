@@ -26,6 +26,9 @@ object Plan {
     private fun tam(x0: String): String { val x = DE_FIIL.replace(x0, " "); return tamla(x) }
     private val ALARMLI = trR("(?iu)^(?:alarm|saya[cç]|hatırlat)[ıi]?(?!\\p{L})"); private fun tamla(x: String) = if (ALARMLI.containsMatchIn(x)) x else DUSEN.replace(DEKINI.replace(YENI_AL.replace(x, ""), "$1 alarmı"), " alarm kur"); private val DEKINI = trR("(?iu)([dt][ae]ki)n[ıi](?=\\s+(?:sil|kapat|iptal))")
     /** «Açmazsa mesaj at», «bitince müzik çal»: koşullu iş hemen yapılmaz, söylenir. */
+    /** «Google'da rulman ara sonra not al»: neyin not alınacağı söylenmemiş; arama yapılır, not için sorulur. */
+    fun bosNot(x: String) = BOS_NOT.matches(x)
+    private val BOS_NOT = trR("(?iu)^[\\s,]*(?:(?:sonra|sonra da|ve|bir de|ardından) )*(?:bana |bunu |onu )?(?:bir )?not (?:al|et|düş)[\\s.!]*$")
     fun kosulMu(x: String) = KOSUL.containsMatchIn(x)
     private val KOSUL = trR("(?iu)^[\\s,]*(?:(?:o |onu |eğer )?\\p{L}*(?:m[ae]zs[ae]|[ae]rs[ae]|[ıiuü]rs[ae]|yors[ae]|bitince|olunca))(?!\\p{L})(?!.*(?:hatırlat|haber ver))")
     private const val KIM_ = "(?!(?:bana|sana|ona|saat|yarına|bugüne|liste|not)(?!\\p{L}))\\p{Lu}\\p{L}+(?: \\p{Lu}\\p{L}+)?['’]?(?:y?[ea])"
@@ -76,13 +79,14 @@ object Plan {
             if (e.tasiyan && sinir != null && sinir != S.CUMLE && sinir != S.ACIK) continue      // mesajın, notun içindeki virgül iş sınırı değildir
             fun dene(b: Double, soz: String?, t: Boolean) { val y = e.bedel + b + (if (sinir == S.YUMUSAK) .5 else .0); if (d[j] == null || y < d[j]!!.bedel - 1e-9) d[j] = D(y, i, soz, t) }
             val q = if ((i + 1 until j).any { KOSUL.containsMatchIn(a[it].yazi) }) 0 else p(x); if (q > 0 && j - i > 1 && zincir(x)) dene(-(j - i) - .3, x, q == 3 && !kapali(x))      // «WhatsApp'ı aç, Orhan'a geliyorum yaz»: adımlar birbirine bağlı, bölünmez
+            if (sinir == S.ACIK && j == n && i > 0 && j == i + 1 && BOS_NOT.matches(x)) { dene(-.6, null, false); continue }      // «sonra not al»: virgülle gelen («Selim'i ara, not al») ise notun kendisidir, bölünmez
             if (q > 0) { val icCumle = (i + 1 until j).count { a[it].once == S.CUMLE }; dene((if (q == 1) 3.0 else .0) - 1 + (if (q == 3) .0 else icCumle * 6.0) + (if (q == 3 && icCumle > 0) 1.0 else .0), x, q == 3 && !kapali(x)) }
             if (j == i + 1) { if (q == 0 && j < n && a[j].once != S.CUMLE) FIIL_SON.find(birles(j, minOf(n - 1, (j until n).firstOrNull { it + 1 >= n || a[it + 1].once == S.CUMLE || a[it + 1].once == S.YUMUSAK } ?: j)))?.groupValues?.get(1)?.let { f -> val y = Bol.yalin("$x ") .trim() + " " + f; if (p(y) == 2) dene(2.5, y, false) }
                 dene(if ((sinir == null || sinir == S.CUMLE) && (j == n || a[j].once == S.CUMLE)) 2.0 else 10.0, null, false) } }
         if (d[n] == null) return null; val isler = ArrayList<String>(); val atla = ArrayList<Pair<String, Boolean>>(); var k = n; while (k > 0) { val e = d[k]!!; if (e.soz != null) isler.add(0, tam(bassiz(e.soz.trim().trim(',', ';', ' ')))) else atla.add(0, a[e.onceki].yazi to ((a[e.onceki].once == null || a[e.onceki].once == S.CUMLE) && (k == n || a[k].once == S.CUMLE))); k = e.onceki }
         // «YouTube'u aç. Orhan Gencebay ara»: ikinci söz açılan uygulamaya bağlı; bölünürse nerede aranacağı kaybolur, bütün hâliyle eski yoldan gider
         for (q in 1 until isler.size) if (BAGLI.containsMatchIn(isler[q]) && UYG_AC.containsMatchIn(isler[q - 1]) && (Komut.coz(isler[q - 1]) as? Komut.Yerel)?.let { it.eylem == "ac" && var_(it.deger) } == true) return null
-        if (isler.isEmpty() || isler.size == 1 && (atla.isEmpty() || atla.any { !it.second && !KOSUL.containsMatchIn(it.first) })) return null; if (atla.size > isler.size + 1) return null
+        if (isler.isEmpty() || isler.size == 1 && (atla.isEmpty() || atla.any { !it.second && !KOSUL.containsMatchIn(it.first) && !(it === atla.last() && BOS_NOT.matches(it.first)) })) return null; if (atla.size > isler.size + 1) return null
         if (Bol.tekSoz(m, isler)) return null
         return P(Duzelt.gunTasi(isler), atla.map { it.first }) }
 }

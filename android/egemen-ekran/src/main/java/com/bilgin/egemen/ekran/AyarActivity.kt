@@ -141,6 +141,7 @@ class AyarActivity : Activity() {
         if (a.mikGizli.isNotEmpty()) satir("Gizlenen uygulamalarda göster", "${a.mikGizli.size} uygulamada gizli") { a.mikGizli = emptySet(); ciz() }
         anahtar("Yapay zekâya sormadan gönder", "Claude, ChatGPT, Gemini gibi uygulamalarda «gönder» deyince hemen gönderir. İnsanlara giden mesajda hep sorar", a.yzSormadan) { a.yzSormadan = it }
         if (hz && !SesModeli.yeniMi(this) && Kulak.uygun(this)) anahtar("Yabancı adları ikinci kez dinle", Kulak.paket.durum.ifEmpty { if (Kulak.paket.hazirMi(this)) "Yazı çıktıktan sonra Gemini, Bluetooth gibi adlara yeniden bakar. Sesiniz telefondan çıkmaz" else "Bir kez ${boyYazi(Kulak.paket.boyut)} iner. Gemini, Bluetooth gibi adları daha doğru yazar" }, a.kulak) { a.kulak = it; if (it) Kulak.oto(this) else { Kulak.paket.durdur(this); Kulak.birak() }; ciz() }
+        anahtar("Konuşurken çarpı çıksın", "Mikrofonun yanında durur. Dokununca son söylediğiniz silinir, geri alabilirsiniz", a.mikCarpi) { a.mikCarpi = it }
         anahtar("Gürültüde sözümün bittiğini anla", "Makine sesi varken asistan sözünüzü yarıda kesmesin diye", a.gurultu) { a.gurultu = it }
         if (hz && Buyuk.sigar(this)) { val p = Buyuk.paket
             if (!p.hazirMi(this)) paketIndir(p, "İnternetsiz daha doğru yazma", "Bir kez iner, sonra internet hiç gerekmez. Yazı yine hemen çıkar; siz bitirince telefonun kendisi yanlışları düzeltir")

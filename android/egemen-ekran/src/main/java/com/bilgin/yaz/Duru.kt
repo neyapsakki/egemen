@@ -7,6 +7,9 @@ object Duru {
     private val EKLI = setOf("de", "da", "ki", "mi", "mı", "için", "gibi", "ile", "bir")
     private fun yalin(s: String) = s.trim { !it.isLetterOrDigit() }.replace('İ', 'i').replace('I', 'ı').lowercase(java.util.Locale.ROOT)
     private fun isaret(s: String) = s.takeLastWhile { !it.isLetterOrDigit() }
+    private val HAYALET = com.bilgin.soz.trR("(?iu)(?:^|(?<=[.!?…])\\s*|\\s+)(?:altyazı(?: m\\.? ?k\\.?)?|(?:beni |bizi )?(?:izlediğiniz|dinlediğiniz) için teşekkür(?:ler| ederi[mz])|abone olmayı(?: ve beğenmeyi)? unutmayın)[.!… ]*$")
+    /** Sunucu'nun ses tanıması sessizlikte «Altyazı M.K.», «İzlediğiniz için teşekkürler» gibi söylenmemiş söz uydurabiliyor. Telefon duymadıysa sondan atılır. */
+    fun hayalet(s: String, telefon: String): String { var x = s; val t = telefon.lowercase(java.util.Locale("tr")); for (i in 0 until 3) { val m = HAYALET.find(x) ?: break; val w = m.value.lowercase(java.util.Locale("tr")); if (("altyaz" in w && "altyaz" in t) || ("için teşekkür" in w && "teşekkür" in t) || ("abone" in w && "abone" in t)) break; x = x.substring(0, m.range.first).trimEnd() }; return x }
     fun yaz(m: String): String {
         if (m.isBlank()) return m; val l = m.split(' ').filter { it.isNotEmpty() }; val o = ArrayList<String>(); var degisti = false; var i = 0
         while (i < l.size) { val w = l[i]; val y = yalin(w)

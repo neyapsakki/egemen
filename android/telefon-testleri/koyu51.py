@@ -46,6 +46,11 @@ try:
         yay("--es ayar koyu --ez v true"); sh("am force-stop %s" % PK); time.sleep(1)
         yardimci()
         for f in (notlar, hatirlat, tablo, cikti, ayarlar, panel): adim(E + f.__name__, f)
+        def menu():
+            ana(); x = next((q for q in dokum() if q["m"] == "Konuşarak yaz"), None); d("mikrofon var", x, dokum()); sh("; ".join(["input tap %d %d" % (x["x"], x["y"])] * 3)); time.sleep(2); gor(E + "menu"); geri(); ana()
+        def soru():
+            ana(); s("KUCUK Masraf tablosuna 1500 lira mazot ekle"); gor(E + "soru1"); s("Hayır"); s("KUCUK Selim'i ara ve ekmek al diye not al"); gor(E + "soru2"); s("KUCUK Banka hatırlatmasını sil"); gor(E + "soru3"); s("Hayır"); bas2("✕"); ana()
+        adim("menu", menu); adim("soru", soru)
         adim(E + "calar", calar)
 except Exception: d("beklenmedik", False, traceback.format_exc()[-600:])
 sh("wm density reset; settings put system font_scale 1.0"); co = adb("logcat", "-d", "-b", "crash"); d("uygulama çökmedi", "com.bilgin" not in co, co[-1500:]); open(O + "/logcat.txt", "w").write(adb("logcat", "-d")[-300000:])

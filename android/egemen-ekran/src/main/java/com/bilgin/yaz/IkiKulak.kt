@@ -7,6 +7,21 @@ package com.bilgin.yaz
 object IkiKulak {
     /** Büyük tanımanın yazısı küçüğünkinin yarısından kısaysa sözün bir kısmını atlamıştır, alınmaz. */
     fun olur(kucuk: String, buyuk: String): Boolean { val a = kucuk.split(' ').count { it.isNotBlank() }; val b = buyuk.split(' ').count { it.isNotBlank() }; return b * 2 >= a && b > 0 && b <= a * 2 + 4 }
+    /**
+     * 1.0.52 — Arkada başkası konuşurken büyük tanıma onun sözünü de yazıyor, küçüğü yazmıyor. Büyüğün araya kattığı, küçüğün hiç duymadığı iki ve daha çok sözcük alınmaz.
+     * 68 gerçek kayıt (sesler eşitlenip karıştırıldı): arkada konuşan varken yüz sözcükte yanlış 15,4 → 9,2; sessizde, gürültüde ve telefon mikrofonunda değişmedi (5,9 · 8,6 · 6,9).
+     */
+    fun arkaSes(b: String, kucuk: String): String {
+        val p = b.split(' ').filter { it.isNotEmpty() }; val q = kucuk.split(' ').filter { it.isNotEmpty() }; if (p.isEmpty() || q.isEmpty() || p.size > 2000 || q.size > 2000) return b
+        val ps = p.map { sade(it) }; val qs = q.map { sade(it) }; val d = Array(p.size + 1) { IntArray(q.size + 1) }
+        for (i in p.indices.reversed()) for (j in q.indices.reversed()) d[i][j] = if (ps[i] == qs[j]) d[i + 1][j + 1] + 1 else maxOf(d[i + 1][j], d[i][j + 1])
+        val o = ArrayList<String>(); var i = 0; var j = 0; var degisti = false
+        while (i < p.size || j < q.size) {
+            if (i < p.size && j < q.size && ps[i] == qs[j]) { o.add(p[i]); i++; j++; continue }
+            val i0 = i; val j0 = j; while ((i < p.size || j < q.size) && !(i < p.size && j < q.size && ps[i] == qs[j])) if (j >= q.size || i < p.size && d[i + 1][j] >= d[i][j + 1]) i++ else j++
+            if (i - i0 - (j - j0) < 2) { o.addAll(p.subList(i0, i)); continue }
+            degisti = true; o.addAll(q.subList(j0, j)); val son = p[i - 1].last(); if (son in ".?!" && o.isNotEmpty() && o.last().last().isLetterOrDigit()) o[o.size - 1] = o.last() + son }
+        return if (degisti && o.isNotEmpty()) o.joinToString(" ") else b }
     /** Büyük tanıma kimi sözü küçük harfle başlatıyor, sonuna nokta koymuyor; [kucuk] koyduysa o da koyar. */
     fun cerceve(b: String, kucuk: String): String { if (b.isBlank() || kucuk.isBlank()) return b; var s = b; if (kucuk.trimStart()[0].isUpperCase() && s[0].isLowerCase()) s = Noktala.buyut(s); val n = kucuk.trimEnd().last(); if (n in ".?!" && s.last().isLetterOrDigit()) s += n; return s }
     private val RAKAM = Regex("\\d")
