@@ -77,6 +77,7 @@ object SesModeli {
                 if (y.usableSpace < BOYUT + 80_000_000) throw IllegalStateException("Telefonda yer yok; 200 MB boşaltın.")
                 for (d in DOSYA) {
                     val f = File(y, d.ad); if (f.length() == d.boy && ozet(f) == d.ozet) { bitti += d.boy; continue }; f.delete()
+                    var olmadi = 0; while (true) try {      // kaynak bir an yoğunsa (503) ya da bağlantı koparsa birkaç kez beklenip sürdürülür
                     val g = File(y, d.ad + ".yarim"); if (g.length() >= d.boy) g.delete()
                     val b = g.length()      // yarıda kalan yerden sürer
                     val h = (URL(kaynak(c) + d.ad).openConnection() as HttpURLConnection).apply { connectTimeout = 20000; readTimeout = 30000; setRequestProperty("Accept-Encoding", "identity"); if (b > 0) setRequestProperty("Range", "bytes=$b-") }
@@ -84,7 +85,8 @@ object SesModeli {
                     var n = if (ek) b else 0L
                     h.inputStream.use { i -> FileOutputStream(g, ek).use { o -> val t = ByteArray(1 shl 16); while (true) { if (dur) throw IllegalStateException("Durduruldu."); val k = i.read(t); if (k < 0) break; o.write(t, 0, k); n += k; val p = ((bitti + n) * 100 / BOYUT).toInt(); if (p != yuzde) { yuzde = p; yaz("İniyor… yüzde $p") } } } }
                     if (g.length() != d.boy || ozet(g) != d.ozet) { if (g.length() >= d.boy) g.delete(); throw IllegalStateException("Dosya eksik ya da bozuk indi. Yeniden deneyin.") }
-                    if (!g.renameTo(f)) throw IllegalStateException("Dosya yazılamadı."); bitti += d.boy
+                    if (!g.renameTo(f)) throw IllegalStateException("Dosya yazılamadı."); bitti += d.boy; break
+                    } catch (e: java.io.IOException) { if (dur) throw IllegalStateException("Durduruldu."); if (++olmadi > 6) throw e; yaz("Bağlantı bekleniyor…"); Thread.sleep(olmadi * 4000L) }
                 }
                 File(y, "tamam").writeText("1"); suruyor = false; yaz(""); ana.post { oto(c); Kulak.oto(c) }
             } catch (e: Exception) { suruyor = false; if (e !is IllegalStateException) c.getSharedPreferences("ses_modeli", 0).edit().putLong("t", System.currentTimeMillis() - 540_000).apply()      /* internet kesildiyse on dakika değil bir dakika beklenir */; yaz(if (e is IllegalStateException) e.message ?: "Olmadı." else "İnternet kesildi; kaldığı yerden sürer.") }

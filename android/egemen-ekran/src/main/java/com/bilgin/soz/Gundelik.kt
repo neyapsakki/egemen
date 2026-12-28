@@ -108,7 +108,7 @@ object Gundelik {
     private val NOT_SOR = r("^not(?:larim|larimiz|lar)(?:da|in icinde)? (.{2,40}?) (?:neydi|ne|nedir|kacti|kac|kac yaz\\w*|ne yaz\\w*|yaziyor mu|nerede\\w*|vardi|nasildi)$|^(.{2,40}?) (?:neydi|kacti|ne|nerede) not(?:larimda|larda)$|^(.{3,40}?) (?:(?:ne|kac|nereye|nasil|ne kadar|kim) )?(?:diye )?(?:yazmistim|not almistim|not etmistim|kaydetmistim|not aldim)$")
     private val NOT_BUL = r("^(?:bana )?(?:(?:gecen\\w*|dun\\w*|onceki gun|gecenlerde|az once) )?(?:(?:yazdigim|aldigim|ettigim|ekledigim|kaydettigim) )?(.{2,30}?)(?: ile ilgili| ilgili| hakkinda\\w*| icin| gecen| hakkindaki| yazan)? not(?:larimi|larim|larini|lari|lar|unu|umu|u)? (?:bul|goster|ac|getir|ara|cikar|neydi|nerede|bak)(?:ar m[iu]s[iu]n|er m[iu]s[iu]n|[iu]r m[iu]s[iu]n|sana|sene)?$")
     private val SON_NOT = r("^(?:bana )?(?:en )?son (?:yazdigim |aldigim |ekledigim )?not(?:umu|um|u)? (oku|ac|goster|getir|neydi|ne|soyle)\\w*(?: m[iu]s[iu]n)?$"); private val ZAMIR = r("^(?:bu|su|o|bunu|sunu|onu|bir|butun|tum|yeni|benim|hatirlat\\w*|alarm\\w*)$")
-    private fun ciplak(s: String) = s.trim().replace(rx("['’][yn]?[ıiuü]$", true), "").trim()
+    private fun ciplak(s: String) = s.trim().replace(rx("['’][yn]?[ıiuü]$", true), "").trim().let { if (it.endsWith("ğ") && it.length > 3) it.dropLast(1) + "k" else it }
     private val LOKU = rx("^(?:(.{2,30}?)\\s+)?liste(?:m|si|yi|sini|mi|miz|mizi|de|mde|sinde|mizde)?(?:\\s+(?:bana|bir|şimdi))*\\s+(?:oku(?:sana|r mısın)?|ne(?:ler)?(?:\\s+(?:var|kaldı|kalmış|eksik|yazıyor))?|kalanları? (?:söyle|oku))[?.!]*$", true)
     private val LAC = rx("^(?:bana\\s+)?(?:bir\\s+)?(?:yeni\\s+)?(?:(.{2,30}?)\\s+)?listesi\\s+(?:oluştur|aç|yap|hazırla|başlat)(?:ar mısın|sana)?(?:[\\s,:]+(.{2,200}))?[.!]*$|^(?:bana\\s+)?(?:bir\\s+)?yeni\\s+liste\\s+(?:oluştur|aç|yap|başlat)[\\s,]+adı\\s+(.{2,30}?)(?:\\s+olsun)?[.!]*$", true); private val SONA = rx("^son\\s+(?:notuma|nota|notun altına)\\s+(?:şunu\\s+)?(?:ekle|yaz)[\\s,:]+(.{2,300})$|^son\\s+(?:notuma|nota)\\s+(.{2,300}?)\\s+(?:diye\\s+)?(?:ekle|yaz)[.!]*$", true)
     private fun listeAdi(x: String): String { val y = x.trim().replace(rx("^(?:benim|bizim|şu)\\s+|\\s+(?:listesi|liste)$", true), ""); return ZamanSoz.buyut(y) + " listesi" }
@@ -120,7 +120,7 @@ object Gundelik {
         LISTEYE.find(m0)?.let { return Is.NotaEkle("", it[1]!!.trim()) }
         CIKAR.find(m0)?.let { g -> val n = g[2]!!; if (!ZAMIR.matches(duz(n))) return Is.ListeCikar((g[1] ?: "").replace(rx("^(?:benim|şu|bizim)\\s+", true), "").trim(), ciplak(n)) }; ALDIM.find(m0)?.let { return Is.ListeCikar("", ciplak(it[1]!!)) }
         NOT_SOR.find(s)?.let { g -> val x = konu(g.groupValues.drop(1).first { it.isNotEmpty() }); if (!ZAMIR.matches(x) && !HATIRLATMALI.containsMatchIn(x)) return Is.NotSor(x) }
-        NOT_BUL.find(s)?.let { g -> val x = g.groupValues[1].trim(); if (!ZAMIR.matches(x) && !HATIRLATMALI.containsMatchIn(x)) return Is.NotAra(x) }; return null }
+        NOT_BUL.find(s)?.let { g -> val x = g.groupValues[1].trim(); if (x in setOf("yazdigim", "aldigim", "ettigim", "ekledigim", "kaydettigim")) return Is.NotListe; if (!ZAMIR.matches(x) && !HATIRLATMALI.containsMatchIn(x)) return Is.NotAra(x) }; return null }
     private val HATIRLATMALI = r("\\b(?:hatirlat|alarm|mesaj|tablo)")
 
     // ---- tablodan toplam

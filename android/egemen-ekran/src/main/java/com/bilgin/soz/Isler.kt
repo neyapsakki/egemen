@@ -97,7 +97,9 @@ object Isler {
     private val MESAJ2 = rx("^(?:whatsapp(?:['’]?(?:tan|ten|dan|den))?\\s+)?(\\S{2,20}?(?:\\s\\S{2,20}?){0,2}?)(?:['’][yn]?[ea]|[yn]?[ea])\\s+(?:whatsapp(?:['’]?(?:tan|ten|dan|den))?\\s+)?(.{2,300}?)\\s+(diye\\s+)?(?:bir\\s+)?(?:(mesaj|sms|whatsapp mesajı)\\s+)?(?:yaz|at|gönder|yolla|ilet)(?:ıver|ar mısın|er misin|sana)?[.!]*$", true)
     private val YAZ_GONDER = rx("\\s+(?:yaz|yazıp|yazarak)(?:ıver|sana)?[\\s,]*(?:ve\\s+|sonra\\s+)?(?:gönder|yolla|ilet)(?:er misin|sene|sana|iver)?(?:\\s+gitsin)?[.!]*$", true)      // «Orhan'a merhaba yaz gönder»: yazılacak söz «gönder» değildir
     private val POSTA = r("\\b(?:e ?-?posta|email|e-mail|mail|tweet)\\w*")
-    private fun kisiMi(m0: String, m: MatchResult): Boolean { val g = m.groups[1]!!; return !DEGIL.containsMatchIn(duz(m0.substring(g.range.first).split(" ").take(g.value.split(" ").size).joinToString(" "))) }
+    private val YERE_YAZ = r("\\b(?:listeye|listesine|listeme|kenara|yere|masrafa|tabloya)\\b")
+    /** «Evde yumurta kalmamış, listeye yaz»: «Evd» adında biri yok; kesmesiz yazılan sözde yer söylenmişse mesaj değildir. */
+    private fun kisiMi(m0: String, m: MatchResult): Boolean { val g = m.groups[1]!!; if (m0.getOrNull(g.range.last + 1) !in listOf('\'', '’') && YERE_YAZ.containsMatchIn(duz(m0))) return false; return !DEGIL.containsMatchIn(duz(m0.substring(g.range.first).split(" ").take(g.value.split(" ").size).joinToString(" "))) }
     private val SESSIZ = r("^(?:telefon\\w* |sesi |sesini )?(?:sessiz\\w*(?: (?:al|yap|gec|moda al|mod\\w*(?: ac| gec)?))?$KIP|sustur\\w*|sesi (?:tamamen )?(?:kapat|kes)$KIP|sesini (?:kapat|kes)$KIP)$"); private val SES_GERI = r("^(?:telefon\\w* )?(?:sesli\\w*(?: (?:al|yap|gec|moda al))?|sessiz\\w* (?:cikar|kapat|cik|kaldir)|sesi geri ac)$KIP$")
     private val SES_K = r("^(?:\\S+ )?(?:telefon\\w* |muzi\\w* |video\\w* )?ses\\w* (?:biraz |iyice |daha |cok |azicik )*(?:kis|azalt|dusur|alcalt)\\w*(?: m[iu]s[iu]n)?$|^(?:biraz |daha )*(?:kis|sesini kis|sessiz ol)$"); private val SES_A = r("^(?:\\S+ )?(?:telefon\\w* |muzi\\w* |video\\w* )?ses\\w* (?:biraz |iyice |daha |cok |azicik |sonuna kadar |en )*(?:ac|yukselt|arttir|artir|fazla)\\w*(?: m[iu]s[iu]n)?$|^(?:biraz |daha )*(?:yuksek sesle|sesi ac)$")
     private const val ON = "\\d{1,3}|(?:on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|yuz|bes)(?: (?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz))?"
@@ -223,9 +225,9 @@ object Isler {
     }
 
     /** Zamanı sorulan hatırlatmaya verilen cevap: «yarın sekizde». */
-    fun birlestir(ham: String, cevap: String, simdi: An): Is? {
+    fun birlestir(ham: String, cevap0: String, simdi: An): Is? { val cevap = Rahat.vakitCevap(cevap0)
         if (Onceden.mi(ham)) { val c = cevap.trim().trimEnd('.', '!', '?'); for (x in listOf(c, "$c'de", "saat $c")) Onceden.coz("$x $ham", simdi)?.let { if (it !is Is.NeZaman) return it }; return null }
-        for (x in listOf(cevap.trim().trimEnd('.', '!', '?') + " " + ham, cevap.trim().trimEnd('.', '!', '?') + "'de " + ham, "saat " + cevap.trim().trimEnd('.', '!', '?') + " " + ham)) { val l = ZamanSoz.coz(x, simdi) ?: continue; if (l.all { it.zaman != null }) return Is.Kur(l, if (l.size > 1) "" else ZamanSoz.supheli(l[0], x)) }
+        for (x in listOf(cevap.trim().trimEnd('.', '!', '?') + " " + ham, cevap.trim().trimEnd('.', '!', '?') + "'de " + ham, "saat " + cevap.trim().trimEnd('.', '!', '?') + " " + ham)) { val l = ZamanSoz.coz(Onceden.saatDuz(x, simdi), simdi)?.let { Onceden.gunduz(it, x, simdi) } ?: continue; if (l.all { it.zaman != null }) return Is.Kur(l, if (l.size > 1) "" else ZamanSoz.supheli(l[0], x)) }
         return null
     }
     private val DUY = listOf(rx("\\b(o)n (?=sipariş(?:i|ini|inin|ine|leri|lerini)\\b)", true) to { m: MatchResult -> (if (m[1] == "O") "Un " else "un ") }, rx("\\balan (?=kur\\b)", true) to { _: MatchResult -> "alarm " }, rx("\\bsaya[çc]? çukur\\b", true) to { _: MatchResult -> "sayaç kur" }, rx("\\b(ses(?:i|ini)(?: biraz)?) kız\\b", true) to { m: MatchResult -> m[1] + " kıs" },
