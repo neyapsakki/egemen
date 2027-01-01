@@ -17,9 +17,12 @@ class Hata(Exception):
     pass
 
 
+def adres_adi(s):
+    return re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFC", s or "").translate(TR).lower()).strip("-")[:60]
+
+
 def kisa_ad(baslik):
-    s = unicodedata.normalize("NFC", baslik).translate(TR).lower()
-    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:60] or "yazi"
+    s = adres_adi(baslik) or "yazi"
     aday, n = s, 2
     while vt.deger("SELECT 1 FROM yazi WHERE kisa = ?", aday):
         aday = "%s-%d" % (s, n)
@@ -176,6 +179,21 @@ def tek_sayfa(y):
     return dolu[0]["dosya"] if len(dolu) == 1 and _html_mi(dolu[0]) else None
 
 
+def _sayfa_adi(b):
+    """«Okul 0.1 (2).html» → «okul-0-1»: aynı dosya yeniden yüklenince adresi değişmez."""
+    return adres_adi(re.sub(r"\s*\(\d+\)$", "", os.path.splitext(b["dosya_ad"] or os.path.basename(b["dosya"]))[0]))
+
+
+def ic_sayfa(y, ad=None):
+    """2.9.3: birkaç web sayfasından oluşan yazı (ör. dersler). ad yoksa: yazıyla aynı adlı sayfa kapaktır, yazının adresi onu açar.
+    ad varsa: /yazi/<yazı>/<ad> o sayfayı açar. Aynı adla iki kez yüklenmişse en sonuncusu geçerlidir."""
+    if y["durum"] != "yayinda":
+        return None
+    ad = ad or adres_adi(y["baslik"])
+    uyan = [b for b in y["bloklar"] if _html_mi(b) and _sayfa_adi(b) == ad]
+    return max(uyan, key=lambda b: b["id"])["dosya"] if uyan else None
+
+
 def sayfa(baslik, govde, site_ad, ana="/", tanim=""):
     return """<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>%s</title>%s<link rel="stylesheet" href="/statik/blog.css?v=2"></head><body><header class="b-ust"><a href="%s">%s</a></header>
@@ -210,6 +228,8 @@ def acik_yazi_html(kisa, site_ad, ana="/", y=None):
             p.append("<figure><video src='%s' controls preload='metadata'></video>%s</figure>" % (u, ("<figcaption>%s</figcaption>" % html.escape(b["metin"])) if b["metin"] else ""))
         else:
             ad = b["dosya_ad"] or "dosya"
+            if _html_mi(b):
+                u = "/yazi/%s/%s" % (html.escape(y["kisa"]), html.escape(_sayfa_adi(b)))
             p.append("<a class='b-dosya%s' href='%s'><b>%s</b>%s<i>%s</i></a>" % (" b-sayfa" if _html_mi(b) else "", u, html.escape(os.path.splitext(ad)[0] if _html_mi(b) else ad),
                      ("<span>%s</span>" % html.escape(b["metin"])) if b["metin"] else "", "Aç" if _html_mi(b) else "İndir ya da aç"))
     p.append("</article>")

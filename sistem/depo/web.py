@@ -148,7 +148,10 @@ async def acik_yazilar(r: Request):
 async def acik_yazi(r: Request):
     try:
         y = await asyncio.to_thread(B.al, None, r.path_params["kisa"])
-        tek = B.tek_sayfa(y)
+        ic = r.path_params.get("ad")
+        tek = B.ic_sayfa(y, ic) if ic else (B.tek_sayfa(y) or B.ic_sayfa(y))
+        if ic and not tek:
+            raise B.Hata("Sayfa bulunamadı.")
         if tek:      # 2.9.2: yalnız bir web sayfasından oluşan yazı doğrudan açılır; değişmediyse telefon yeniden indirmez (304)
             t = D.tam(tek)
             if os.path.isfile(t):
@@ -2404,7 +2407,7 @@ async def api_isci_nota_ekle(r):
 
 def uygulama():
     yollar = [
-        Route("/", ana), Route("/yazilar", acik_yazilar), Route("/yazi/{kisa}", acik_yazi), Route("/acik/dosya", acik_dosya), Route("/giris", giris_sayfa),
+        Route("/", ana), Route("/yazilar", acik_yazilar), Route("/yazi/{kisa}", acik_yazi), Route("/yazi/{kisa}/{ad}", acik_yazi), Route("/acik/dosya", acik_dosya), Route("/giris", giris_sayfa),
         Route("/saglik", saglik), Route("/api/yerel", api_yerel), Route("/robots.txt", robots), Route("/sw.js", sw_js), Route("/api/giris", api_giris, methods=["POST"]), Route("/api/cikis", api_cikis, methods=["POST"]),
         Route("/api/durum", api_durum), Route("/api/devret", api_devret, methods=["POST"]), Route("/devret", devret),
         Route("/api/notlar", api_notlar, methods=["GET", "POST"]),
