@@ -136,11 +136,31 @@ async def ana(r: Request):
                         "<!-- giriş: /giris -->", headers={"Cache-Control": "no-cache"})
 
 
+def _acik_ana(r):
+    """2.9.2: panel adresinde «/» girişe gider; ziyaretçi için yazı listesi /yazilar."""
+    return "/" if host_turu(r) == "acik" else "/yazilar"
+
+
+async def acik_yazilar(r: Request):
+    return HTMLResponse(await asyncio.to_thread(B.acik_liste_html, SITE_AD, _acik_ana(r)), headers={"Cache-Control": "no-cache"})
+
+
 async def acik_yazi(r: Request):
     try:
-        return HTMLResponse(await asyncio.to_thread(B.acik_yazi_html, r.path_params["kisa"], SITE_AD))
-    except B.Hata:
-        return HTMLResponse(B.sayfa("Bulunamadı", "<p class='b-bos'>Bu yazı yok ya da yayında değil.</p>", SITE_AD), status_code=404)
+        y = await asyncio.to_thread(B.al, None, r.path_params["kisa"])
+        tek = B.tek_sayfa(y)
+        if tek:      # 2.9.2: yalnız bir web sayfasından oluşan yazı doğrudan açılır; değişmediyse telefon yeniden indirmez (304)
+            t = D.tam(tek)
+            if os.path.isfile(t):
+                s = os.stat(t)
+                iz = '"%x-%x"' % (s.st_mtime_ns, s.st_size)
+                bas = {"Cache-Control": "no-cache", "ETag": iz}
+                if iz in [x.strip().removeprefix("W/") for x in r.headers.get("if-none-match", "").split(",")]:
+                    return Response(status_code=304, headers=bas)
+                return FileResponse(t, media_type="text/html", headers=bas)
+        return HTMLResponse(await asyncio.to_thread(B.acik_yazi_html, None, SITE_AD, _acik_ana(r), y), headers={"Cache-Control": "no-cache"})
+    except (B.Hata, D.Hata):
+        return HTMLResponse(B.sayfa("Bulunamadı", "<p class='b-bos'>Bu yazı yok ya da yayında değil.</p>", SITE_AD, _acik_ana(r)), status_code=404)
 
 
 async def acik_dosya(r: Request):
@@ -2384,7 +2404,7 @@ async def api_isci_nota_ekle(r):
 
 def uygulama():
     yollar = [
-        Route("/", ana), Route("/yazi/{kisa}", acik_yazi), Route("/acik/dosya", acik_dosya), Route("/giris", giris_sayfa),
+        Route("/", ana), Route("/yazilar", acik_yazilar), Route("/yazi/{kisa}", acik_yazi), Route("/acik/dosya", acik_dosya), Route("/giris", giris_sayfa),
         Route("/saglik", saglik), Route("/api/yerel", api_yerel), Route("/robots.txt", robots), Route("/sw.js", sw_js), Route("/api/giris", api_giris, methods=["POST"]), Route("/api/cikis", api_cikis, methods=["POST"]),
         Route("/api/durum", api_durum), Route("/api/devret", api_devret, methods=["POST"]), Route("/devret", devret),
         Route("/api/notlar", api_notlar, methods=["GET", "POST"]),

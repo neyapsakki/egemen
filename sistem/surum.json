@@ -1,8 +1,9 @@
 {
-"depo": "2.9.1",
+"depo": "2.9.2",
 "ekip": "2.9.80",
 "yenilikler": [
-"Blog yazısı yeniden yayımlanabiliyor"
+"Blog yazıları yeni görünüşünde; yalnız bir sayfadan oluşan yazı doğrudan açılır",
+"Yayındaki yazıların listesi /yazilar adresinde, girişsiz"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -12,9 +13,9 @@
 "depo/anla.py": "c120100af301b593fc918da466c26a2326f23a123c8146f35288537bd0e7bc35",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "af294a4b667c204e2a21a1e5166ca3ffa987a52beb5e5dea67dc802dae66ef00",
+"depo/ayar.py": "b56dc6e5d9599cb2be3a119ed8dc2f7fbefc6f78867ff7d104553b420e2297fd",
 "depo/bildirim.py": "468504782f0daf980861d332b0c51c46c742cb54408cc79eda26dc5288570cf0",
-"depo/blog.py": "421f91db8a847636d7c1de8a13def7e81432a4d49c3458d9bfb7b45cecba7e6b",
+"depo/blog.py": "a468fe18a31e27bbb8298a19f65399346a099d0a477ebda368f5651f59f342a8",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
 "depo/celiskiler.py": "6fe650e73326a5ab79a42aa19b2acc321b88d4b4e5f176a3f15d78ab9cab996b",
 "depo/depo_kurtarma.py": "672811dbb58dbbd292e6d6a055d0e1527d1e34acbd9778d52095a4813119e604",
@@ -50,7 +51,7 @@
 "depo/soz_yonu.py": "337e86e46efdc2fc6ca254a3dcd9efa4ee7f3620c62c2146c65c09cac525a966",
 "depo/sozler.py": "d5273375892799d20963c6732db08390b7ffd88ea2276f6deb35f15459b30040",
 "depo/soztarih.py": "361a85504fc54c7bec418634502ff34c5cb58f3482000e8e818304759abddb4a",
-"depo/statik/blog.css": "c5ebfddfbb8b5cf802ba89b691c64517a62cd2a524c8295cb994caa81c1e99c9",
+"depo/statik/blog.css": "897fb6ab7340a03b9f69235f779eadd61c9422039fe6a7b4d3757ef0816c4218",
 "depo/statik/giris.html": "0547e9e7f9bcd796598349948a8c9a50b5fa1d708349ffeb5e21a3fb10dc960e",
 "depo/statik/hls.min.js": "d016c1230496ee59f3f5b01c16cce4cc01b5a1d3d357adec200c908b131ebe49",
 "depo/statik/ikon-192.png": "883eca85c1f43b8bd74711188e8b088068ac994f2902dccd406e47f6a92e1746",
@@ -141,7 +142,7 @@
 "depo/video.py": "a667d956bacb300f1a1add5b2fe8c10b32efb73f55971c827b015962e0c58b98",
 "depo/vt.py": "7753f91e3302c4cac20b58ea9630843f9f42a7b15f4abbc6246cf559f7d99092",
 "depo/vt_tasi.py": "84eb0c6e251d47fe447696d0f7fbf3649e410e99d0956e2760ca8605734dea30",
-"depo/web.py": "4bdbad6009663f0d586b758ed489cb64a9c1ca38d15f25133399514915b31f0f",
+"depo/web.py": "1c98a6ff26ac882a1813108a3b506ca0c02c26024f090c1cdd7f6846f7faa6e3",
 "depo/yanilgi.py": "cf1984fc5e326082a88e117e900475ea643ec0e327d886396ecb9bdccd6f7f21",
 "depo/yedek.py": "4509aa3334e7d8c56f9c9d961651c64911fb8bfc9e9df57b5884a6adb26d2880",
 "depo/yerel_ag.py": "7be4e27180104b6fd075fac10792b0a32b8065d3bcb3894d572c5627acfdd4d8",

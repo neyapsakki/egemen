@@ -6,6 +6,7 @@ import os
 import re
 import time
 import unicodedata
+import urllib.parse
 
 from . import ayar, dosya as D, vt
 
@@ -154,37 +155,62 @@ def _paragraf(m):
     return "".join("<p>%s</p>" % html.escape(p).replace("\n", "<br>") for p in re.split(r"\n\s*\n", m.strip()) if p.strip())
 
 
-def sayfa(baslik, govde, site_ad):
-    return """<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>%s</title><link rel="stylesheet" href="/statik/blog.css"></head><body><header class="b-ust"><a href="/">%s</a></header>
-<main class="b-ana">%s</main><footer class="b-alt">%s<a href="/giris" style="float:right;color:inherit;text-decoration:none;opacity:.55">Giriş</a></footer></body></html>""" % (html.escape(baslik), html.escape(site_ad), govde, html.escape(site_ad))
+AYLAR = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+HTML_UZANTI = (".html", ".htm")
 
 
-def acik_liste_html(site_ad):
+def _tarih(t):
+    m = re.match(r"(\d{4})-(\d\d)-(\d\d)", t or "")
+    return "%d %s %s" % (int(m[3]), AYLAR[int(m[2]) - 1], m[1]) if m and 1 <= int(m[2]) <= 12 else ""
+
+
+def _html_mi(b):
+    return bool(b["dosya"]) and b["tur"] == "dosya" and str(b["dosya"]).lower().endswith(HTML_UZANTI)
+
+
+def tek_sayfa(y):
+    """2.9.2: yazıda yalnız bir web sayfası (.html) varsa yazının adresi doğrudan onu açar. Döner: dosyanın yolu ya da None."""
+    if y["durum"] != "yayinda":
+        return None
+    dolu = [b for b in y["bloklar"] if b["tur"] != "yazi" or (b["metin"] or "").strip()]
+    return dolu[0]["dosya"] if len(dolu) == 1 and _html_mi(dolu[0]) else None
+
+
+def sayfa(baslik, govde, site_ad, ana="/", tanim=""):
+    return """<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>%s</title>%s<link rel="stylesheet" href="/statik/blog.css?v=2"></head><body><header class="b-ust"><a href="%s">%s</a></header>
+<main class="b-ana">%s</main><footer class="b-alt"><span>%s</span><a href="/giris">Giriş</a></footer></body></html>""" % (
+        html.escape(baslik), ('<meta name="description" content="%s">' % html.escape(tanim, quote=True)) if tanim else "", ana, html.escape(site_ad), govde, html.escape(site_ad))
+
+
+def acik_liste_html(site_ad, ana="/"):
     y = liste(yalniz_yayinda=True)
     if not y:
-        return sayfa(site_ad, "<p class='b-bos'>Henüz yayımlanmış yazı yok.</p>", site_ad)
-    g = "".join("<article class='b-kart'><a href='/yazi/%s'><h2>%s</h2></a><time>%s</time>%s</article>" % (
-        html.escape(x["kisa"]), html.escape(x["baslik"]), html.escape((x["yayin"] or "")[:10]),
+        return sayfa(site_ad, "<p class='b-bos'>Henüz yayımlanmış yazı yok.</p>", site_ad, ana)
+    g = "".join("<a class='b-kart' href='/yazi/%s'><time>%s</time><h2>%s</h2>%s</a>" % (
+        html.escape(x["kisa"]), _tarih(x["yayin"]), html.escape(x["baslik"]),
         ("<p>%s</p>" % html.escape(x["ozet"])) if x["ozet"] else "") for x in y)
-    return sayfa(site_ad, g, site_ad)
+    return sayfa(site_ad, "<h1 class='b-bas'>Yazılar</h1>" + g, site_ad, ana)
 
 
-def acik_yazi_html(kisa, site_ad):
-    y = al(kisa=kisa)
+def acik_yazi_html(kisa, site_ad, ana="/", y=None):
+    y = y or al(kisa=kisa)
     if y["durum"] != "yayinda":
         raise Hata("Yazı bulunamadı.")
-    p = ["<article class='b-yazi'><h1>%s</h1><time>%s</time>" % (html.escape(y["baslik"]), html.escape((y["yayin"] or "")[:10]))]
+    p = ["<article class='b-yazi'><time>%s</time><h1>%s</h1>%s" % (_tarih(y["yayin"]), html.escape(y["baslik"]),
+         ("<p class='b-ozet'>%s</p>" % html.escape(y["ozet"])) if y["ozet"] else "")]
     for b in y["bloklar"]:
-        u = "/acik/dosya?yol=" + html.escape(b["dosya"] or "", quote=True)
+        u = "/acik/dosya?yol=" + html.escape(urllib.parse.quote(b["dosya"] or ""), quote=True)
         if b["tur"] == "yazi":
             p.append(_paragraf(b["metin"]))
         elif b["tur"] == "resim":
-            p.append("<figure><img src='%s' alt='%s' loading='lazy'>%s</figure>" % (u, html.escape(b["dosya_ad"] or ""),
+            p.append("<figure><img src='%s' alt='%s' loading='lazy'>%s</figure>" % (u, html.escape(b["dosya_ad"] or "", quote=True),
                      ("<figcaption>%s</figcaption>" % html.escape(b["metin"])) if b["metin"] else ""))
         elif b["tur"] == "video":
             p.append("<figure><video src='%s' controls preload='metadata'></video>%s</figure>" % (u, ("<figcaption>%s</figcaption>" % html.escape(b["metin"])) if b["metin"] else ""))
         else:
-            p.append("<p class='b-dosya'><a href='%s'>📎 %s</a>%s</p>" % (u, html.escape(b["dosya_ad"] or "dosya"), (" — " + html.escape(b["metin"])) if b["metin"] else ""))
+            ad = b["dosya_ad"] or "dosya"
+            p.append("<a class='b-dosya%s' href='%s'><b>%s</b>%s<i>%s</i></a>" % (" b-sayfa" if _html_mi(b) else "", u, html.escape(os.path.splitext(ad)[0] if _html_mi(b) else ad),
+                     ("<span>%s</span>" % html.escape(b["metin"])) if b["metin"] else "", "Aç" if _html_mi(b) else "İndir ya da aç"))
     p.append("</article>")
-    return sayfa(y["baslik"], "".join(p), site_ad)
+    return sayfa(y["baslik"], "".join(p), site_ad, ana, y["ozet"] or "")
