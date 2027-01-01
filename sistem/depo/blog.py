@@ -128,8 +128,9 @@ def satirlardan(yid, satir_idler, kim):
 
 def yayimla(yid, kim, acik=True):
     with vt.Islem() as c:
-        c.execute("UPDATE yazi SET durum = ?, yayin = CASE WHEN ? THEN COALESCE(yayin, ?) ELSE yayin END, guncelleme = ? WHERE id = ?",
-                  ("yayinda" if acik else "taslak", 1 if acik else 0, vt.simdi(), vt.simdi(), yid))
+        # 2.9.1: «CASE WHEN ?» PostgreSQL'de sayıyı kabul etmiyordu, yazı yayımlanamıyordu
+        c.execute("UPDATE yazi SET durum = ?, yayin = COALESCE(yayin, ?), guncelleme = ? WHERE id = ?",
+                  ("yayinda" if acik else "taslak", vt.simdi() if acik else None, vt.simdi(), yid))
         vt.gecmis_yaz(c, kim, "yayimla" if acik else "yayindan_kaldir", "yazi:%d" % yid)
 
 

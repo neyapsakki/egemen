@@ -1,9 +1,8 @@
 {
-"depo": "2.9.0",
+"depo": "2.9.1",
 "ekip": "2.9.80",
 "yenilikler": [
-"Fırın programı, Depo'nun ses tanımasını bu bilgisayarın içinden kullanabilir",
-"Fırından gelen ses sırada öne geçer; ses ve yazı hiçbir yere kaydedilmez"
+"Blog yazısı yeniden yayımlanabiliyor"
 ],
 "dosyalar": {
 "egemen-kur.ps1": "2e0720e96996271afecdc1e324fe05b2f2aed1427a47f3a75dfb2fcea246254c",
@@ -13,9 +12,9 @@
 "depo/anla.py": "c120100af301b593fc918da466c26a2326f23a123c8146f35288537bd0e7bc35",
 "depo/anlam.py": "867a6af54e0e4596b19dee471268bb4ca94b714b1531ac8f60fdec26de6d7273",
 "depo/asildisk.py": "99adfe93ef8f4f9db4a3d0685936d467c30d74b691994262a08f455c857c4426",
-"depo/ayar.py": "7a5f162a47f4403ce80e73fed89e736f8ca8256e1cdb407133712a5156334abb",
+"depo/ayar.py": "af294a4b667c204e2a21a1e5166ca3ffa987a52beb5e5dea67dc802dae66ef00",
 "depo/bildirim.py": "468504782f0daf980861d332b0c51c46c742cb54408cc79eda26dc5288570cf0",
-"depo/blog.py": "51731cdab8ade2674f586d1e98e00f57750beda88f770e9ffcbdca4882be3b9f",
+"depo/blog.py": "421f91db8a847636d7c1de8a13def7e81432a4d49c3458d9bfb7b45cecba7e6b",
 "depo/celiski.py": "246c3ec1fa1b7b2b735f0d9e78748f5b6bc3ad7992d732a4b787a2004252ec29",
 "depo/celiskiler.py": "6fe650e73326a5ab79a42aa19b2acc321b88d4b4e5f176a3f15d78ab9cab996b",
 "depo/depo_kurtarma.py": "672811dbb58dbbd292e6d6a055d0e1527d1e34acbd9778d52095a4813119e604",
